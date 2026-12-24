@@ -112,7 +112,7 @@ def build(M):
             raise LoadError(f'נתון עומס לא תקין: {k}')
     cases = {'G': {}, 'Q': {}, 'S': {}}
     for e in M['elements']:
-        cases['G'][e['id']] = np.array([0, 0, -(M['sections'][e['profile']].get('Ag') or M['sections'][e['profile']]['A']) * STEEL])
+        cases['G'][e['id']] = np.array([0, 0, -M['sections'][e['profile']]['A'] * STEEL])
     for a in M['areas']:
         w = a['width']
         cases['G'][a['element']] = cases['G'][a['element']] + np.array([0, 0, -A['dead'] * 1e-3 * w])
