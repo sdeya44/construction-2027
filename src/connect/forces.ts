@@ -1,3 +1,4 @@
+import { hash53 } from '../core/hash';
 import { add, dot, len, scale, sub } from '../core/vec';
 import type { StrengthReport, StrengthRow } from '../checks/report';
 import type { AnalysisReport, ConnChoice, Elem, EndForces, Fixity, ForceSet, JointLoads, Project, SideForce, Steel } from '../model/types';
@@ -112,10 +113,7 @@ export function modelKey(elems: Elem[], fix: Map<string, Fixity | null>, steel: 
     elems.map((e) => [e.id, e.role, e.profile, e.material ?? steel, v(e.a), v(e.b), e.up ? [e.up.x, e.up.y, e.up.z].map((x) => Math.round(x * 1e4)) : 0, e.roll ?? 0, e.mirror ? 1 : 0]).sort((a, b) => (String(a[0]) < String(b[0]) ? -1 : 1)),
     [...fix].sort((a, b) => (a[0] < b[0] ? -1 : 1)),
   ]);
-  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
-  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return `m2-${(4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)}`;
+  return `m2-${hash53(s)}`;
 }
 
 /** חתימת העומסים. המקור הוא טקסט לתיעוד ואינו משנה תוצאה. */
@@ -140,7 +138,7 @@ export function readReport(o: { report?: unknown }): AnalysisReport | null {
 const NUM = ['N', 'Vy', 'Vz', 'Mx', 'My', 'Mz'] as const;
 /** קריאת קובץ כוחות. כל שישה הרכיבים חייבים להופיע: רכיב חסר אינו אפס. */
 export function parseForces(text: string): Omit<ForceSet, 'at'> {
-  let o: { format?: string; engine?: { name?: string; version?: string }; modelKey?: string; loadsKey?: unknown; report?: unknown; units?: { force?: string; moment?: string }; ends?: unknown };
+  let o: { format?: string; engine?: { name?: string; version?: string }; modelKey?: string; loadsKey?: unknown; inputKey?: unknown; report?: unknown; units?: { force?: string; moment?: string }; ends?: unknown };
   try { o = JSON.parse(text) as typeof o; } catch { throw new Error('הקובץ אינו JSON תקין'); }
   if (o?.format !== 'k27-forces/1') throw new Error('הקובץ אינו קובץ כוחות של התוכנה (k27-forces/1)');
   if (o.units?.force !== 'kN' || o.units.moment !== 'kNm') throw new Error('היחידות בקובץ חייבות להיות kN ו-kNm');
@@ -158,5 +156,5 @@ export function parseForces(text: string): Omit<ForceSet, 'at'> {
   }
   const combos = new Set(Object.values(joints).flat().map((e) => e.combo));
   for (const [j, l] of Object.entries(joints)) for (const m of new Set(l.map((e) => e.member))) if (l.filter((e) => e.member === m).length !== combos.size) throw new Error(`בצומת ${j} חסרים צירופים לאלמנט ${m}`);
-  return { engine: o.engine?.name ?? 'לא צוין', version: o.engine?.version ?? '', modelKey: o.modelKey, joints, ...(typeof o.loadsKey === 'string' ? { loadsKey: o.loadsKey } : {}), ...(report ? { report } : {}) };
+  return { engine: o.engine?.name ?? 'לא צוין', version: o.engine?.version ?? '', modelKey: o.modelKey, joints, ...(typeof o.loadsKey === 'string' ? { loadsKey: o.loadsKey } : {}), ...(typeof o.inputKey === 'string' ? { inputKey: o.inputKey } : {}), ...(report ? { report } : {}) };
 }
