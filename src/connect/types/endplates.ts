@@ -1,3 +1,4 @@
+import { sec as secOf } from '../../profiles/sec';
 import { add, cross, dot, norm, scale, sub, type Vec3 } from '../../core/vec';
 import * as C from '../../checks/ec3';
 import { endPlateResistance } from '../../checks/endplate';
@@ -117,7 +118,7 @@ function checkMain({ site, p, loads, steel, grade }: CheckCtx) {
   if (loads.M === 0) r.rule('פלטה דקה לסיבוב חופשי', tp <= lim, `t=${tp}, מומלץ עד ${lim.toFixed(1)}`, 'EN 1993-1-8 6.4.2');
   if (loads.M !== undefined && loads.V !== undefined) endCheck(r, { S, col, tp, bp, g, d, grade, steel, hTot: S.h + hH, rowsY: pr.rows.map((y) => y - (q.hB - hH + q.tf / 2)), ex: edgeFor(d), aF: p.n('aF'), aW: p.n('aW'), stiff: p.b('stiff'), M: loads.M * 1e6, V: loads.V * 1e3, extB: p.b('extB') });
   if (!col) r.open('כיפוף מקומי של גוף העמוד מול פלטת הקצה');
-  if (hH) r.open('יציבות גוף הברך, ולחיצת גוף הקורה בקצה הברך');
+  if (hH) r.open('חוזק הקורה עצמה בקצה הברך, לחיצת גוף הקורה שם ויציבות גוף הברך');
   if (loads.T || loads.C) r.open('שילוב כוח צירי עם מומנט בפלטת הקצה (מותר להזניח עד 5% מחוזק הקורה, 6.2.7.1)');
   r.open('מומנט הפוך (עילוי רוח): נבדק כיוון אחד, מתיחה בצד העליון');
   return r.done();
@@ -138,12 +139,12 @@ function endCheck(r: Report, i: EndIn): void {
 
 const epParams = [bolt, rows(1, 8), thick(), mm('bp', 'רוחב פלטה', 60, 600), mm('g', 'מרחק בין טורי ברגים', 40, 400), flag('extT', 'פלטה בולטת מעל הקורה'), flag('extB', 'פלטה בולטת מתחת לקורה'), throat, { ...throat, key: 'aF', label: 'ריתוך אגפים' }, { ...throat, key: 'aW', label: 'ריתוך גוף' }].filter((x) => x.key !== 'a');
 export const endplate: ConnType = {
-  key: 'endplate', name: 'פלטת קצה', desc: 'פלטה מרותכת לקצה הקורה במפעל, ברגים לעמוד באתר. מעבירה גם מומנט.',
+  key: 'endplate', carries: 'VM', name: 'פלטת קצה', desc: 'פלטה מרותכת לקצה הקורה במפעל, ברגים לעמוד באתר. מעבירה גם מומנט.',
   families: ['beamColumn'], params: [...epParams, flag('stiff', 'מקשחים בעמוד')],
   defaults: (s) => mainDefaults(s, false), fits: mainFits, build: buildMain, check: checkMain,
 };
 export const haunch: ConnType = {
-  key: 'haunch', name: 'פלטת קצה עם ברך', desc: 'הגבהה משולשת מתחת לקורה בחיבור לעמוד. מתאים למסגרת קשיחה.',
+  key: 'haunch', carries: 'VM', name: 'פלטת קצה עם ברך', desc: 'הגבהה משולשת מתחת לקורה בחיבור לעמוד. מתאים למסגרת קשיחה.',
   families: ['beamColumn'], params: [...epParams, mm('hH', 'גובה ברך', 60, 900), mm('hL', 'אורך ברך', 150, 4000, 50), flag('stiff', 'מקשחים בעמוד')],
   defaults: (s) => mainDefaults(s, true), fits: (s) => mainFits(s) ?? (faceJoint(s).face.kind === 'web' ? 'ברך מתאימה לאגף העמוד בלבד' : null), build: buildMain, check: checkMain,
 };
@@ -151,7 +152,7 @@ export const haunch: ConnType = {
 // ───────── עמוד חלול: שתי פלטות וברגים מצדי הצינור ─────────
 const pairGeo = (s: Site, p: P) => { const j = faceJoint(s), bm = j.face.kind === 'flange' ? j.m.s.b : j.m.s.h, dm = 2 * j.face.off; return { j, bm, dm, g: Math.max(bm + 2 * (HW[p.n('d')]!.D / 2 + 4), p.v.g === undefined ? 0 : 0) }; };
 export const platePair: ConnType = {
-  key: 'platePair', name: 'פלטות משני צדי העמוד', desc: 'לעמוד חלול: פלטת קצה, פלטה נגדית מאחור וברגים ארוכים מצדי הצינור.',
+  key: 'platePair', carries: 'VT', name: 'פלטות משני צדי העמוד', desc: 'לעמוד חלול: פלטת קצה, פלטה נגדית מאחור וברגים ארוכים מצדי הצינור.',
   families: ['beamColumn'], params: [bolt, rows(2, 6), thick(), { ...throat, key: 'aF', label: 'ריתוך אגפים' }, { ...throat, key: 'aW', label: 'ריתוך גוף' }],
   defaults(s) { const S = faceJoint(s).s.s, d = Math.min(20, plateBolt(S.h)); return { d, rows: 2, t: d >= 20 ? 20 : 15, aF: Math.max(3, Math.ceil(0.55 * S.tf)), aW: webWeld(S) }; },
   fits(s) {
@@ -193,7 +194,7 @@ const vGeo = (s: Site, p: P) => {
   return { j, S, n, d, t, H, cope, z, k: Math.tan((j.slope * Math.PI) / 180) };
 };
 export const shearPlate: ConnType = {
-  key: 'shearPlate', name: 'פלטת קצה לגזירה', desc: 'פלטה קצרה מרותכת לגוף הקורה. הקורה נכנסת בין האגפים עם קיטום.',
+  key: 'shearPlate', carries: 'V', pinned: true, name: 'פלטת קצה לגזירה', desc: 'פלטה קצרה מרותכת לגוף הקורה. הקורה נכנסת בין האגפים עם קיטום.',
   families: ['beamBeam', 'beamColumn'], params: [bolt, rows(1, 8), pitch, edge2(), thick(), mm('g', 'מרחק בין טורי ברגים', 40, 300), throat],
   defaults(s) {
     const j = faceJoint(s), S = j.s.s, z = webZone(j);
@@ -313,11 +314,11 @@ const pairCheck = (tensionTop: boolean) => ({ site, p, loads, steel, grade }: Ch
 };
 const pairParams = epParams.map((x) => (x.key === 'extT' ? flag('extT', 'פלטה בולטת למעלה') : x.key === 'extB' ? flag('extB', 'פלטה בולטת למטה') : x));
 export const apexPlate: ConnType = {
-  key: 'apexPlate', name: 'פלטות קצה ברכס', desc: 'שתי פלטות במישור המפגש, בולטות כלפי מטה. חיבור רכס רגיל.',
+  key: 'apexPlate', carries: (s) => (secOf(s.sec.profile).isI ? 'VM' : 'VT'), name: 'פלטות קצה ברכס', desc: 'שתי פלטות במישור המפגש, בולטות כלפי מטה. חיבור רכס רגיל.',
   families: ['apex'], params: pairParams, defaults: (s) => pairDefaults(s, true), fits: pairFits, build: pairBuild, check: pairCheck(false),
 };
 export const splicePlate: ConnType = {
-  key: 'splicePlate', name: 'פלטות קצה להמשך', desc: 'שתי פלטות זו מול זו, בכל סוג חתך. מהיר בהרכבה.',
+  key: 'splicePlate', carries: (s) => (secOf(s.sec.profile).isI ? 'VM' : 'VT'), name: 'פלטות קצה להמשך', desc: 'שתי פלטות זו מול זו, בכל סוג חתך. מהיר בהרכבה.',
   families: ['splice'], params: pairParams, defaults: (s) => pairDefaults(s, false), fits: pairFits, build: pairBuild, check: pairCheck(true),
 };
 /** חיתוך בזווית חוצה וריתוך מלא */
@@ -342,7 +343,7 @@ const coverGeo = (s: Site, p: P) => {
   return { q, S, d, e, pt, nf, nw, gp, g: clamp(g, Math.ceil(gaugeRange(S, d)[0]), Math.floor(gaugeRange(S, d)[1])), hw: 2 * e + (nw - 1) * pt };
 };
 export const cover: ConnType = {
-  key: 'cover', name: 'פלטות כיסוי', desc: 'פלטות על שני האגפים ומשני צדי הגוף, בברגים בלבד. המשך ישר של קורה או עמוד.',
+  key: 'cover', carries: 'VMTC', name: 'פלטות כיסוי', desc: 'פלטות על שני האגפים ומשני צדי הגוף, בברגים בלבד. המשך ישר של קורה או עמוד.',
   families: ['splice'],
   params: [bolt, { key: 'nf', label: 'שורות ברגים באגף, לכל צד', kind: 'int', min: 1, max: 8 }, { key: 'nw', label: 'ברגים בגוף, לכל צד', kind: 'int', min: 1, max: 8 }, { ...thick('עובי פלטת אגף'), key: 'tf' }, { ...thick('עובי פלטת גוף'), key: 'tw' }, gap],
   defaults(s) {

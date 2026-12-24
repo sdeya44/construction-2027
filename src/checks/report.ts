@@ -11,6 +11,8 @@ export interface StrengthReport {
   open: string[];
   /** עומסים חסרים שבלעדיהם אין מסקנת חוזק */
   missing: string[];
+  /** כוחות שהוזנו ואינם מכוסים בבדיקה של המחבר הזה. בלעדיהם אין מסקנה. */
+  uncovered?: string[];
   maxUtil: number;
   governing?: string;
 }

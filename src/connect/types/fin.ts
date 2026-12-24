@@ -41,7 +41,7 @@ const layout = (s: Site, p: P) => {
 };
 
 export const fin: ConnType = {
-  key: 'fin', name: 'פלטת גוף', desc: 'פלטה מרותכת לנושא במפעל, ברגים בגוף הקורה באתר. פשוט ומהיר, חיבור פרקי.',
+  key: 'fin', carries: 'VTC', pinned: true, name: 'פלטת גוף', desc: 'פלטה מרותכת לנושא במפעל, ברגים בגוף הקורה באתר. פשוט ומהיר, חיבור פרקי.',
   families: ['beamColumn', 'beamBeam'],
   params: [bolt, rows(1, 9), pitch, edge, thick(), gap, throat, flag('cope', 'קיטום אגף הקורה', 'הקורה נכנסת בין אגפי הקורה הנושאת ומקצרת את הפלטה')],
   defaults(s) {
@@ -133,7 +133,7 @@ const cleatGeo = (s: Site, p: P) => {
   return { j, S, L, H, coped, g, zone: webZone(j) };
 };
 export const cleats: ConnType = {
-  key: 'cleats', name: 'זוג זוויתנים', desc: 'שני זוויתנים בברגים בלבד, בלי ריתוך. נוח כשאין גישה לריתוך בנושא.',
+  key: 'cleats', carries: 'V', pinned: true, name: 'זוג זוויתנים', desc: 'שני זוויתנים בברגים בלבד, בלי ריתוך. נוח כשאין גישה לריתוך בנושא.',
   families: ['beamColumn', 'beamBeam'],
   params: [bolt, rows(1, 9), pitch, edge, { key: 'angle', label: 'זוויתן', kind: 'profile', profiles: ANGLES }, gap],
   defaults(s) {

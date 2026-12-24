@@ -71,7 +71,7 @@ const planeFit = (s: Site): string | null => {
   return null;
 };
 export const gussetBolt: ConnType = {
-  key: 'gussetBolt', name: 'פלטת קשר מוברגת', desc: 'פלטה מרותכת לנושא, והאלכסון מוברג אליה ברגל או בגוף.',
+  key: 'gussetBolt', carries: 'TC', name: 'פלטת קשר מוברגת', desc: 'פלטה מרותכת לנושא, והאלכסון מוברג אליה ברגל או בגוף.',
   families: ['brace', 'web'], params: [bolt, rows(1, 8), pitch, edge, thick(), mm('gap', 'מרחק האלכסון מהנושא', 10, 800), throat], defaults: braceDefaults,
   fits: (s) => (!lapped(view(s.sec).s) ? 'מיועד לזוויתן או לפרופיל U' : view(s.sec).s.h < 40 ? 'הרגל קטנה מדי לבורג M12' : planeFit(s)),
   build(b, p) {
@@ -87,7 +87,7 @@ export const gussetBolt: ConnType = {
   check: (c) => braceCheck(c, 'lap'),
 };
 export const gussetTongue: ConnType = {
-  key: 'gussetTongue', name: 'לשון ופלטת קשר', desc: 'לשון בחריץ בצינור (ריתוך במפעל) וברגים לפלטת קשר. מתאים לצינור ולמוט עגול.',
+  key: 'gussetTongue', carries: 'TC', name: 'לשון ופלטת קשר', desc: 'לשון בחריץ בצינור (ריתוך במפעל) וברגים לפלטת קשר. מתאים לצינור ולמוט עגול.',
   families: ['brace', 'web', 'beamColumn', 'beamBeam'], params: [bolt, rows(1, 6), pitch, edge, thick(), mm('gap', 'מרחק האלכסון מהנושא', 10, 800), mm('Lw', 'אורך הלשון בתוך הצינור', 40, 600), throat], defaults: braceDefaults,
   fits: (s) => { const S = view(s.sec).s; return S.hollow || S.p.family === 'RD' ? planeFit(s) : 'מיועד לצינור או למוט עגול'; },
   build(b, p) {

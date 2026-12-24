@@ -100,15 +100,15 @@ function soften(r: Report) {
 const baseParams = [bolt, { key: 'n', label: 'מספר עוגנים', kind: 'int' as const, min: 2, max: 6, step: 2 }, thick(), mm('g', 'מרחק עוגנים לרוחב', 40, 800), mm('m', 'שוליים סביב העמוד', 5, 200), mm('emb', 'עומק עיגון', 60, 900, 10), throat];
 const baseFit = (s: Site) => { const S = view(s.sec).s; return S.cold ? 'פרופיל דק: לא מיועד לבסיס' : Math.abs(view(s.sec).f.ex.z) < 0.25 ? 'האלמנט כמעט אופקי' : null; };
 export const base4: ConnType = {
-  key: 'base4', name: 'פלטת בסיס', desc: 'פלטה עם עוגנים מחוץ לעמוד. קלה להרכבה ולפילוס.', families: ['base'],
+  key: 'base4', carries: 'VTC', name: 'פלטת בסיס', desc: 'פלטה עם עוגנים מחוץ לעמוד. קלה להרכבה ולפילוס.', families: ['base'],
   params: baseParams, defaults: (s) => baseDefaults(s, 'out'), fits: baseFit, build: baseBuild, check: baseCheck,
 };
 export const baseRibs: ConnType = {
-  key: 'baseRibs', name: 'פלטת בסיס עם צלעות', desc: 'כמו פלטת בסיס, עם צלעות שמקשיחות את הפלטה באזור העוגנים.', families: ['base'],
+  key: 'baseRibs', carries: 'VTC', name: 'פלטת בסיס עם צלעות', desc: 'כמו פלטת בסיס, עם צלעות שמקשיחות את הפלטה באזור העוגנים.', families: ['base'],
   params: [...baseParams, mm('ribH', 'גובה צלע', 60, 500)], defaults: (s) => baseDefaults(s, 'ribs'), fits: (s) => baseFit(s) ?? (Math.abs(view(s.sec).f.ex.z) < 0.98 ? 'צלעות מתאימות לעמוד אנכי' : view(s.sec).s.round ? 'צלעות לא נתמכות בצינור עגול' : null), build: baseBuild, check: baseCheck,
 };
 export const baseIn: ConnType = {
-  key: 'baseIn', name: 'בסיס עם עוגנים פנימיים', desc: 'עוגנים בין אגפי העמוד ופלטה קטנה. בסיס פרקי.', families: ['base'],
+  key: 'baseIn', carries: 'VTC', name: 'בסיס עם עוגנים פנימיים', desc: 'עוגנים בין אגפי העמוד ופלטה קטנה. בסיס פרקי.', families: ['base'],
   params: baseParams, defaults: (s) => baseDefaults(s, 'in'),
   fits: (s) => { const S = view(s.sec).s; return baseFit(s) ?? (!S.isI ? 'דורש עמוד I או H' : gaugeRange(S, 16)[0] + 10 > S.b - 30 ? 'אין מקום לעוגנים בין האגפים' : null); }, build: baseBuild, check: baseCheck,
 };
@@ -122,7 +122,7 @@ const capGeo = (s: Site, p: P) => {
   return { j, N, E, W, S, he, hw, d, a, g, c0, y0, y1, L: 2 * a + 2 * edgeFor(d) };
 };
 export const cap: ConnType = {
-  key: 'cap', name: 'פלטת ראש', desc: 'פלטה על ראש העמוד וברגים לאגף התחתון של הקורה.', families: ['cap'],
+  key: 'cap', carries: 'VTC', name: 'פלטת ראש', desc: 'פלטה על ראש העמוד וברגים לאגף התחתון של הקורה.', families: ['cap'],
   params: [bolt, thick(), mm('g', 'מרחק בין טורי ברגים', 40, 400), throat, flag('stiff', 'מקשחים בקורה מעל העמוד')],
   defaults(s) {
     const j = faceJoint(s), M = j.m.s;

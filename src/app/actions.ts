@@ -1,4 +1,4 @@
-import { strengthen } from '../connect/engine';
+import { derive, strengthen } from '../connect/engine';
 import { FAMILY_NAME } from '../connect/registry';
 import { uid } from '../core/ids';
 import { add, dist, norm, scale, sub, type Vec3 } from '../core/vec';
@@ -80,7 +80,7 @@ export function moveElements(ids: string[], d: Vec3, copy: boolean, n = 1) {
     }
     const o = own(p0, ids); sel = o.ids; const s = new Set(o.ids); return { ...o.p, elements: o.p.elements.map((e) => (s.has(e.id) ? { ...e, a: add(e.a, d), b: add(e.b, d) } : e)) };
   });
-  select(sel); toast(copy ? `נוצרו ${sel.length} עותקים` : 'הוזז', false, true);
+  select(sel); toast(copy ? (sel.length === 1 ? 'נוצר עותק' : `נוצרו ${sel.length} עותקים`) : 'הוזז', false, true);
 }
 export function moveEnd(id: string, end: 'a' | 'b', v: Vec3) { let s: string[] = []; commit((p0) => { const o = own(p0, [id]); s = o.ids; return { ...o.p, elements: o.p.elements.map((e) => (e.id === s[0] ? { ...e, [end]: v } : e)) }; }, `end-${id}-${end}`); select(s); }
 export function splitElement(id: string, at: number) {
@@ -100,7 +100,18 @@ export function setJointParam(id: string, k: string, v: ConnParams[string] | und
 export function setPlateEdit(id: string, key: string, e: PlateEdit) { const c = current(id); if (!c) return; const edits = { ...c.edits }; if (e.addW || e.addH || e.chamfer || e.holes?.length) edits[key] = e; else delete edits[key]; const { edits: _, ...r } = c; setJoint([id], Object.keys(edits).length ? { ...r, edits } : r, `pe-${id}-${key}`); }
 /** צמתים מאותה משפחה עם אותם פרופילים */
 export function similar(id: string): string[] { const { m } = get(), j = m.joints.get(id); if (!j) return []; const k = (x: typeof j) => `${x.family}|${x.site.sec.profile}|${x.site.main?.profile ?? ''}|${x.site.sec.role}|${x.site.main?.role ?? ''}`; return [...m.joints.values()].filter((x) => x.id !== id && k(x) === k(j)).map((x) => x.id); }
-export function applySimilar(id: string) { const c = current(id), s = similar(id); if (!c) return; setJoint(s, c); toast(`הוחל על עוד ${s.length} צמתים`, false, true); }
+/** החלה על צמתים זהים. צומת שהפרט יוצר בו בעיה גאומטרית חדשה (למשל אלכסון שכן) נשאר כפי שהיה, והמשתמש מקבל על כך הודעה. */
+export function applySimilar(id: string) {
+  const c = current(id), s = similar(id), before = get(); if (!c) return;
+  const bad = (m: typeof before.m, x: string) => { const j = m.joints.get(x); return !j || !!j.error || j.problems.length > 0; };
+  const joints = (skip: Set<string>) => { const o = { ...before.p.joints }; for (const x of s) if (!skip.has(x)) o[x] = structuredClone(c); return o; };
+  const skip = new Set<string>();
+  for (let k = 0; k < 4; k++) { const m = derive({ ...before.p, joints: joints(skip) }), more = s.filter((x) => !skip.has(x) && bad(m, x) && !bad(before.m, x)); if (!more.length) break; more.forEach((x) => skip.add(x)); }
+  const n = s.length - skip.size;
+  if (!n) { toast('הפרט לא נכנס באף אחד מהצמתים הזהים, ולכן לא הוחל', true); return; }
+  commit((p) => ({ ...p, joints: joints(skip) }));
+  toast(`הוחל על עוד ${n} צמתים${skip.size ? `. ב-${skip.size} צמתים הפרט מתנגש בחלק שכן, והם נשארו כפי שהיו` : ''}`, false, true);
+}
 export function setRule(f: Family, c: ConnChoice | null) { commit((p) => { const r = { ...p.rules }; if (c) r[f] = c; else delete r[f]; return { ...p, rules: r }; }); }
 export function applyRule(id: string) { const j = get().m.joints.get(id), c = current(id); if (!j || !c) return; const { edits: _, ...r } = c; setRule(j.family, r); toast(`נקבע ככלל לכל הצמתים מסוג ${FAMILY_NAME[j.family]}. צומת שלא מתאים לו נשאר בבחירה אוטומטית.`, false, true); }
 export function saveLibrary(id: string, name: string) { const j = get().m.joints.get(id), c = current(id); if (!j?.type || !c) return; commit((p) => ({ ...p, library: [...p.library, { ...c, params: { ...j.params, ...c.params }, id: uid('lib'), name, family: j.family }] })); toast(`${name} נשמר בספרייה`); }

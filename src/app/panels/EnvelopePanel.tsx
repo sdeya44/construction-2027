@@ -33,7 +33,7 @@ function SurfacePanel({ c }: { c: CladSurface }) {
   const addOp = (kind: Opening['kind']) => { const k = KINDS[kind], w = Math.min(k.w, c.L * 0.8), h = Math.min(k.h, c.H * 0.8); let x = Math.round((c.L - w) / 200) * 100; for (let i = 0; i < 60 && c.openings.some((o) => o.x < x + w && o.x + o.w > x); i++) x = (x + 500) % Math.max(500, c.L - w); set([...c.openings, { id: uid('op'), kind, x, z: k.z, w, h }]); };
   return <>
     <header className="ph back"><button type="button" onClick={() => setUi({ surfaceId: null })}>כל המשטחים</button><h2>{c.s.name}</h2><p>{mtr(c.L)} על {mtr(c.H)} מ', {he(c.net / 1e6, 1)} מ"ר נטו</p></header>
-    {issues.map((i) => <div className="alert bad" key={i.message}><b>{i.message}</b></div>)}
+    {issues.map((i) => <div className={`alert ${i.severity === 'error' ? 'bad' : ''}`} key={i.message}><b>{i.message}</b></div>)}
     <Section title="חיפוי"><Check label="המשטח מחופה" value={c.on} onChange={(on) => A.patchSurface([id], { on })} />
       {c.on && <><Select label="מערכת" value={c.sys.key} options={SYSTEMS.map((x) => ({ v: x.key, label: x.name }))} onChange={(system) => A.patchSurface([id], { system })} /><Field label="צבע"><div className="sws">{CLAD_COLORS.map((x) => <button type="button" key={x.key} title={x.name} aria-label={x.name} aria-pressed={x.key === c.color} style={{ background: x.hex }} onClick={() => A.patchSurface([id], { color: x.key })} />)}</div></Field>
         {c.s.kind === 'roof' && <Check label="מזחלת בשפה הנמוכה" value={c.gutter} onChange={(gutter) => A.patchSurface([id], { gutter })} />}<p className="note">{c.sheets.length} לוחות ברוחב כיסוי {c.sys.cover} מ"מ.</p></>}

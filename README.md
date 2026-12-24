@@ -11,8 +11,11 @@ npm install --legacy-peer-deps
 npm run dev          # פיתוח
 npm test             # בדיקות
 npm run build        # אתר סטטי ב-dist
+npm run test:e2e     # בדיקת הממשק בדפדפן (דורש playwright)
 npm run build:single # קובץ HTML אחד שעובד גם ללא רשת
 ```
+
+הפרויקטים נשמרים כקובצי `.k27` במחשב. אין שרת ואין ענן.
 
 ## מבנה הקוד
 

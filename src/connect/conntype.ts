@@ -1,6 +1,8 @@
 import { add, dot, scale, sub, type Vec3 } from '../core/vec';
 import type { ConnParams, Family, JointLoads } from '../model/types';
 import type { StrengthReport } from '../checks/report';
+import { steel } from '../checks/ec3';
+import { sec as secOf } from '../profiles/sec';
 import { wrench, HW, holeD, up5, type JointBuilder } from './builder';
 import { faceAxes, faceOf, view, endPoint, type Axes, type Face, type MemberView, type Site } from './site';
 
@@ -37,6 +39,10 @@ export interface ConnType {
   fits: (s: Site) => string | null;
   build: (b: JointBuilder, p: P) => void;
   check?: (c: CheckCtx) => StrengthReport;
+  /** הכוחות שהבדיקה מכסה: אותיות מתוך V T C M. כוח אחר שהוזן מונע מסקנה. */
+  carries?: string | ((s: Site) => string);
+  /** מחבר פרקי: מומנט הוא אי-התאמה ולא רק חוסר בבדיקה */
+  pinned?: boolean;
 }
 
 // ── פרמטרים חוזרים ──
@@ -53,6 +59,21 @@ export const flag = (key: string, label: string, hint?: string): ConnParamDef =>
 export const edgeFor = (d: number) => up5(1.5 * holeD(d));
 export const pitchFor = (d: number) => up5(3 * holeD(d));
 export const boltFor = (h: number) => (h < 130 ? 12 : h < 230 ? 16 : h < 420 ? 20 : 24);
+
+const FORCE = { V: 'גזירה V', T: 'מתיחה T', C: 'לחיצה C', M: 'מומנט M' } as const;
+/** בדיקת חוזק מלאה: גם הכוחות שהמחבר אינו מיועד להם או שאינם מכוסים בבדיקה. אין התעלמות שקטה מכוח. */
+export function runCheck(t: ConnType, c: CheckCtx): StrengthReport {
+  const r = t.check!(c), has = typeof t.carries === 'function' ? t.carries(c.site) : t.carries ?? '', x = c.site.sec, s = secOf(x.profile), uncovered: string[] = [];
+  let out = r;
+  for (const k of ['V', 'T', 'C', 'M'] as const) {
+    const F = c.loads[k]; if (!F || has.includes(k)) continue;
+    if (k === 'M' && t.pinned) { out = { ...out, status: 'fail', maxUtil: Infinity, governing: 'מומנט במחבר פרקי', rows: [...out.rows, { name: 'מומנט במחבר פרקי', Ed: F, Rd: 0, unit: 'kNm', util: Infinity, ref: 'EN 1993-1-8 5.2.2.2' }] }; continue; }
+    // כוח צירי עד 5% מחוזק הקורה מותר להזניח בחיבור מומנט (6.2.7.1)
+    if ((k === 'T' || k === 'C') && has.includes('M') && F * 1e3 <= 0.05 * s.p.props.area * steel(x.material, s.tf).fy) continue;
+    uncovered.push(FORCE[k]);
+  }
+  return uncovered.length ? { ...out, status: out.status === 'fail' ? 'fail' : 'none', uncovered } : out;
+}
 
 /** צומת שבו אלמנט מגיע לפאה של אלמנט אחר */
 export interface FaceJoint {

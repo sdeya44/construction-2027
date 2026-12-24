@@ -194,7 +194,7 @@ export class Scene3 {
   look(k: 'iso' | 'front' | 'side' | 'top') { this.view = { k: '3d' }; this.setView({ k: '3d' }, false); this.fit(undefined, { iso: new THREE.Vector3(-0.55, -0.9, 0.5), front: new THREE.Vector3(0, -1, 0.02), side: new THREE.Vector3(1, 0, 0.02), top: new THREE.Vector3(0, -0.001, 1) }[k]); }
   focusJoint(id: string) {
     const j = this.model?.joints.get(id); if (!j) return; this.setView({ k: '3d' }, false);
-    const s = j.site, X = s.dir, side = s.main ? norm(cross(X, norm(sub(s.main.end, s.main.start)))) : v3(0, -1, 0), z = Number.isFinite(side.x) && Math.hypot(side.x, side.y, side.z) > 0.3 ? side : v3(0, -1, 0), sg = Math.abs(z.z) > 0.7 ? Math.sign(z.z) : z.y > 0.3 || (Math.abs(z.y) <= 0.3 && z.x > 0) ? -1 : 1;
+    const s = j.site, X = s.dir, side = s.main ? norm(cross(X, norm(sub(s.main.end, s.main.start)))) : v3(0, -1, 0), z = Number.isFinite(side.x) && Math.hypot(side.x, side.y, side.z) > 0.3 ? side : v3(0, -1, 0), off = j.plates.reduce((a, q) => a + (Math.abs(dot(q.n, z)) > 0.9 ? dot(sub(q.o, s.p), z) : 0), 0), sg = Math.abs(off) > 3 ? Math.sign(off) : Math.abs(z.z) > 0.7 ? Math.sign(z.z) : z.y > 0.3 || (Math.abs(z.y) <= 0.3 && z.x > 0) ? -1 : 1;
     const c = this.model!.connById.get(id), b = new THREE.Box3().expandByPoint(V(s.p)); for (const r of this.ranges) if (c?.parts.includes(r.m.id)) b.union(r.box);
     const R = Math.max(230, b.getSize(new THREE.Vector3()).length() / 2), t = b.getCenter(new THREE.Vector3()), d = add(add(scale(z, sg), scale(X, 0.55)), v3(0, 0, Math.abs(z.z) > 0.7 ? 0 : 0.45));
     this.ctl.target.copy(t); this.persp.position.copy(t).addScaledVector(V(norm(d)), R * 4.4); this.ctl.update(); this.draw();

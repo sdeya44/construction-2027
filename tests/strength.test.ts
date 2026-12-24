@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import * as C from '../src/checks/ec3';
 import { endPlateResistance } from '../src/checks/endplate';
 import { Report } from '../src/checks/report';
+import { derive, strengthen } from '../src/connect/engine';
+import { newProject } from '../src/model/defaults';
 import { finGroup } from '../src/connect/types/fin';
 import fx from './fixtures/ec3-skill.json';
 
@@ -49,4 +51,18 @@ describe('EN 1993-1-8 מול הסקיל', () => {
       expect(q.rows[2]!.util).toBeGreaterThanOrEqual(val('bearing beam')[3] - 0.004);
     }
   });
+});
+
+describe('אין התעלמות שקטה מכוח', () => {
+  const make = (loads: Record<string, number>, type?: string) => {
+    const p = newProject(), el = (id: string, role: 'column' | 'beam' | 'rafter', profile: string, a: number[], b: number[]) => ({ id, role, profile, a: { x: a[0]!, y: a[1]!, z: a[2]! }, b: { x: b[0]!, y: b[1]!, z: b[2]! } });
+    p.elements = [{ ...el('c', 'column', 'HEB260', [0, 0, 0], [0, 0, 6000]), up: { x: 1, y: 0, z: 0 } }, el('b', 'rafter', 'IPE330', [0, 0, 4000], [6000, 0, 4000])];
+    const id = [...derive(p).joints.values()].find((j) => j.family === 'beamColumn')!.id; p.loads[id] = loads; if (type) p.joints[id] = { type }; return { p, id };
+  };
+  it('מומנט במחבר פרקי הוא כשל, גם כשהגזירה עוברת', () => {
+    for (const t of ['fin', 'shearPlate', 'cleats']) { const { p, id } = make({ V: 20, M: 150 }, t), j = derive(p).joints.get(id)!; expect(j.report?.status, t).toBe('fail'); expect(derive(p).issues.some((i) => i.code === 'STRENGTH'), t).toBe(true); }
+  });
+  it('כוח שהבדיקה אינה מכסה מונע מסקנה', () => { const { p, id } = make({ V: 20, M: 10 }, 'weld'), j = derive(p).joints.get(id)!; expect(j.report?.status).toBe('none'); expect(j.report?.uncovered).toEqual(['מומנט M']); });
+  it('כוח צירי קטן מותר להזנחה בחיבור מומנט, גדול לא', () => { const small = make({ V: 20, M: 40, C: 30 }, 'haunch'), big = make({ V: 20, M: 40, C: 400 }, 'haunch'); expect(derive(small.p).joints.get(small.id)!.report?.status).toBe('partial'); expect(derive(big.p).joints.get(big.id)!.report?.status).toBe('none'); });
+  it('חיזוק אוטומטי לא מחליף חיבור מומנט בחיבור פרקי', () => { const { p, id } = make({ V: 120, M: 260 }, 'haunch'), r = strengthen(p, id)!; expect(r.report.status).toBe('partial'); expect(['haunch', 'endplate']).toContain(r.choice.type); });
 });

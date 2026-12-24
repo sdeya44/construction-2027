@@ -69,7 +69,7 @@ const layout = (s: Site, p: P) => {
   return { ...g, e, n, pt, xs, W: Math.max(W, 60), sd, ys, H };
 };
 export const cleatPlate: ConnType = {
-  key: 'cleatPlate', name: 'תושבת פלטה', desc: 'פלטה עומדת מרותכת לנושא במפעל, וברגים דרך גוף הפטה.', families: ['seat'],
+  key: 'cleatPlate', carries: 'VT', name: 'תושבת פלטה', desc: 'פלטה עומדת מרותכת לנושא במפעל, וברגים דרך גוף הפטה.', families: ['seat'],
   params: [...seatParams, thick()], defaults: plateDefaults, fits: coldFit,
   build(b, p) {
     const q = layout(b.site, p), t = p.n('t'), { sd, U, T, N, O } = q, u = sd.web + sd.side * (sd.t / 2 + t / 2), ax = axisAt(b.site, q.q.m), o = add(add(O, scale(U, u + dot(sub(ax, O), U))), scale(T, 0));
@@ -81,7 +81,7 @@ export const cleatPlate: ConnType = {
 };
 const ANG = ['L50x5', 'L60x6', 'L70x7', 'L80x8', 'L100x10', 'L120x12', 'L150x15'];
 export const cleatAngle: ConnType = {
-  key: 'cleatAngle', name: 'תושבת זוויתן', desc: 'זוויתן מרותך לנושא, וברגים דרך גוף הפטה.', families: ['seat'],
+  key: 'cleatAngle', carries: 'VT', name: 'תושבת זוויתן', desc: 'זוויתן מרותך לנושא, וברגים דרך גוף הפטה.', families: ['seat'],
   params: [...seatParams, { key: 'angle', label: 'זוויתן', kind: 'profile', profiles: ANG }],
   defaults(s) { const d = plateDefaults(s), { S } = seatGeo(s); const angle = ANG.find((a) => secOf(a).h >= Math.min(140, S.h * 0.6)) ?? 'L150x15'; return { ...d, angle, rows: secOf(angle).h >= Number(d.p) + 2 * Number(d.e) + 10 ? d.rows! : 1, p: d.p!, t: secOf(angle).tw }; },
   fits: (s) => coldFit(s) ?? (seatGeo(s).kind === 'round' ? 'הנושא עגול: אין משטח לזוויתן' : null),
@@ -99,7 +99,7 @@ export const cleatAngle: ConnType = {
 };
 /** פטה מסוג I או צינור: ברגים באגף או ריתוך */
 export const seatBolts: ConnType = {
-  key: 'seatBolts', name: 'ברגים באגף', desc: 'אגף הפטה מוברג ישירות לאגף הנושא.', families: ['seat'], params: [bolt, mm('gap', 'מרווח בין יחידות הפטה', 2, 60, 1)],
+  key: 'seatBolts', carries: 'T', name: 'ברגים באגף', desc: 'אגף הפטה מוברג ישירות לאגף הנושא.', families: ['seat'], params: [bolt, mm('gap', 'מרווח בין יחידות הפטה', 2, 60, 1)],
   defaults: (s) => { const { S, m } = seatGeo(s); let d = S.h > 180 ? 16 : 12; while (d > 12 && (gaugeRange(S, d)[0] > gaugeRange(S, d)[1] || gaugeRange(m.s, d)[0] > gaugeRange(m.s, d)[1])) d = 12; return { d, gap: 10 }; },
   fits(s) {
     const { S, m, top, kind } = seatGeo(s);
@@ -117,7 +117,7 @@ export const seatBolts: ConnType = {
   check: ({ site, p, loads, grade }) => { const r = new Report(), n = site.sec2 ? 4 : 2, d = p.n('d'); if (loads.T === undefined) return r.need('עילוי T').done(); r.add('מתיחת ברגים, בלי כוח חיטוט', (loads.T * 1e3) / n, C.Ft(d, grade), 'EN 1993-1-8 טבלה 3.4'); return r.open('כיפוף האגפים').done(); },
 };
 export const seatWeld: ConnType = {
-  key: 'seatWeld', name: 'ריתוך לנושא', desc: 'הפטה מונחת על הנושא ומרותכת משני הצדדים. מתאים לצינורות.', families: ['seat'], params: [throat, mm('gap', 'מרווח בין יחידות הפטה', 0, 60, 1)],
+  key: 'seatWeld', carries: 'VT', name: 'ריתוך לנושא', desc: 'הפטה מונחת על הנושא ומרותכת משני הצדדים. מתאים לצינורות.', families: ['seat'], params: [throat, mm('gap', 'מרווח בין יחידות הפטה', 0, 60, 1)],
   defaults: (s) => ({ a: Math.max(3, Math.ceil(0.7 * Math.min(6, view(s.sec).s.tw))), gap: 5 }),
   fits: (s) => (view(s.sec).s.cold ? 'פח דק מגולוון: ריתוך פוגע בציפוי. עדיפה תושבת מוברגת' : null),
   build(b, p) {

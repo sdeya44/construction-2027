@@ -6,7 +6,7 @@ import { endPoint, view } from '../site';
 
 /** ריתוך ישיר: הקצה נחתך לפי פאת הנושא (מישור, או אוכף בין צינורות עגולים) */
 export const weld: ConnType = {
-  key: 'weld', name: 'ריתוך ישיר', desc: 'הקצה נחתך לפי צורת הנושא ומרותך סביב. מסבכים, מעקות, מדרגות ועמודונים.',
+  key: 'weld', carries: 'VTC', name: 'ריתוך ישיר', desc: 'הקצה נחתך לפי צורת הנושא ומרותך סביב. מסבכים, מעקות, מדרגות ועמודונים.',
   families: ['web', 'cap', 'beamColumn', 'beamBeam', 'brace'], params: [throat],
   defaults: (s) => ({ a: Math.max(3, Math.min(8, Math.ceil(0.7 * Math.min(view(s.sec).s.tw, 10)))) }),
   fits(s) {
