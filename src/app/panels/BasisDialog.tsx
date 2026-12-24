@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { entryOf, gaps, GROUPS, invalid, isChanged, itemOf, ITEMS, note, problems, STANDARDS, valueOf, type Evidence, type GroupId, type Item, type Value } from '../../basis';
+import { entryOf, gaps, GROUPS, invalid, isChanged, itemOf, ITEMS, LIMIT_SOURCE, note, problems, STANDARDS, valueOf, type Evidence, type GroupId, type Item, type Value } from '../../basis';
 import type { Project, Steel } from '../../model/types';
 import * as A from '../actions';
 import { commit, setUi, useStore } from '../store';
@@ -27,6 +27,7 @@ export function BasisDialog() {
         {filter === 'all' && tab === 'resistance' && <Materials p={p} />}
         {rows.length ? <div className="brows"><div className="brow head" aria-hidden><span>ערך</span><span /><span>מקור או נימוק</span><span>מצב</span></div>{rows.map((i) => <Row key={i.id} p={p} i={i} gap={gap.get(i.id)} />)}</div> : <p className="note">{filter === 'gaps' ? 'כל הערכים נקבעו.' : 'לא שונה אף ערך.'}</p>}
         {filter === 'all' && tab === 'resistance' && <p className="note">{note(b)}</p>}{filter === 'all' && tab === 'engine' && <p className="note">הספים האלה מגינים על התוצאה, ולכן אינם ניתנים לשינוי.</p>}
+        {filter === 'all' && tab === 'service' && <p className="note">{LIMIT_SOURCE}.</p>}
         {eff.map((e) => <p className="note" key={e}>{EFFECT[e]}.</p>)}
       </>}
     </div>

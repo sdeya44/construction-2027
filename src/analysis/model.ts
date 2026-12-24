@@ -9,6 +9,7 @@ import { designProps } from '../profiles/design';
 import { sec } from '../profiles/sec';
 import { Reader } from '../structures/kit';
 import { inputKey, plan, type Combo } from './contract';
+import { spansOf, type Span } from './spans';
 import { enclosure, type FreeWall, type Openings } from './openings';
 import { generatorOf, type Surface } from '../structures';
 
@@ -36,6 +37,7 @@ export interface AnalysisModel {
   /** איפה קוראים את הכוחות של כל מחבר. element ריק: האלמנט רציף מעל הסמך, והכוח נקרא מהקשר. */
   ends: { joint: string; member: string; element?: string; at: 'i' | 'j'; link?: string }[];
   /** האלמנטים שלאורכם נדרשים כוחות פנימיים, לתכן האלמנט */ track: string[];
+  /** המפתחים שבהם נמדדת שקיעה בצירופי השירות */ spans: Span[];
   /** זיז קצר מעבר לסמך: העומס שלו עובר לצומת */
   stubs: { member: string; node: string; length: number }[];
   /** רצועת העמסה לכל רכיב. n: ניצב החוצה. loc: מערכת המבנה, לחלוקה לאזורי רוח. */
@@ -92,7 +94,7 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
   let nn = 0; const nodes = new Map<string, Vec3>(), cuts = new Map<string, { t: number; node: string }[]>(mem.map((q) => [q.id, []]));
   const alias = new Map<string, string>(), find = (n: string): string => (alias.has(n) ? find(alias.get(n)!) : n);
   const nodeAt = (q: Member, t: number): string => { const l = cuts.get(q.id)!, h = l.find((c) => Math.abs(c.t - t) < 1); if (h) return h.node; const id = `N${++nn}`; nodes.set(id, at(q, t)); l.push({ t, node: id }); return id; };
-  const links: AnalysisModel['links'] = [], supports: AnalysisModel['supports'] = [], ends: (AnalysisModel['ends'][number] & { end?: 'a' | 'b' })[] = [], stubs: AnalysisModel['stubs'] = [], rel = new Set<string>(), trim = new Map(mem.map((q) => [q.id, [0, L(q)] as [number, number]]));
+  const links: AnalysisModel['links'] = [], supports: AnalysisModel['supports'] = [], ends: (AnalysisModel['ends'][number] & { end?: 'a' | 'b' })[] = [], stubs: AnalysisModel['stubs'] = [], rel = new Set<string>(), held = new Map<string, number[]>(), hold = (q: Member, t: number) => { (held.get(q.id) ?? held.set(q.id, []).get(q.id)!).push(t); }, trim = new Map(mem.map((q) => [q.id, [0, L(q)] as [number, number]]));
   const undecided: string[] = [], semi: string[] = [];
 
   for (const J of m.joints.values()) {
@@ -108,6 +110,7 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
     for (const q of [s.sec, s.sec2]) {
       if (!q) continue;
       const [ts, tm] = near(q, s.main!), fl = L(q), end = ts < fl / 2 ? 'a' as const : 'b' as const, over = end === 'a' ? ts : fl - ts, mid = over > STUB, a = nodeAt(s.main!, tm), b = nodeAt(q, ts), gap = len(sub(nodes.get(a)!, nodes.get(b)!));
+      if (J.family !== 'apex' && J.family !== 'splice') { if (q.role === 'column') hold(s.main!, tm); else hold(q, ts); }
       if (!mid) { const tr = trim.get(q.id)!; if (end === 'a') tr[0] = ts; else tr[1] = ts; if (over > 1) stubs.push({ member: q.id, node: b, length: over }); if (pinned) rel.add(`${q.id}:${end}`); }
       // שתי יחידות פטה שנפגשות מעל אותו סמך: צומת אחד. צמתים נפרדים באותה נקודה היו מתחברים בחלק מהמנועים ובאחרים לא.
       const twin = links.find((l) => l.i === a && len(sub(nodes.get(l.j)!, nodes.get(b)!)) < 1); let link: string | undefined;
@@ -181,7 +184,7 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
     nodes: Object.fromEntries([...nodes].filter(([k]) => used.has(k)).map(([k, q]) => [k, v3(q)])), sections,
     elements: elements.map((e) => ({ ...e, i: find(e.i), j: find(e.j) })), links: links.map((l) => ({ ...l, i: find(l.i), j: find(l.j) })), supports: supports.map((s) => ({ ...s, node: find(s.node) })),
     ends: ends.map(({ end, ...e }) => { if (e.link) return e; const l = of.get(e.member)!; return { ...e, element: (end === 'a' ? l[0]! : l[l.length - 1]!).id }; }),
-    track: mem.filter((q) => !sec(q.profile).cold).map((q) => q.id), stubs: stubs.map((s) => ({ ...s, node: find(s.node) })), areas, shapes, noWind, columns,
+    track: mem.filter((q) => !sec(q.profile).cold).map((q) => q.id), spans: spansOf(mem, m.joints.values(), of, held, at), stubs: stubs.map((s) => ({ ...s, node: find(s.node) })), areas, shapes, noWind, columns,
   };
   return {
     model: { ...M, inputKey: inputKey(M) }, problems: [...new Set(problems)], notes: [...new Set(notes)],
@@ -191,7 +194,7 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
 /** בנייה שאינה נכשלת: תקלה בתרגום נרשמת כבעיה, והמודל אינו מוכן להרצה */
 export function tryBuild(p: Project, m: Source): Built {
   try { return buildAnalysisModel(p, m); } catch (e) {
-    const M = { format: 'k27-model/5', modelKey: m.analysisKey, loadsKey: loadsKey(p), inputKey: '', combos: null, ends: [], track: [], shapes: [], noWind: [] } as unknown as AnalysisModel;
+    const M = { format: 'k27-model/5', modelKey: m.analysisKey, loadsKey: loadsKey(p), inputKey: '', combos: null, ends: [], track: [], spans: [], shapes: [], noWind: [] } as unknown as AnalysisModel;
     return { model: M, problems: [`המודל החישובי לא נבנה: ${(e as Error).message}`], notes: [] };
   }
 }

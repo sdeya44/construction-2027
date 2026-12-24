@@ -16,7 +16,7 @@ describe('קטלוג', () => {
     expect(new Set(ITEMS.map((i) => i.id)).size).toBe(ITEMS.length);
     for (const i of ITEMS) { expect(GROUPS.some((g) => g.id === i.group), i.id).toBe(true); expect(i.ref.length, i.id).toBeGreaterThan(3); if (i.value !== null) expect(invalid(i, i.value), i.id).toBeNull(); }
   });
-  it('ערך שלא נמצא לו מקור נשאר חסר, ואינו אפס', () => { const l = resolve(newBasis()).limits; expect(l).toEqual({ drift: null, beam: null, purlin: null }); });
+  it('גבולות שקיעה: ערכי התחלה עם מקור רשום, ולא ערך תקני. φ, שאין לו מקור, נשאר חסר', () => { const d = resolve(newBasis()); expect(d.limits).toEqual({ drift: 150, beam: 200, purlin: 200, girt: 150, post: 150, part: 'total' }); expect(d.open.phi).toBeNull(); for (const i of ITEMS.filter((x) => x.id.endsWith('Limit'))) { expect(i.evidence).toBe('start'); expect(i.ref).toMatch(/הצרפתי.*Steel Buildings in Europe.*הנספח עצמו לא נקרא.*1225 לא היה זמין/); } });
   it('מקדמי הצירופים זהים לספרייה eurocodepy, כמו שכתוב בקטלוג', () => {
     // הועתק מ-data/action_factors.json. ההשוואה מול הקובץ עצמו ב-engine/tests
     expect(resolve(newBasis()).factors).toMatchObject({ Gsup: 1.35, Ginf: 1, Q: 1.5, psiW: 0.6, psiS: 0.5, rho: 1.25, cdir: 1, mu1: 0.8 });
@@ -81,12 +81,12 @@ describe('קובץ', () => {
 
 describe('מה עוד לא הוכרע', () => {
   const g = (b = newBasis()) => Object.fromEntries(gaps(b).map((x) => [x.id, x.kind]));
-  it('פרויקט חדש: ערכי ההתחלה, הגבולות והפעולות רשומים כפתוחים. ערך תקני אינו פער', () => expect(g()).toEqual({ snowOn: 'decide', seismic: 'decide', temperature: 'decide', cranes: 'decide', floors: 'decide', dead: 'site', live: 'site', vb: 'site', terrain: 'site', fck: 'site', driftLimit: 'value', beamLimit: 'value', purlinLimit: 'value' }));
+  it('פרויקט חדש: ערכי ההתחלה, הגבולות והפעולות רשומים כפתוחים. ערך תקני אינו פער', () => expect(g()).toEqual({ snowOn: 'decide', seismic: 'decide', temperature: 'decide', cranes: 'decide', floors: 'decide', dead: 'site', live: 'site', vb: 'site', terrain: 'site', fck: 'site', driftLimit: 'site', beamLimit: 'site', purlinLimit: 'site', girtLimit: 'site', postLimit: 'site' }));
   it('מקור סוגר ערך התחלה, "לא חל" דורש נימוק, ו"חל" שאינו מחושב נשאר פתוח', () => {
     expect(g(setValue(newBasis(), 'live', 0.5, 'ת"י 412', '', ''))).not.toHaveProperty('live'); expect(g(withValues(newBasis(), { cranes: 'no' }, '')).cranes).toBe('reason'); expect(g(withValues(newBasis(), { cranes: 'no' }))).not.toHaveProperty('cranes'); expect(g(withValues(newBasis(), { seismic: 'yes' })).seismic).toBe('uncovered');
     const s = withValues(newBasis(), { snowOn: 'yes' }); expect(g(s)).toMatchObject({ snow: 'value' }); expect(g(withValues(s, { snow: 0.3 }))).not.toHaveProperty('snow'); const w = g(withValues(newBasis(), { wind: false }, '')); expect(w.wind).toBe('reason'); expect(w).not.toHaveProperty('vb');
   });
-  it('גבול היסט: בלי גבול הבדיקה חלקית, חריגה נכשלת וחוסמת ייצור, והאנליזה נשארת בתוקף', () => {
+  it('גבול היסט: גבול שלא אושר נשאר פתוח, חריגה נכשלת וחוסמת ייצור, והאנליזה נשארת בתוקף', () => {
     const p = proj('shed'), q = { ...p, forces: { ...parseForces(JSON.stringify(resultsFor(p))), at: '' } }, env = { issues: [] } as unknown as Parameters<typeof coverage>[1], at = (lim: number | null) => { const m = derive({ ...q, basis: lim ? withValues(q.basis, { driftLimit: lim }) : q.basis }); return [m.forces.state, coverage(m, env).find((c) => c.id === 'deflection')!.state, m.issues.filter((i) => i.code === 'SERVICE').length]; };
     expect(at(null)).toEqual(['complete', 'partial', 0]); expect(at(500)).toEqual(['complete', 'partial', 0]); expect(at(1500)).toEqual(['complete', 'fail', 1]);
   });

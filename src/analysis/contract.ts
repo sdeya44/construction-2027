@@ -1,3 +1,4 @@
+import { unspanned } from './spans';
 import type { Design } from '../basis';
 import type { ForceSet } from '../model/types';
 import { hash53 } from '../core/hash';
@@ -35,8 +36,8 @@ export function plan(a: Design['actions'], f: Design['factors'], shapes: Shape[]
   return out;
 }
 
-/** חתימת כל מה שנשלח לחישוב: גאומטריה, חתכים, שחרורים, רצועות העמסה, עומסים, מקדמים וצירופים. */
-export function inputKey(M: Omit<AnalysisModel, 'inputKey'>): string {
+/** חתימת כל מה שנשלח לחישוב: גאומטריה, חתכים, שחרורים, רצועות העמסה, עומסים, מקדמים וצירופים. המפתחים לשקיעה הם מה שנמדד ולא קלט. */
+export function inputKey({ spans: _, ...M }: Omit<AnalysisModel, 'inputKey'>): string {
   return `i1-${hash53(JSON.stringify(M, (_k, x: unknown) => (typeof x === 'number' ? Math.round(x * 1e9) / 1e9 : x)))}`;
 }
 
@@ -45,7 +46,7 @@ export function inputKey(M: Omit<AnalysisModel, 'inputKey'>): string {
  * partial: שייך לקלט הנוכחי אבל חסר, או שאי אפשר להוכיח שהוא מלא. מתאים לטיוטה בלבד. complete: כל קצה בכל צירוף.
  */
 export type ForcesState = 'none' | 'invalid' | 'stale' | 'partial' | 'complete';
-export interface ForcesStatus { state: ForcesState; reasons: string[]; rows: number; /** כמה רשומות נדרשות. null: לא ניתן לקבוע */ need: number | null }
+export interface ForcesStatus { state: ForcesState; reasons: string[]; rows: number; /** כמה רשומות נדרשות. null: לא ניתן לקבוע */ need: number | null; /** שקיעות: בכמה מפתחים חסרה מדידה, מתוך כמה. null: אין תוצאות בתוקף. אינו משפיע על תוקף הכוחות */ sag?: { lost: number; of: number } }
 
 const NUM = ['N', 'Vy', 'Vz', 'Mx', 'My', 'Mz'] as const;
 /** allowed: אילו אלמנטים נפגשים בכל צומת במודל הנוכחי */
@@ -92,5 +93,6 @@ export function matchForces(f: Omit<ForceSet, 'at'> | null, b: Built, allowed: M
     const thin = M.track.filter((k) => !ulsOf(k).every((c) => f.members?.[k]?.f[c])).length; if (thin) why.push(`חסרים כוחות לאורך ${thin} מתוך ${M.track.length} אלמנטים`);
     if (gaps && !noC && !noE.length) why.push(`חסרות ${gaps} רשומות כוח`);
   }
-  return end(why.length ? 'partial' : 'complete', ...why);
+  const bare = unspanned(M).length;
+  return { ...end(why.length ? 'partial' : 'complete', ...why), sag: { lost: M.spans.filter((x) => !f.defl?.[x.id]).length + bare, of: M.spans.length + bare } };
 }
