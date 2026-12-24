@@ -6,9 +6,8 @@ solve(M, loads, points, second, active) → {'f': {רכיב: 12 כוחות}, 'd'
 הכוחות מאזנים את התגובות בגאומטריה המקורית של הצומת, גם בסדר שני.
 PyNite: משמש כאן למטריצות האלמנט, והפתרון הוא שלנו. analyze_PDelta שלו מעדכן את הכוחות הציריים פעם אחת בלבד,
 וכאן הם מתעדכנים עד התכנסות.
-קשר קשיח בין צירים (פטה אל קורה) נשאר בסדר ראשון. כוח לוחץ בקשר היה מייצר חוסר יציבות מדומה, משום שהאיבר
-שמאזן אותו, מומנט הכיפוף בקורה כשהיא מתפתלת, אינו קיים במטריצה של אף אחד מהמנועים. קריסה צידית-פיתולית של אלמנט
-נבדקת בבדיקת האלמנט ולא כאן.
+קשר קשיח בין צירים (פטה אל קורה או אל עמוד) מחושב בסדר שני כמו כל רכיב. כך נכלל גם עומס שמופעל רחוק מציר האלמנט ומנסה לפתל אותו.
+המנועים אינם כוללים קשיחות עיוות של החתך, ולכן עומס הקריסה בפיתול שלהם מחמיר. התכן הסופי שייך לבדיקת האלמנט.
 פיתול מסדר שני (N·Ip/A) הוצא מהמטריצה של PyNite, משום שהוא אינו קיים ב-OpenSees. לכן הוא אינו נכלל בתוצאה.
 active: מוטות המתיחה שפעילים. האחרים אינם במודל, ולכן אין תלות בטיפול של המנוע במתיחה בלבד.
 """
@@ -95,7 +94,7 @@ def opensees(M, loads, points, second, active):
         _, x, u, v = axes(M, e)
         i, j = nid[e['i']], nid[e['j']]
         tag[e['id']] = t
-        o.geomTransf('PDelta' if second and e['profile'] != '~rigid' else 'Linear', t, *map(float, v))
+        o.geomTransf('PDelta' if second else 'Linear', t, *map(float, v))
         # אלכסון: רכיב מסגרת משוחרר בשני קצותיו, כדי שגם הוא יקבל את אפקט הסדר השני
         code = [3 if truss else sum(b for b, k in ((1, 'relI'), (2, 'relJ')) if m in e[k]) for m in ('Mz', 'My')]
         o.element('elasticBeamColumn', t, i, j, s['A'], E, G, s['It'], s['Iy'], s['Iz'], t, '-releasez', code[0], '-releasey', code[1])
@@ -118,8 +117,6 @@ def opensees(M, loads, points, second, active):
     f = {k: list(o.eleResponse(t, 'localForce')) for k, t in tag.items()}
     if second:  # הגזירה נמסרת בצירי האלמנט המקוריים, כדי שתאזן את התגובות. OpenSees מוסר אותה בלי N·Δ/L
         for e, _, _ in P:
-            if e['profile'] == '~rigid':
-                continue
             L, _, u, v = axes(M, e)
             g, q = np.array(o.nodeDisp(nid[e['j']])[:3]) - np.array(o.nodeDisp(nid[e['i']])[:3]), f[e['id']]
             for k, a in ((1, u), (2, v)):
@@ -156,6 +153,26 @@ def _cell(L, s):
     return _CELL[key]
 
 
+def _weakest(M, K, free, n):
+    """איזה אלמנט זז הכי הרבה בצורת הקריסה הנמוכה, כדי שהמשתמש יידע מה לחזק"""
+    from scipy.sparse.linalg import eigsh
+    for shift in (-1.0, -1e2, -1e4, -1e6):
+        try:
+            w, v = eigsh(K, k=2, sigma=shift, which='LM')
+        except Exception:  # הצורה היא מידע נוסף בלבד. הכשל עצמו כבר ידוע
+            continue
+        if min(w) <= 0:
+            break
+    else:
+        return ''
+    z = np.zeros(6 * len(n))
+    z[free] = v[:, int(np.argmin(w))]
+    move = np.linalg.norm(z.reshape(-1, 6)[:, :3], axis=1)
+    at = {k: move[i // 6] for k, i in n.items()}
+    e = max(M['elements'], key=lambda q: at[q['i']] + at[q['j']])
+    return f": {ROLE.get(e.get('role'), 'רכיב')} {e['profile']} ({e['member']}) קורס ראשון"
+
+
 def pynite(M, loads, points, second, active):
     from scipy.sparse import coo_matrix
     from scipy.sparse.linalg import splu
@@ -166,8 +183,6 @@ def pynite(M, loads, points, second, active):
     for e, s, truss in P:
         L, x, u, v = axes(M, e)
         ke, kg, fer = _cell(L, s)
-        if e['profile'] == '~rigid':
-            kg = np.zeros((12, 12))
         R = np.array([x, v, -u])  # צירי PyNite: y כיוון הגובה, z = x × y
         rel = [k for k, c in ((4, 'Mz'), (5, 'My')) if truss or c in e['relI']] + [k + 6 for k, c in ((4, 'Mz'), (5, 'My')) if truss or c in e['relJ']]
         B.append((e['id'], L, np.kron(np.eye(4), R), ke, kg, fer @ (R @ line[e['id']]) if e['id'] in line else np.zeros(12), rel, np.r_[n[e['i']]:n[e['i']] + 6, n[e['j']]:n[e['j']] + 6]))
@@ -213,7 +228,7 @@ def pynite(M, loads, points, second, active):
                 if rel and t < 0 and np.linalg.eigvalsh((ke + kg * t)[np.ix_(rel, rel)])[0] <= 0:
                     raise NoConvergence(f'{ROLE.get(role[i], "רכיב")} {prof[i]} ({i}) נלחץ ב-{-t / 1e3:.1f} kN, מעל כוח הקריסה שלו')
             if not np.array_equal(lu.perm_r, lu.perm_c) or lu.U.diagonal().min() <= 0:
-                raise NoConvergence('העומס גבוה מעומס הקריסה של המבנה')
+                raise NoConvergence('העומס גבוה מעומס הקריסה של המבנה' + _weakest(M, K[free][:, free], free, n))
             break
         N = np.array([(q[6] - q[0]) / 2 for q in f])
     else:

@@ -24,7 +24,7 @@ export interface AnalysisModel {
   /** הצירופים שחייבים להתקבל. null: אי אפשר לקבוע. */ combos: Combo[] | null;
   actions: ActionInput;
   nodes: Record<string, Axis>;
-  /** Ag: השטח למשקל, כשהשטח לקשיחות הוקטן */ sections: Record<string, { A: number; Iy: number; Iz: number; It: number; Ag?: number }>;
+  sections: Record<string, { A: number; Iy: number; Iz: number; It: number }>;
   /** web: כיוון גובה החתך. rel: מומנטים משוחררים בכל קצה. kind: truss נושא כוח צירי בלבד, tie רק מתיחה. */
   elements: { id: string; member: string; role: string; profile: string; i: string; j: string; x0: number; x1: number; web: Axis; relI: string; relJ: string; kind: 'frame' | 'truss' | 'tie' }[];
   /** קשר קשיח בין צירים שאינם נפגשים */
@@ -102,13 +102,6 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
   }
   if (approx.size) notes.push(`בפרופילים ${[...approx].join(', ')} הוזנחה מכפלת האינרציה: הכיפוף חושב בצירי הגוף והאגף`);
   const of = new Map<string, AnalysisModel['elements']>(); for (const e of elements) (of.get(e.member) ?? of.set(e.member, []).get(e.member)!).push(e);
-
-  // קו פטות רצוף בין שני עמודי מסגרת היה פועל כמוט לחיצה או מתיחה בין ראשי העמודים. מרווח הקדחים מונע זאת, ולכן בכל קו רכיב אחד מחליק לאורכו.
-  let slip = 0; for (const s of m.surfaces.filter((x) => x.kind === 'wall' && /\.[FB]$/.test(x.id))) {
-    const rows = new Map<number, Member[]>(); for (const q of mem) if (q.role === 'girt' && q.objId === s.objId && [q.start, q.end].every((e) => Math.abs(dot(sub(e, s.q[0]!), s.n)) < 260)) { const z = Math.round(q.start.z / 10); (rows.get(z) ?? rows.set(z, []).get(z)!).push(q); }
-    for (const l of rows.values()) { const d = sub(l[0]!.end, l[0]!.start), q = l.sort((a, b) => dot(sub(a.start, b.start), d))[l.length >> 1]!, e = of.get(q.id)![0]!, k = `${q.profile}~slip`, S = sections[q.profile]!; sections[k] = { ...S, A: S.A / 1000, Ag: S.A }; e.profile = k; slip++; }
-  }
-  if (slip) notes.push('בכל קו פטות בחזית הונח חיבור אחד שמחליק לאורך הפטה, בזכות מרווח הקדחים. לכן הפטות אינן מותחות או תומכות בין עמודי המסגרת');
 
   // רצועות העמסה
   const areas: AnalysisModel['areas'] = [], shapes: AnalysisModel['shapes'] = [], noWind: string[] = [];

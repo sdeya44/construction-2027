@@ -245,6 +245,21 @@ class Run(unittest.TestCase):
         R = solve.run(self.calm(), second=off)
         self.assertEqual((R['report']['status'], R['ends']), ('mismatch', []))
 
+    def test_weak_gable_post(self):
+        """עמוד חזית IPE200 קורס הצידה מעומס שמופעל מחוץ לצירו. ההודעה אומרת איזה אלמנט, ואין כוחות"""
+        M = shed()
+        for e in M['elements']:
+            if e['member'].startswith('S1/G'):
+                e['profile'] = 'P'
+        M['sections']['P'] = dict(A=2850, Iy=1943e4, Iz=142.1e4, It=6.945e4)
+        cases, combos, _, _ = LD.build(M)
+        W = solve.factored(cases, combos['U36']['factors'])
+        P = solve.stub_points(M, W)
+        _, act, _ = solve.tension_only(A.pynite, M, W, P, False, None)
+        with self.assertRaises(A.NoConvergence) as x:
+            A.pynite(M, W, P, True, act)
+        self.assertIn('S1/G', str(x.exception))
+
     def test_no_convergence(self):
         n = [0]
 
