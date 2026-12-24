@@ -1,5 +1,6 @@
 import { add, cross, dot, norm, scale, sub, type Plane, type Vec3 } from '../core/vec';
-import type { BoltInfo, Connection, CopeEnd, Member, PlateEdit, Saddle, SlotCut, WeldInfo } from '../model/types';
+import type { BoltEdit, BoltInfo, Connection, CopeEnd, Member, PlateEdit, Saddle, SlotCut, WeldInfo } from '../model/types';
+import type { Surf } from './comps';
 import type { EndKey, Site } from './site';
 
 /** מידות בורג, אום ודיסקית: ISO 4014, ISO 4032, ISO 7089 */
@@ -47,7 +48,9 @@ export interface PlateSpec {
   /** אלמנט שהפלטה מרותכת אליו במפעל */
   weldTo?: string;
 }
-export interface PlateRef { id: string; key: string; t: number; o: Vec3; x: Vec3; y: Vec3; n: Vec3; contour: Pt[]; holes: { x: number; y: number; d: number }[]; desc: string }
+export interface PlateRef { id: string; key: string; t: number; o: Vec3; x: Vec3; y: Vec3; n: Vec3; contour: Pt[]; holes: { x: number; y: number; d: number; /** מפתח הבורג; חסר בקדח עצמאי */ bolt?: string }[]; desc: string }
+/** בורג לפי מפתח: המיקום המקורי וצירי ההזזה */
+export interface BoltRef { key: string; p: Vec3; x: Vec3; y: Vec3; d: number; hole: number; plies: string[]; off: boolean }
 
 /**
  * בונה את חלקי המחבר בעולם. המחבר מתאר פלטות, ברגים, ריתוכים וחיתוכים,
@@ -64,7 +67,12 @@ export class JointBuilder {
   readonly reaches: { memberId: string; end: EndKey; point: Vec3 }[] = [];
   readonly copes: { memberId: string; end: EndKey; cope: CopeEnd }[] = [];
   readonly notes: string[] = [];
-  constructor(readonly site: Site, readonly material: string, readonly grade: string, private edits: Record<string, PlateEdit> = {}) {}
+  readonly boltRefs: BoltRef[] = [];
+  /** רגלי זוויתנים שהמשתמש הוסיף, כמשטחים לרכיבים הבאים */
+  readonly legs: Surf[] = [];
+  /** שגיאות ברכיבים שהמשתמש הוסיף, לפי מזהה הרכיב */
+  readonly compErrors: Record<string, string> = {};
+  constructor(readonly site: Site, readonly material: string, readonly grade: string, private edits: Record<string, PlateEdit> = {}, private boltEdits: Record<string, BoltEdit> = {}) {}
 
   private pid(key: string) { return `${this.site.id}#${key}`; }
 
@@ -101,6 +109,10 @@ export class JointBuilder {
 
   /** בורג דרך שכבות. head = פני השכבה הראשונה, axis אל האום. */
   bolt(key: string, head: Vec3, axis: Vec3, d: number, grip: number, plies: string[], location: 'site' | 'shop' = 'site', hole = holeD(d), grade = this.grade): void {
+    const ed = this.boltEdits[key], pl0 = this.plates.find((q) => plies.includes(q.id)), bx = pl0 ? pl0.x : norm(cross(Math.abs(axis.z) > 0.9 ? { x: 1, y: 0, z: 0 } : { x: 0, y: 0, z: 1 }, axis)), by = pl0 ? pl0.y : cross(axis, bx);
+    this.boltRefs.push({ key, p: head, x: bx, y: by, d, hole, plies, off: !!ed?.off });
+    if (ed?.off) return;
+    if (ed) head = add(head, add(scale(bx, ed.dx ?? 0), scale(by, ed.dy ?? 0)));
     const id = this.pid(key), h = HW[d]!, length = boltLength(d, grip);
     const up = Math.abs(axis.z) > 0.9 ? { x: 1, y: 0, z: 0 } : { x: 0, y: 0, z: 1 };
     const seg = (k: string, prof: string, a: number, b: number, desc: string) => this.parts.push({
@@ -112,7 +124,7 @@ export class JointBuilder {
     seg('S', `RD${d}`, 0, length, desc);
     seg('N', `HX${h.s}`, grip + h.w, grip + h.w + h.m, desc);
     this.bolts.push({ id, connId: this.site.id, p: head, axis, d, hole, grade, standard: 'ISO 4017', grip, length, location, holesIn: plies });
-    for (const pl of this.plates) if (plies.includes(pl.id)) { const r = sub(head, pl.o); pl.holes.push({ x: dot(r, pl.x), y: dot(r, pl.y), d: hole }); }
+    for (const pl of this.plates) if (plies.includes(pl.id)) { const r = sub(head, pl.o); pl.holes.push({ x: dot(r, pl.x), y: dot(r, pl.y), d: hole, bolt: key }); }
   }
 
   anchor(key: string, top: Vec3, down: Vec3, d: number, proj: number, embed: number, hole: number, plate: PlateRef, grade: string): void {
@@ -149,6 +161,7 @@ function edited(c: Pt[], e: PlateEdit): Pt[] {
     // הגדלה מהמרכז; קו המתאר שומר על צורתו
     out = c.map(([x, y]) => [x + ((e.addW ?? 0) / 2) * ((x - mx) / (w || 1)), y + ((e.addH ?? 0) / 2) * ((y - my) / (h || 1))]);
   }
+  if (e.corners) out = out.map((q, i): Pt => { const m = e.corners![i]; return m ? [q[0] + m[0], q[1] + m[1]] : q; });
   return e.chamfer && e.chamfer > 0 ? chamfer(out, e.chamfer) : out;
 }
 export function chamfer(c: Pt[], k: number): Pt[] {

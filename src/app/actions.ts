@@ -1,4 +1,5 @@
-import { derive, strengthen } from '../connect/engine';
+import { strengthen } from '../connect/design';
+import { derive } from '../connect/engine';
 import { FAMILY_NAME } from '../connect/registry';
 import { uid } from '../core/ids';
 import { add, dist, norm, scale, sub, type Vec3 } from '../core/vec';

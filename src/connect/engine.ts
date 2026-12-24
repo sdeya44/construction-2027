@@ -10,10 +10,12 @@ import type { ConnChoice, ConnParams, Connection, CopeEnd, DerivedModel, Elem, F
 import { tryProfile } from '../profiles/library';
 import { clearWeb, sec as secOf } from '../profiles/sec';
 import { buildStructure, type Surface } from '../structures';
-import { BOLT_SIZES, holeD, JointBuilder, type PlateRef } from './builder';
-import { P, runCheck, type ConnType } from './conntype';
+import { BOLT_SIZES, JointBuilder, type PlateRef } from './builder';
+import { allVars, buildComps } from './comps';
+import { checkJoint } from './check';
+import { P, type ConnType } from './conntype';
 import { detect } from './detect';
-import { connType, FAMILY_NAME, LADDER, preferred, typesFor } from './registry';
+import { connType, FAMILY_NAME, LADDER, preferred } from './registry';
 import type { Site } from './site';
 
 const KIND: Record<Role, MemberKind> = {
@@ -34,6 +36,10 @@ export interface JointState {
   /** התוכנה שינתה פרמטר כדי למנוע התנגשות */
   tuned: ConnParams | null;
   plates: PlateRef[];
+  /** מה שנבנה בפועל: ברגים, ריתוכים ומשטחים, לעורך ולבדיקות */
+  b: JointBuilder | null;
+  /** השינויים של המשתמש שפעילים בצומת, מהבחירה שלו או מכלל המשפחה */
+  choice: ConnChoice | null;
   notes: string[];
   report: StrengthReport | null;
   error?: string;
@@ -75,12 +81,13 @@ function toMember(e: Elem, steel: string): Member {
 }
 
 // ───────── בחירת מחבר ─────────
-interface Candidate { type: ConnType; params: ConnParams; tuned: ConnParams | null }
+interface Candidate { type: ConnType; params: ConnParams; tuned: ConnParams | null; choice?: ConnChoice }
 function candidates(s: Site, p: Project): { list: Candidate[]; from: JointState['from']; error?: string } {
   const own = p.joints[s.id], rule = p.rules[s.family];
   const mk = (t: ConnType, c?: ConnChoice): Candidate[] => {
     const base = { ...safeDefaults(t, s), ...(c?.params ?? {}) };
-    return [{ type: t, params: base, tuned: null }, ...(LADDER[t.key] ?? []).filter((l) => Object.keys(l).every((k) => c?.params?.[k] === undefined && (typeof l[k] !== 'number' || k !== 'gap' || Number(l[k]) > Number(base[k])))).map((l) => ({ type: t, params: { ...base, ...l }, tuned: l }))];
+    const ch = c ? { choice: c } : {};
+    return [{ type: t, params: base, tuned: null, ...ch }, ...(LADDER[t.key] ?? []).filter((l) => Object.keys(l).every((k) => c?.params?.[k] === undefined && (typeof l[k] !== 'number' || k !== 'gap' || Number(l[k]) > Number(base[k])))).map((l) => ({ type: t, params: { ...base, ...l }, tuned: l, ...ch }))];
   };
   if (own) {
     if (own.type === 'none') return { list: [], from: 'none' };
@@ -112,17 +119,24 @@ export function invalidParam(t: ConnType, v: ConnParams): string | null {
   return null;
 }
 
+/** בפרט חופשי מרחק הקצה יכול להיות נוסחה: פרמטר משתמש בשם gap גובר על המספר */
+function cutGap(s: Site, c: Candidate): ConnParams {
+  if (c.type.key !== 'custom' || !c.choice?.vars?.some((v) => v.name === 'gap')) return c.params;
+  const g = allVars(s, c.params, c.choice).v.gap;
+  return typeof g === 'number' && Number.isFinite(g) ? { ...c.params, gap: g } : c.params;
+}
 interface Built { b: JointBuilder; problems: string[]; error?: string }
 const buildCache = new Map<string, Built>();
 const memKey = (m?: Member) => (m ? `${m.id}|${m.profile}|${pt(m.start)}|${pt(m.end)}|${pt(m.refUp)}|${m.rollDeg}|${m.mirror}` : '');
-function buildJoint(s: Site, c: Candidate, choice: ConnChoice | undefined, p: Project): Built {
-  const k = [s.id, s.family, s.end, s.mainEnd ?? '', c.type.key, JSON.stringify(c.params), JSON.stringify(choice?.edits ?? {}), p.settings.steel, p.settings.boltGrade, memKey(s.sec), memKey(s.main), memKey(s.sec2)].join('¦');
+function buildJoint(s: Site, c: Candidate, p: Project): Built {
+  const choice = c.choice;
+  const k = [s.id, s.family, s.end, s.mainEnd ?? '', c.type.key, JSON.stringify(c.params), JSON.stringify([choice?.edits, choice?.bolts, choice?.comps, choice?.vars]), p.settings.steel, p.settings.boltGrade, memKey(s.sec), memKey(s.main), memKey(s.sec2)].join('¦');
   return memo(buildCache, k, () => {
-    const b = new JointBuilder(s, p.settings.steel, p.settings.boltGrade, choice?.edits ?? {}), bad = invalidParam(c.type, c.params);
+    const b = new JointBuilder(s, p.settings.steel, p.settings.boltGrade, choice?.edits ?? {}, choice?.bolts ?? {}), bad = invalidParam(c.type, c.params);
     if (bad) return { b, problems: [], error: bad };
-    try { c.type.build(b, new P(c.params)); } catch (e) { return { b: new JointBuilder(s, p.settings.steel, p.settings.boltGrade), problems: [], error: `המחבר לא נבנה: ${(e as Error).message}` }; }
+    try { c.type.build(b, new P(cutGap(s, c))); if (choice?.comps?.length || choice?.vars?.length) buildComps(b, c.params, choice); } catch (e) { return { b: new JointBuilder(s, p.settings.steel, p.settings.boltGrade), problems: [], error: `המחבר לא נבנה: ${(e as Error).message}` }; }
     if (b.parts.some((m) => ![m.start, m.end].every((v) => [v.x, v.y, v.z].every(Number.isFinite)))) return { b: new JointBuilder(s, p.settings.steel, p.settings.boltGrade), problems: [], error: 'הגאומטריה של הצומת אינה אפשרית' };
-    return { b, problems: plateProblems(b) };
+    return { b, problems: [...Object.values(b.compErrors), ...plateProblems(b)] };
   });
 }
 /** מרחקי קדחים בפלטות: 1.2d0 לשפה, 2.2d0 בין קדחים (EN 1993-1-8 טבלה 3.3) */
@@ -269,13 +283,13 @@ export function derive(p: Project): Model {
   type Sel = { st: JointState; built: Built | null; list: Candidate[]; k: number; tried: { k: number; score: number }[] };
   const sel = new Map<string, Sel>();
   if (p.autoConnect) for (const s of det.sites) {
-    const c = candidates(s, p), st: JointState = { id: s.id, site: s, family: s.family, type: null, params: {}, from: c.from, tuned: null, plates: [], notes: [], report: null, problems: [], ...(c.error ? { error: c.error } : {}) };
+    const c = candidates(s, p), st: JointState = { id: s.id, site: s, family: s.family, type: null, params: {}, from: c.from, tuned: null, plates: [], b: null, choice: null, notes: [], report: null, problems: [], ...(c.error ? { error: c.error } : {}) };
     sel.set(s.id, { st, built: null, list: c.list, k: 0, tried: [] });
   }
   const use = (x: Sel, k: number) => {
     x.k = k;
-    const c = x.list[k]!, b = buildJoint(x.st.site, c, p.joints[x.st.id], p);
-    x.built = b; x.st.type = c.type; x.st.params = c.params; x.st.tuned = c.tuned; x.st.plates = b.b.plates; x.st.notes = b.b.notes;
+    const c = x.list[k]!, b = buildJoint(x.st.site, c, p);
+    x.built = b; x.st.type = c.type; x.st.params = c.params; x.st.tuned = c.tuned; x.st.plates = b.b.plates; x.st.b = b.b; x.st.choice = c.choice ?? null; x.st.notes = b.b.notes;
     if (b.error) x.st.error = b.error; else delete x.st.error;
   };
   for (const x of sel.values()) if (x.list.length) use(x, 0);
@@ -317,8 +331,8 @@ export function derive(p: Project): Model {
     const s = x.st; s.problems = probs.get(id) ?? [];
     if (x.st.type && x.built && !x.st.error) {
       const loads = p.loads[id];
-      if (x.st.type.check && loads && Object.values(loads).some((v) => v !== undefined)) {
-        try { s.report = runCheck(x.st.type, { site: s.site, p: new P(s.params), loads, steel: p.settings.steel, grade: p.settings.boltGrade, fck: p.settings.fck, b: x.built.b }); }
+      if (loads && Object.values(loads).some((v) => v !== undefined)) {
+        try { s.report = checkJoint(x.st.type, { site: s.site, p: new P(s.params), loads, steel: p.settings.steel, grade: p.settings.boltGrade, fck: p.settings.fck, b: x.built.b }, s.choice); }
         catch (e) { s.report = null; s.problems = [...s.problems, `חוזק לא חושב: ${(e as Error).message}`]; }
       }
     }
@@ -338,7 +352,7 @@ export function derive(p: Project): Model {
   const maxL = Math.max(...p.settings.stockLengths, p.settings.stockLength);
   const parts = buildParts(st.members);
   for (const q of parts) { const m = st.byId.get(q.memberId); if (m?.role && q.length > maxL) { const n = Math.ceil(q.length / maxL); issues.push({ code: 'LENGTH', severity: 'warning', elementId: m.id, message: `${m.label} ${m.profile} באורך ${(q.length / 1000).toFixed(2)} מ' ארוך ממוט הגלם (${maxL / 1000} מ')`, fix: { kind: 'splice', label: `חלוקה ל-${n} עם חיבור המשך`, elementId: m.id.replace(/~\d+$/, ''), at: Array.from({ length: n - 1 }, (_, i) => Math.round((q.length * (i + 1)) / n / 10) * 10) } }); } }
-  const noLoad = [...sel.values()].filter((x) => x.st.type?.check && x.st.family !== 'cross' && !x.st.report).length;
+  const noLoad = [...sel.values()].filter((x) => x.st.type && x.st.family !== 'cross' && !x.st.report).length;
   if (noLoad) issues.push({ code: 'NOLOAD', severity: 'info', message: `${noLoad} מחברים ללא כוחות תכן: נבדקה הגאומטריה בלבד, לא החוזק` });
   const g = effectiveGrid(p);
   const rank = { error: 0, warning: 1, info: 2 };
@@ -347,47 +361,4 @@ export function derive(p: Project): Model {
     grid: [...g.x.map((a) => ({ dir: 'X' as const, ...a })), ...g.y.map((a) => ({ dir: 'Y' as const, ...a }))], elems, surfaces: p.objects.flatMap((o) => buildStructure(o, p.settings.stockLength).surfaces), members: st.members, byId: st.byId, parts, connections: st.conns, connById: new Map(st.conns.map((c) => [c.id, c])),
     issues, sites, joints: new Map([...sel].map(([k, x]) => [k, x.st])),
   };
-}
-
-/** חיזוק: מגדיל ברגים, עובי וריתוך עד שכל מה שנבדק עובר ואין בעיה גאומטרית */
-export function strengthen(p: Project, id: string): { choice: ConnChoice; report: StrengthReport } | null {
-  const m0 = derive(p), j0 = m0.joints.get(id);
-  if (!j0?.type || !p.loads[id]) return null;
-  const types = [j0.type, ...typesFor(j0.family).filter((t) => t !== j0.type && !t.fits(j0.site))].filter((t) => t.check);
-  for (const t of types) {
-    const base = t === j0.type ? j0.params : t.defaults(j0.site);
-    const steps: ConnParams[] = [{}];
-    const has = (k: string) => t.params.some((d) => d.key === k), num = (k: string) => Number(base[k]), sizes = BOLT_SIZES.filter((d) => d <= 30 && d >= num('d'));
-    const fix = (d: number): ConnParams => ({ ...(has('p') ? { p: Math.max(num('p'), Math.ceil((3 * holeD(d)) / 5) * 5) } : {}), ...(has('e') ? { e: Math.max(num('e'), Math.ceil((1.5 * holeD(d)) / 5) * 5) } : {}) });
-    // זרוע לפני חומר: פלטה בולטת וברך עמוקה יותר יעילות יותר מעובי ומברגים נוספים
-    const M = (p.loads[id]!.M ?? 0) > 0, tall = has('hH') ? [1, 1.2, 1.35, 1.5, 1.8] : [1], shapes: ConnParams[] = !M ? [{}] : tall.flatMap((f) => {
-      const h: ConnParams = f > 1 ? { hH: Math.ceil((num('hH') * f) / 10) * 10, hL: Math.ceil((num('hL') * f) / 50) * 50 } : {};
-      return has('extT') && !base.extT ? [h, { ...h, extT: true }] : [h];
-    });
-    for (const shape of shapes) for (const kt of [1, 1.25, 1.6, 2, 2.5]) for (const dr of has('rows') ? [0, 1, 2, 3, 4] : has('nf') ? [0, 1, 2, 3] : [0]) for (const d of has('d') ? sizes : [0]) {
-      const c: ConnParams = { ...shape, ...(d ? { d, ...fix(d) } : {}) };
-      if (has('rows')) c.rows = num('rows') + dr;
-      if (has('nf')) { c.nf = num('nf') + dr; c.nw = num('nw') + Math.min(2, dr); }
-      for (const k of ['t', 'tf', 'tw']) if (has(k)) c[k] = Math.ceil(num(k) * kt);
-      for (const k of ['a', 'aF', 'aW']) if (has(k)) c[k] = Math.ceil(num(k) * kt);
-      if (has('stiff') && (kt > 1 || dr)) c.stiff = true;
-      steps.push(c);
-    }
-    // קודם חישוב חוזק בלבד (מהיר), ורק למועמד שעובר בונים ובודקים גאומטריה
-    // צורה שנתקעה בגאומטריה (למשל אלכסון שכן) מפנה מקום לצורה הבאה
-    const geo = new Map<string, number>(), limit = shapes.length > 1 ? 3 : 10;
-    for (const s of steps) {
-      const params = { ...base, ...s }, shape = `${params.hH}/${params.extT}`;
-      if ((geo.get(shape) ?? 0) >= limit) continue;
-      if (invalidParam(t, params)) continue;
-      let r: StrengthReport;
-      try { r = runCheck(t, { site: j0.site, p: new P(params), loads: p.loads[id]!, steel: p.settings.steel, grade: p.settings.boltGrade, fck: p.settings.fck, b: new JointBuilder(j0.site, p.settings.steel, p.settings.boltGrade) }); } catch { continue; }
-      if (r.status !== 'partial') continue;
-      const choice: ConnChoice = { type: t.key, params, ...(p.joints[id]?.edits && t === j0.type ? { edits: p.joints[id]!.edits! } : {}) };
-      geo.set(shape, (geo.get(shape) ?? 0) + 1);
-      const m = derive({ ...p, joints: { ...p.joints, [id]: choice } }), j = m.joints.get(id);
-      if (j && !j.problems.length && j.report?.status === 'partial') return { choice, report: j.report };
-    }
-  }
-  return null;
 }
