@@ -1,5 +1,5 @@
 import { add, dot, scale, sub, type Vec3 } from '../core/vec';
-import type { ConnParams, Family, JointLoads } from '../model/types';
+import type { ConnParams, Family, JointLoads, SideForce } from '../model/types';
 import type { StrengthReport } from '../checks/report';
 import { steel } from '../checks/ec3';
 import { sec as secOf } from '../profiles/sec';
@@ -41,6 +41,8 @@ export interface ConnType {
   check?: (c: CheckCtx) => StrengthReport;
   /** הכוחות שהבדיקה מכסה: אותיות מתוך V T C M. כוח אחר שהוזן מונע מסקנה. */
   carries?: string | ((s: Site) => string);
+  /** רכיבים משניים שהבדיקה מכסה. האחרים, כשאינם זניחים, מונעים מסקנה. */
+  takes?: SideForce[] | ((s: Site) => SideForce[]);
   /** מחבר פרקי: מומנט הוא אי-התאמה ולא רק חוסר בבדיקה */
   pinned?: boolean;
 }

@@ -34,8 +34,10 @@ function growth(t: ConnType, base: ConnParams, moment: boolean): ConnParams[] {
     const h: ConnParams = f > 1 ? { hH: Math.ceil((num('hH') * f) / 10) * 10, hL: Math.ceil((num('hL') * f) / 50) * 50 } : {};
     return has('extT') && !base.extT ? [h, { ...h, extT: true }] : [h];
   });
-  for (const shape of shapes) for (const kt of [1, 1.25, 1.6, 2, 2.5]) for (const dr of has('rows') ? [0, 1, 2, 3, 4] : has('nf') ? [0, 1, 2, 3] : [0]) for (const d of has('d') ? sizes : [0]) {
+  for (const shape of shapes) for (const kt of [1, 1.25, 1.6, 2, 2.5]) for (const dr of has('rows') ? [0, 1, 2, 3, 4] : has('nf') ? [0, 1, 2, 3] : [0]) for (const d of has('d') ? sizes : [0]) for (const wide of t.families.includes('seat') && has('e') ? [0, 10, 20, 30] : [0]) {
     const c: ConnParams = { ...shape, ...(d ? { d, ...fix(d) } : {}) };
+    // תושבת רחבה יותר: יעילה מול כוח לאורך הפטה
+    if (wide) c.e = Number(c.e ?? base.e) + wide;
     if (has('rows')) c.rows = num('rows') + dr;
     if (has('nf')) { c.nf = num('nf') + dr; c.nw = num('nw') + Math.min(2, dr); }
     for (const k of ['t', 'tf', 'tw']) if (has(k)) c[k] = Math.ceil(num(k) * kt);
@@ -57,7 +59,7 @@ export interface Sized { choice: ConnChoice; report: StrengthReport; state: Join
 
 /** מתאים בחירה אחת לכוחות, או null אם לא נמצא פרט שעובר גם חוזק וגם גאומטריה */
 function sizeChoice(p: Project, j0: JointState, t: ConnType, choice: ConnChoice, limit: number): Sized | null {
-  const id = j0.id, cases = casesOf(p, j0.site, t, true), base = { ...t.defaults(j0.site), ...choice.params }, tryIt = (c: ConnChoice): Sized | null => { const j = derive({ ...p, joints: { ...p.joints, [id]: c } }, true).joints.get(id); return j && !j.problems.length && holds(j.report) ? { choice: c, report: j.report, state: j } : null; };
+  const id = j0.id, cases = casesOf(p, j0.site, t, choice, true), base = { ...t.defaults(j0.site), ...choice.params }, tryIt = (c: ConnChoice): Sized | null => { const j = derive({ ...p, joints: { ...p.joints, [id]: c } }, true).joints.get(id); return j && !j.problems.length && holds(j.report) ? { choice: c, report: j.report, state: j } : null; };
   if (!t.check || handEdited(choice)) {
     // פרט שנערך נבדק רק מהגאומטריה שלו, ולכן כל צעד נבנה במלואו
     const d0 = Number(base.d) || 0;
@@ -84,7 +86,7 @@ function sizeChoice(p: Project, j0: JointState, t: ConnType, choice: ConnChoice,
   }
   return null;
 }
-const limitOf = (t: ConnType, p: Project, j: JointState) => (hasMoment(casesOf(p, j.site, t, true)) && t.params.some((d) => d.key === 'hH' || d.key === 'extT') ? 3 : 10);
+const limitOf = (t: ConnType, p: Project, j: JointState) => (hasMoment(casesOf(p, j.site, t, null, true)) && t.params.some((d) => d.key === 'hH' || d.key === 'extT') ? 3 : 10);
 
 const hasMoment = (l: LoadCase[]) => l.some((k) => (k.loads.M ?? 0) > 0 || (k.loads.Mr ?? 0) > 0);
 /** הצומת קיבל כוחות, ביד או מאנליזה בתוקף */
@@ -128,7 +130,7 @@ export function candidatesFor(p: Project, j: JointState, library: LibraryItem[])
 /** local: הפרויקט סביב הצומת (aroundJoint), עם forces רק אם הם בתוקף */
 export const evaluate = (local: Project, j: JointState, c: ReturnType<typeof candidatesFor>[number]): Alternative => withCode(local.settings.code, () => evaluate0(local, j, c));
 function evaluate0(local: Project, j: JointState, c: ReturnType<typeof candidatesFor>[number]): Alternative {
-  const id = j.id, loaded = !!j.type && casesOf(local, j.site, j.type, true).some((k) => Object.values(k.loads).some((v) => !!v)), t = connType(c.choice.type), current = c.kind === 'type' ? j.type?.key === c.key && !j.choice?.label : !!j.choice?.label && j.choice.label === c.name;
+  const id = j.id, loaded = !!j.type && casesOf(local, j.site, j.type, null, true).some((k) => Object.values(k.loads).some((v) => !!v)), t = connType(c.choice.type), current = c.kind === 'type' ? j.type?.key === c.key && !j.choice?.label : !!j.choice?.label && j.choice.label === c.name;
   const pack = (state: Alternative['state'], x: JointState | null, choice: ConnChoice, note: string): Alternative => ({ ...c, choice, state, note, current, util: x?.report && Number.isFinite(x.report.maxUtil) && x.report.status !== 'none' ? x.report.maxUtil : null, ...(x ? quantities(x) : { bolts: 0, sizes: '', plateKg: 0, weldM: 0, parts: 0 }) });
   if (!t) return pack('fail', null, c.choice, 'סוג המחבר אינו קיים');
   const build = () => derive({ ...local, joints: { ...local.joints, [id]: c.choice } }, true).joints.get(id) ?? null;

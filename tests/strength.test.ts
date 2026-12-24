@@ -64,6 +64,6 @@ describe('אין התעלמות שקטה מכוח', () => {
     for (const t of ['fin', 'shearPlate', 'cleats']) { const { p, id } = make({ V: 20, M: 150 }, t), j = derive(p).joints.get(id)!; expect(j.report?.status, t).toBe('fail'); expect(derive(p).issues.some((i) => i.code === 'STRENGTH'), t).toBe(true); }
   });
   it('כוח שהבדיקה אינה מכסה מונע מסקנה', () => { const { p, id } = make({ V: 20, M: 10 }, 'weld'), j = derive(p).joints.get(id)!; expect(j.report?.status).toBe('none'); expect(j.report?.uncovered).toEqual(['מומנט M']); });
-  it('כוח צירי קטן מותר להזנחה בחיבור מומנט, גדול לא', () => { const small = make({ V: 20, M: 40, C: 30 }, 'haunch'), big = make({ V: 20, M: 40, C: 400 }, 'haunch'); expect(derive(small.p).joints.get(small.id)!.report?.status).toBe('partial'); expect(derive(big.p).joints.get(big.id)!.report?.status).toBe('none'); });
+  it('כוח צירי נבדק יחד עם המומנט, גם כשהוא גדול', () => { const small = make({ V: 20, M: 40, C: 30 }, 'haunch'), big = make({ V: 20, M: 40, C: 400 }, 'haunch'); expect(derive(small.p).joints.get(small.id)!.report?.status).toBe('partial'); const r = derive(big.p).joints.get(big.id)!.report!; expect(r.uncovered).toBeUndefined(); expect(r.rows.find((x) => x.name.startsWith('לחיצה באגף'))!.Ed).toBeGreaterThan(400); });
   it('חיזוק אוטומטי לא מחליף חיבור מומנט בחיבור פרקי', () => { const { p, id } = make({ V: 120, M: 260 }, 'haunch'), r = strengthen(p, id)!; expect(r.report.status).toBe('partial'); expect(['haunch', 'endplate']).toContain(r.choice.type); });
 });

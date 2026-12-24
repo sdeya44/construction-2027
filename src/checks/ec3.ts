@@ -127,13 +127,13 @@ export function leffGroup(types: RowType[], m: number, e: number, p: number[]): 
 // ── רכיבי עמוד, 6.2.6 (β=1) ──
 const omega = (beff: number, tw: number, Av: number) => 1 / Math.sqrt(1 + 1.3 * ((beff * tw) / Av) ** 2);
 export const colWebShear = (c: ISec, fy: number) => (0.9 * fy * c.Avz) / (SQ3 * GAMMA.M0);
-/** toEnd: מרחק ממרכז האגף הלוחץ עד קצה העמוד. הפיזור נעצר בקצה. */
-export function colWebCompression(c: ISec, tfb: number, a: number, tp: number, fy: number, toEnd = Infinity): number {
-  const full = tfb + 2 * Math.SQRT2 * a + 5 * (c.tf + c.r) + 2 * tp, beff = full / 2 + Math.max(0, Math.min(full / 2, toEnd)), w = omega(beff, c.tw, c.Avz);
+/** toEnd: מרחק ממרכז האגף הלוחץ עד קצה העמוד; הפיזור נעצר בקצה. proj: בליטת הפלטה מעבר לאגף; הפיזור ב-45° מוגבל אליה. beta: 0 כששני מומנטים שווים מאזנים זה את זה. */
+export function colWebCompression(c: ISec, tfb: number, a: number, tp: number, fy: number, toEnd = Infinity, proj = Infinity, beta = 1): number {
+  const full = tfb + 2 * Math.SQRT2 * a + 5 * (c.tf + c.r) + tp + Math.max(0, Math.min(tp, proj - Math.SQRT2 * a)), beff = full / 2 + Math.max(0, Math.min(full / 2, toEnd)), w = beta ? omega(beff, c.tw, c.Avz) : 1;
   const lp = 0.932 * Math.sqrt((beff * c.dWeb * fy) / (E * c.tw * c.tw)), rho = lp <= 0.72 ? 1 : (lp - 0.2) / lp ** 2;
   return Math.min((w * beff * c.tw * fy) / GAMMA.M0, (w * rho * beff * c.tw * fy) / GAMMA.M1);
 }
-export const colWebTension = (c: ISec, beff: number, fy: number) => (omega(beff, c.tw, c.Avz) * beff * c.tw * fy) / GAMMA.M0;
+export const colWebTension = (c: ISec, beff: number, fy: number, beta = 1) => ((beta ? omega(beff, c.tw, c.Avz) : 1) * beff * c.tw * fy) / GAMMA.M0;
 
 // ── בסיס, 6.2.5 ──
 export const fjd = (fck: number) => ((2 / 3) * fck) / GAMMA.c;

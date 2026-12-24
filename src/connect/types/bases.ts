@@ -4,6 +4,7 @@ import { Report } from '../../checks/report';
 import { down5, rect, type JointBuilder, type PlateRef, type Pt } from '../builder';
 import { bolt, clamp, edgeFor, faceJoint, flag, gaugeRange, HW, holeD, mm, P, thick, throat, up5, wrench, type CheckCtx, type ConnType } from '../conntype';
 import { view, type Site } from '../site';
+import type { Sec } from '../../profiles/sec';
 import type { ConnParams } from '../../model/types';
 
 // ───────── בסיס ─────────
@@ -66,6 +67,8 @@ const tension = (r: Report, q: ReturnType<typeof baseGeo>, p: P, T: number, stee
   // בבסיס אין כוח חיטוט כשהעוגן ארוך: מנגנון 1 ו-2 מוחלף ב-2Mpl/m (6.2.4.1, טבלה 6.2)
   r.add('כיפוף פלטת הבסיס בעקירה', T / side, Math.min((2 * 0.25 * L.l1 * q.t ** 2 * mp.fy) / m, nb * 0.85 * C.Ft(d, '8.8')), 'EN 1993-1-8 טבלה 6.2, ללא כוח חיטוט');
 };
+/** זרימת גזירה בריתוך היקפי מפיתול, N/mm. בפרופיל I: צמד כוחות באגפים. */
+const twist = (S: Sec, Mx: number) => (!Mx ? 0 : S.round ? (2 * Mx) / (Math.PI * S.h ** 2) : S.isI ? Mx / ((S.h - S.tf) * 2 * S.b) : Mx / (2 * S.h * S.b));
 function baseCheck({ site, p, loads, steel, fck }: CheckCtx) {
   const r = new Report(), q = baseGeo(site, p), S = q.m.s, mp = C.steel(steel, q.t), f = C.fjd(fck), n = q.pts.length;
   if (loads.C === undefined) r.need('לחיצה C (אם אין, כתבו 0)');
@@ -79,13 +82,15 @@ function baseCheck({ site, p, loads, steel, fck }: CheckCtx) {
   if (loads.T) tension(r, q, p, loads.T * 1e3, steel);
   if (loads.V !== undefined) {
     const V = loads.V * 1e3, Vr = C.anchorShear(q.d, '8.8');
-    r.add('גזירת עוגנים', V / n, Vr, 'EN 1993-1-8 6.2.2(7)', 'kN', 'הקדחים גדולים: נדרשות דיסקיות מרותכות או מילוי, אחרת הגזירה בחיכוך בלבד');
+    // פיתול: הכוח בעוגן הרחוק, בכיוון המחמיר
+    const Mx = Math.abs(loads.Mx ?? 0) * 1e6, cx = q.pts.reduce((a, x) => a + x[0], 0) / n, cy = q.pts.reduce((a, x) => a + x[1], 0) / n, rr = q.pts.map((x) => Math.hypot(x[0] - cx, x[1] - cy)), Fv = V / n + (Mx * Math.max(...rr)) / rr.reduce((a, x) => a + x * x, 0);
+    r.add('גזירת עוגנים', Fv, Vr, 'EN 1993-1-8 6.2.2(7)', 'kN', 'הקדחים גדולים: נדרשות דיסקיות מרותכות או מילוי, אחרת הגזירה בחיכוך בלבד');
     r.add('חיכוך בלבד', V, 0.2 * (loads.C ?? 0) * 1e3 || 1e-9, 'EN 1993-1-8 6.2.2(6)', 'kN', 'מידע: אם עובר, אין צורך בעוגנים לגזירה');
-    if (loads.T) r.add('עוגן: גזירה עם מתיחה', V / n / Vr + (loads.T * 1e3) / n / (1.4 * 0.85 * C.Ft(q.d, '8.8')), 1, 'EN 1993-1-8 טבלה 3.4', '');
+    if (loads.T) r.add('עוגן: גזירה עם מתיחה', Fv / Vr + (loads.T * 1e3) / n / (1.4 * 0.85 * C.Ft(q.d, '8.8')), 1, 'EN 1993-1-8 טבלה 3.4', '');
   }
   if (loads.V !== undefined || loads.T) {
     const lw = S.round ? Math.PI * S.h : 2 * S.h + (S.isI ? 4 : 2) * S.b;
-    r.add('ריתוך העמוד לפלטה', Math.hypot(loads.V ?? 0, loads.T ?? 0) * 1e3, lw * p.n('a') * C.fvw(C.steel(steel, S.tw)), 'EN 1993-1-8 4.5.3.3');
+    r.add('ריתוך העמוד לפלטה', Math.hypot(loads.V ?? 0, loads.T ?? 0) * 1e3 + lw * twist(S, Math.abs(loads.Mx ?? 0) * 1e6), lw * p.n('a') * C.fvw(C.steel(steel, S.tw)), 'EN 1993-1-8 4.5.3.3');
   }
   if (loads.M) r.open('מומנט בבסיס: לא נבדק. נדרש תכן בסיס רתום');
   r.open('עיגון בבטון לפי EN 1992-4: עקירת חרוט, שליפה, שפת בטון וגזירה בשפה', 'היסוד עצמו');
@@ -100,15 +105,15 @@ function soften(r: Report) {
 const baseParams = [bolt, { key: 'n', label: 'מספר עוגנים', kind: 'int' as const, min: 2, max: 6, step: 2 }, thick(), mm('g', 'מרחק עוגנים לרוחב', 40, 800), mm('m', 'שוליים סביב העמוד', 5, 200), mm('emb', 'עומק עיגון', 60, 900, 10), throat];
 const baseFit = (s: Site) => { const S = view(s.sec).s; return S.cold ? 'פרופיל דק: לא מיועד לבסיס' : Math.abs(view(s.sec).f.ex.z) < 0.25 ? 'האלמנט כמעט אופקי' : null; };
 export const base4: ConnType = {
-  key: 'base4', carries: 'VTC', name: 'פלטת בסיס', desc: 'פלטה עם עוגנים מחוץ לעמוד. קלה להרכבה ולפילוס.', families: ['base'],
+  key: 'base4', carries: 'VTC', takes: ['Mx'], name: 'פלטת בסיס', desc: 'פלטה עם עוגנים מחוץ לעמוד. קלה להרכבה ולפילוס.', families: ['base'],
   params: baseParams, defaults: (s) => baseDefaults(s, 'out'), fits: baseFit, build: baseBuild, check: baseCheck,
 };
 export const baseRibs: ConnType = {
-  key: 'baseRibs', carries: 'VTC', name: 'פלטת בסיס עם צלעות', desc: 'כמו פלטת בסיס, עם צלעות שמקשיחות את הפלטה באזור העוגנים.', families: ['base'],
+  key: 'baseRibs', carries: 'VTC', takes: ['Mx'], name: 'פלטת בסיס עם צלעות', desc: 'כמו פלטת בסיס, עם צלעות שמקשיחות את הפלטה באזור העוגנים.', families: ['base'],
   params: [...baseParams, mm('ribH', 'גובה צלע', 60, 500)], defaults: (s) => baseDefaults(s, 'ribs'), fits: (s) => baseFit(s) ?? (Math.abs(view(s.sec).f.ex.z) < 0.98 ? 'צלעות מתאימות לעמוד אנכי' : view(s.sec).s.round ? 'צלעות לא נתמכות בצינור עגול' : null), build: baseBuild, check: baseCheck,
 };
 export const baseIn: ConnType = {
-  key: 'baseIn', carries: 'VTC', name: 'בסיס עם עוגנים פנימיים', desc: 'עוגנים בין אגפי העמוד ופלטה קטנה. בסיס פרקי.', families: ['base'],
+  key: 'baseIn', carries: 'VTC', takes: ['Mx'], name: 'בסיס עם עוגנים פנימיים', desc: 'עוגנים בין אגפי העמוד ופלטה קטנה. בסיס פרקי.', families: ['base'],
   params: baseParams, defaults: (s) => baseDefaults(s, 'in'),
   fits: (s) => { const S = view(s.sec).s; return baseFit(s) ?? (!S.isI ? 'דורש עמוד I או H' : gaugeRange(S, 16)[0] + 10 > S.b - 30 ? 'אין מקום לעוגנים בין האגפים' : null); }, build: baseBuild, check: baseCheck,
 };
@@ -122,7 +127,7 @@ const capGeo = (s: Site, p: P) => {
   return { j, N, E, W, S, he, hw, d, a, g, c0, y0, y1, L: 2 * a + 2 * edgeFor(d) };
 };
 export const cap: ConnType = {
-  key: 'cap', carries: 'VTC', name: 'פלטת ראש', desc: 'פלטה על ראש העמוד וברגים לאגף התחתון של הקורה.', families: ['cap'],
+  key: 'cap', carries: 'VTC', takes: ['Mx'], name: 'פלטת ראש', desc: 'פלטה על ראש העמוד וברגים לאגף התחתון של הקורה.', families: ['cap'],
   params: [bolt, thick(), mm('g', 'מרחק בין טורי ברגים', 40, 400), throat, flag('stiff', 'מקשחים בקורה מעל העמוד')],
   defaults(s) {
     const j = faceJoint(s), M = j.m.s;
@@ -155,13 +160,20 @@ export const cap: ConnType = {
     }
   },
   check({ site, p, loads, steel, grade }) {
-    const r = new Report(), { j, d, S } = capGeo(site, p), M = C.iSec(j.m.s), t = p.n('t');
+    const r = new Report(), q = capGeo(site, p), { j, d, S } = q, M = C.iSec(j.m.s), t = p.n('t');
     if (loads.C === undefined) r.need('לחיצה C (אם אין, כתבו 0)');
     if (loads.V === undefined) r.need('גזירה V');
     if (loads.C && !p.b('stiff')) r.add('גוף הקורה מעל העמוד', loads.C * 1e3, C.patchLoad(M, S.h + 2 * t, C.steel(steel, M.tw).fy), 'EN 1993-1-5 6.2');
     if (loads.C && p.b('stiff')) r.open('מקשחים מעל העמוד: קריסת המקשח לא נבדקה');
-    if (loads.V !== undefined) r.add('גזירת ברגים', (loads.V * 1e3) / 4, C.FvWithTension(C.Fv(d, grade), ((loads.T ?? 0) * 1e3) / 4, C.Ft(d, grade)), 'EN 1993-1-8 טבלה 3.4');
-    if (loads.T) { r.add('מתיחת ברגים, בלי כוח חיטוט', (loads.T * 1e3) / 4, C.Ft(d, grade), 'EN 1993-1-8 טבלה 3.4'); r.open('כיפוף פלטת הראש ואגף הקורה בעילוי'); }
+    const Mx = Math.abs(loads.Mx ?? 0) * 1e6, T = (loads.T ?? 0) * 1e3;
+    if (loads.V !== undefined) r.add('גזירת ברגים', (loads.V * 1e3) / 4 + Mx / (4 * Math.hypot(q.a, q.g / 2)), C.FvWithTension(C.Fv(d, grade), ((loads.T ?? 0) * 1e3) / 4, C.Ft(d, grade)), 'EN 1993-1-8 טבלה 3.4');
+    if (loads.T) { r.add('מתיחת ברגים, בלי כוח חיטוט', (loads.T * 1e3) / 4, C.Ft(d, grade), 'EN 1993-1-8 טבלה 3.4'); 
+      // שני הברגים בכל צד הם T-stub בולט מעבר לעמוד. באגף הקורה כל זוג עומד לבדו.
+      const mp = C.steel(steel, t), mf = C.steel(steel, M.tf), Ft = C.Ft(d, grade), W = q.y1 - q.y0, ex = edgeFor(d), m = wrench(d) + 4 - 0.8 * Math.SQRT2 * p.n('a'), mc = (q.g - M.tw) / 2 - 0.8 * M.r, ec = (M.b - q.g) / 2;
+      r.add('כיפוף פלטת הראש בעילוי', T / 2, C.tstub(C.leffExt(m, ex, (W - q.g) / 2, q.g, W), t, mp.fy, m, ex, Math.min(Ft, C.Bp(d, t, mp.fu))), 'EN 1993-1-8 6.2.4');
+      const L = C.leffRow(mc, ec);
+      if (mc > 0 && ec > 0) r.add('כיפוף אגף הקורה בעילוי', T / 2, Math.min(C.tstub(L, M.tf, mf.fy, mc, ec, Math.min(Ft, C.Bp(d, M.tf, mf.fu))), C.colWebTension(M, L.l1, mf.fy)), 'EN 1993-1-8 6.2.4, 6.2.6.3'); else r.open('כיפוף אגף הקורה בעילוי'); }
+    if (loads.V || T || Mx) { const lw = S.round ? Math.PI * S.h : 2 * S.h + (S.isI ? 4 : 2) * S.b; r.add('ריתוך העמוד לפלטת הראש', Math.hypot((loads.V ?? 0) * 1e3, T) + lw * twist(S, Mx), lw * p.n('a') * C.fvw(C.steel(steel, S.tw)), 'EN 1993-1-8 4.5.3.3'); }
     if (loads.M) r.open('מומנט בראש העמוד לא נבדק');
     return r.done();
   },

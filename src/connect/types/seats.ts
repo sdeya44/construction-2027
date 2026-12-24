@@ -1,7 +1,7 @@
 import { add, dot, norm, scale, sub, type Vec3 } from '../../core/vec';
 import * as C from '../../checks/ec3';
 import { Report } from '../../checks/report';
-import type { ConnParams, Member } from '../../model/types';
+import type { ConnParams, Member, SideForce } from '../../model/types';
 import { getProfile, webCenterU } from '../../profiles/library';
 import { localFrame } from '../../geometry/frame';
 import { sec as secOf } from '../../profiles/sec';
@@ -52,14 +52,26 @@ const coldFit = (s: Site) => {
   if (!(S.cold || (S.open && !S.isI))) return 'מיועד לפרופיל C, Z או U';
   return !top ? 'הפטה שוכבת: אין גוף ניצב לפאה' : null;
 };
+const SEAT_TAKES: SideForce[] = ['Vy', 'Mx', 'A', 'Me'];
+/** תושבת זקופה: הכוח הניצב לגג, ובנוסף כוח לאורך השיפוע שמכופף את התושבת בציר החלש, וכוח לאורך הפטה */
 const check: ConnType['check'] = ({ site, p, loads, steel, grade }) => {
-  const r = new Report(), { S } = seatGeo(site), d = p.n('d'), n = p.n('rows'), t = p.v.t === undefined ? secOf(p.s('angle')).tw : p.n('t'), e = p.n('e');
+  const r = new Report(), { S } = seatGeo(site), d = p.n('d'), n = p.n('rows'), angle = p.v.t === undefined, t = angle ? secOf(p.s('angle')).tw : p.n('t'), e = p.n('e');
   if (loads.V === undefined && loads.T === undefined) return r.need('כוח ניצב לגג: V (כלפי מטה) או T (עילוי)').done();
-  const F = (Math.max(loads.V ?? 0, loads.T ?? 0) * 1e3) / n, mp = C.steel(steel, t);
-  r.add('לחץ דופן בגוף הפטה הדק', F, S.tw <= 3 ? C.FbThin(d, S.tw, 430, e) : C.Fb(d, grade, S.tw, 430, e, null, e, null), 'EN 1993-1-3 טבלה 8.4', 'kN', 'לפי fu=430; יש לאמת מול תעודת הפטה');
-  r.add('גזירת ברגים', F, C.Fv(d, grade), 'EN 1993-1-8 טבלה 3.4');
+  const q = layout(site, p), R = Math.max(loads.V ?? 0, loads.T ?? 0) * 1e3, H = Math.abs(loads.Vy ?? 0) * 1e3, A = Math.abs(loads.A ?? 0) * 1e3, Mx = Math.abs(loads.Mx ?? 0) * 1e6, Me = Math.abs(loads.Me ?? 0) * 1e6, arm = (n - 1) * p.n('p');
+  // מומנט בקצה הפטה, ובשורה אחת אין לו זרוע
+  if (Me && !arm) return { ...r.done(), status: 'none', uncovered: ['מומנט בקצה הפטה, בשורת ברגים אחת'] };
+  const F = Math.hypot(R, A) / n + (Me ? Me / arm : 0), mp = C.steel(steel, t), weak = S.tw <= 3;
+  r.add('לחץ דופן בגוף הפטה הדק', F, weak ? C.FbThin(d, S.tw, 430, e) : C.Fb(d, grade, S.tw, 430, e, null, e, null), 'EN 1993-1-3 טבלה 8.4', 'kN', 'לפי fu=430; יש לאמת מול תעודת הפטה');
+  const T = H / n + (Mx ? Mx / (arm || e) : 0), Ft = C.Ft(d, grade);
+  r.add('גזירת ברגים', F, C.FvWithTension(C.Fv(d, grade), T, Ft), 'EN 1993-1-8 טבלה 3.4');
   r.add('לחץ דופן בתושבת', F, C.Fb(d, grade, t, mp.fu, e, null, e, null), 'EN 1993-1-8 טבלה 3.4');
-  r.open('כוח לאורך השיפוע: כיפוף התושבת בציר החלש', 'קריסה מקומית של הפטה מעל הסמך (EN 1993-1-3)');
+  if (T) r.add('מתיחת ברגים ומשיכת הראש דרך הפח', T, Math.min(Ft, C.Bp(d, S.tw, 430), C.Bp(d, t, mp.fu)), 'EN 1993-1-8 טבלה 3.4', 'kN', 'בלי כוח חיטוט');
+  const y = Math.max(...q.ys, q.lift + S.h / 2), Mw = H * y + Mx, Mi = A * y + Me, W = q.W, fw = p.n('a') * C.fvw(mp);
+  if (Mw || Mi) r.add('כיפוף התושבת בבסיס', (4 * Mw) / (W * t * t * mp.fy) + (4 * Mi) / (t * W * W * mp.fy) + R / (W * t * mp.fy), 1, 'EN 1993-1-1 6.2.9.1', '', 'חיבור ליניארי של כל הרכיבים');
+  r.add('ריתוך התושבת לנושא', Math.hypot(R / (2 * W) + Mw / (t * W) + (3 * Mi) / (W * W), Math.hypot(H, A) / (2 * W)), fw, 'EN 1993-1-8 4.5.3.3', '', 'N/mm לאורך הריתוך');
+  if (loads.Vy === undefined) r.open('כוח לאורך השיפוע: כיפוף התושבת בציר החלש');
+  else if (Mw) r.open('כיפוף מקומי של אגף הנושא מתחת לתושבת');
+  r.open('קריסה מקומית של הפטה מעל הסמך (EN 1993-1-3)');
   return r.done();
 };
 const seatParams = [bolt, { key: 'rows', label: 'ברגים בגובה', kind: 'int' as const, min: 1, max: 3 }, mm('p', 'מרווח ברגים בגובה', 25, 250), mm('e', 'מרחק בורג מהקצה', 10, 80), throat, mm('gap', 'מרווח בין יחידות הפטה', 2, 60, 1)];
@@ -69,7 +81,7 @@ const layout = (s: Site, p: P) => {
   return { ...g, e, n, pt, xs, W: Math.max(W, 60), sd, ys, H };
 };
 export const cleatPlate: ConnType = {
-  key: 'cleatPlate', carries: 'VT', name: 'תושבת פלטה', desc: 'פלטה עומדת מרותכת לנושא במפעל, וברגים דרך גוף הפטה.', families: ['seat'],
+  key: 'cleatPlate', carries: 'VT', takes: SEAT_TAKES, name: 'תושבת פלטה', desc: 'פלטה עומדת מרותכת לנושא במפעל, וברגים דרך גוף הפטה.', families: ['seat'],
   params: [...seatParams, thick()], defaults: plateDefaults, fits: coldFit,
   build(b, p) {
     const q = layout(b.site, p), t = p.n('t'), { sd, U, T, N, O } = q, u = sd.web + sd.side * (sd.t / 2 + t / 2), ax = axisAt(b.site, q.q.m), o = add(add(O, scale(U, u + dot(sub(ax, O), U))), scale(T, 0));
@@ -81,7 +93,7 @@ export const cleatPlate: ConnType = {
 };
 const ANG = ['L50x5', 'L60x6', 'L70x7', 'L80x8', 'L100x10', 'L120x12', 'L150x15'];
 export const cleatAngle: ConnType = {
-  key: 'cleatAngle', carries: 'VT', name: 'תושבת זוויתן', desc: 'זוויתן מרותך לנושא, וברגים דרך גוף הפטה.', families: ['seat'],
+  key: 'cleatAngle', carries: 'VT', takes: SEAT_TAKES, name: 'תושבת זוויתן', desc: 'זוויתן מרותך לנושא, וברגים דרך גוף הפטה.', families: ['seat'],
   params: [...seatParams, { key: 'angle', label: 'זוויתן', kind: 'profile', profiles: ANG }],
   defaults(s) { const d = plateDefaults(s), { S } = seatGeo(s); const angle = ANG.find((a) => secOf(a).h >= Math.min(140, S.h * 0.6)) ?? 'L150x15'; return { ...d, angle, rows: secOf(angle).h >= Number(d.p) + 2 * Number(d.e) + 10 ? d.rows! : 1, p: d.p!, t: secOf(angle).tw }; },
   fits: (s) => coldFit(s) ?? (seatGeo(s).kind === 'round' ? 'הנושא עגול: אין משטח לזוויתן' : null),

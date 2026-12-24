@@ -81,12 +81,12 @@ describe('כוחות מאנליזה', () => {
     expect(a.status).not.toBe('none'); expect(row(a, nm).util).toBeLessThan(row(env, nm).util); expect(row(a, nm).combo).toBe('A'); expect(row(a, 'מתיחה בפלטה, חתך נטו').combo).toBe('B');
   });
   it('סימן המומנט קובע את הכיוון', () => { const a = rep(load(knee(null, 'haunch'), [F('U', { Vz: 20, My: 60 }), F('W', { Vz: 20, My: -60 })])); expect(row(a, 'מומנט: קבוצות שורות ברגים').combo).toBe('U'); expect(row(a, 'מומנט: קבוצות שורות ברגים, מומנט הפוך').combo).toBe('W'); });
-  it('פיתול שאינו זניח מונע מסקנה, זניח מוצהר עם ערכו', () => {
-    expect(rep(load(knee(null, 'haunch'), [F('U', { Vz: 20, My: 60, Mx: 5 })])).uncovered).toEqual(['פיתול Mx 5.0 kNm (U)']);
-    const s = rep(load(knee(null, 'haunch'), [F('U', { Vz: 20, My: 60, Mx: 0.1 })])); expect(s.uncovered).toBeUndefined(); expect(s.open.some((x) => x.startsWith('פיתול Mx 0.1 kNm הוזנח'))).toBe(true);
+  it('במחבר שאינו בודק פיתול: לא זניח מונע מסקנה, זניח מוצהר עם ערכו', () => {
+    expect(rep(load(knee(null, 'fin'), [F('U', { Vz: 20, Mx: 5 })])).uncovered).toEqual(['פיתול Mx 5.0 kNm (U)']);
+    const s = rep(load(knee(null, 'fin'), [F('U', { Vz: 20, Mx: 0.1 })])); expect(s.uncovered).toBeUndefined(); expect(s.open.some((x) => x.startsWith('פיתול Mx 0.1 kNm הוזנח'))).toBe(true);
   });
   it('התאמה עובדת גם כשנשאר רכיב לא מכוסה, והוא נשאר בדוח', () => {
-    const k = load(knee(null, 'haunch'), [F('U', { Vz: 60, My: 150, Mx: 5 }), F('W', { Vz: 40, My: -170 })]); expect(rep(k).status).toBe('fail');
+    const k = load(knee(null, 'fin'), [F('U', { Vz: 190, Mx: 5 })]); expect(rep(k).status).toBe('fail');
     const s = strengthen(k.p, k.id)!; expect(s.report.status).toBe('none'); expect(s.report.onlyMinor).toBe(true); expect(s.report.uncovered).toEqual(['פיתול Mx 5.0 kNm (U)']); expect(s.report.maxUtil).toBeLessThanOrEqual(1);
   });
   it('שינוי בחתך מבטל את הכוחות וחוסם; שינוי בפרט המחבר לא', () => {
