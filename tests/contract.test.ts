@@ -1,3 +1,4 @@
+import { resolve } from '../src/basis';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { plan } from '../src/analysis/contract';
@@ -43,9 +44,9 @@ describe('תוצאות חסרות או זרות', () => {
     ['נתוני חישוב אחרים', (r) => { r.inputKey = 'i1-x'; }, /מנתוני חישוב אחרים/],
   ])('%s: נדחה', async (_n, f, why) => { await expect(put(f)).rejects.toThrow(why); expect(get().p.forces).toBeNull(); });
   it('שינוי עומסים או מודל מוציא משימוש, גם כשחתימת העומסים חסרה', async () => {
-    await put(() => {}); A.setAction('vb', 39); await idle(); expect(get().m.forces.state).toBe('stale'); expect(get().m.forcesValid).toBe(false); expect(code()).toBe(1);
-    await put((r) => { delete r.loadsKey; }); expect(get().m.forces.state).toBe('complete'); A.setAction('vb', 39); await idle(); expect(get().m.forces.state).toBe('stale');
-    A.setAction('vb', 30); await idle(); expect(get().m.forces.state).toBe('complete'); A.setAction('source', 'ת"י 414'); await idle(); expect(get().m.forces.state).toBe('complete');
+    await put(() => {}); A.setBasis('vb', 39); await idle(); expect(get().m.forces.state).toBe('stale'); expect(get().m.forcesValid).toBe(false); expect(code()).toBe(1);
+    await put((r) => { delete r.loadsKey; }); expect(get().m.forces.state).toBe('complete'); A.setBasis('vb', 39); await idle(); expect(get().m.forces.state).toBe('stale');
+    A.setBasis('vb', 30); await idle(); expect(get().m.forces.state).toBe('complete'); A.setSource(['vb', 'dead'], 'ת"י 414'); await idle(); expect(get().m.forces.state).toBe('complete');
     A.setParam('S1', 'height', 7000); await idle(); expect(get().m.forces.state).toBe('stale');
   });
   it('רשומה פגומה או זרה בתוך פרויקט שמור אינה בשימוש', async () => {
@@ -55,12 +56,12 @@ describe('תוצאות חסרות או זרות', () => {
 });
 
 describe('רשימת הצירופים הנדרשת', () => {
-  const base = newProject().actions, M = buildAnalysisModel(proj('shed'), derive(proj('shed'))).model;
+  const { actions: base, factors: F } = resolve(newProject().basis), M = buildAnalysisModel(proj('shed'), derive(proj('shed'))).model;
   it('נקבעת מהעומסים ומהגג, וזהה לזו של המנוע (engine/tests/plans.json)', () => {
-    const list = [2, 4.99, 5, 5.71, 15, 30].flatMap((slope) => [{ wind: true, live: 0.5, snow: 0 }, { wind: true, live: 0, snow: 0 }, { wind: true, live: 0.5, snow: 0.4 }, { wind: true, live: 0, snow: 0.4 }, { wind: false, live: 0.5, snow: 0.4 }, { wind: false, live: 0, snow: 0 }].map((actions) => ({ slope, actions, combos: plan({ ...base, ...actions }, [{ ...M.shapes[0]!, slope }], []) })));
+    const list = [2, 4.99, 5, 5.71, 15, 30].flatMap((slope) => [{ wind: true, live: 0.5, snow: 0 }, { wind: true, live: 0, snow: 0 }, { wind: true, live: 0.5, snow: 0.4 }, { wind: true, live: 0, snow: 0.4 }, { wind: false, live: 0.5, snow: 0.4 }, { wind: false, live: 0, snow: 0 }].map((actions) => ({ slope, actions, combos: plan({ ...base, ...actions }, F, [{ ...M.shapes[0]!, slope }], []) })));
     const f = 'engine/tests/plans.json'; if (process.env.UPDATE || !existsSync(f)) writeFileSync(f, JSON.stringify(list)); expect(JSON.parse(JSON.stringify(list))).toEqual(JSON.parse(readFileSync(f, 'utf8')));
   });
-  it('בלי אזורי רוח אין רשימה', () => { expect(plan(base, [], [])).toBeNull(); expect(plan(base, M.shapes, ['x'])).toBeNull(); expect(plan({ ...base, wind: false }, [], [])).not.toBeNull(); });
+  it('בלי אזורי רוח אין רשימה', () => { expect(plan(base, F, [], [])).toBeNull(); expect(plan(base, F, M.shapes, ['x'])).toBeNull(); expect(plan({ ...base, wind: false }, F, [], [])).not.toBeNull(); });
   it('הקצוות הנדרשים הם האלמנטים שבצומת, בכל המחוללים שיש להם מודל', () => {
     let n = 0; for (const g of GENERATORS) { const p = proj(g.key), m = derive(p), b = buildAnalysisModel(p, m); if (b.problems.length) continue; n++; for (const e of b.model.ends) { const s = m.joints.get(e.joint)!.site; expect([s.sec.id, s.sec2?.id]).toContain(e.member); } expect(new Set(b.model.ends.map((e) => `${e.joint}|${e.member}`)).size).toBe(b.model.ends.length); } expect(n).toBeGreaterThan(0);
   });

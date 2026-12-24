@@ -1,3 +1,4 @@
+import { fromLegacy, parseBasis } from '../basis';
 import { emptyMarks, newProject, SCHEMA } from '../model/defaults';
 import { migrate1 } from '../model/migrate';
 import type { Project } from '../model/types';
@@ -52,12 +53,12 @@ export function parseProject(text: string): Project {
   if (v === 1) o = migrate1(o, (o.settings as Partial<Project['settings']> | undefined)?.stockLength ?? 12000);
   const d = newProject(), arr = <T,>(x: T[] | undefined): T[] => (Array.isArray(x) ? x : []), rec = <T extends object>(x: T | undefined): T => (x && typeof x === 'object' && !Array.isArray(x) ? x : ({} as T));
   const s = rec(o.settings as object) as Partial<Project['settings']>;
-  const code = { ...d.settings.code, ...rec(s.code), gamma: { ...d.settings.code.gamma, ...rec(s.code?.gamma) } };
+  const { fck: _f, code: _c, ...own } = s as typeof s & { fck?: unknown; code?: unknown }, { actions, ...rest } = o as typeof o & { actions?: unknown };
   const out: Project = {
-    ...d, ...o, schemaVersion: SCHEMA, app: 'construction-2027', meta: { ...d.meta, ...rec(o.meta) },
-    settings: { ...d.settings, ...s, code, gutter: { ...d.settings.gutter, ...rec(s.gutter) }, plant: { ...d.settings.plant, ...rec(s.plant) } },
+    ...d, ...rest, schemaVersion: SCHEMA, app: 'construction-2027', meta: { ...d.meta, ...rec(o.meta) },
+    settings: { ...d.settings, ...own, gutter: { ...d.settings.gutter, ...rec(s.gutter) }, plant: { ...d.settings.plant, ...rec(s.plant) } },
     grid: { x: arr(o.grid?.x), y: arr(o.grid?.y), levels: arr(o.grid?.levels) }, objects: arr(o.objects), elements: arr(o.elements), library: arr(o.library), dismissed: arr(o.dismissed), approval: o.approval && typeof o.approval === 'object' && [o.approval.rev, o.approval.key, o.approval.by, o.approval.ref].every((x) => typeof x === 'string' && x) ? { ...o.approval, license: String(o.approval.license ?? ''), at: String(o.approval.at ?? ''), open: arr(o.approval.open) } : null,
-    overrides: rec(o.overrides), rules: rec(o.rules), joints: rec(o.joints), loads: rec(o.loads), forces: o.forces && typeof o.forces === 'object' && typeof o.forces.modelKey === 'string' && o.forces.joints ? o.forces : null, fixity: rec(o.fixity), actions: { ...d.actions, ...rec(o.actions) }, surfaces: rec(o.surfaces), splices: rec(o.splices), marks: { ...emptyMarks(), ...rec(o.marks) }, revision: { ...d.revision, ...rec(o.revision) },
+    overrides: rec(o.overrides), rules: rec(o.rules), joints: rec(o.joints), loads: rec(o.loads), forces: o.forces && typeof o.forces === 'object' && typeof o.forces.modelKey === 'string' && o.forces.joints ? o.forces : null, fixity: rec(o.fixity), basis: o.basis ? parseBasis(o.basis) : fromLegacy(actions, s), surfaces: rec(o.surfaces), splices: rec(o.splices), marks: { ...emptyMarks(), ...rec(o.marks) }, revision: { ...d.revision, ...rec(o.revision) },
   };
   if (v < SCHEMA) converted.add(out);
   return out;

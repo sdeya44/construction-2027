@@ -3,7 +3,8 @@ import type { JointState } from '../connect/engine';
 import { loadsKey } from '../connect/forces';
 import { FAMILY_NAME } from '../connect/registry';
 import { localFrame } from '../geometry/frame';
-import type { ActionInput, Member, Project } from '../model/types';
+import { resolve, type Design } from '../basis';
+import type { Member, Project } from '../model/types';
 import { designProps } from '../profiles/design';
 import { sec } from '../profiles/sec';
 import { Reader } from '../structures/kit';
@@ -16,13 +17,14 @@ import { generatorOf, type Surface } from '../structures';
  */
 export type Axis = [number, number, number];
 export interface AnalysisModel {
-  format: 'k27-model/3';
+  format: 'k27-model/4';
   units: { length: 'mm'; force: 'N' };
   modelKey: string;
   loadsKey: string;
   /** חתימת כל נתוני החישוב. חוזרת עם התוצאות. */ inputKey: string;
   /** הצירופים שחייבים להתקבל. null: אי אפשר לקבוע. */ combos: Combo[] | null;
-  actions: ActionInput;
+  actions: Design['actions'];
+  /** המקדמים מבסיס התכן. המנוע אינו מכיל מקדם משלו. */ factors: Design['factors'];
   nodes: Record<string, Axis>;
   sections: Record<string, { A: number; Iy: number; Iz: number; It: number }>;
   /** web: כיוון גובה החתך. rel: מומנטים משוחררים בכל קצה. kind: truss נושא כוח צירי בלבד, tie רק מתיחה. */
@@ -126,8 +128,8 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
   }
   const columns = mem.filter((q) => q.role === 'column' && Math.abs(F.get(q.id)!.ex.z) > 0.9 && supports.some((s) => cuts.get(q.id)!.some((c) => find(c.node) === find(s.node)))).map((q) => { const l = of.get(q.id)!, a = nodes.get(l[0]!.i)!, b = nodes.get(l[l.length - 1]!.j)!, flip = a.z > b.z; return { member: q.id, top: find(flip ? l[0]!.i : l[l.length - 1]!.j), bottom: find(flip ? l[l.length - 1]!.j : l[0]!.i), height: Math.abs(a.z - b.z) }; });
   const used = new Set([...elements, ...links].flatMap((e) => [find(e.i), find(e.j)]));
-  const M: Omit<AnalysisModel, 'inputKey'> = {
-    format: 'k27-model/3', units: { length: 'mm', force: 'N' }, modelKey: m.analysisKey, loadsKey: loadsKey(p), combos: plan(p.actions, shapes, noWind), actions: p.actions,
+  const D = resolve(p.basis), M: Omit<AnalysisModel, 'inputKey'> = {
+    format: 'k27-model/4', units: { length: 'mm', force: 'N' }, modelKey: m.analysisKey, loadsKey: loadsKey(p), combos: plan(D.actions, D.factors, shapes, noWind), actions: D.actions, factors: D.factors,
     nodes: Object.fromEntries([...nodes].filter(([k]) => used.has(k)).map(([k, q]) => [k, v3(q)])), sections,
     elements: elements.map((e) => ({ ...e, i: find(e.i), j: find(e.j) })), links: links.map((l) => ({ ...l, i: find(l.i), j: find(l.j) })), supports: supports.map((s) => ({ ...s, node: find(s.node) })),
     ends: ends.map(({ end, ...e }) => { if (e.link) return e; const l = of.get(e.member)!; return { ...e, element: (end === 'a' ? l[0]! : l[l.length - 1]!).id }; }),
@@ -141,7 +143,7 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
 /** בנייה שאינה נכשלת: תקלה בתרגום נרשמת כבעיה, והמודל אינו מוכן להרצה */
 export function tryBuild(p: Project, m: Source): Built {
   try { return buildAnalysisModel(p, m); } catch (e) {
-    const M = { format: 'k27-model/3', modelKey: m.analysisKey, loadsKey: loadsKey(p), inputKey: '', combos: null, ends: [], shapes: [], noWind: [] } as unknown as AnalysisModel;
+    const M = { format: 'k27-model/4', modelKey: m.analysisKey, loadsKey: loadsKey(p), inputKey: '', combos: null, ends: [], shapes: [], noWind: [] } as unknown as AnalysisModel;
     return { model: M, problems: [`המודל החישובי לא נבנה: ${(e as Error).message}`], notes: [] };
   }
 }

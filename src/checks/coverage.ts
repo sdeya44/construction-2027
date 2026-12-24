@@ -1,6 +1,5 @@
 import type { Model } from '../connect/engine';
 import type { Envelope } from '../envelope';
-import { CLASH_TOL } from '../geometry/clash';
 import type { ValidationIssue } from '../model/types';
 
 /*
@@ -20,8 +19,8 @@ const by = (x: number) => (x > 1e-5 ? `H/${Math.round(1 / x)}` : '0');
 export function coverage(m: Model, env: Envelope): CheckItem[] {
   if (!m.elems.length) return [];
   const out: CheckItem[] = [], put = (id: CheckId, name: string, state: CheckState, ...why: string[]) => out.push({ id, name, state, why }), f = m.forces, done = f.state === 'complete';
-  const errs = [...m.issues, ...env.issues].filter((i) => i.severity === 'error' && !isDesign(i) && i.code !== 'CODE').length;
-  put('geometry', 'גאומטריה והתנגשויות', errs ? 'fail' : 'pass', ...(errs ? [`${errs} בעיות`] : []), `כל חלקי השלד והמחברים נבדקו זה מול זה. חדירה עד ${CLASH_TOL} מ"מ נחשבת סבולת. חיפוי ומזחלות אינם נכללים`);
+  const errs = [...m.issues, ...env.issues].filter((i) => i.severity === 'error' && !isDesign(i) && i.code !== 'BASIS').length;
+  put('geometry', 'גאומטריה והתנגשויות', errs ? 'fail' : 'pass', ...(errs ? [`${errs} בעיות`] : []), `כל חלקי השלד והמחברים נבדקו זה מול זה. חדירה עד ${m.design.clash} מ"מ נחשבת סבולת. חיפוי ומזחלות אינם נכללים`);
   const ran: CheckState = f.state === 'none' ? 'not-run' : f.state === 'stale' || f.state === 'invalid' ? 'stale' : 'partial';
   put('analysis', 'אנליזה', done ? 'pass' : ran, ...(done ? [`${f.rows} רשומות כוח, כולן התקבלו`, 'שני המנועים משתמשים באותו מודל, ולכן הנחות המודל עצמן לא אומתו'] : f.reasons));
   put('stability', 'יציבות המבנה', ran, ...(done ? ['סדר שני ומצב הקריסה נבדקו בכל צירוף הרס. יציבות של אלמנט בודד לא נבדקה'] : []));

@@ -1,3 +1,5 @@
+import { resolve } from '../basis';
+import { design } from '../checks/code';
 import { hash53 } from '../core/hash';
 import { add, dot, len, scale, sub } from '../core/vec';
 import type { StrengthReport, StrengthRow } from '../checks/report';
@@ -16,8 +18,6 @@ import { pairOf } from './types/endplates';
  */
 export interface LoadCase { name: string; loads: JointLoads; neglected: string[]; lost: string[] }
 
-/** סף לרכיבים משניים: 5% מחוזק החתך. הנחה של התוכנה, בדומה לכלל הכוח הצירי ב-6.2.7.1, ולא סעיף בתקן. */
-const MINOR = 0.05;
 /** רעש חישוב: מתחת לזה הרכיב הוא אפס */
 const NOISE = 0.05;
 const kN = (x: number) => (Math.abs(x) < 10 ? x.toFixed(1) : x.toFixed(0));
@@ -27,7 +27,7 @@ export function toCase(site: Site, t: ConnType, name: string, ends: EndForces[],
   const S = secOf(site.sec.profile), D = designProps(site.sec.profile), fy = steelOf(site.sec.material || steel, S.tf || S.tw).fy;
   const sum = (k: 'N' | 'Vy' | 'Vz' | 'Mx' | 'My' | 'Mz') => ends.reduce((a, e) => a + e[k], 0), neglected: string[] = [], lost: string[] = [], z = (x: number) => (Math.abs(x) < NOISE ? 0 : x);
   const minor = (label: string, x: number, lim: number, unit: string) => { if (!z(x)) return; (Math.abs(x) <= lim ? neglected : lost).push(`${label} ${kN(Math.abs(x))} ${unit}`); };
-  const Vz = z(sum('Vz')), Vy = z(sum('Vy')), l: JointLoads = { V: 0, T: 0, C: 0, M: 0, Mr: 0 }, small = (x: number) => Math.max(0.5, MINOR * Math.abs(x));
+  const Vz = z(sum('Vz')), Vy = z(sum('Vy')), l: JointLoads = { V: 0, T: 0, C: 0, M: 0, Mr: 0 }, small = (x: number) => Math.max(0.5, design().minor * Math.abs(x));
   const Mz = (D.Wplz * fy) / 1e6, Mx = D.It ? ((D.It / Math.max(S.tf, S.tw)) * fy) / Math.sqrt(3) / 1e6 : 0;
   // שתי יחידות פטה מאותו סמך: המומנט עובר ביניהן ולא למחבר
   const big = (k: 'Mx' | 'My' | 'Mz') => ends.reduce((a, e) => (Math.abs(e[k]) > Math.abs(a) ? e[k] : a), 0);
@@ -35,7 +35,7 @@ export function toCase(site: Site, t: ConnType, name: string, ends: EndForces[],
   // צירי המחבר: X ניצב לפלטה. באלמנט משופע חלק מהגזירה הופך לכוח ניצב, ולהפך.
   const ax = ['beamColumn', 'beamBeam', 'cap'].includes(site.family) ? faceJoint(site).ax : null, pr = site.family === 'apex' || site.family === 'splice' ? pairOf(site) : null;
   const X = ax?.X ?? (pr ? scale(pr.N, dot(pr.N, site.dir) >= 0 ? 1 : -1) : null), c = X ? Math.min(1, Math.abs(dot(site.dir, X))) : 1, sn = Math.sqrt(1 - c * c), mx = big('Mx') * c, mz = big('Mz') * c;
-  side('Mx', 'פיתול Mx', Math.abs(mx) + Math.abs(big('Mz')) * sn, MINOR * Mx, 'kNm'); side('Mz', 'מומנט מחוץ למישור Mz', Math.abs(mz) + Math.abs(big('Mx')) * sn, MINOR * Mz, 'kNm');
+  side('Mx', 'פיתול Mx', Math.abs(mx) + Math.abs(big('Mz')) * sn, design().minor * Mx, 'kNm'); side('Mz', 'מומנט מחוץ למישור Mz', Math.abs(mz) + Math.abs(big('Mx')) * sn, design().minor * Mz, 'kNm');
 
   if (site.family === 'seat') {
     // V לוחץ אל הנושא, T מרחיק ממנו
@@ -43,12 +43,12 @@ export function toCase(site: Site, t: ConnType, name: string, ends: EndForces[],
     side('Vy', 'כוח לאורך השיפוע', Vy, small(Vz), 'kN');
     // הברגים של כל יחידה נושאים את הכוח שלה, והתושבת את ההפרש. נלקח הגדול.
     side('A', 'כוח לאורך הפטה', Math.max(...ends.map((e) => Math.abs(e.N)), ends.length > 1 ? Math.abs(ends[0]!.N - ends[1]!.N) : 0), small(Vz), 'kN');
-    side('Me', 'מומנט בקצה הפטה', big('My'), (MINOR * D.Wply * fy) / 1e6, 'kNm');
+    side('Me', 'מומנט בקצה הפטה', big('My'), (design().minor * D.Wply * fy) / 1e6, 'kNm');
     return { name, loads: l, neglected, lost };
   }
   const f = view(site.sec).f, on = X ? add(add(scale(site.dir, sum('N')), scale(f.v, sum('Vz'))), scale(f.u, sum('Vy'))) : null, N = z(on ? dot(on, X!) : sum('N')); if (N > 0) l.T = N; else l.C = -N;
   if (site.family === 'brace' || site.family === 'web') {
-    minor('גזירה באלכסון', Math.hypot(Vy, Vz), small(N), 'kN'); minor('מומנט באלכסון', sum('My'), (MINOR * D.Wply * fy) / 1e6, 'kNm');
+    minor('גזירה באלכסון', Math.hypot(Vy, Vz), small(N), 'kN'); minor('מומנט באלכסון', sum('My'), (design().minor * D.Wply * fy) / 1e6, 'kNm');
     return { name, loads: l, neglected, lost };
   }
   const inP = on ? z(len(sub(sub(on, scale(X!, dot(on, X!))), scale(f.u, dot(on, f.u))))) : Math.abs(Vz);
@@ -85,7 +85,7 @@ export const holds = (r?: StrengthReport | null): r is StrengthReport => !!r && 
 /** בדיקה של כל המצבים ואיחוד: מכל מצב גבול נשמר הצירוף הקובע */
 export function checkCases(t: ConnType, c: Omit<CheckCtx, 'loads'>, ch: ConnChoice | null, cases: LoadCase[], check = checkJoint): StrengthReport {
   const one = (k: LoadCase): StrengthReport => {
-    const r = check(t, { ...c, loads: k.loads }, ch), open = k.neglected.length ? [...r.open, ...k.neglected.map((x) => `${x} הוזנח (עד ${MINOR * 100}% מחוזק החתך או מהכוח הראשי)`)] : r.open;
+    const r = check(t, { ...c, loads: k.loads }, ch), open = k.neglected.length ? [...r.open, ...k.neglected.map((x) => `${x} הוזנח (עד ${design().minor * 100}% מחוזק החתך או מהכוח הראשי)`)] : r.open;
     if (!k.lost.length) return { ...r, open };
     return { ...r, open, status: r.status === 'fail' ? 'fail' : 'none', uncovered: [...(r.uncovered ?? []), ...k.lost], ...(r.status === 'partial' ? { onlyMinor: true } : {}) };
   };
@@ -116,11 +116,11 @@ export function modelKey(elems: Elem[], fix: Map<string, Fixity | null>, steel: 
   return `m2-${hash53(s)}`;
 }
 
-/** חתימת העומסים. המקור הוא טקסט לתיעוד ואינו משנה תוצאה. */
-export function loadsKey(p: Pick<Project, 'actions'>): string {
-  const a = p.actions, s = JSON.stringify([a.dead, a.live, a.snow, a.wind, a.wind ? [a.vb, a.terrain] : 0]);
+/** חתימת העומסים והמקדמים שלהם. המקור הוא תיעוד ואינו משנה תוצאה. */
+export function loadsKey(p: Pick<Project, 'basis'>): string {
+  const { actions: a, factors: f } = resolve(p.basis), s = JSON.stringify([a.dead, a.live, a.snow, a.wind, a.wind ? [a.vb, a.terrain] : 0, f]);
   let h = 5381, k = 52711; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h = (Math.imul(h, 33) ^ c) >>> 0; k = (Math.imul(k, 33) ^ c) >>> 0; }
-  return `a1-${h.toString(36)}${k.toString(36)}`;
+  return `a2-${h.toString(36)}${k.toString(36)}`;
 }
 
 const list = (x: unknown): string[] => (Array.isArray(x) ? x.filter((q): q is string => typeof q === 'string') : []);

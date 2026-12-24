@@ -7,8 +7,8 @@ import numpy as np
 import adapters
 import loads as LD
 
-PHI0 = 1 / 200
 MAX_ROUNDS = 20
+RESIDUAL = 0.1  # kN
 # סף הפער בין המנועים: ערך מוחלט, או חלק מהערך המרבי באותו צירוף
 LIMIT = {'N': (0.5, 0.01), 'M': (0.5, 0.01), 'd': (2.0, 0.03)}
 
@@ -58,14 +58,14 @@ def tension_only(engine, M, W, P, second, start):
 
 
 def imperfection(M, r, axis, sign):
-    """כוחות אופקיים שקולים לסטיית העמודים, EN 1993-1-1 5.3.2. αm=1 (שמרני)."""
+    """כוחות אופקיים שקולים לסטיית העמודים, EN 1993-1-1 5.3.2. φ0 ו-αm מבסיס התכן."""
     last, P = {}, {}
     for e in M['elements']:
         last.setdefault(e['member'], []).append(e)
     for c in M['columns']:
         l = last[c['member']]
         N = max(0.0, *(max(-r['f'][e['id']][6], r['f'][e['id']][0]) for e in l))
-        phi = PHI0 * min(1.0, max(2 / 3, 2 / math.sqrt(c['height'] / 1e3)))
+        phi = M['factors']['phi0'] * M['factors']['am'] * min(1.0, max(2 / 3, 2 / math.sqrt(c['height'] / 1e3)))
         v = np.zeros(3)
         v['XY'.index(axis)] = sign * phi * N
         P[c['top']] = P.get(c['top'], 0) + v
@@ -114,8 +114,8 @@ def end_forces(M, r):
 
 
 def check_model(M):
-    if M.get('format') != 'k27-model/3' or M.get('units') != {'length': 'mm', 'force': 'N'}:
-        raise LD.LoadError('המודל אינו בפורמט k27-model/3')
+    if M.get('format') != 'k27-model/4' or M.get('units') != {'length': 'mm', 'force': 'N'}:
+        raise LD.LoadError('המודל אינו בפורמט k27-model/4')
     for e in [*M['elements'], *M['links']]:
         e.pop('_ax', None)
     x = adapters.crossing_nodes(M)
@@ -179,7 +179,7 @@ def run(M, progress=lambda done, total: None, cancelled=lambda: False, main=adap
         row.update(ok=True, d=round(dm, 2), amp=round(dm / d1, 3) if d1 > 1e-9 else 1.0, slack=sum(e['kind'] == 'tie' for e in M['elements']) - len(act),
                    residual=round(float(np.abs(total + sum((np.array(v) for v in r['r'].values()), np.zeros(3))).max()) / 1e3, 5),
                    drift=round(max((float(np.linalg.norm((np.array(r['d'][k]) - np.array(r['d'][q['bottom']]))[:2])) / q['height'] for k, q in height.items()), default=0.0), 6))
-        if row['residual'] > 0.1:
+        if row['residual'] > RESIDUAL:
             row.update(ok=False, why=f'אין שיווי משקל: שארית {row["residual"]:.2f} kN')
             continue
         if uls:
@@ -200,6 +200,6 @@ def run(M, progress=lambda done, total: None, cancelled=lambda: False, main=adap
         status = 'mismatch' if status == 'mismatch' and all((x.get('why') or '').startswith('פער') for x in fail) else 'failed'
         reasons.append(f'{len(fail)} מתוך {len(rows)} צירופים לא הושלמו. אין מסירה של כוחות חלקיים')
     v = adapters.versions()
-    notes += ['אנליזה אלסטית. עיוות מלוכד בחתך פתוח וקשיחות סיבובית של מחברים לא נכללו', 'פיתול מסדר שני (N·Ip/A) לא נכלל. בסככת ברירת המחדל השפעתו נמדדה: עד 0.2 kN, 0.2 kNm ו-1.5 מ"מ', 'קשיחות העיוות של החתך לא נכללה, ולכן עומס הקריסה בפיתול מחמיר. קריסה צידית-פיתולית מוכרעת בבדיקת האלמנט, שעדיין אינה בתוכנה', 'סטיית עמודים: φ=1/200·αh, αm=1. סטיות מקומיות נכללות בבדיקת האלמנט, לא כאן']
+    notes += ['אנליזה אלסטית. עיוות מלוכד בחתך פתוח וקשיחות סיבובית של מחברים לא נכללו', 'פיתול מסדר שני (N·Ip/A) לא נכלל. בסככת ברירת המחדל השפעתו נמדדה: עד 0.2 kN, 0.2 kNm ו-1.5 מ"מ', 'קשיחות העיוות של החתך לא נכללה, ולכן עומס הקריסה בפיתול מחמיר. קריסה צידית-פיתולית מוכרעת בבדיקת האלמנט, שעדיין אינה בתוכנה', f'סטיית עמודים: φ=1/{LD.num(1 / M["factors"]["phi0"]).removesuffix(".0")}·αh, αm={LD.num(M["factors"]["am"]).removesuffix(".0")}. סטיות מקומיות נכללות בבדיקת האלמנט, לא כאן']
     return dict(format='k27-forces/1', units=dict(force='kN', moment='kNm'), engine=dict(name='OpenSees', version=v['OpenSees']), modelKey=M['modelKey'], loadsKey=M['loadsKey'], inputKey=M['inputKey'],
                 ends=ends if status == 'ok' else [], report=dict(status=status, check=f'PyNite {v["PyNite"]}', combos=rows, facts=facts, notes=notes, reasons=reasons))

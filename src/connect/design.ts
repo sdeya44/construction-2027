@@ -5,7 +5,7 @@ import { massPerMeter, getProfile } from '../profiles/library';
 import { localFrame } from '../geometry/frame';
 import { BOLT_SIZES, holeD, JointBuilder } from './builder';
 import { handEdited } from './check';
-import { withCode } from '../checks/code';
+import { design, withBasis } from '../checks/code';
 import { P, runCheck, type ConnType } from './conntype';
 import { casesOf, checkCases, holds, type LoadCase } from './forces';
 import { allElems, derive, invalidParam, type JointState } from './engine';
@@ -79,7 +79,7 @@ function sizeChoice(p: Project, j0: JointState, t: ConnType, choice: ConnChoice,
     const params = { ...base, ...s }, shape = `${params.hH}/${params.extT}`, n = geo.get(shape) ?? 0;
     if (n >= limit || invalidParam(t, params)) continue;
     let r: StrengthReport;
-    try { r = checkCases(t, { site: j0.site, p: new P(params), steel: p.settings.steel, grade: p.settings.boltGrade, fck: p.settings.fck, b: new JointBuilder(j0.site, p.settings.steel, p.settings.boltGrade) }, null, cases, (q, c) => runCheck(q, c)); } catch { continue; }
+    try { r = checkCases(t, { site: j0.site, p: new P(params), steel: p.settings.steel, grade: p.settings.boltGrade, fck: design().fck, b: new JointBuilder(j0.site, p.settings.steel, p.settings.boltGrade) }, null, cases, (q, c) => runCheck(q, c)); } catch { continue; }
     if (!holds(r)) continue;
     geo.set(shape, n + 1);
     const x = tryIt({ ...choice, type: t.key, params }); if (x) return x;
@@ -93,7 +93,7 @@ const hasMoment = (l: LoadCase[]) => l.some((k) => (k.loads.M ?? 0) > 0 || (k.lo
 export const hasForces = (p: Project, id: string, valid: boolean): boolean => Object.values(p.loads[id] ?? {}).some((v) => v !== undefined) || (valid && !!p.forces?.joints[id]?.length);
 
 /** חיזוק: מגדיל ברגים, עובי וריתוך עד שכל מה שנבדק עובר ואין בעיה גאומטרית. מחליף סוג רק כשהנוכחי אינו מספיק. */
-export const strengthen = (p: Project, id: string): Sized | null => withCode(p.settings.code, () => strengthen0(p, id));
+export const strengthen = (p: Project, id: string): Sized | null => withBasis(p.basis, () => strengthen0(p, id));
 function strengthen0(p0: Project, id: string): Sized | null {
   const m = derive(p0), j0 = m.joints.get(id); if (!j0?.type || !hasForces(p0, id, m.forcesValid)) return null;
   const p = m.forcesValid ? p0 : { ...p0, forces: null };
@@ -128,7 +128,7 @@ export function candidatesFor(p: Project, j: JointState, library: LibraryItem[])
   ];
 }
 /** local: הפרויקט סביב הצומת (aroundJoint), עם forces רק אם הם בתוקף */
-export const evaluate = (local: Project, j: JointState, c: ReturnType<typeof candidatesFor>[number]): Alternative => withCode(local.settings.code, () => evaluate0(local, j, c));
+export const evaluate = (local: Project, j: JointState, c: ReturnType<typeof candidatesFor>[number]): Alternative => withBasis(local.basis, () => evaluate0(local, j, c));
 function evaluate0(local: Project, j: JointState, c: ReturnType<typeof candidatesFor>[number]): Alternative {
   const id = j.id, loaded = !!j.type && casesOf(local, j.site, j.type, null, true).some((k) => Object.values(k.loads).some((v) => !!v)), t = connType(c.choice.type), current = c.kind === 'type' ? j.type?.key === c.key && !j.choice?.label : !!j.choice?.label && j.choice.label === c.name;
   const pack = (state: Alternative['state'], x: JointState | null, choice: ConnChoice, note: string): Alternative => ({ ...c, choice, state, note, current, util: x?.report && Number.isFinite(x.report.maxUtil) && x.report.status !== 'none' ? x.report.maxUtil : null, ...(x ? quantities(x) : { bolts: 0, sizes: '', plateKg: 0, weldM: 0, parts: 0 }) });

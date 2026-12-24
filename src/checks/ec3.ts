@@ -5,11 +5,12 @@
  */
 import { HW, holeD } from '../connect/builder';
 import type { Sec } from '../profiles/sec';
-import type { CodeGamma, Steel } from '../model/types';
+import type { Gamma } from '../basis';
+import type { Steel } from '../model/types';
 import { gamma } from './code';
 
 /** המקדמים שבתוקף (ראו code.ts). נקרא מחדש בכל חישוב. */
-export const GAMMA: Readonly<CodeGamma> = { get M0() { return gamma().M0; }, get M1() { return gamma().M1; }, get M2() { return gamma().M2; }, get M5() { return gamma().M5; }, get c() { return gamma().c; } };
+export const GAMMA: Readonly<Gamma> = { get M0() { return gamma().M0; }, get M1() { return gamma().M1; }, get M2() { return gamma().M2; }, get M5() { return gamma().M5; }, get c() { return gamma().c; } };
 const SQ3 = Math.sqrt(3), E = 210000;
 
 export interface Mat { fy: number; fu: number; bw: number }

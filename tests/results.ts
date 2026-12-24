@@ -1,3 +1,4 @@
+import { setValue, type DesignBasis, type Value } from '../src/basis';
 import { buildAnalysisModel, type AnalysisModel } from '../src/analysis/model';
 import { derive } from '../src/connect/engine';
 import { newProject } from '../src/model/defaults';
@@ -16,3 +17,5 @@ export function resultsOf(M: AnalysisModel) {
   };
 }
 export const resultsFor = (p: Project) => resultsOf(buildAnalysisModel(p, derive(p)).model);
+/** ערכים שקבע המתכנן, עם מקור */
+export const withValues = (b: DesignBasis, v: Record<string, Value>, source = 'בדיקה'): DesignBasis => Object.entries(v).reduce((q, [id, x]) => setValue(q, id, x, source, 'בודק', '2026-01-01T00:00:00Z'), b);

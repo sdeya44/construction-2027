@@ -1,5 +1,4 @@
 import { structureIds } from '../structures';
-import { recommendedCode } from './defaults';
 import type { Project } from './types';
 
 /** מחליף מזהי אלמנטים בתוך מזהה מורכב: צומת (a~b, a@b, a*b, a:end), חלק של אלמנט מפוצל (a~2) ואלמנט ששוחרר ממבנה (a') */
@@ -17,6 +16,5 @@ export function migrate1(o: Partial<Project>, stock: number): Partial<Project> {
   return {
     ...o, schemaVersion: 2, overrides: keys(o.overrides), joints: keys(o.joints), loads: keys(o.loads), splices: keys(o.splices), forces: null, fixity: {},
     ...(Array.isArray(o.elements) ? { elements: o.elements.map((e) => ({ ...e, id: renameId(e.id, map) })) } : {}),
-    ...(o.settings ? { settings: { ...o.settings, code: recommendedCode() } } : {}),
   };
 }

@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { wasConverted, parseProject } from '../src/app/files';
 import { shiftFirst, withParam } from '../src/app/actions';
-import { codeProblem, gamma, withCode } from '../src/checks/code';
+import { newBasis, problems } from '../src/basis';
+import { withValues } from './results';
+import { gamma, withBasis } from '../src/checks/code';
 import * as C from '../src/checks/ec3';
 import { derive } from '../src/connect/engine';
 import { strengthen } from '../src/connect/design';
 import { parseForces } from '../src/connect/forces';
-import { newProject, recommendedCode } from '../src/model/defaults';
+import { newProject } from '../src/model/defaults';
 import type { EndForces, JointLoads, Project, StructObj } from '../src/model/types';
 import { designProps } from '../src/profiles/design';
 import { buildStructure, defaultParams, generatorOf, GENERATORS } from '../src/structures';
@@ -27,17 +29,17 @@ const row = (x: ReturnType<typeof rep>, n: string) => x.rows.find((q) => q.name 
 
 describe('נתוני תקן', () => {
   it('המקדם נלקח מהפרויקט, ומתאפס גם אחרי חריגה', () => {
-    const a = C.Fv(20, '8.8'), code = { ...recommendedCode(), annex: 'בדיקה', gamma: { ...recommendedCode().gamma, M2: 1.35 } };
-    expect(withCode(code, () => C.Fv(20, '8.8'))).toBeCloseTo((a * 1.25) / 1.35, 6);
-    expect(() => withCode(code, () => { throw new Error('x'); })).toThrow(); expect(gamma().M2).toBe(1.25); expect(C.Fv(20, '8.8')).toBe(a);
+    const a = C.Fv(20, '8.8'), code = withValues(newBasis(), { M2: 1.35 });
+    expect(withBasis(code, () => C.Fv(20, '8.8'))).toBeCloseTo((a * 1.25) / 1.35, 6);
+    expect(() => withBasis(code, () => { throw new Error('x'); })).toThrow(); expect(gamma().M2).toBe(1.25); expect(C.Fv(20, '8.8')).toBe(a);
   });
   it('שני פרויקטים עם מקדמים שונים אינם מתערבבים', () => {
-    const a = knee({ V: 50, M: 60, Mr: 0 }, 'haunch', { aF: 8 }), b = knee({ V: 50, M: 60, Mr: 0 }, 'haunch', { aF: 8 }); b.p.settings.code = { ...recommendedCode(), annex: 'בדיקה', gamma: { ...recommendedCode().gamma, M2: 1.5 } };
+    const a = knee({ V: 50, M: 60, Mr: 0 }, 'haunch', { aF: 8 }), b = knee({ V: 50, M: 60, Mr: 0 }, 'haunch', { aF: 8 }); b.p.basis = withValues(newBasis(), { M2: 1.5 });
     const u = rep(a).maxUtil, w = row(rep(b), 'ריתוך אגף הקורה').util / row(rep(a), 'ריתוך אגף הקורה').util; expect(w).toBeCloseTo(1.5 / 1.25, 6); expect(rep(a).maxUtil).toBe(u);
   });
   it('שינוי מקדם בלי מקור חוסם, ומקדם קטן מ-1 נדחה', () => {
-    const c = recommendedCode(); expect(codeProblem(c)).toBeNull(); expect(codeProblem({ ...c, gamma: { ...c.gamma, M2: 1.1 } })).toMatch(/בלי לציין מקור/); expect(codeProblem({ ...c, annex: 'א', gamma: { ...c.gamma, M0: 0.9 } })).toMatch(/γM0/);
-    const k = knee(null, 'haunch'); k.p.settings.code = { ...c, gamma: { ...c.gamma, M2: 1.1 } }; expect(derive(k.p).issues.find((i) => i.code === 'CODE')?.severity).toBe('error');
+    const c = newBasis(); expect(problems(c)).toEqual([]); expect(problems(withValues(c, { M2: 1.1 }, ''))[0]).toMatch(/בלי לציין מקור/); expect(() => withValues(c, { M0: 0.9 })).toThrow(/γM0/); expect(problems({ ...c, set: { M0: { value: 0.9, source: 'א' } } })[0]).toMatch(/γM0/);
+    const k = knee(null, 'haunch'); k.p.basis = withValues(c, { M2: 1.1 }, ''); expect(derive(k.p).issues.find((i) => i.code === 'BASIS')?.severity).toBe('error');
   });
 });
 
