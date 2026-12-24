@@ -13,7 +13,8 @@ import { MakePanel } from './panels/MakePanel';
 import { ModelPanel, startDraw } from './panels/ModelPanel';
 import { newProject } from '../model/defaults';
 import { effectiveGrid } from '../model/grid';
-import { allIssues, commit, get, goto, load, redo, saved, setUi, toast, undo, useStore, viewApi, type ViewKind, type Workspace } from './store';
+import { ownerOf } from '../checks/centre';
+import { activeChecks, commit, get, goto, load, redo, saved, setUi, shownIssues, toast, undo, useStore, viewApi, type ViewKind, type Workspace } from './store';
 import { Btn } from './ui/kit';
 import { mtr } from './ui/text';
 import { Viewport } from './view/Viewport';
@@ -48,7 +49,7 @@ export function App() {
     window.addEventListener('keydown', k); window.addEventListener('beforeunload', leave); window.addEventListener('drop', drop); window.addEventListener('dragover', over);
     return () => { window.removeEventListener('keydown', k); window.removeEventListener('beforeunload', leave); window.removeEventListener('drop', drop); window.removeEventListener('dragover', over); };
   }, [phone]);
-  const empty = ready && !m.elems.length && !s.busy && !ui.tool && !p.objects.length && !p.elements.length, issues = allIssues(s), errs = issues.filter((i) => i.severity === 'error').length;
+  const empty = ready && !m.elems.length && !s.busy && !ui.tool && !p.objects.length && !p.elements.length, errs = shownIssues(s).filter((i) => i.severity === 'error' && ownerOf(i) !== 'build' && activeChecks(s).size > 0).length;
   if (phone) return <Phone empty={empty} errs={errs} />;
   return <div className="app">
     <header className="top">

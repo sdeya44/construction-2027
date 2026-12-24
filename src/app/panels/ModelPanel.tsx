@@ -5,7 +5,8 @@ import type { Role, Steel, StructObj } from '../../model/types';
 import { getProfile, massPerMeter, tryProfile } from '../../profiles/library';
 import { buildStructure, defaultParams, generatorOf, type ParamDef } from '../../structures';
 import * as A from '../actions';
-import { commit, get, openJoint, select, setUi, useStore, viewApi, type Tool } from '../store';
+import { jointDot, ownerOf } from '../../checks/centre';
+import { activeChecks, commit, focusIssue, get, issueKey, openJoint, select, setUi, useStore, viewApi, type Tool } from '../store';
 import { Btn, Check, Field, Num, ProfilePick, Section, Seg, Select, Status, Text } from '../ui/kit';
 import { fmt, he, mtr, parseSpans, showSpans } from '../ui/text';
 
@@ -19,9 +20,11 @@ export function ModelPanel() {
 }
 
 function Overview() {
+  const issues = useStore((s) => s.m.issues), stuck = useMemo(() => issues.filter((i) => i.severity === 'error' && ownerOf(i) === 'build'), [issues]);
   const p = useStore((s) => s.p), m = useStore((s) => s.m), mass = useMemo(() => m.members.reduce((a, x) => { const q = tryProfile(x.profile); return q && x.kind !== 'bolt' && x.kind !== 'anchor' ? a + (massPerMeter(q, 7850) * dist(x.start, x.end)) / 1000 : a; }, 0), [m]);
   return <>
     <header className="ph"><h2>המודל</h2><p>{m.elems.length ? `${he(m.elems.length)} אלמנטים, ${he(m.joints.size)} צמתים, כ-${he(mass / 1000, 1)} טון` : 'עדיין ריק'}</p></header>
+    {stuck.length > 0 && <div className="alert bad" role="alert"><b>{stuck.length === 1 ? 'אלמנט אחד לא נבנה' : `${stuck.length} פריטים לא נבנו`}</b>{stuck.slice(0, 5).map((i) => <button type="button" className="lnk" key={issueKey(i)} onClick={() => focusIssue(i)}>{i.message}</button>)}</div>}
     <div className="row2"><Btn kind="main" onClick={() => setUi({ dialog: 'gallery' })}>הוספת מבנה</Btn><Btn onClick={() => startDraw('beam')}>ציור חופשי</Btn></div>
     {p.objects.length > 0 && <Section title="מבנים בפרויקט"><ul className="list">{p.objects.map((o) => <li key={o.id}><button type="button" onClick={() => { select([], o.id); viewApi.zoom?.(); }}><b>{o.name}</b><small>{generatorOf(o.gen).name}</small></button></li>)}</ul></Section>}
     {p.elements.length > 0 && <Section title={`אלמנטים חופשיים (${p.elements.length})`} open={p.elements.length < 12}><ul className="list">{p.elements.slice(0, 60).map((e) => <li key={e.id}><button type="button" onClick={() => { select([e.id]); viewApi.zoom?.(); }}><b dir="ltr">{e.profile}</b><small>{ROLE_NAME[e.role]}, {mtr(dist(e.a, e.b))} מ'</small></button></li>)}</ul>{p.elements.length > 60 && <p className="note">מוצגים 60 הראשונים.</p>}</Section>}
@@ -75,7 +78,7 @@ function ObjPanel({ o }: { o: StructObj }) {
 // ───────── אלמנטים נבחרים ─────────
 const same = <T,>(a: T[]): T | undefined => (a.every((x) => x === a[0]) ? a[0] : undefined);
 function ElemPanel({ ids }: { ids: string[] }) {
-  const m = useStore((s) => s.m), p = useStore((s) => s.p), es = m.elems.filter((e) => ids.includes(e.id)), one = es.length === 1 ? es[0]! : null, [d, setD] = useState({ x: 0, y: 0, z: 0 }), [n, setN] = useState(1), [at, setAt] = useState<number | undefined>();
+  const on = useStore(activeChecks), m = useStore((s) => s.m), p = useStore((s) => s.p), es = m.elems.filter((e) => ids.includes(e.id)), one = es.length === 1 ? es[0]! : null, [d, setD] = useState({ x: 0, y: 0, z: 0 }), [n, setN] = useState(1), [at, setAt] = useState<number | undefined>();
   if (!es.length) return <Overview />;
   const pr = same(es.map((e) => e.profile)), mat = same(es.map((e) => e.material ?? p.settings.steel)), L = es.reduce((a, e) => a + dist(e.a, e.b), 0), kg = es.reduce((a, e) => { const q = tryProfile(e.profile); return a + (q ? (massPerMeter(q, 7850) * dist(e.a, e.b)) / 1000 : 0); }, 0);
   const objs = new Set(es.map((e) => e.objId)), obj = objs.size === 1 ? p.objects.find((o) => o.id === es[0]!.objId) : undefined, over = es.some((e) => p.overrides[e.id.replace(/~\d+$/, '')]);
@@ -102,7 +105,7 @@ function ElemPanel({ ids }: { ids: string[] }) {
       <div className="row2"><Btn disabled={at === undefined} onClick={() => at !== undefined && A.splitElement(one.id, at)} title="שני אלמנטים נפרדים">פיצול</Btn><Btn disabled={at === undefined} onClick={() => at !== undefined && A.setSplices(one.id, [...(p.splices[one.id.replace(/~\d+$/, '')] ?? []), at].sort((x, y) => x - y))} title="האלמנט נשאר אחד ומקבל מחבר המשך">חיבור המשך</Btn></div>
       {one.objId && <p className="note">שינוי מיקום של אלמנט ממבנה הופך אותו לאלמנט חופשי. שאר המבנה ממשיך להתעדכן.</p>}
     </Section>}
-    {js.length > 0 && <Section title={`מחברים (${js.length})`} open={js.length < 9}><ul className="list">{js.map((j) => <li key={j.id}><button type="button" onClick={() => openJoint(j.id)}><Status s={j.problems.length || j.report?.status === 'fail' ? 'bad' : j.report?.status === 'partial' ? 'ok' : 'none'} /><b>{jointName(j) || 'ללא מחבר'}</b><small dir="ltr">{j.site.main?.id === one?.id ? j.site.sec.profile : j.site.main?.profile ?? ''}</small></button></li>)}</ul></Section>}
+    {js.length > 0 && <Section title={`מחברים (${js.length})`} open={js.length < 9}><ul className="list">{js.map((j) => <li key={j.id}><button type="button" onClick={() => openJoint(j.id)}><Status s={jointDot(j, on)} /><b>{jointName(j) || 'ללא מחבר'}</b><small dir="ltr">{j.site.main?.id === one?.id ? j.site.sec.profile : j.site.main?.profile ?? ''}</small></button></li>)}</ul></Section>}
     <Btn kind="danger" onClick={() => A.deleteElements(ids)}>מחיקה</Btn>
   </>;
 }

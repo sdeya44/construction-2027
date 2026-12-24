@@ -6,7 +6,9 @@ import type { NestSheet } from '../../fab/nesting';
 import { cutPlans } from '../../fab/bom';
 import { nestSheetDxf } from '../../fab/nesting';
 import { approvalOf } from '../../approval';
-import { coverage, STATE_NAME } from '../../checks/coverage';
+import { statuses } from '../../checks/centre';
+import { runChecks } from '../checks';
+import { STATE_NAME } from '../../checks/coverage';
 import { approve, revokeApproval } from '../actions';
 import { deliver } from '../deliver';
 import { commit, fabrication, get, goto, releaseRefusals, setUi, shownInput, toast, useStore, useWhy } from '../store';
@@ -32,7 +34,7 @@ function Pack() {
     </Section>
     <ApprovalBox />
     <Section title="חבילת ייצור">
-      {why && <div className="alert bad"><b>{why}</b><Btn small onClick={() => goto('check')}>למצב הבדיקות</Btn></div>}
+      {why && <div className="alert bad"><b>{why}</b><Btn small onClick={() => { goto('check'); void runChecks(['geometry', ...(m.forces.state === 'none' && !Object.keys(p.loads).length ? [] : ['connections' as const])]); }}>הצגת הבעיות</Btn></div>}
       {PACK.filter(([k]) => k !== 'gutters' || env.gutters.length).map(([k, l, h]) => <Check key={k} label={l} hint={h} value={want[k]} onChange={(v) => setWant({ ...want, [k]: v })} />)}
       <Btn kind="main" disabled={!!why || busy || !!step || !Object.values(want).some(Boolean)} busy={!!step} onClick={() => run('production')}>{step ? `${step}…` : 'הורדת חבילת ZIP'}</Btn>
       <p className="note">בודקים קובץ DXF ראשון בתוכנת המכונה לפני חיתוך סדרה.</p>
@@ -42,7 +44,7 @@ function Pack() {
 }
 /** אישור אחד לכל המהדורה. מוצג גם מה התוכנה לא השלימה, כדי שהמאשר יידע על מה הוא חותם. */
 function ApprovalBox() {
-  const p = useStore((s) => s.p), m = useStore((s) => s.m), env = useStore((s) => s.env), busy = useStore((s) => s.busy), hard = useStore((s) => releaseRefusals(s, 'production').some((r) => r.code !== 'NOT_APPROVED')), a = approvalOf(p), open = useMemo(() => coverage(m, env).filter((c) => c.state !== 'pass'), [m, env]);
+  const p = useStore((s) => s.p), m = useStore((s) => s.m), env = useStore((s) => s.env), busy = useStore((s) => s.busy), hard = useStore((s) => releaseRefusals(s, 'production').some((r) => r.code !== 'NOT_APPROVED')), a = approvalOf(p), open = useMemo(() => statuses(p, m, env).filter((c) => c.id !== 'geometry' && c.state !== 'pass' && c.state !== 'na'), [p, m, env]);
   const [by, setBy] = useState(p.approval?.by ?? p.settings.approvedBy), [license, setLicense] = useState(p.approval?.license ?? ''), [ref, setRef] = useState('');
   if (a) return <Section title={`אישור מהדורה ${a.rev}`}><p><b>{a.by}</b>{a.license && `, רישיון ${a.license}`}</p><p className="note">{a.ref}. {new Date(a.at).toLocaleDateString('he-IL')}. כל שינוי במודל או בנתונים מבטל את האישור.</p><Btn small kind="ghost" onClick={revokeApproval}>ביטול האישור</Btn></Section>;
   return <Section title={`אישור מהדורה ${p.revision.current}`}>

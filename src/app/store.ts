@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { derive, type Model } from '../connect/engine';
-import { sourceOf } from '../core/source';
+import { current, visible, type RunId } from '../checks/centre';
+import { sourceOf, stamp } from '../core/source';
 import type { Vec3 } from '../core/vec';
 import { buildEnvelope, type Envelope } from '../envelope';
 import { computeFabrication, type Fabrication } from '../fab/marks';
@@ -58,6 +59,7 @@ let S: State = { p: first, ...calc(first), failed: null, busy: false, canUndo: f
 const subs = new Set<() => void>();
 const emit = (n: Partial<State>) => { S = { ...S, ...n }; subs.forEach((f) => f()); };
 export const get = (): State => S;
+export const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 export function useStore<T>(pick: (s: State) => T): T { return useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => pick(S)); }
 
 // ───────── היסטוריה וחישוב ─────────
@@ -82,6 +84,15 @@ export function commit(f: (p: Project) => Project, key = '') {
   lastKey = key; lastAt = now; future = [];
   emit({ p: next, busy: true, dirty: true, canUndo: true, canRedo: false }); autosave(next); recompute();
 }
+/** רישום שאינו משנה את המודל: אין חישוב מחדש ואין צעד ביטול. המודל המחושב נשאר שייך לאותו תוכן. */
+export function annotate(f: (p: Project) => Project) {
+  if (S.busy || S.failed) throw new Error('המודל עדיין מחושב. יש לנסות שוב בעוד רגע');
+  const old = S.p, next = f(old); if (next === old) return;
+  for (const x of [S.m, S.env, ...(fabOf?.m === S.m ? [fabOf.f] : [])]) if (sourceOf(x) === old) stamp(x, next);
+  emit({ p: next, dirty: true }); autosave(next);
+}
+/** ממתין לסיום החישוב */
+export const settled = (): Promise<void> => new Promise((ok) => { const f = () => { if (!S.busy) { subs.delete(f); ok(); } }; subs.add(f); f(); });
 export function undo() { const p = past.pop(); if (!p) return; future.push(S.p); lastKey = ''; emit({ p, busy: true, dirty: true, canUndo: past.length > 0, canRedo: true }); autosave(p); recompute(); }
 export function redo() { const p = future.pop(); if (!p) return; past.push(S.p); lastKey = ''; emit({ p, busy: true, dirty: true, canUndo: true, canRedo: future.length > 0 }); autosave(p); recompute(); }
 export function load(p: Project, fileName: string | null = null) { past = []; future = []; lastKey = ''; emit({ p, ...calcOpen(p), busy: false, dirty: false, canUndo: false, canRedo: false, fileName, ui: { ...ui0, show: S.ui.show } }); autosave(p); }
@@ -111,6 +122,15 @@ export const releaseRefusals = (s: State, kind: ReleaseKind): Refusal[] => refus
 export const useWhy = (kind: ReleaseKind): string => useStore((s) => (s.busy ? '' : releaseRefusals(s, kind).map((r) => r.message).join('. ')));
 /** כל הבעיות: שלד, מחברים ומעטפת */
 export const allIssues = (s: State): ValidationIssue[] => { if (s.failed) return [{ code: 'CALC', severity: 'error', message: `החישוב לא הושלם: ${s.failed}`, detail: 'הבדיקות של המודל הקודם אינן מוצגות, כי הן אינן שייכות לקלט הנוכחי.' }]; const r = { error: 0, warning: 1, info: 2 }; return [...s.m.issues, ...s.env.issues].sort((a, b) => r[a.severity] - r[b.severity]); };
+const onOf = new WeakMap<Project, { m: Model; env: Envelope; on: Set<RunId> }>();
+/** הבדיקות שהמשתמש הפעיל ועדיין בתוקף. בזמן חישוב או אחרי כשל אין כאלה. */
+export function activeChecks(s: State): Set<RunId> {
+  if (s.failed || s.busy) return NONE; const c = onOf.get(s.p); if (c && c.m === s.m && c.env === s.env) return c.on;
+  const on = current(s.p, s.m, s.env); onOf.set(s.p, { m: s.m, env: s.env, on }); return on;
+}
+const NONE = new Set<RunId>();
+/** מה שמוצג למשתמש. בזמן מידול: רק מה שמונע בנייה. */
+export const shownIssues = (s: State): ValidationIssue[] => (s.failed ? allIssues(s) : visible(allIssues(s), activeChecks(s)));
 export const issueKey = (i: ValidationIssue) => `${i.code}|${i.jointId ?? i.elementId ?? i.surfaceId ?? ''}|${i.message}`;
 
 /** גישה לתצוגה מתוך החלוניות */

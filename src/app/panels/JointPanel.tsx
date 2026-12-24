@@ -9,12 +9,13 @@ import type { Family } from '../../model/types';
 import type { StrengthReport } from '../../checks/report';
 import * as A from '../actions';
 import { exportLibrary, importLibrary, useShared } from '../library';
-import { commit, fabrication, get, openJoint, setUi, shownInput, toast, useStore } from '../store';
+import { jointDot } from '../../checks/centre';
+import { activeChecks, commit, fabrication, get, openJoint, setUi, shownInput, toast, useStore } from '../store';
 import { Btn, Check, Num, ProfilePick, Section, Seg, Select, Status } from '../ui/kit';
 import { he, pct } from '../ui/text';
 import { CompareTab, CompsTab } from './StudioTabs';
 
-const stateOf = (j: JointState) => (j.problems.length || j.report?.status === 'fail' ? 'bad' : j.from === 'none' || !j.type ? 'none' : j.report?.status === 'partial' ? 'ok' : 'warn') as 'ok' | 'warn' | 'bad' | 'none';
+const useDots = () => { const on = useStore(activeChecks); return { on, stateOf: (j: JointState) => jointDot(j, on) }; };
 
 export function JointPanel() {
   const ui = useStore((s) => s.ui), m = useStore((s) => s.m), j = ui.jointId ? m.joints.get(ui.jointId) : undefined;
@@ -22,12 +23,12 @@ export function JointPanel() {
 }
 
 function JointList() {
-  const m = useStore((s) => s.m), p = useStore((s) => s.p), ui = useStore((s) => s.ui);
+  const m = useStore((s) => s.m), p = useStore((s) => s.p), ui = useStore((s) => s.ui), { on, stateOf } = useDots();
   const groups = useMemo(() => { const g = new Map<Family, Map<string, JointState[]>>(); for (const j of m.joints.values()) { const a = g.get(j.family) ?? new Map<string, JointState[]>(); g.set(j.family, a); const k = `${jointName(j) || 'ללא מחבר'}|${j.site.sec.profile}|${j.site.main?.profile ?? ''}`; const l = a.get(k); if (l) l.push(j); else a.set(k, [j]); } return g; }, [m]);
-  const all = [...m.joints.values()], bad = all.filter((j) => stateOf(j) === 'bad').length, noLoad = all.filter((j) => j.type && !j.report).length;
+  const all = [...m.joints.values()], bad = all.filter((j) => stateOf(j) === 'bad').length;
   return <>
     <header className="ph"><h2>מחברים</h2><p>{all.length ? `${he(all.length)} צמתים זוהו לפי הגאומטריה` : 'אין צמתים. מוסיפים מבנה או מציירים אלמנטים שנפגשים.'}</p></header>
-    <div className="stats"><span><Status s="ok" />{all.filter((j) => stateOf(j) === 'ok').length} חושבו</span><span><Status s="warn" />{noLoad} ללא כוחות</span><span><Status s="bad" />{bad} עם בעיה</span></div>
+    <div className="stats">{on.has('connections') && <><span><Status s="ok" />{all.filter((j) => stateOf(j) === 'ok').length} עומדים במה שנבדק</span><span><Status s="warn" />{all.filter((j) => stateOf(j) === 'warn').length} בלי מסקנה</span></>}{(on.size > 0 || bad > 0) && <span><Status s="bad" />{bad} עם בעיה</span>}</div>
     <Check label="לחבר אוטומטית כל צומת" value={p.autoConnect} onChange={(v) => commit((q) => ({ ...q, autoConnect: v }))} hint="התוכנה בוחרת מחבר לפי סוג המפגש, הפרופילים והזווית" />
     {[...groups].map(([f, g]) => { const rule = p.rules[f], n = [...g.values()].reduce((a, l) => a + l.length, 0); return <Section key={f} title={`${FAMILY_NAME[f]} (${n})`} open={groups.size < 5} extra={<button type="button" className="lnk" aria-pressed={ui.family === f} onClick={() => setUi({ family: ui.family === f ? null : f })}>{ui.family === f ? 'הצגת הכול' : 'סימון במודל'}</button>}>
       <Select label="כלל לכל המשפחה" value={rule?.type ?? 'auto'} options={[{ v: 'auto', label: 'אוטומטי' }, ...typesFor(f).filter((t) => t.key !== 'custom' || rule?.type === 'custom').map((t) => ({ v: t.key, label: t.key === 'custom' ? 'פרט מורכב שנקבע ככלל' : t.name })), { v: 'none', label: 'ללא מחבר' }]} onChange={(v) => v !== rule?.type && A.setRule(f, v === 'auto' ? null : { type: v })} />
@@ -51,13 +52,13 @@ function Library() {
 type Tab = 'detail' | 'comps' | 'loads' | 'compare' | 'apply';
 let lastTab: Tab = 'detail';
 function Studio({ j }: { j: JointState }) {
-  const m = useStore((s) => s.m), s = j.site, sim = useMemo(() => A.similar(j.id), [m, j.id]), [tab, setTabState] = useState<Tab>(lastTab), setTab = (t: Tab) => { lastTab = t; setTabState(t); };
+  const m = useStore((s) => s.m), on = useStore(activeChecks), s = j.site, sim = useMemo(() => A.similar(j.id), [m, j.id]), [tab, setTabState] = useState<Tab>(lastTab), setTab = (t: Tab) => { lastTab = t; setTabState(t); };
   const idx = sim.length ? [j.id, ...sim].sort() : [], next = idx.length ? idx[(idx.indexOf(j.id) + 1) % idx.length]! : null;
   return <>
     <header className="ph back"><button type="button" onClick={() => setUi({ jointId: null, partId: null })}>כל המחברים</button><h2>{FAMILY_NAME[j.family]}</h2><p><span dir="ltr">{s.sec.profile}{s.main ? ` → ${s.main.profile}` : ''}</span>{next && <>. עוד {sim.length} זהים, <button type="button" className="lnk" onClick={() => openJoint(next)}>לצומת הבא</button></>}</p></header>
     <Seg label="חלקי הסטודיו" value={tab} onChange={setTab} options={[{ v: 'detail', label: 'פרט' }, { v: 'comps', label: 'רכיבים' }, { v: 'loads', label: 'חוזק' }, { v: 'compare', label: 'השוואה' }, { v: 'apply', label: 'החלה' }]} />
     {j.problems.length > 0 && <div className="alert bad" role="alert"><b>הפרט אינו תקין</b>{j.problems.slice(0, 5).map((t) => <p key={t}>{t}</p>)}</div>}
-    {j.report?.status === 'fail' && <div className="alert bad"><b>הפרט אינו עומד בכוחות: {j.report.governing}{Number.isFinite(j.report.maxUtil) ? `, ${pct(j.report.maxUtil)}` : ''}</b><Btn small kind="main" onClick={() => A.autoStrengthen(j.id)}>חיזוק אוטומטי</Btn></div>}
+    {j.report?.status === 'fail' && (tab === 'loads' || on.has('connections')) && <div className="alert bad"><b>הפרט אינו עומד בכוחות: {j.report.governing}{Number.isFinite(j.report.maxUtil) ? `, ${pct(j.report.maxUtil)}` : ''}</b><Btn small kind="main" onClick={() => A.autoStrengthen(j.id)}>חיזוק אוטומטי</Btn></div>}
     {tab === 'detail' ? <DetailTab j={j} /> : tab === 'comps' ? <CompsTab j={j} /> : tab === 'loads' ? <LoadsTab j={j} sim={sim} /> : tab === 'compare' ? <CompareTab j={j} /> : <ApplyTab j={j} sim={sim} />}
   </>;
 }
