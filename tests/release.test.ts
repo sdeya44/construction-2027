@@ -3,8 +3,11 @@ import { join } from 'node:path';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { unzipSync, strFromU8 } from 'fflate';
 import { currentRelease } from '../src/app/deliver';
-import { rotate, type Backup } from '../src/app/files';
-import { addElement } from '../src/app/actions';
+import { approvalOf } from '../src/approval';
+import { coverage } from '../src/checks/coverage';
+import { resultsFor } from './results';
+import { parseProject, rotate, type Backup } from '../src/app/files';
+import { addElement, approve, clearForces, importForces, setAction, setLoads } from '../src/app/actions';
 import { allIssues, commit, fabrication, get, load, releaseRefusals, shownInput, undo } from '../src/app/store';
 import { derive, type Model } from '../src/connect/engine';
 import { stamp } from '../src/core/source';
@@ -29,6 +32,7 @@ const idle = async () => { for (let i = 0; i < 500 && get().busy; i++) await new
 const el = (id: string, role: Elem['role'], profile: string, a: Elem['a'], b: Elem['b']): Elem => ({ id, role, profile, a, b });
 /** סככה קטנה: פלטות, פרופילים, מזחלות וברגים, כך שלכל מסלול יש מה לכתוב */
 const shed = (): Project => { const g = generatorOf('shed')!, p = newProject('שער'); p.objects = [{ id: 'S1', gen: 'shed', name: 's', origin: v(0, 0), rot: 0, params: { ...defaultParams(g), bays: [5000] } }]; return p; };
+const ok = async () => { approve({ by: 'מתכנן', license: '1', ref: 'בדיקה' }); await idle(); };
 const breakCalc = () => commit((p) => ({ ...p, settings: { ...p.settings, stockLengths: null as unknown as number[] } }));
 const code = async (f: () => unknown): Promise<string> => { try { await f(); return 'נכתב קובץ'; } catch (e) { return e instanceof ReleaseError ? e.code : `שגיאה אחרת: ${(e as Error).message}`; } };
 
@@ -55,55 +59,82 @@ const names = Object.keys(ROUTES);
 const content = (): Content => { const s = get(); return { p: shownInput(s), m: s.m, env: s.env, fab: fabrication() }; };
 
 describe('כל מסלול הורדה, בקריאה ישירה', () => {
-  beforeEach(() => { load(shed()); expect(releaseRefusals(get())).toEqual([]); });
-  it.each(names)('%s: קלט תקין נכתב', async (n) => { expect(await code(() => ROUTES[n]!(currentRelease(), content()))).toBe('נכתב קובץ'); });
+  beforeEach(async () => { load(shed()); await ok(); expect(releaseRefusals(get(), 'production')).toEqual([]); });
+  it.each(names)('%s: קלט תקין נכתב', async (n) => { expect(await code(() => ROUTES[n]!(currentRelease('production'), content()))).toBe('נכתב קובץ'); });
   it.each(names)('%s: חישוב שנכשל, ואז תוקן', async (n) => {
     breakCalc(); await idle(); expect(get().failed).toBeTruthy();
-    expect(await code(() => ROUTES[n]!(currentRelease(), content()))).toBe('INVALID_MODEL');
-    undo(); await idle(); expect(get().failed).toBeNull(); const r = currentRelease(); expect(r.p).toBe(get().p);
+    expect(await code(() => ROUTES[n]!(currentRelease('production'), content()))).toBe('INVALID_MODEL');
+    undo(); await idle(); expect(get().failed).toBeNull(); const r = currentRelease('production'); expect(r.p).toBe(get().p);
     expect(await code(() => ROUTES[n]!(r, content()))).toBe('נכתב קובץ');
   });
   it.each(names)('%s: בין עריכה לסיום החישוב', async (n) => {
     commit((p) => ({ ...p, settings: { ...p.settings, steel: 'S355' } })); expect(get().busy).toBe(true);
-    expect(await code(() => ROUTES[n]!(currentRelease(), content()))).toBe('STALE_MODEL'); await idle();
+    expect(await code(() => ROUTES[n]!(currentRelease('production'), content()))).toBe('STALE_MODEL'); await idle();
   });
   it.each(names)('%s: אישור שניתן לפני עריכה אינו תקף אחריה', async (n) => {
-    const r = currentRelease(), c = content(); commit((p) => ({ ...p, settings: { ...p.settings, steel: 'S355' } }));
+    const r = currentRelease('production'), c = content(); commit((p) => ({ ...p, settings: { ...p.settings, steel: 'S355' } }));
     expect(await code(() => ROUTES[n]!(r, c))).toBe('STALE_MODEL'); await idle(); expect(await code(() => ROUTES[n]!(r, c))).toBe('STALE_MODEL');
   });
   it.each(names)('%s: בעיה חוסמת', async (n) => {
     addElement('beam', 'IPE300', v(0, 90000, 3000), v(12000, 90000, 3000)); addElement('beam', 'IPE300', v(3000, 90000, 3000), v(9000, 90000, 3000)); await idle();
-    expect(await code(() => ROUTES[n]!(currentRelease(), content()))).toBe('RELEASE_BLOCKED');
+    expect(await code(() => ROUTES[n]!(currentRelease('production'), content()))).toBe('RELEASE_BLOCKED');
   });
   it.each(names)('%s: תוצאה מאוחרת של קלט קודם', async (n) => {
     const old = get(); commit((p) => ({ ...p, settings: { ...p.settings, steel: 'S355' } })); await idle();
-    expect(await code(() => ROUTES[n]!(openRelease({ p: get().p, m: old.m, env: old.env, current: () => get().p }), content()))).toBe('STALE_MODEL');
+    expect(await code(() => ROUTES[n]!(openRelease({ kind: 'production', p: get().p, m: old.m, env: old.env, current: () => get().p }), content()))).toBe('STALE_MODEL');
   });
   it.each(names)('%s: בלי אישור, או עם אישור מזויף', async (n) => {
     const s = get(), c = content(), fake = { p: s.p, m: s.m, env: s.env, fab: c.fab } as Release;
-    for (const r of [fake, { ...currentRelease() }, s.p, undefined, null]) expect(await code(() => ROUTES[n]!(r as Release, c))).toBe('RELEASE_BLOCKED');
+    for (const r of [fake, { ...currentRelease('production') }, s.p, undefined, null]) expect(await code(() => ROUTES[n]!(r as Release, c))).toBe('RELEASE_BLOCKED');
   });
+});
+
+const CUT = ['DXF של לוח גלם', 'כל הלוחות', 'פלטה', 'פרופיל', 'כל הפרופילים', 'מזחלת', 'פקק מזחלת', 'כל המזחלות'];
+describe('טיוטה, אישור מהדורה וייצור', () => {
+  beforeEach(() => load(shed()));
+  it.each(names)('%s: בלי אישור הנדסי אין הוצאה לייצור', async (n) => { expect(await code(() => ROUTES[n]!(currentRelease('production'), content()))).toBe('NOT_APPROVED'); });
+  it.each(names)('%s: בטיוטה נכתבים שרטוטים, רשימות ו-IFC בלבד', async (n) => { expect(await code(() => ROUTES[n]!(currentRelease('draft'), content()))).toBe(CUT.includes(n) ? 'NOT_APPROVED' : 'נכתב קובץ'); });
+  it('חבילת טיוטה: בלי קובצי חיתוך, ומסומנת', async () => {
+    const z = unzipSync(await productionZip(currentRelease('draft'), { drawings: false, plates: true, profiles: true, nest: true, gutters: true, lists: true, ifc: true })), txt = strFromU8(z['README.txt']!);
+    expect(Object.keys(z).sort()).toEqual(['05-lists/lists.xlsx', '07-model/model.ifc', 'README.txt']); expect(txt).toContain('טיוטה - לא לייצור'); expect(txt).toContain('חוזק ויציבות אלמנטים: אין בתוכנה'); expect(sheetSet(get().p, get().m, fabrication())[0]!.make().title.status).toBe('טיוטה');
+  });
+  it('אישור אחד לכל המהדורה, ומה שלא הושלם נרשם בו', async () => {
+    await ok(); const a = get().p.approval!; expect(a.open.map((o) => `${o.id}:${o.state}`)).toEqual(['geometry:partial', 'analysis:not-run', 'stability:not-run', 'members:unavailable', 'connections:not-run', 'deflection:not-run', 'fabrication:partial']);
+    const r = currentRelease('production'); expect(sheetSet(get().p, get().m, fabrication())[0]!.make().title).toMatchObject({ status: 'לייצור', approvedBy: 'מתכנן' });
+    expect(strFromU8(unzipSync(await productionZip(r, { drawings: false, plates: false, profiles: false, nest: false, gutters: false, lists: false, ifc: false }))['README.txt']!)).toContain('אושר לייצור: מתכנן');
+    const back = parseProject(JSON.stringify(get().p)); expect(approvalOf(back)).toEqual(a); load(back); expect(releaseRefusals(get(), 'production')).toEqual([]);
+  });
+  it.each<[string, () => void]>([['פלדה', () => commit((p) => ({ ...p, settings: { ...p.settings, steel: 'S355' } }))], ['עומס', () => setAction('vb', 35)], ['מהדורה', () => commit((p) => ({ ...p, revision: { ...p.revision, current: 'B' } }))], ['כוח במחבר', () => setLoads([...get().m.joints.keys()][0]!, 'V', 1)]])('שינוי אחרי האישור מבטל אותו: %s', async (_n, f) => { await ok(); f(); await idle(); expect(await code(() => currentRelease('production'))).toBe('NOT_APPROVED'); expect(releaseRefusals(get(), 'production')[0]!.message).toContain('השתנה אחרי האישור'); });
+  it('מחיקת הכוחות מבטלת את האישור, ואינה פותחת ייצור', async () => {
+    const r = resultsFor(get().p); importForces(JSON.stringify(r)); await idle(); expect(get().m.forces.state).toBe('complete'); const fails = get().m.issues.filter((i) => i.code === 'STRENGTH').length; expect(fails).toBe(0);
+    await ok(); currentRelease('production'); clearForces(); await idle(); expect(get().m.issues.filter((i) => i.severity === 'error')).toEqual([]); expect(await code(() => currentRelease('production'))).toBe('NOT_APPROVED'); undo(); await idle(); currentRelease('production');
+  });
+  it('כשל חוזק או כוחות חלקיים: טיוטה אפשרית, אישור וייצור לא', async () => {
+    const part = resultsFor(get().p); part.ends = part.ends.filter((e) => e.combo === 'U1X+'); importForces(JSON.stringify(part)); await idle(); currentRelease('draft'); expect(() => approve({ by: 'א', license: '', ref: 'ב' })).toThrow('חוסמת'); expect(await code(() => currentRelease('production'))).toBe('RELEASE_BLOCKED');
+    clearForces(); await idle(); const j = [...get().m.joints.values()].find((x) => x.family === 'base')!; setLoads(j.id, 'V', 99999); await idle(); expect(get().m.issues.some((i) => i.code === 'STRENGTH')).toBe(true); currentRelease('draft'); expect(() => approve({ by: 'א', license: '', ref: 'ב' })).toThrow('חוסמ'); expect(coverage(get().m, get().env).find((c) => c.id === 'connections')!.state).toBe('fail');
+  });
+  it('אישור בלי שם או אסמכתא נדחה', () => { expect(() => approve({ by: ' ', license: '', ref: 'x' })).toThrow('חסר'); expect(() => approve({ by: 'x', license: '', ref: '' })).toThrow('חסר'); });
 });
 
 describe('התוכן של הקובץ', () => {
   it('תוכן שחושב מקלט אחר נדחה גם עם אישור תקף', async () => {
-    load(shed()); const c = content(); commit((p) => ({ ...p, settings: { ...p.settings, steel: 'S355' } })); await idle(); const r = currentRelease();
+    load(shed()); const c = content(); commit((p) => ({ ...p, settings: { ...p.settings, steel: 'S355' } })); await idle(); await ok(); const r = currentRelease('production');
     for (const n of ['רשימות באקסל', 'DXF של לוח גלם', 'כל הלוחות', 'DXF של גיליון', 'PDF של גיליון', 'PDF ישיר', 'פלטה', 'פרופיל']) expect(await code(() => ROUTES[n]!(r, c)), n).toBe('STALE_MODEL');
   });
   it('ערבוב של קלט חדש עם מודל ישן אינו מסומן ואינו משתחרר', async () => {
-    load(shed()); const old = content(); commit((p) => ({ ...p, meta: { ...p.meta, name: 'חדש' } })); await idle(); const r = currentRelease();
+    load(shed()); const old = content(); commit((p) => ({ ...p, meta: { ...p.meta, name: 'חדש' } })); await idle(); await ok(); const r = currentRelease('production');
     expect(await code(() => toXlsx(r, allTables(get().p, old.m, old.fab, old.env), 'x'))).toBe('STALE_MODEL');
     expect(await code(() => setPdf(r, sheetSet(get().p, old.m, old.fab).slice(0, 1)))).toBe('STALE_MODEL');
     expect(stamp({}, get().p, old.m)).toBeTruthy(); expect(() => assertRelease(r, stamp({}, get().p, old.m))).toThrow(ReleaseError);
   });
   it('עריכה בזמן האריזה עוצרת את החבילה', async () => {
-    load(shed()); const job = code(() => productionZip(currentRelease(), { drawings: true, plates: true, profiles: true, nest: true, gutters: true, lists: true, ifc: true }));
+    load(shed()); await ok(); const job = code(() => productionZip(currentRelease('production'), { drawings: true, plates: true, profiles: true, nest: true, gutters: true, lists: true, ifc: true }));
     commit((p) => ({ ...p, settings: { ...p.settings, steel: 'S355' } })); expect(await job).toBe('STALE_MODEL'); await idle();
   }, 60000);
   it('הקובץ תואם לקלט שנבדק', async () => {
     const p = newProject('x'); p.elements = [el('B', 'beam', 'IPE300', v(0, 0, 3000), v(6000, 0, 3000))]; load(p);
-    commit((q) => ({ ...q, elements: q.elements.map((e) => ({ ...e, profile: 'HEB300' })) })); await idle();
-    const z = unzipSync(await productionZip(currentRelease(), { drawings: false, plates: false, profiles: true, nest: false, gutters: false, lists: false, ifc: false }));
+    commit((q) => ({ ...q, elements: q.elements.map((e) => ({ ...e, profile: 'HEB300' })) })); await idle(); await ok();
+    const z = unzipSync(await productionZip(currentRelease('production'), { drawings: false, plates: false, profiles: true, nest: false, gutters: false, lists: false, ifc: false }));
     expect(Object.keys(z).filter((k) => k.includes('IPE300'))).toEqual([]); const f = Object.keys(z).find((k) => k.includes('HEB300'))!; expect(strFromU8(z[f]!)).toContain('HEB300');
   });
   it('הורדה בממשק עוברת רק במסלול המאושר', () => {
@@ -118,7 +149,7 @@ describe('כשל חישוב', () => {
   it('קורות על אותו ציר: שתיהן במודל, הצומת חסום עם הסבר, ואין חריגה', async () => {
     for (const [a, b] of [[v(0, 0), v(12000, 0)], [v(12000, 0), v(0, 0)], [v(3000, 0), v(9000, 0)], [v(6000, 0), v(18000, 0)], [v(0, 1), v(12000, 1)]] as const) for (const pf of ['IPE300', 'HEA300']) {
       const p = newProject('x'); p.elements = [el('A', 'beam', 'IPE300', v(0, 0), v(12000, 0)), el('B', 'beam', pf, a, b)]; load(p); const s = get();
-      expect(s.failed).toBeNull(); expect(s.m.elems.length).toBe(2); expect(s.m.issues.some((i) => i.code === 'OVERLAP' && i.severity === 'error'), `${pf} ${a.x}-${b.x}`).toBe(true); expect(await code(currentRelease)).toBe('RELEASE_BLOCKED');
+      expect(s.failed).toBeNull(); expect(s.m.elems.length).toBe(2); expect(s.m.issues.some((i) => i.code === 'OVERLAP' && i.severity === 'error'), `${pf} ${a.x}-${b.x}`).toBe(true); expect(await code(() => currentRelease('production'))).toBe('RELEASE_BLOCKED');
     }
   });
   it('המשך ישר וצינור בתוך צינור אינם חפיפה', () => {
@@ -129,7 +160,7 @@ describe('כשל חישוב', () => {
   it('חריגה בבדיקת התנגשות חוסמת, ואינה "אין התנגשות"', () => {
     const p = newProject('x'); p.elements = [el('A', 'beam', 'IPE300', v(0, 0), v(12000, 0)), el('B', 'brace', 'CHS42.4x3', v(6300, -3000), v(6300, 3000))];
     vi.mocked(clashMod.clash).mockImplementation(() => { throw new Error('כשל מכוון'); });
-    try { const d = derive(p); expect(d.issues.filter((i) => i.code === 'CHECK_FAILED' && i.severity === 'error').length).toBeGreaterThan(0); expect(() => openRelease({ p, m: d, env: buildEnvelope(p, d.surfaces), current: () => p })).toThrow(ReleaseError); }
+    try { const d = derive(p); expect(d.issues.filter((i) => i.code === 'CHECK_FAILED' && i.severity === 'error').length).toBeGreaterThan(0); expect(() => openRelease({ kind: 'production', p, m: d, env: buildEnvelope(p, d.surfaces), current: () => p })).toThrow(ReleaseError); }
     finally { vi.mocked(clashMod.clash).mockRestore(); }
   });
   it('הכשל נשאר מוצג עד שהחישוב מצליח, והקלט נשמר', async () => {
@@ -141,7 +172,7 @@ describe('כשל חישוב', () => {
 describe('פתיחה ושחזור', () => {
   it('קובץ שהחישוב שלו נכשל נפתח, הנתונים נשארים, והשחרור חסום', async () => {
     const p = shed(); p.elements = [el('B', 'beam', 'IPE300', v(0, 9e4), v(6000, 9e4))]; p.settings = { ...p.settings, stockLengths: null as unknown as number[] };
-    expect(() => load(p)).not.toThrow(); expect(get().p).toBe(p); expect(get().failed).toBeTruthy(); expect(await code(currentRelease)).toBe('INVALID_MODEL');
+    expect(() => load(p)).not.toThrow(); expect(get().p).toBe(p); expect(get().failed).toBeTruthy(); expect(await code(() => currentRelease('production'))).toBe('INVALID_MODEL');
     commit((q) => ({ ...q, settings: { ...q.settings, stockLengths: [6000, 12000] } })); await idle(); expect(get().failed).toBeNull(); expect(get().m.elems.length).toBeGreaterThan(20);
   });
   const js = (id: string, n: number, name = id) => JSON.stringify({ schemaVersion: 1, app: 'construction-2027', id, meta: { name }, objects: [], elements: Array.from({ length: n }, (_, i) => ({ id: `e${i}` })) });

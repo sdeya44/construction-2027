@@ -8,7 +8,7 @@ import { dxfOf } from '../drawing/dxf';
 import type { Ent, Layer } from '../drawing/sheet';
 import type { DerivedModel, GutterSettings, Member } from '../model/types';
 import { sec as secOf } from '../profiles/sec';
-import { assertRelease, type Release } from '../release';
+import { assertProduction, type Release } from '../release';
 import type { MarkedPart } from './marks';
 import type { NestPart } from './nesting';
 
@@ -20,11 +20,12 @@ type P = { x: number; y: number };
 const poly = (pts: P[], layer: Layer, closed = true): Ent => ({ k: 'poly', pts, closed, layer });
 const text = (s: string, p: P, h: number): Ent => ({ k: 'text', p, s: s.replace(/[^\x20-\x7E]/g, ''), h, align: 'left', layer: 'MARK' });
 function dxf(r: Release, ents: Ent[]): string {
+  assertProduction(r);
   const pts = ents.flatMap((e) => (e.k === 'poly' ? e.pts : e.k === 'line' ? [e.a, e.b] : e.k === 'circle' ? [{ x: e.c.x + e.r, y: e.c.y + e.r }] : [e.p]));
   return dxfOf(r, { w: Math.max(...pts.map((q) => q.x)), h: Math.max(...pts.map((q) => q.y)), scale: 1, ents });
 }
 /** פלטה בודדת: מתאר וקדחים בלבד, מוכן לחיתוך לייזר */
-export const plateDxf = (r: Release, n: NestPart): string => { assertRelease(r, n); return dxf(r, [poly(n.poly, 'CUT'), ...n.holes.map((h): Ent => ({ k: 'circle', c: { x: h.x, y: h.y }, r: h.d / 2, layer: 'HOLE' }))]); };
+export const plateDxf = (r: Release, n: NestPart): string => { assertProduction(r, n); return dxf(r, [poly(n.poly, 'CUT'), ...n.holes.map((h): Ent => ({ k: 'circle', c: { x: h.x, y: h.y }, r: h.d / 2, layer: 'HOLE' }))]); };
 export const plateFile = (n: NestPart) => `${n.mark}_${n.material}_t${n.t}_x${n.qty}.dxf`;
 
 // ───────── פרופילים ─────────
@@ -102,7 +103,7 @@ export function wrapCurve(m: Member, end: 's' | 'e', n = 72): P[] | null {
   return pts;
 }
 export function profileDxf(rel: Release, part: MarkedPart): string | null {
-  assertRelease(rel, part);
+  assertProduction(rel, part);
   const d = rel.m, m = d.byId.get(part.memberId)!, s = secOf(m.profile), ents: Ent[] = [];
   const head = `${part.mark}  ${part.profile}  L=${part.length.toFixed(1)}`;
   if (s.round) {
@@ -141,7 +142,7 @@ export function profileDxf(rel: Release, part: MarkedPart): string | null {
 const half = (x: number, y: number, r: number, s: number): P[] => Array.from({ length: 9 }, (_, i) => { const a = -Math.PI / 2 + (Math.PI * i) / 8 + (s > 0 ? Math.PI : 0); return { x: x + r * Math.cos(a), y: y + r * Math.sin(a) }; });
 
 export function profileFiles(r: Release): Record<string, string> {
-  assertRelease(r);
+  assertProduction(r);
   const by = new Map<string, MarkedPart[]>(), out: Record<string, string> = {};
   for (const p of r.fab.parts) { const f = secOf(p.profile).p.family; if (f === 'PL') continue; const l = by.get(p.mark); if (l) l.push(p); else by.set(p.mark, [p]); }
   for (const [mark, l] of by) { const s = profileDxf(r, l[0]!); if (s) out[`${mark}_${l[0]!.profile}_x${l.length}.dxf`] = s; }
@@ -168,7 +169,7 @@ export function endCapDxf(r: Release, g: GutterSettings, flange = 15): string {
   ], 'CUT'), line({ x: 0, y: 0 }, { x: w, y: 0 }), line({ x: w, y: 0 }, { x: w, y: f }), line({ x: 0, y: 0 }, { x: 0, y: b })]);
 }
 export function gutterFiles(rel: Release): Record<string, string> {
-  assertRelease(rel);
+  assertProduction(rel);
   const e = rel.env, g = rel.p.settings.gutter, out: Record<string, string> = {}, by = new Map<string, { len: number; outlets: number[]; qty: number }>();
   for (const r of e.gutters) for (const p of r.pieces) { const k = `${p.len}|${p.outlets.join()}`, h = by.get(k); if (h) h.qty++; else by.set(k, { len: p.len, outlets: p.outlets, qty: 1 }); }
   let i = 1;

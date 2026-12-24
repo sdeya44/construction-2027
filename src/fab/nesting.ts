@@ -20,7 +20,7 @@ import type { DerivedModel } from '../model/types';
 import type { Table } from './export';
 import type { Fabrication } from './marks';
 import { sourceOf, stamp } from '../core/source';
-import { assertRelease, type Release } from '../release';
+import { assertProduction, type Release } from '../release';
 
 export interface Pt { x: number; y: number }
 export interface NestHole { x: number; y: number; d: number }
@@ -203,7 +203,7 @@ export function nestPlates(parts: NestPart[], o: NestOptions): NestResult {
 
 /** DXF של לוח אחד: מסגרת הלוח (FRAME), קונטורים (CUT), חורים (HOLE), סימון (MARK). מ"מ אמיתיים, ציר Y כלפי מעלה */
 export function nestSheetDxf(r: Release, s: NestSheet, margin: number): string {
-  assertRelease(r, s);
+  assertProduction(r, s);
   const ents: Ent[] = [];
   ents.push({ k: 'poly', pts: [{ x: 0, y: 0 }, { x: s.w, y: 0 }, { x: s.w, y: s.h }, { x: 0, y: s.h }], closed: true, layer: 'FRAME' });
   if (margin > 0) ents.push({ k: 'poly', pts: [{ x: margin, y: margin }, { x: s.w - margin, y: margin }, { x: s.w - margin, y: s.h - margin }, { x: margin, y: s.h - margin }], closed: true, layer: 'THIN' });
@@ -218,7 +218,7 @@ export function nestSheetDxf(r: Release, s: NestSheet, margin: number): string {
 
 /** ZIP: DXF לכל לוח + דוח CSV של הלוחות */
 export function nestZip(rel: Release, r: NestResult): { zip: Uint8Array; count: number } {
-  assertRelease(rel, r);
+  assertProduction(rel, r);
   const files: Record<string, Uint8Array> = {};
   for (const s of r.sheets) files[`lauch-${String(s.id).padStart(2, '0')}_${s.material}_t${s.t}.dxf`] = strToU8(nestSheetDxf(rel, s, r.opts.margin));
   return { zip: zipSync(files, { level: 6 }), count: r.sheets.length };

@@ -1,3 +1,5 @@
+import { makeApproval } from '../approval';
+import { coverage } from '../checks/coverage';
 import { strengthen } from '../connect/design';
 import type { ForcesStatus } from '../analysis/contract';
 import { derive, orphans, statusOf } from '../connect/engine';
@@ -10,7 +12,7 @@ import { buildStructure, defaultParams, generatorOf } from '../structures';
 import { addFirst, axisIds, dropFirst, reconcile } from '../structures/axes';
 import { Reader } from '../structures/kit';
 import { addShared, dropShared } from './library';
-import { commit, get, openJoint, select, setUi, toast } from './store';
+import { commit, get, openJoint, releaseRefusals, select, setUi, toast } from './store';
 
 /*
  * כל הפעולות על הפרויקט. החלוניות קוראות לפעולות האלה בלבד.
@@ -119,6 +121,12 @@ export function importForces(text: string): ForcesStatus {
   const st = statusOf(s.p, f, s.m); if (st.state === 'stale' || st.state === 'invalid') throw new Error(`${st.reasons.join('. ')}. יש להריץ את האנליזה על המודל הנוכחי`);
   commit((p) => ({ ...p, forces: { ...f, at: new Date().toISOString() } })); return st;
 }
+/** אישור המתכנן לכל המהדורה. אפשרי רק כשאין בעיה חוסמת, ונשמר איתו מה שהתוכנה לא השלימה. */
+export function approve(who: { by: string; license: string; ref: string }) {
+  const s = get(), why = releaseRefusals(s, 'production').filter((r) => r.code !== 'NOT_APPROVED'); if (s.busy || why.length) throw new Error(why[0]?.message ?? 'המודל עדיין מחושב');
+  const a = makeApproval(s.p, who, coverage(s.m, s.env)); commit((p) => ({ ...p, approval: a }));
+}
+export const revokeApproval = () => commit((p) => ({ ...p, approval: null }));
 export const clearForces = () => commit((p) => ({ ...p, forces: null }));
 export const setFixity = (id: string, v: Fixity | null) => commit((p) => ({ ...p, fixity: v === null ? dropKeys(p.fixity, (k) => k === id) : { ...p.fixity, [id]: v } }), `fix-${id}`);
 export const copyLoads = (from: string, to: string[]) => commit((p) => { const l = p.loads[from], loads = { ...p.loads }; if (l) for (const id of to) loads[id] = l; return { ...p, loads }; });

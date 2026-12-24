@@ -12,7 +12,7 @@ import { GENERATORS } from '../src/structures';
 import { proj, resultsFor } from './results';
 
 const idle = async () => { while (get().busy) await new Promise((r) => setTimeout(r, 5)); };
-const code = () => releaseRefusals(get()).length;
+const code = () => releaseRefusals(get(), 'production').filter((r) => r.code === 'RELEASE_BLOCKED').length;
 type R = ReturnType<typeof resultsFor>;
 
 /** ששת המקרים מביקורת e91c4c9. לפני התיקון כולם נקלטו כתקפים. */

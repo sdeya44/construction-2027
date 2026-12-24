@@ -1,3 +1,5 @@
+import { approvalOf } from './approval';
+import { isDesign } from './checks/coverage';
 import type { Model } from './connect/engine';
 import { sourceOf } from './core/source';
 import type { Envelope } from './envelope';
@@ -5,19 +7,23 @@ import { computeFabrication, type Fabrication } from './fab/marks';
 import type { Project } from './model/types';
 
 /**
- * שער השחרור. כל קובץ שיוצא מהתוכנה למפעל נכתב מאישור הפקה (Release), ואישור נוצר רק כאן.
+ * שער השחרור. כל קובץ שיוצא מהתוכנה נכתב מאישור הפקה (Release), ואישור נוצר רק כאן.
  * האישור מבטיח שהמודל, המעטפת והסימון חושבו כולם מאותו קלט, ושאין בעיה חוסמת.
+ * draft: שרטוטים, רשימות ו-IFC לעבודה מול המתכנן. קובצי חיתוך אינם נכתבים ממנו.
+ * production: כל הקבצים. נדרש אישור הנדסי תקף למהדורה, ואין בעיה חוסמת כלשהי.
  * הכותבים עצמם בודקים את האישור, ולכן גם קריאה ישירה לפונקציה בלי אישור נדחית.
  */
-export type ReleaseCode = 'INVALID_MODEL' | 'STALE_MODEL' | 'RELEASE_BLOCKED';
+export type ReleaseCode = 'INVALID_MODEL' | 'STALE_MODEL' | 'RELEASE_BLOCKED' | 'NOT_APPROVED';
+export type ReleaseKind = 'draft' | 'production';
 export interface Refusal { code: ReleaseCode; message: string }
 export class ReleaseError extends Error {
   readonly code: ReleaseCode;
   constructor(readonly reasons: Refusal[]) { super(reasons.map((r) => r.message).join('. ')); this.name = 'ReleaseError'; this.code = reasons[0]!.code; }
 }
 
-export interface Release { readonly p: Project; readonly m: Model; readonly env: Envelope; readonly fab: Fabrication }
+export interface Release { readonly kind: ReleaseKind; readonly p: Project; readonly m: Model; readonly env: Envelope; readonly fab: Fabrication }
 export interface ReleaseInput {
+  kind: ReleaseKind;
   p: Project; m: Model; env: Envelope;
   /** הקלט הפעיל ברגע הבדיקה. נבדק שוב לפני מסירת הקובץ, כדי לתפוס עריכה בזמן ההפקה. */
   current: () => Project;
@@ -29,17 +35,19 @@ export interface ReleaseInput {
 const issued = new WeakMap<object, () => Project>();
 
 /** למה אי אפשר להפיק עכשיו. רשימה ריקה: אפשר. */
-export function refusals({ p, m, env, current, failed, fab }: ReleaseInput): Refusal[] {
+export function refusals({ kind, p, m, env, current, failed, fab }: ReleaseInput): Refusal[] {
   if (failed) return [{ code: 'INVALID_MODEL', message: `החישוב לא הושלם: ${failed}` }];
   if (current() !== p || sourceOf(m) !== p || sourceOf(env) !== p || (fab && sourceOf(fab) !== p)) return [{ code: 'STALE_MODEL', message: 'המודל המחושב אינו תואם לקלט הנוכחי' }];
-  const n = [...m.issues, ...env.issues].filter((i) => i.severity === 'error').length;
-  return n ? [{ code: 'RELEASE_BLOCKED', message: n === 1 ? 'בעיה אחת חוסמת הוצאה לייצור' : `${n} בעיות חוסמות הוצאה לייצור` }] : [];
+  const n = [...m.issues, ...env.issues].filter((i) => i.severity === 'error' && !(kind === 'draft' && isDesign(i))).length, what = kind === 'draft' ? 'טיוטה' : 'הוצאה לייצור';
+  if (n) return [{ code: 'RELEASE_BLOCKED', message: n === 1 ? `בעיה אחת חוסמת ${what}` : `${n} בעיות חוסמות ${what}` }];
+  if (kind === 'production' && !approvalOf(p)) return [{ code: 'NOT_APPROVED', message: p.approval ? `התוכן השתנה אחרי האישור של ${p.approval.by}. נדרש אישור חדש למהדורה` : 'למהדורה הזו אין אישור הנדסי' }];
+  return [];
 }
 
 /** הדרך היחידה ליצור אישור הפקה */
 export function openRelease(s: ReleaseInput): Release {
   const why = refusals(s); if (why.length) throw new ReleaseError(why);
-  const r: Release = Object.freeze({ p: s.p, m: s.m, env: s.env, fab: s.fab ?? computeFabrication(s.p, s.m) });
+  const r: Release = Object.freeze({ kind: s.kind, p: s.p, m: s.m, env: s.env, fab: s.fab ?? computeFabrication(s.p, s.m) });
   issued.set(r, s.current); return r;
 }
 
@@ -49,4 +57,9 @@ export function assertRelease(r: Release, ...items: object[]): void {
   if (!current) throw new ReleaseError([{ code: 'RELEASE_BLOCKED', message: 'אין אישור הפקה לקובץ הזה' }]);
   if (current() !== r.p) throw new ReleaseError([{ code: 'STALE_MODEL', message: 'המודל השתנה בזמן ההפקה. הקובץ לא נמסר' }]);
   if (items.some((x) => sourceOf(x) !== r.p)) throw new ReleaseError([{ code: 'STALE_MODEL', message: 'התוכן לקובץ חושב מקלט אחר' }]);
+}
+/** קובצי חיתוך: רק מאישור לייצור */
+export function assertProduction(r: Release, ...items: object[]): void {
+  assertRelease(r, ...items);
+  if (r.kind !== 'production') throw new ReleaseError([{ code: 'NOT_APPROVED', message: 'קובצי חיתוך נכתבים רק אחרי אישור הנדסי למהדורה' }]);
 }

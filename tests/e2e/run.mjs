@@ -74,8 +74,10 @@ await step('תבנית בקורה משופעת', async () => {
 });
 await step('מעטפת: שער בקיר', async () => { await tab('מעטפת'); await idle(); await pg.locator('.list button', { hasText: 'קיר ימין' }).click(); await btn('שער או דלת', false).click(); await idle(); await shot('door'); ok(await pg.getByText('פתחים (1)').count() === 1, 'פתח'); });
 await step('בדיקה: אין חסימות', async () => { await tab('בדיקה'); await idle(); const t = await pg.locator('.ph h2').innerText(); ok(!/חוסמות ייצור/.test(t) || /אין/.test(t), t); await shot('check'); });
+const sign = async () => { await pg.getByLabel('שם המתכנן').fill('מתכנן לדוגמה'); await pg.getByLabel('אסמכתא').fill('חישוב 12, 24.12.2026'); await btn('רישום אישור המתכנן').click(); await idle(); };
 await step('חבילת ייצור ZIP', async () => {
-  await tab('ייצור'); await idle(); await shot('make'); const z = await grab(() => btn('הורדת חבילת ZIP').click()), f = Object.keys(unzipSync(z.data));
+  await tab('ייצור'); await idle(); await shot('make'); ok(await btn('הורדת חבילת ZIP').isDisabled(), 'בלי אישור אין ייצור');
+  const d0 = await grab(() => btn('הורדת טיוטה').click()), n0 = Object.keys(unzipSync(d0.data)); ok(d0.name.startsWith('טיוטה') && n0.length && !n0.some((x) => /^0[1-4]-/.test(x)), `טיוטה: ${n0.join()}`); await sign(); await shot('make-approved'); const z = await grab(() => btn('הורדת חבילת ZIP').click()), f = Object.keys(unzipSync(z.data));
   for (const d of ['01-plates-dxf', '02-profiles-dxf', '03-gutters-dxf', '04-nesting', '05-lists', '06-drawings']) ok(f.some((x) => x.startsWith(d)), `חסר ${d}`); console.log(`  ${f.length} קבצים, ${(z.data.length / 1e6).toFixed(1)} MB`);
 });
 await step('שרטוטים: צפייה ו-PDF', async () => { await btn('הרכבה', false).click(); await pg.waitForSelector('.sheet-p svg'); await pg.keyboard.press('ArrowLeft'); await pg.waitForTimeout(300); await shot('sheets'); const d = await grab(() => btn('PDF').click()); ok(d.data.subarray(0, 5).toString() === '%PDF-', 'PDF'); await btn('סגירה').click(); });
@@ -124,9 +126,9 @@ await step('שתי קורות על אותו ציר: כל שש ההורדות ח�
   await part('חבילה'); await btn('הרכבה', false).click(); await pg.waitForSelector('.sheet-p svg'); for (const l of ['DXF', 'PDF']) ok(await btn(l).isDisabled(), l); ok(await pg.locator('.sheet-t .btn.main').isDisabled(), 'PDF של סוג'); await shot('double-sheet'); await btn('סגירה').click();
 });
 await step('שש ההורדות במודל תקין', async () => {
-  await btn('חדש').click(); await idle(); await pg.locator('.gens button').first().click(); await idle(); await tab('ייצור'); const got = [];
+  await btn('חדש').click(); await idle(); await pg.locator('.gens button').first().click(); await idle(); await tab('ייצור'); await sign(); const got = [];
   await part('רשימות'); got.push((await grab(() => btn('הורדה לאקסל').click())).name); await part('חיתוך'); await btn('סידור על לוחות', false).click(); await pg.waitForSelector('.nest', { timeout: 60000 }); got.push((await grab(() => pg.locator('.nest button').first().click())).name);
-  await part('חבילה'); got.push((await grab(() => btn('הורדת חבילת ZIP').click())).name); await btn('הרכבה', false).click(); await pg.waitForSelector('.sheet-p svg'); for (const l of ['DXF', 'PDF']) got.push((await grab(() => btn(l).click())).name); got.push((await grab(() => pg.locator('.sheet-t .btn.main').click())).name); await btn('סגירה').click(); ok(got.length === 6, got.join()); console.log(`  ${got.join(' | ')}`);
+  await part('חבילה'); got.push((await grab(() => btn('הורדת חבילת ZIP').click())).name); await btn('הרכבה', false).click(); await pg.waitForSelector('.sheet-p svg'); for (const l of ['DXF', 'PDF']) got.push((await grab(() => btn(l).click())).name); got.push((await grab(() => pg.locator('.sheet-t .btn.main').click())).name); await btn('סגירה').click(); ok(got.length === 6 && !got.some((x) => x.startsWith('טיוטה')), got.join()); console.log(`  ${got.join(' | ')}`);
 });
 await step('מסגרת בהתחלה, מומנט הפוך ומקדמי תקן', async () => {
   await file('v1.k27', { id: 'prj-v1', meta: { name: 'גרסה קודמת' }, objects: [{ id: 'S1', gen: 'shed', name: 'סככה', origin: { x: 0, y: 0, z: 0 }, rot: 0, params: { bays: [6000, 6000] } }], loads: { 'S1/F1.RL0:a': { V: 40, M: 90 } }, overrides: { 'S1/F1.C0': { profile: 'HEB300' } } });

@@ -30,6 +30,6 @@ export function newProject(name = 'פרויקט חדש'): Project {
     autoConnect: true, rules: {}, joints: {}, loads: {}, forces: null, actions: defaultActions(), fixity: {}, library: [], surfaces: {}, splices: {},
     marks: emptyMarks(),
     revision: { current: 'A', locked: false, log: [] },
-    dismissed: [],
+    dismissed: [], approval: null,
   };
 }
