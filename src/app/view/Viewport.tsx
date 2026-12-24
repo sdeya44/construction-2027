@@ -1,0 +1,94 @@
+import { useEffect, useRef, useState } from 'react';
+import { addElement, moveElements, patchObj } from '../actions';
+import { dist, norm, scale, sub, add, v3, type Vec3 } from '../../core/vec';
+import { get, goto, openJoint, select, setUi, useStore, viewApi, type State } from '../store';
+import { fmt, evalNumber, mtr } from '../ui/text';
+import { Scene3, type Palette, type Snap } from './scene';
+
+const palette = (): Palette => { const s = getComputedStyle(document.documentElement), c = (k: string) => s.getPropertyValue(`--v-${k}`).trim(); return { bg: c('bg'), grid: c('grid'), edge: c('edge'), steel: c('steel'), light: c('light'), second: c('second'), plate: c('plate'), bolt: c('bolt'), select: c('select'), ok: c('ok'), warn: c('warn'), bad: c('bad'), none: c('none') }; };
+
+/** חלון התצוגה: בחירה, ציור, הזזה ומדידה */
+export function Viewport({ readOnly }: { readOnly: boolean }) {
+  const cv = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null), tags = useRef<HTMLDivElement>(null), sc = useRef<Scene3 | null>(null);
+  const s = useStore((x) => x), { ui, m, env, p } = s, [fail, setFail] = useState(false);
+  const pts = useRef<Vec3[]>([]), [snap, setSnap] = useState<(Snap & { x: number; y: number }) | null>(null), [typed, setTyped] = useState(''), typedR = useRef(''), snapR = useRef<Snap | null>(null), [rect, setRect] = useState<number[] | null>(null), [hover, setHover] = useState(''), lastFit = useRef('');
+  const type = (t: string) => { typedR.current = t; setTyped(t); };
+
+  useEffect(() => {
+    let S: Scene3; try { S = new Scene3(cv.current!, palette()); } catch { setFail(true); return; } sc.current = S;
+    const ro = new ResizeObserver(() => S.resize(box.current!.clientWidth, box.current!.clientHeight)); ro.observe(box.current!); S.resize(box.current!.clientWidth, box.current!.clientHeight);
+    S.onFrame = () => { const el = tags.current; if (!el) return; const t = get().ui.show.grid && !get().ui.jointId ? S.tags() : []; while (el.children.length < t.length) el.append(document.createElement('span')); [...el.children].forEach((c, i) => { const h = c as HTMLElement, q = t[i]; if (!q) { h.style.display = 'none'; return; } const k = S.px(q.p); h.style.display = k.z > 1 ? 'none' : ''; if (h.textContent !== q.t) h.textContent = q.t; h.className = q.lvl ? 'lvl' : ''; h.style.transform = `translate(${k.x.toFixed(1)}px,${k.y.toFixed(1)}px) translate(-50%,-50%)`; }); };
+    viewApi.fit = () => S.fit(); viewApi.look = (d) => { setUi({ view: { k: '3d' } }); S.look(d); }; viewApi.zoom = () => setTimeout(() => { const u = get().ui; S.fit(new Set(u.objId ? get().m.members.filter((x) => x.objId === u.objId).map((x) => x.id) : u.sel)); }, 40); viewApi.shot = () => { S.now(); return cv.current!.toDataURL('image/png'); }; viewApi.screen = (q) => S.px(q);
+    const mq = matchMedia('(prefers-color-scheme: dark)'), th = () => { S.palette(palette()); const x = get(); S.update(x.p, x.m, x.env, x.ui); }; mq.addEventListener('change', th); window.addEventListener('themechange', th);
+    return () => { ro.disconnect(); mq.removeEventListener('change', th); window.removeEventListener('themechange', th); S.dispose(); sc.current = null; };
+  }, []);
+  useEffect(() => {
+    const S = sc.current; if (!S) return; S.update(p, m, env, ui);
+    // התאמה למסך כשנכנס מבנה ראשון, או כשהמבט משתנה
+    const k = `${p.id}|${m.members.length ? 1 : 0}|${JSON.stringify(ui.view)}`; if (k !== lastFit.current) { const was = lastFit.current.split('|')[2]; lastFit.current = k; S.setView(ui.view, !ui.jointId || was !== JSON.stringify(ui.view)); if (ui.view.k === '3d' && !ui.jointId && was !== JSON.stringify(ui.view)) S.look('iso'); }
+  }, [m, env, ui.ws, ui.sel, ui.objId, ui.surfaceId, ui.jointId, ui.family, ui.show, ui.solo, ui.view, ui.level, !!ui.tool]);
+  const wasJoint = useRef<string | null>(null);
+  useEffect(() => { const S = sc.current; if (!S) return; if (ui.jointId) S.focusJoint(ui.jointId); else if (wasJoint.current) S.look('iso'); wasJoint.current = ui.jointId; }, [ui.jointId]);
+  useEffect(() => { pts.current = []; type(''); setSnap(null); snapR.current = null; sc.current?.ghost([]); }, [ui.tool]);
+
+  /** הנקודה שתיקבע בלחיצה, כולל אורך שהוקלד */
+  const target = (): Vec3 | null => { const q = snapR.current?.p; if (!q) return null; const a = pts.current[pts.current.length - 1], L = evalNumber(typedR.current); if (!a || !typedR.current || L === null) return q; const d = sub(q, a); return dist(q, a) < 1 ? null : add(a, scale(norm(d), L * 1000)); };
+  const place = (q: Vec3) => {
+    const t = get().ui.tool; if (!t) return;
+    if (t.k === 'draw') {
+      if (t.vertical) { addElement(t.role, t.profile, q, v3(q.x, q.y, q.z + t.height)); return; }
+      const a = pts.current[0]; if (!a) { pts.current = [q]; return; } if (addElement(t.role, t.profile, a, q)) { pts.current = [q]; type(''); }
+    } else if (t.k === 'move') { const a = pts.current[0]; if (!a) { pts.current = [q]; return; } const u = get().ui; setUi({ tool: null }); if (u.objId) { const o = get().p.objects.find((x) => x.id === u.objId)!; patchObj(o.id, { origin: add(o.origin, sub(q, a)) }); } else moveElements(u.sel, sub(q, a), t.copy); }
+    else if (t.k === 'place') { patchObj(t.objId, { origin: q }); setUi({ tool: null }); }
+    else { pts.current = pts.current.length === 1 ? [pts.current[0]!, q] : [q]; }
+    draw();
+  };
+  const draw = () => { const t = get().ui.tool, a = pts.current, q = target(); sc.current?.ghost(t?.k === 'draw' && t.vertical && q ? [q, v3(q.x, q.y, q.z + t.height)] : a.length === 2 ? a : a.length === 1 && q ? [a[0]!, q] : []); };
+
+  useEffect(() => {
+    if (readOnly) return;
+    const key = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement; if (el.closest('input,select,textarea,dialog')) return; const u = get().ui;
+      if (e.key === 'Escape') { if (u.tool) { if (pts.current.length) { pts.current = []; type(''); draw(); } else setUi({ tool: null }); } else if (u.jointId) setUi({ jointId: null }); else if (u.solo) setUi({ solo: null }); else select([]); return; }
+      if (!u.tool) return;
+      if (/^[\d.*+/()-]$/.test(e.key) && pts.current.length === 1) { type(typedR.current + e.key); draw(); e.preventDefault(); } else if (e.key === 'Backspace') { type(typedR.current.slice(0, -1)); draw(); e.preventDefault(); } else if (e.key === 'Enter' && !el.closest('button')) { const q = target(); if (q) place(q); }
+    };
+    window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
+  }, [readOnly]);
+
+  const down = useRef<{ x: number; y: number; box: boolean } | null>(null), xy = (e: React.PointerEvent) => { const r = cv.current!.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }, busy = useRef(0);
+  const move = (e: React.PointerEvent) => {
+    const S = sc.current; if (!S) return; const q = xy(e), d = down.current;
+    if (d?.box) { setRect([Math.min(d.x, q.x), Math.min(d.y, q.y), Math.abs(q.x - d.x), Math.abs(q.y - d.y)]); return; } if (d && Math.hypot(d.x - q.x, d.y - q.y) > 5) return;
+    if (ui.tool) { const a = pts.current.length === 1 ? pts.current[0] : undefined, r = S.snap(q.x, q.y, a, e.shiftKey); snapR.current = r; const k = r && S.px(r.p); setSnap(r && k ? { ...r, x: k.x, y: k.y } : null); draw(); return; }
+    const t = performance.now(); if (t - busy.current < 45 || e.pointerType === 'touch') return; busy.current = t;
+    const h = S.pick(q.x, q.y, ui.ws === 'envelope'); S.hover(h?.kind === 'member' ? h.id : null); cv.current!.style.cursor = h ? 'pointer' : '';
+    const x = h?.kind === 'member' ? m.byId.get(h.id) : null; setHover(h?.kind === 'joint' ? title(s, h.id) : h?.kind === 'surface' ? env.surfaces.find((c) => c.s.id === h.id)?.s.name ?? '' : x ? x.partDesc ?? `${x.label} ${x.profile}, ${mtr(dist(x.start, x.end))} מ'` : '');
+  };
+  const up = (e: React.PointerEvent) => {
+    const S = sc.current, d = down.current; down.current = null; if (!S || !d) return; const q = xy(e); S.ctl.enabled = true;
+    if (d.box) { setRect(null); if (Math.hypot(d.x - q.x, d.y - q.y) > 6) { select([...new Set([...ui.sel, ...S.inBox(Math.min(d.x, q.x), Math.min(d.y, q.y), Math.max(d.x, q.x), Math.max(d.y, q.y))])]); return; } }
+    if (Math.hypot(d.x - q.x, d.y - q.y) > 5 || e.button) return;
+    if (ui.tool) { if (e.pointerType === 'touch') snapR.current = S.snap(q.x, q.y, pts.current[0]); const t = target(); if (t) place(t); return; }
+    const h = S.pick(q.x, q.y, ui.ws === 'envelope');
+    if (!h) { if (ui.ws === 'envelope') setUi({ surfaceId: null }); else if (!ui.jointId && !e.shiftKey && !e.ctrlKey) select([]); return; }
+    if (h.kind === 'joint') { openJoint(h.id); return; } if (h.kind === 'surface') { setUi({ surfaceId: h.id }); return; }
+    const x = m.byId.get(h.id)!; if (ui.jointId) return;
+    if (x.connId) { openJoint(x.connId); return; }
+    if (ui.ws !== 'model') goto('model');
+    if (e.shiftKey || e.ctrlKey || e.metaKey) select(ui.sel.includes(x.id) ? ui.sel.filter((i) => i !== x.id) : [...ui.sel, x.id]); else select([x.id]);
+  };
+  const dbl = () => { const x = m.byId.get(ui.sel[0] ?? ''); if (x?.objId && !ui.tool && ui.ws === 'model') select([], x.objId); };
+  const a = pts.current[0], b = pts.current[1] ?? target(), delta = a && b ? sub(b, a) : null;
+  return <div className={`vp ${ui.tool ? 'tooling' : ''}`} ref={box}>
+    <canvas ref={cv} aria-label="תצוגת המודל" onPointerDown={(e) => { const q = xy(e), bx = e.shiftKey && e.button === 0 && !ui.tool && ui.ws === 'model' && !readOnly; down.current = { ...q, box: bx }; if (bx) sc.current!.ctl.enabled = false; }} onPointerMove={move} onPointerUp={up} onPointerLeave={() => { sc.current?.hover(null); setHover(''); }} onDoubleClick={dbl} onContextMenu={(e) => { e.preventDefault(); if (ui.tool && !pts.current.length) setUi({ tool: null }); else { pts.current = []; draw(); } }} />
+    <div className="tags" ref={tags} aria-hidden dir="ltr" />
+    {rect && <div className="lasso" style={{ left: rect[0], top: rect[1], width: rect[2], height: rect[3] }} />}
+    {ui.tool && snap && <div className={`snap ${snap.x > (box.current?.clientWidth ?? 0) - 230 ? 'flip' : ''}`} style={{ left: snap.x, top: snap.y }}><i /><span>{snap.name}{delta && <b dir="ltr">{typed ? `${typed} m` : `${(dist(a!, b!) / 1000).toFixed(3)} m`}</b>}</span></div>}
+    <div className="vp-info">{ui.tool ? <><b>{hint(s, pts.current.length)}</b>{delta && <span dir="ltr">{`X ${fmt(delta.x / 1000)}  Y ${fmt(delta.y / 1000)}  Z ${fmt(delta.z / 1000)}`}</span>}<span>Shift נועל לציר, Esc יוצא</span></> : <span>{hover || (ui.ws === 'model' && !readOnly && m.elems.length ? 'לחיצה בוחרת אלמנט, לחיצה כפולה את כל המבנה, Shift וגרירה בוחרים אזור' : ui.ws === 'joints' && !ui.jointId && m.elems.length ? 'לחיצה על נקודה פותחת את המחבר' : ui.ws === 'envelope' && m.elems.length ? 'לחיצה על משטח פותחת את הגדרותיו' : '')}</span>}</div>
+    {fail && <div className="nogl"><h2>התצוגה התלת-ממדית אינה זמינה</h2><p>הדפדפן חוסם האצה גרפית (WebGL). אפשר להפעיל אותה בהגדרות הדפדפן או לפתוח בדפדפן אחר. הנתונים, הרשימות והשרטוטים זמינים גם כך.</p></div>}
+    {s.busy && <div className="busy" role="status">מחשב…</div>}
+  </div>;
+}
+const title = (s: State, id: string) => { const j = s.m.joints.get(id); return j ? `${j.type?.name ?? 'ללא מחבר'}: ${j.site.sec.profile}${j.site.main ? ` אל ${j.site.main.profile}` : ''}${j.problems[0] ? ` | ${j.problems[0]}` : ''}` : ''; };
+const hint = (s: State, n: number) => { const t = s.ui.tool!; return t.k === 'draw' ? (t.vertical ? 'לחצו על נקודת הבסיס של העמוד' : n ? 'לחצו על הקצה השני, או הקלידו אורך במטרים ו-Enter' : 'לחצו על נקודת ההתחלה') : t.k === 'move' ? (n ? 'לחצו לאן להזיז' : 'לחצו על נקודת אחיזה') : t.k === 'place' ? 'לחצו על המקום החדש של ראשית המבנה' : n === 2 ? 'לחצו למדידה חדשה' : n ? 'לחצו על הנקודה השנייה' : 'לחצו על הנקודה הראשונה'; };

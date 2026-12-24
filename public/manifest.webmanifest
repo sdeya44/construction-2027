@@ -1,0 +1,1 @@
+{ "name": "קונסטרוקציה 2027", "short_name": "קונסטרוקציה", "lang": "he", "dir": "rtl", "start_url": "./", "display": "standalone", "background_color": "#e9edf0", "theme_color": "#16202a", "icons": [{ "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml" }] }

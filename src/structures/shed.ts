@@ -1,0 +1,146 @@
+import { add, norm, scale, v3, type Vec3 } from '../core/vec';
+import { sec } from '../profiles/sec';
+import { cum, divide, type Generator } from './kit';
+
+const I = ['IPE', 'HEA', 'HEB', 'HEM', 'INP'] as const, H = ['RHS', 'SHS', 'CHS'] as const;
+
+/** סככה או האנגר: מסגרות פורטל, מפתח אחד או יותר, גג דו-שיפועי או חד-שיפועי */
+export const shed: Generator = {
+  key: 'shed', name: 'סככה / האנגר', desc: 'מסגרות פורטל במפתח אחד או יותר, עם פטות, קשירות וחזיתות',
+  params: [
+    { key: 'span', label: 'מפתח', kind: 'm', def: 18000, min: 3000, max: 60000, group: 'מידות' },
+    { key: 'nspan', label: 'מספר מפתחים', kind: 'int', def: 1, min: 1, max: 6, group: 'מידות' },
+    { key: 'bays', label: 'מרווחי מסגרות', kind: 'spans', def: [6000, 6000, 6000, 6000], min: 1500, max: 12000, group: 'מידות' },
+    { key: 'height', label: 'גובה בציר העמוד (פני קורה)', kind: 'm', def: 6000, min: 2200, max: 20000, group: 'מידות' },
+    { key: 'roof', label: 'צורת גג', kind: 'select', def: 'gable', options: [{ v: 'gable', label: 'דו-שיפועי' }, { v: 'mono', label: 'חד-שיפועי' }], group: 'מידות' },
+    { key: 'slope', label: 'שיפוע', kind: 'pct', def: 10, min: 2, max: 60, group: 'מידות' },
+    { key: 'column', label: 'עמוד', kind: 'profile', def: 'HEA240', families: [...I, ...H], group: 'שלד' },
+    { key: 'rafter', label: 'קורת גג', kind: 'profile', def: 'IPE330', families: [...I, ...H], group: 'שלד' },
+    { key: 'eave', label: 'קורת קשר בראש העמודים', kind: 'profile', def: 'IPE160', families: [...I, ...H], group: 'שלד' },
+    { key: 'purlin', label: 'פטת גג', kind: 'profile', def: 'Z200x80x20x2', families: ['Z', 'C', 'IPE', 'RHS'], group: 'גג וקירות' },
+    { key: 'purlinStep', label: 'מרווח פטות גג', kind: 'm', def: 1500, min: 400, max: 3000, group: 'גג וקירות' },
+    { key: 'girts', label: 'פטות קיר', kind: 'bool', def: true, group: 'גג וקירות' },
+    { key: 'girt', label: 'פטת קיר', kind: 'profile', def: 'C150x50x20x2', families: ['C', 'Z', 'RHS'], group: 'גג וקירות', when: (p) => p.girts !== false },
+    { key: 'girtStep', label: 'מרווח פטות קיר', kind: 'm', def: 1500, min: 400, max: 3000, group: 'גג וקירות', when: (p) => p.girts !== false },
+    { key: 'gable', label: 'עמודי חזית', kind: 'bool', def: true, group: 'גג וקירות' },
+    { key: 'post', label: 'עמוד חזית', kind: 'profile', def: 'IPE200', families: [...I, ...H], group: 'גג וקירות', when: (p) => p.gable !== false },
+    { key: 'postStep', label: 'מרווח מרבי בין עמודי חזית', kind: 'm', def: 6000, min: 1500, max: 12000, group: 'גג וקירות', when: (p) => p.gable !== false },
+    { key: 'over', label: 'בליטת גג בחזיתות', kind: 'mm', def: 150, min: 0, max: 1500, group: 'גג וקירות' },
+    { key: 'braced', label: 'קשירות', kind: 'select', def: 'ends', options: [{ v: 'none', label: 'ללא' }, { v: 'first', label: 'מפתח ראשון' }, { v: 'ends', label: 'שני מפתחי הקצה' }], group: 'ייצוב' },
+    { key: 'brace', label: 'אלכסון', kind: 'profile', def: 'L70x7', families: ['L', 'RHS', 'SHS', 'CHS'], group: 'ייצוב', when: (p) => p.braced !== 'none' },
+  ],
+  build(b, p) {
+    const span = p.num('span'), n = p.num('nspan'), ys = cum(p.spans('bays')), Hh = p.num('height'), sl = p.num('slope') / 100;
+    const mono = p.str('roof') === 'mono', col = p.str('column'), raf = p.str('rafter');
+    const sc = sec(col), sr = sec(raf), cos = 1 / Math.hypot(1, sl), xs = Array.from({ length: n + 1 }, (_, i) => i * span);
+    // פני עליון של קורת הגג כפונקציה של x
+    const top = (x: number): number => {
+      if (mono) return Hh + x * sl;
+      const u = ((x % span) + span) % span;
+      return Hh + (x >= n * span - 1e-6 ? 0 : Math.min(u, span - u) * sl);
+    };
+    const drop = sr.h / 2 / cos;
+    const planes: { key: string; name: string; a: number; b: number }[] = mono
+      ? [{ key: 'S', name: 'שיפוע', a: 0, b: n * span }]
+      : xs.slice(0, -1).flatMap((x, i) => [{ key: `L${i}`, name: n > 1 ? `שיפוע שמאל ${i + 1}` : 'שיפוע שמאל', a: x, b: x + span / 2 }, { key: `R${i}`, name: n > 1 ? `שיפוע ימין ${i + 1}` : 'שיפוע ימין', a: x + span, b: x + span / 2 }]);
+
+    ys.forEach((y, f) => {
+      xs.forEach((x, i) => b.el(`F${f}.C${i}`, 'column', col, v3(x, y, 0), v3(x, y, top(x) - drop)));
+      if (mono) xs.slice(0, -1).forEach((x, i) => b.el(`F${f}.R${i}`, 'rafter', raf, v3(x, y, top(x) - drop), v3(x + span, y, top(x + span) - drop)));
+      else planes.forEach((q) => b.el(`F${f}.R${q.key}`, 'rafter', raf, v3(q.a, y, top(q.a) - drop), v3(q.b, y, Hh + (span / 2) * sl - drop)));
+    });
+
+    // קורות קשר בראש העמודים
+    xs.forEach((x, i) => ys.slice(0, -1).forEach((y, f) => {
+      const z = top(x) - drop;
+      b.el(`E${i}.${f}`, 'beam', p.str('eave'), v3(x, y, z), v3(x, ys[f + 1]!, z));
+    }));
+
+    // פטות גג
+    const pur = p.str('purlin'), sp = sec(pur), over = p.num('over');
+    for (const q of planes) {
+      const dir = Math.sign(q.b - q.a), nrm = norm(v3(-dir * sl, 0, 1));
+      // הפטה הראשונה על קורת הגג עצמה, אחרי פלטת הקצה שבפני העמוד
+      const x0 = q.a + dir * (sc.h / 2 + 100), x1 = q.b - dir * (mono ? sc.h / 2 + 100 : 160);
+      divide(x0, x1, p.num('purlinStep') * cos).forEach((x, k) => {
+        const c = add(v3(x, 0, Hh + Math.abs(x - q.a) * sl), scale(nrm, sp.h / 2));
+        b.line(`P${q.key}.${k}`, 'purlin', pur, ys.map((y) => v3(c.x, y, c.z)), nrm, over);
+      });
+    }
+
+    // עמודי חזית
+    const last = ys.length - 1, W = n * span, sg = sec(p.str('girt')), posts: number[] = [];
+    if (p.bool('gable')) {
+      const ps = sec(p.str('post'));
+      xs.slice(0, -1).forEach((x) => posts.push(...divide(x, x + span, p.num('postStep')).slice(1, -1)));
+      for (const [e, y, out] of [[0, 0, -1], [1, ys[last]!, 1]] as const) {
+        const yc = y + out * (sc.b / 2 - ps.h / 2);
+        posts.forEach((x, i) => b.el(`G${e}.C${i}`, 'column', p.str('post'), v3(x, yc, 0), v3(x, yc, top(x) - drop), v3(0, 1, 0)));
+      }
+    }
+    // פטות קיר
+    if (p.bool('girts')) {
+      const step = p.num('girtStep'), g = p.str('girt'), zMax = Math.max(...xs.map(top), mono ? 0 : Hh + (span / 2) * sl);
+      const levels = (lim: number) => { const l: number[] = []; for (let z = Math.min(step, 1200); z < lim; z += step) l.push(z); return l; };
+      for (const [e, x, out] of [[0, 0, -1], [1, W, 1]] as const) {
+        const xf = x + out * (sc.h / 2 + sg.h / 2);
+        levels(top(x) - drop - sr.h / 2 - 150).forEach((z, k) => b.line(`W${e}.${k}`, 'girt', g, ys.map((y) => v3(xf, y, z)), v3(out, 0, 0), over));
+      }
+      if (p.bool('gable')) for (const [e, y, out] of [[0, 0, -1], [1, ys[last]!, 1]] as const) {
+        const yf = y + out * (sc.b / 2 + sg.h / 2), sup = [...xs, ...posts].sort((a, c) => a - c);
+        levels(zMax).forEach((z, k) => {
+          // רק בין סמכים שמגיעים לגובה הזה
+          let run: Vec3[] = [], r = 0;
+          const flush = () => { if (run.length > 1) b.line(`H${e}.${k}.${r++}`, 'girt', g, run, v3(0, out, 0), 60); run = []; };
+          for (const x of sup) { if (top(x) - drop - sr.h / 2 > z + sg.b) run.push(v3(x, yf, z)); else flush(); }
+          flush();
+        });
+      }
+    }
+    // קשירות: קיר בין עמודים חיצוניים, וגג בין קורות
+    const br = p.str('braced');
+    if (br !== 'none') {
+      const bays = [...new Set(br === 'first' ? [0] : [0, last - 1])], prof = p.str('brace');
+      for (const f of bays) {
+        const y0 = ys[f]!, y1 = ys[f + 1]!;
+        for (const [i, x] of [[0, 0], [n, W]] as const) {
+          const z0 = 350, z1 = top(x) - drop - sr.h / 2 - 350;
+          const m = Math.max(1, Math.round((z1 - z0) / (y1 - y0)));
+          for (let k = 0; k < m; k++) {
+            const a = z0 + ((z1 - z0) * k) / m + (k ? 160 : 0), c = z0 + ((z1 - z0) * (k + 1)) / m - (k < m - 1 ? 160 : 0);
+            b.cross(`BW${i}.${f}.${k}`, prof, v3(x, y0, a), v3(x, y1, c), v3(x, y0, c), v3(x, y1, a));
+          }
+        }
+        for (const q of planes) {
+          const dir = Math.sign(q.b - q.a), z = (x: number) => Hh + Math.abs(x - q.a) * sl - drop;
+          const x0 = q.a + dir * (sc.h / 2 + 550), x1 = q.b - dir * 550;
+          const m = Math.max(1, Math.round(Math.abs(x1 - x0) / (y1 - y0)));
+          for (let k = 0; k < m; k++) {
+            const a = x0 + ((x1 - x0) * k) / m + (k ? dir * 160 : 0), c = x0 + ((x1 - x0) * (k + 1)) / m - (k < m - 1 ? dir * 160 : 0);
+            b.cross(`BR${q.key}.${f}.${k}`, prof, v3(a, y0, z(a)), v3(c, y1, z(c)), v3(c, y0, z(c)), v3(a, y1, z(a)));
+          }
+        }
+      }
+    }
+
+    // מעטפת
+    const ph = sp.h, yA = -over, yB = ys[last]! + over, wx = sc.h / 2 + (p.bool('girts') ? sg.h : 0);
+    for (const q of planes) {
+      const dir = Math.sign(q.b - q.a), edge = (mono || q.a === 0 || q.a === W) ? wx + 60 : 0;
+      const nrm = norm(v3(-dir * sl, 0, 1)), at = (x: number, y: number) => add(v3(x, y, Hh + (x - q.a) * dir * sl), scale(nrm, ph));
+      const xl = q.a - dir * edge, xh = q.b + (mono ? wx + 60 : 0);
+      const lo: [Vec3, Vec3] = dir > 0 ? [at(xl, yB), at(xl, yA)] : [at(xl, yA), at(xl, yB)];
+      const hi: [Vec3, Vec3] = dir > 0 ? [at(xh, yA), at(xh, yB)] : [at(xh, yB), at(xh, yA)];
+      b.surface(`roof.${q.key}`, 'roof', `גג, ${q.name}`, [...lo, ...hi], nrm);
+    }
+    const zt = (x: number) => top(x) + ph / cos, wy = sc.b / 2 + (p.bool('girts') ? sg.h : 0);
+    const x0 = -wx, x1 = W + wx, y0 = -wy, y1 = ys[last]! + wy;
+    b.surface('wall.L', 'wall', 'קיר שמאל', [v3(x0, y1, 0), v3(x0, y0, 0), v3(x0, y0, zt(0) - wx * sl), v3(x0, y1, zt(0) - wx * sl)], v3(-1, 0, 0));
+    b.surface('wall.R', 'wall', 'קיר ימין', [v3(x1, y0, 0), v3(x1, y1, 0), v3(x1, y1, zt(W) + (mono ? wx : -wx) * sl), v3(x1, y0, zt(W) + (mono ? wx : -wx) * sl)], v3(1, 0, 0));
+    const prof = mono ? [0, W] : xs.flatMap((x, i) => (i < n ? [x, x + span / 2] : [x]));
+    const ridge = [...prof].reverse().map((x) => ({ x, z: mono ? zt(x) : Hh + (Math.round((x % span) / (span / 2)) % 2 ? (span / 2) * sl : 0) + ph / cos }));
+    b.surface('wall.F', 'wall', 'חזית קדמית', [v3(0, y0, 0), v3(W, y0, 0), ...ridge.map((q) => v3(q.x, y0, q.z))], v3(0, -1, 0));
+    b.surface('wall.B', 'wall', 'חזית אחורית', [v3(W, y1, 0), v3(0, y1, 0), ...[...ridge].reverse().map((q) => v3(q.x, y1, q.z))], v3(0, 1, 0));
+    b.axes(xs, ys, [0, Hh]);
+  },
+};
