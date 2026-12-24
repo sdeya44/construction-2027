@@ -7,7 +7,7 @@ import { Check, Modal, Num, Seg, Select, Text } from '../ui/kit';
 
 /** על מה נשען הערך המוצג. "נקרא מהתקן" נאמר רק על ערך שנקרא מהמסמך עצמו. */
 const EVIDENCE: Record<Evidence, string> = { read: 'נקרא מהתקן', library: 'הוצלב עם ספרייה', memory: 'לא הוצלב מול מסמך', software: 'הנחת תוכנה', start: 'ערך התחלה' };
-const EFFECT = { analysis: 'שינוי מחייב הרצה חדשה של האנליזה', joints: 'שינוי מחשב מחדש את המחברים. האנליזה נשארת', service: 'שינוי משפיע על בדיקת השירות בלבד', geometry: 'שינוי בודק מחדש את ההתנגשויות', none: '' } as const;
+const EFFECT = { analysis: 'שינוי מחייב הרצה חדשה של האנליזה', joints: 'שינוי מחשב מחדש את המחברים. האנליזה נשארת', service: 'שינוי משפיע על בדיקת השירות בלבד', geometry: 'שינוי בודק מחדש את ההתנגשויות', thin: 'שינוי מחשב מחדש את בדיקת הפטות. האנליזה נשארת', none: '' } as const;
 type Tab = GroupId | 'standards' | 'log';
 type Filter = 'all' | 'gaps' | 'changed';
 const show = (i: Item | undefined, v: Value): string => (v === null ? 'חסר' : typeof v === 'boolean' ? (v ? 'כן' : 'לא') : i?.options?.find((o) => o.v === v)?.label ?? `${v}`);

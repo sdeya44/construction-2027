@@ -91,7 +91,7 @@ function Strength({ e }: { e: Elem }) {
     {r.rows.length > 0 && <table><tbody>{(all ? r.rows : r.rows.slice(0, 4)).map((x) => <tr key={x.name} className={x.util > 1 ? 'bad' : ''} title={x.ref}><td>{x.name}<br /><small><bdi dir="ltr">{x.combo}: {x.detail.split('. ')[0]}</bdi>{x.detail.includes('. ') && <><br />{x.detail.split('. ')[1]}</>}</small></td><td><b dir="ltr">{pct(x.util)}</b></td></tr>)}</tbody></table>}
     {r.rows.length > 4 && <Btn small kind="ghost" onClick={() => setAll(!all)}>{all ? 'פחות' : 'כל הבדיקות'}</Btn>}
     {r.L && <><Text label="על מה נשענים האורכים" value={why} placeholder="לפי התמיכות במודל" onChange={(v) => { setWhy(v); if (b && v.trim()) keepChecks(() => A.editElements([e.id], { buckling: { ...b, why: v.trim() } })); }} />{len('y', 'אורך קריסה, ציר חזק', r.L.y)}{len('z', 'אורך קריסה, ציר חלש', r.L.z)}{len('lt', 'מרחק בין תמיכות צידיות', r.L.lt)}{r.L.lto !== null && <p className="note">כשהאגף של הפטות לחוץ, המרחק הוא {mtr(r.L.lto)} מ׳.</p>}</>}
-    {r.open.length > 0 && r.status !== 'none' && <ul className="dots">{r.open.map((x) => <li key={x}>{x}</li>)}</ul>}
+    {r.open.length > (r.status === 'none' ? 1 : 0) && <ul className="dots">{r.open.slice(r.status === 'none' ? 1 : 0).map((x) => <li key={x}>{x}</li>)}</ul>}
   </Section>;
 }
 

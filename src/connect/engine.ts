@@ -406,7 +406,7 @@ function compute(p: Project, trustForces: boolean): Model {
     const js = new Map([...sel].map(([k, x]) => [k, x.st] as const));
     try { memberChecks = memberReports(st.members, js, p.forces.members, design().gamma, p.settings.steel, new Map(elems.flatMap((e) => (e.buckling ? [[e.id, e.buckling] as const] : [])))); }
     catch (e) { issues.push({ code: 'MEMBER', severity: 'error', message: `תכן האלמנטים לא הושלם: ${(e as Error).message}` }); }
-    try { memberChecks = new Map([...memberChecks, ...purlinReports(st.members, js, p.forces.members, design().gamma, p.settings.steel, memberChecks)]); } catch (e) { issues.push({ code: 'THIN', severity: 'error', message: `תכן הפטות לא הושלם: ${(e as Error).message}` }); }
+    try { memberChecks = new Map([...memberChecks, ...purlinReports(st.members, js, p.forces.members, design(), p.settings.steel, memberChecks)]); } catch (e) { issues.push({ code: 'THIN', severity: 'error', message: `תכן הפטות לא הושלם: ${(e as Error).message}` }); }
     for (const r of memberChecks.values()) if (r.status === 'fail') { const q = st.byId.get(r.id)!, w = r.rows[0]!; issues.push({ code: secOf(q.profile).cold ? 'THIN' : 'MEMBER', severity: 'error', elementId: r.id, message: `${q.label} ${q.profile}: ניצול ${r.util > 9.99 ? 'מעל 1000' : (r.util * 100).toFixed(0)}% (${w.name}, ${w.combo})` }); }
   }
   for (const message of basisProblems(p.basis)) issues.push({ code: 'BASIS', severity: 'error', message });

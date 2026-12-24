@@ -29,7 +29,7 @@ export interface MemberReport {
 interface Link { q: Member; at: number; dir: 1 | -1; flip: 1 | -1 }
 interface Chain { links: Link[]; T: number; ys: number[]; zs: number[]; flange: { s: number; side: 1 | -1 }[]; free: [boolean, boolean]; /** מוטות תמיכה פעילים */ fly: { s: number; side: 1 | -1; id: string }[] }
 /** בליטה קצרה מהתמיכה האחרונה שייכת לקטע שלידה */
-const TIP = 500;
+export const TIP = 500;
 const NAME = { N: 'חתך: כוח צירי וכפיפה', V: 'גזירה', T: 'פיתול', y: 'קריסה בציר החזק עם כפיפה', z: 'קריסה בציר החלש עם כפיפה', LT: 'קריסה צידית-פיתולית', tie: 'מתיחה', fly: 'לחיצה עם אקסצנטריות', hold: 'כוח התמיכה באגף, 2.5%' };
 /** מוט ופטה באותו מקום לאורך הנושא. ההיסט ביניהם הוא רוחב הזוויתן */
 const SAME = 80;
