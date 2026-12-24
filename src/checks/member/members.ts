@@ -35,7 +35,7 @@ const NAME = { N: 'חתך: כוח צירי וכפיפה', V: 'גזירה', T: '�
 const SAME = 80;
 
 export function memberReports(members: Member[], joints: Map<string, JointState>, f: ForceSet['members'], g: Gamma, defSteel: string, own: Map<string, BucklingInput>): Map<string, MemberReport> {
-  const out = new Map<string, MemberReport>(), mem = members.filter((q) => q.role && f?.[q.id]), F = new Map(mem.map((q) => [q.id, localFrame(q)] as const)), byId = new Map(mem.map((q) => [q.id, q]));
+  const out = new Map<string, MemberReport>(), mem = members.filter((q) => q.role && f?.[q.id] && !sec(q.profile).cold), F = new Map(mem.map((q) => [q.id, localFrame(q)] as const)), byId = new Map(mem.map((q) => [q.id, q]));
   const at = new Map<string, { t: number; other: Member | null; fam: JointState['family']; end: boolean }[]>(mem.map((q) => [q.id, []])), next = new Map<string, { id: string; end: 'a' | 'b' }>();
   const legs = new Map<string, JointState[]>();
   /** כיוון של אלמנט שאינו נבדק כאן */ const F0 = (q: Member) => localFrame(q).ex;

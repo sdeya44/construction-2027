@@ -16,6 +16,7 @@ import { BOLT_SIZES, JointBuilder, type PlateRef } from './builder';
 import { allVars, buildComps } from './comps';
 import { gaps, problems as basisProblems, type Design, type Gap } from '../basis';
 import { memberReports, type MemberReport } from '../checks/member/members';
+import { purlinReports } from '../checks/member/purlins';
 import { design, withBasis } from '../checks/code';
 import { matchForces, type ForcesStatus } from '../analysis/contract';
 import { tryBuild, type Source } from '../analysis/model';
@@ -402,9 +403,11 @@ function compute(p: Project, trustForces: boolean): Model {
   if (drift !== null && lim && drift > 1 / lim) issues.push({ code: 'SERVICE', severity: 'error', message: `היסט ראש עמוד H/${Math.round(1 / drift)}, והגבול שנקבע הוא H/${lim}` });
   let memberChecks = new Map<string, MemberReport>();
   if (forcesValid && !trustForces && p.forces?.members) {
-    try { memberChecks = memberReports(st.members, new Map([...sel].map(([k, x]) => [k, x.st])), p.forces.members, design().gamma, p.settings.steel, new Map(elems.flatMap((e) => (e.buckling ? [[e.id, e.buckling] as const] : [])))); }
+    const js = new Map([...sel].map(([k, x]) => [k, x.st] as const));
+    try { memberChecks = memberReports(st.members, js, p.forces.members, design().gamma, p.settings.steel, new Map(elems.flatMap((e) => (e.buckling ? [[e.id, e.buckling] as const] : [])))); }
     catch (e) { issues.push({ code: 'MEMBER', severity: 'error', message: `תכן האלמנטים לא הושלם: ${(e as Error).message}` }); }
-    for (const r of memberChecks.values()) if (r.status === 'fail') { const q = st.byId.get(r.id)!, w = r.rows[0]!; issues.push({ code: 'MEMBER', severity: 'error', elementId: r.id, message: `${q.label} ${q.profile}: ניצול ${r.util > 9.99 ? 'מעל 1000' : (r.util * 100).toFixed(0)}% (${w.name}, ${w.combo})` }); }
+    try { memberChecks = new Map([...memberChecks, ...purlinReports(st.members, js, p.forces.members, design().gamma, p.settings.steel, memberChecks)]); } catch (e) { issues.push({ code: 'THIN', severity: 'error', message: `תכן הפטות לא הושלם: ${(e as Error).message}` }); }
+    for (const r of memberChecks.values()) if (r.status === 'fail') { const q = st.byId.get(r.id)!, w = r.rows[0]!; issues.push({ code: secOf(q.profile).cold ? 'THIN' : 'MEMBER', severity: 'error', elementId: r.id, message: `${q.label} ${q.profile}: ניצול ${r.util > 9.99 ? 'מעל 1000' : (r.util * 100).toFixed(0)}% (${w.name}, ${w.combo})` }); }
   }
   for (const message of basisProblems(p.basis)) issues.push({ code: 'BASIS', severity: 'error', message });
 

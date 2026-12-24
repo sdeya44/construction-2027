@@ -96,10 +96,10 @@ describe('טיוטה, אישור מהדורה וייצור', () => {
   it.each(names)('%s: בטיוטה נכתבים שרטוטים, רשימות ו-IFC בלבד', async (n) => { expect(await code(() => ROUTES[n]!(currentRelease('draft'), content()))).toBe(CUT.includes(n) ? 'NOT_APPROVED' : 'נכתב קובץ'); });
   it('חבילת טיוטה: בלי קובצי חיתוך, ומסומנת', async () => {
     const z = unzipSync(await productionZip(currentRelease('draft'), { drawings: false, plates: true, profiles: true, nest: true, gutters: true, lists: true, ifc: true })), txt = strFromU8(z['README.txt']!);
-    expect(Object.keys(z).sort()).toEqual(['05-lists/lists.xlsx', '07-model/model.ifc', 'README.txt']); expect(txt).toContain('טיוטה - לא לייצור'); expect(txt).toContain('פטות דקות דופן, EN 1993-1-3: אין בתוכנה'); expect(sheetSet(get().p, get().m, fabrication())[0]!.make().title.status).toBe('טיוטה');
+    expect(Object.keys(z).sort()).toEqual(['05-lists/lists.xlsx', '07-model/model.ifc', 'README.txt']); expect(txt).toContain('טיוטה - לא לייצור'); expect(txt).toContain('פטות דקות דופן, EN 1993-1-3: טרם נבדק'); expect(sheetSet(get().p, get().m, fabrication())[0]!.make().title.status).toBe('טיוטה');
   });
   it('אישור אחד לכל המהדורה, ומה שלא הושלם נרשם בו', async () => {
-    await ok(); const a = get().p.approval!; expect(a.open.map((o) => `${o.id}:${o.state}`)).toEqual(['basis:partial', 'analysis:not-run', 'stability:not-run', 'members:not-run', 'thin:unavailable', 'connections:not-run', 'deflection:not-run', 'fabrication:not-run']);
+    await ok(); const a = get().p.approval!; expect(a.open.map((o) => `${o.id}:${o.state}`)).toEqual(['basis:partial', 'analysis:not-run', 'stability:not-run', 'members:not-run', 'thin:not-run', 'connections:not-run', 'deflection:not-run', 'fabrication:not-run']);
     const r = currentRelease('production'); expect(sheetSet(get().p, get().m, fabrication())[0]!.make().title).toMatchObject({ status: 'לייצור', approvedBy: 'מתכנן' });
     expect(strFromU8(unzipSync(await productionZip(r, { drawings: false, plates: false, profiles: false, nest: false, gutters: false, lists: false, ifc: false }))['README.txt']!)).toContain('אושר לייצור: מתכנן');
     const back = parseProject(JSON.stringify(get().p)); expect(approvalOf(back)).toEqual(a); load(back); expect(releaseRefusals(get(), 'production')).toEqual([]);
