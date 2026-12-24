@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { jointName, ROLE_NAME } from '../../connect/engine';
 import { dist } from '../../core/vec';
 import type { Role, Steel, StructObj } from '../../model/types';
@@ -57,7 +57,7 @@ function ObjPanel({ o }: { o: StructObj }) {
   const g = generatorOf(o.gen), def = defaultParams(g), P = { ...def, ...o.params }, groups = [...new Set(g.params.map((d) => d.group))], p = useStore((s) => s.p), hid = A.hiddenCount(p, o.id), kids = useMemo(() => buildStructure(o, p.settings.stockLength).elems.length, [o]);
   return <>
     <header className="ph back"><button type="button" onClick={() => select([])}>המודל</button><h2>{o.name}</h2><p>{g.desc}</p></header>
-    {groups.map((k, i) => { const ds = g.params.filter((d) => d.group === k && (!d.when || d.when(P))); return ds.length ? <Section key={k} title={k} open={i < 2}>{ds.map((d) => { const v = P[d.key]!, ch = JSON.stringify(v) !== JSON.stringify(d.def); return <ParamField key={d.key} d={d} v={v} changed={ch} onReset={() => A.setParam(o.id, d.key, d.def)} onChange={(x) => A.setParam(o.id, d.key, x)} />; })}</Section> : null; })}
+    {groups.map((k, i) => { const ds = g.params.filter((d) => d.group === k && (!d.when || d.when(P))); return ds.length ? <Section key={k} title={k} open={i < 2}>{ds.map((d) => { const v = P[d.key]!, ch = JSON.stringify(v) !== JSON.stringify(d.def); const f = <ParamField key={d.key} d={d} v={v} changed={ch} onReset={() => A.setParam(o.id, d.key, d.def)} onChange={(x) => A.setParam(o.id, d.key, x)} />; return ['bays', 'bx', 'by'].includes(d.key) ? <Fragment key={d.key}>{f}<div className="chips"><Btn small title="המסגרות הקיימות נשארות במקומן, עם ההגדרות שלהן" onClick={() => A.editFirst(o.id, d.key, true)}>הוספה בהתחלה</Btn><Btn small disabled={(v as number[]).length < 2} onClick={() => A.editFirst(o.id, d.key, false)}>הסרת הראשון</Btn></div></Fragment> : f; })}</Section> : null; })}
     <Section title="שם ומיקום" open={false}>
       <Text label="שם המבנה" value={o.name} onChange={(name) => A.patchObj(o.id, { name: name || g.name })} />
       {(['x', 'y', 'z'] as const).map((k) => <Num key={k} label={`ראשית ${k.toUpperCase()}`} unit="מ׳" scale={1000} step={0.5} value={o.origin[k]} onChange={(v) => v !== undefined && A.patchObj(o.id, { origin: { ...o.origin, [k]: v } }, `org-${o.id}-${k}`)} />)}

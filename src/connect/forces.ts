@@ -1,0 +1,134 @@
+import { dot } from '../core/vec';
+import type { StrengthReport, StrengthRow } from '../checks/report';
+import type { ConnChoice, Elem, EndForces, Fixity, ForceSet, JointLoads, Project, Steel } from '../model/types';
+import { steel as steelOf } from '../checks/ec3';
+import { sec as secOf } from '../profiles/sec';
+import { designProps } from '../profiles/design';
+import { checkJoint } from './check';
+import type { CheckCtx, ConnType } from './conntype';
+import { view, type Site } from './site';
+import { pairOf } from './types/endplates';
+
+/*
+ * מהכוחות של האנליזה לבדיקת המחבר. כל צירוף נבדק לבדו, כי שילוב מרבי מצירופים שונים אינו מצב שקורה.
+ * רכיב שהבדיקה אינה מכסה נרשם כלא מכוסה ומונע מסקנה. רכיב זניח נרשם עם ערכו.
+ */
+export interface LoadCase { name: string; loads: JointLoads; neglected: string[]; lost: string[] }
+
+/** סף לרכיבים משניים: 5% מחוזק החתך. הנחה של התוכנה, בדומה לכלל הכוח הצירי ב-6.2.7.1, ולא סעיף בתקן. */
+const MINOR = 0.05;
+/** רעש חישוב: מתחת לזה הרכיב הוא אפס */
+const NOISE = 0.05;
+const kN = (x: number) => (Math.abs(x) < 10 ? x.toFixed(1) : x.toFixed(0));
+
+export function toCase(site: Site, t: ConnType, name: string, ends: EndForces[], steel: string): LoadCase {
+  const S = secOf(site.sec.profile), D = designProps(site.sec.profile), fy = steelOf(site.sec.material || steel, S.tf || S.tw).fy;
+  const sum = (k: 'N' | 'Vy' | 'Vz' | 'Mx' | 'My' | 'Mz') => ends.reduce((a, e) => a + e[k], 0), neglected: string[] = [], lost: string[] = [], z = (x: number) => (Math.abs(x) < NOISE ? 0 : x);
+  const minor = (label: string, x: number, lim: number, unit: string) => { if (!z(x)) return; (Math.abs(x) <= lim ? neglected : lost).push(`${label} ${kN(Math.abs(x))} ${unit}`); };
+  const Vz = z(sum('Vz')), Vy = z(sum('Vy')), l: JointLoads = { V: 0, T: 0, C: 0, M: 0, Mr: 0 }, small = (x: number) => Math.max(0.5, MINOR * Math.abs(x));
+  const Mz = (D.Wplz * fy) / 1e6, Mx = D.It ? ((D.It / Math.max(S.tf, S.tw)) * fy) / Math.sqrt(3) / 1e6 : 0;
+  // שתי יחידות פטה מאותו סמך: המומנט עובר ביניהן ולא למחבר
+  const big = (k: 'Mx' | 'My' | 'Mz') => ends.reduce((a, e) => (Math.abs(e[k]) > Math.abs(a) ? e[k] : a), 0);
+  minor('פיתול Mx', big('Mx'), MINOR * Mx, 'kNm'); minor('מומנט מחוץ למישור Mz', big('Mz'), MINOR * Mz, 'kNm');
+
+  if (site.family === 'seat') {
+    // V לוחץ אל הנושא, T מרחיק ממנו
+    if (Vz > 0) l.T = Vz; else l.V = -Vz;
+    minor('כוח לאורך השיפוע', Vy, small(Vz), 'kN');
+    minor('כוח לאורך הפטה', ends.length > 1 ? ends[0]!.N - ends[1]!.N : sum('N'), small(Vz), 'kN');
+    if (ends.length === 1) minor('מומנט בקצה הפטה', sum('My'), (MINOR * D.Wply * fy) / 1e6, 'kNm');
+    return { name, loads: l, neglected, lost };
+  }
+  const N = z(sum('N')); if (N > 0) l.T = N; else l.C = -N;
+  if (site.family === 'brace' || site.family === 'web') {
+    minor('גזירה באלכסון', Math.hypot(Vy, Vz), small(N), 'kN'); minor('מומנט באלכסון', sum('My'), (MINOR * D.Wply * fy) / 1e6, 'kNm');
+    return { name, loads: l, neglected, lost };
+  }
+  // בפלטות קצה ובבסיס הברגים נושאים גזירה בכל כיוון, ולכן נבדק השקול
+  if (site.family === 'base' || rigidType(t, site)) l.V = Math.hypot(Vy, Vz);
+  else { l.V = Math.abs(Vz); minor('גזירה מחוץ למישור Vy', Vy, small(Vz), 'kN'); }
+  // My מוגדר לפי גב האלמנט. ברכס הבדיקה מוגדרת לפי הצד העליון בעולם.
+  let M = z(sum('My'));
+  if ((site.family === 'apex' || site.family === 'splice') && dot(view(site.sec).f.v, pairOf(site).Y) < 0) M = -M;
+  if (site.family === 'apex') M = -M;
+  if (M >= 0) l.M = M; else l.Mr = -M;
+  return { name, loads: l, neglected, lost };
+}
+
+const rigidType = (t: ConnType, s: Site) => !t.pinned && ['beamColumn', 'beamBeam', 'apex', 'splice'].includes(s.family) && t.key !== 'custom' && (typeof t.carries === 'function' ? t.carries(s) : t.carries ?? '').includes('M');
+/** התנהגות הצומת לפי סוג המחבר. null = הסוג אינו קובע, והמשתמש צריך להצהיר. */
+export function typeFixity(t: ConnType, s: Site): 'rigid' | 'pinned' | null {
+  if (['base', 'cap', 'seat', 'brace', 'web', 'cross'].includes(s.family) || t.pinned) return t.key === 'custom' && s.family !== 'cross' ? null : 'pinned';
+  return rigidType(t, s) ? 'rigid' : null;
+}
+
+/** כל המצבים שהצומת נבדק בהם: ההזנה הידנית, וכל צירוף מהאנליזה */
+export function casesOf(p: Project, site: Site, t: ConnType, analysis: boolean): LoadCase[] {
+  const own = p.loads[site.id], out: LoadCase[] = [], by = new Map<string, EndForces[]>();
+  if (own && Object.values(own).some((v) => v !== undefined)) out.push({ name: '', loads: own, neglected: [], lost: [] });
+  if (analysis) for (const e of p.forces?.joints[site.id] ?? []) { const l = by.get(e.combo); if (l) l.push(e); else by.set(e.combo, [e]); }
+  for (const [k, l] of by) out.push(toCase(site, t, k, l, p.settings.steel));
+  return out;
+}
+
+/** הפרט עומד בכל מה שנבדק. אינו אומר שיש מסקנת חוזק מלאה: רכיבים לא מכוסים נשארים בדוח. */
+export const holds = (r?: StrengthReport | null): r is StrengthReport => !!r && (r.status === 'partial' || !!r.onlyMinor);
+
+/** בדיקה של כל המצבים ואיחוד: מכל מצב גבול נשמר הצירוף הקובע */
+export function checkCases(t: ConnType, c: Omit<CheckCtx, 'loads'>, ch: ConnChoice | null, cases: LoadCase[], check = checkJoint): StrengthReport {
+  const one = (k: LoadCase): StrengthReport => {
+    const r = check(t, { ...c, loads: k.loads }, ch), open = k.neglected.length ? [...r.open, ...k.neglected.map((x) => `${x} הוזנח (עד ${MINOR * 100}% מחוזק החתך או מהכוח הראשי)`)] : r.open;
+    if (!k.lost.length) return { ...r, open };
+    return { ...r, open, status: r.status === 'fail' ? 'fail' : 'none', uncovered: [...(r.uncovered ?? []), ...k.lost], ...(r.status === 'partial' ? { onlyMinor: true } : {}) };
+  };
+  if (cases.length === 1 && !cases[0]!.name) return one(cases[0]!);
+  const all = cases.map((k) => ({ k, r: one(k) })), rows = new Map<string, StrengthRow>(), tag = (k: LoadCase) => k.name || 'הזנה ידנית';
+  for (const { k, r } of all) for (const x of r.rows) { const o = rows.get(x.name); if (!o || x.util > o.util) rows.set(x.name, { ...x, combo: tag(k) }); }
+  const uniq = (f: (r: StrengthReport) => string[] | undefined) => [...new Set(all.flatMap(({ r }) => f(r) ?? []))], unc = new Map<string, { s: string; v: number }>();
+  // אותו רכיב בכמה צירופים: מוצג הגדול
+  const put = (x: string, k: LoadCase) => { const m = /^(.*?) ([\d.]+) (kNm?)$/.exec(x), key = m ? m[1]! : x, v = m ? Number(m[2]) : 0, o = unc.get(key); if (!o || v > o.v) unc.set(key, { s: `${x} (${tag(k)})`, v }); };
+  for (const { k, r } of all) for (const x of r.uncovered ?? []) put(x, k);
+  const neg = new Map<string, { s: string; v: number }>(), open = uniq((r) => r.open).filter((x) => { const m = /^(.*?) ([\d.]+) (kNm?) הוזנח/.exec(x); if (!m) return true; const o = neg.get(m[1]!); if (!o || Number(m[2]) > o.v) neg.set(m[1]!, { s: x, v: Number(m[2]) }); return false; });
+  const list = [...rows.values()], gov = list.reduce<StrengthRow | undefined>((a, x) => (!a || x.util > a.util ? x : a), undefined), st = all.map(({ r }) => r.status);
+  const rules = new Map(all.flatMap(({ r }) => r.rules).map((x) => [x.name, x] as const)), uncovered = [...unc.values()].map((x) => x.s);
+  return {
+    status: st.includes('fail') ? 'fail' : st.includes('none') || !st.length ? 'none' : 'partial',
+    rows: list, rules: [...rules.values()], open: [...open, ...[...neg.values()].map((x) => x.s)], missing: uniq((r) => r.missing), maxUtil: gov?.util ?? 0,
+    ...(uncovered.length ? { uncovered } : {}), ...(st.includes('none') && all.every(({ r }) => r.status === 'partial' || r.onlyMinor) ? { onlyMinor: true } : {}), ...(gov ? { governing: gov.combo ? `${gov.name}, ${gov.combo}` : gov.name } : {}),
+  };
+}
+
+/** חתימת כל מה שהאנליזה תלויה בו: אלמנטים, חתכים, חומר והתנהגות הצמתים. פרט המחבר עצמו אינו חלק ממנה. */
+export function modelKey(elems: Elem[], fix: Map<string, Fixity | null>, steel: Steel): string {
+  const r = (x: number) => Math.round(x * 10) / 10, v = (q?: { x: number; y: number; z: number }) => (q ? [r(q.x), r(q.y), r(q.z)] : 0);
+  const s = JSON.stringify([
+    elems.map((e) => [e.id, e.role, e.profile, e.material ?? steel, v(e.a), v(e.b), e.up ? [e.up.x, e.up.y, e.up.z].map((x) => Math.round(x * 1e4)) : 0, e.roll ?? 0, e.mirror ? 1 : 0]).sort((a, b) => (String(a[0]) < String(b[0]) ? -1 : 1)),
+    [...fix].sort((a, b) => (a[0] < b[0] ? -1 : 1)),
+  ]);
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return `m2-${(4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)}`;
+}
+
+const NUM = ['N', 'Vy', 'Vz', 'Mx', 'My', 'Mz'] as const;
+/** קריאת קובץ כוחות. כל שישה הרכיבים חייבים להופיע: רכיב חסר אינו אפס. */
+export function parseForces(text: string): Omit<ForceSet, 'at'> {
+  let o: { format?: string; engine?: { name?: string; version?: string }; modelKey?: string; units?: { force?: string; moment?: string }; ends?: unknown };
+  try { o = JSON.parse(text) as typeof o; } catch { throw new Error('הקובץ אינו JSON תקין'); }
+  if (o?.format !== 'k27-forces/1') throw new Error('הקובץ אינו קובץ כוחות של התוכנה (k27-forces/1)');
+  if (o.units?.force !== 'kN' || o.units.moment !== 'kNm') throw new Error('היחידות בקובץ חייבות להיות kN ו-kNm');
+  if (typeof o.modelKey !== 'string' || !o.modelKey) throw new Error('חסרה בקובץ חתימת המודל');
+  if (!Array.isArray(o.ends) || !o.ends.length) throw new Error('אין כוחות בקובץ');
+  const joints: Record<string, EndForces[]> = {}, seen = new Set<string>();
+  for (const [i, x] of (o.ends as Record<string, unknown>[]).entries()) {
+    const at = `שורה ${i + 1}`;
+    if (!x || typeof x.joint !== 'string' || typeof x.member !== 'string' || typeof x.combo !== 'string' || !x.combo) throw new Error(`${at}: חסר צומת, אלמנט או צירוף`);
+    for (const k of NUM) if (typeof x[k] !== 'number' || !Number.isFinite(x[k])) throw new Error(`${at}: הרכיב ${k} חסר או אינו מספר`);
+    const id = JSON.stringify([x.joint, x.member, x.combo]); if (seen.has(id)) throw new Error(`${at}: אותו קצה מופיע פעמיים באותו צירוף`); seen.add(id);
+    (joints[x.joint] ??= []).push({ member: x.member, combo: x.combo, ...(Object.fromEntries(NUM.map((k) => [k, x[k]])) as Pick<EndForces, (typeof NUM)[number]>) });
+  }
+  const combos = new Set(Object.values(joints).flat().map((e) => e.combo));
+  for (const [j, l] of Object.entries(joints)) for (const m of new Set(l.map((e) => e.member))) if (l.filter((e) => e.member === m).length !== combos.size) throw new Error(`בצומת ${j} חסרים צירופים לאלמנט ${m}`);
+  return { engine: o.engine?.name ?? 'לא צוין', version: o.engine?.version ?? '', modelKey: o.modelKey, joints };
+}

@@ -2,6 +2,7 @@ import { add, cross, lerp, norm, scale, sub, v3, type Vec3 } from '../core/vec';
 import type { Family } from '../profiles/library';
 import { sec } from '../profiles/sec';
 import type { Elem, Role, StructObj } from '../model/types';
+import { axisIds } from './axes';
 
 /** הגדרת פרמטר של מחולל. כל הערכים נשמרים במ"מ; 'm' מוצג למשתמש במטרים. */
 export interface ParamDef {
@@ -33,7 +34,9 @@ export interface Generator {
 
 /** קריאת פרמטרים בטוחה: ערך חסר או לא חוקי מקבל את ברירת המחדל ונחתך לתחום המותר */
 export class Reader {
-  constructor(private p: Params, private defs: ParamDef[]) {}
+  /** legacy: שמות האלמנטים כפי שהיו בקבצים מגרסה 1 */
+  constructor(private o: Pick<StructObj, 'params' | 'axes'>, private defs: ParamDef[], private legacy = false) {}
+  private get p(): Params { return this.o.params; }
   private def(k: string) { const d = this.defs.find((x) => x.key === k); if (!d) throw new Error(`פרמטר לא מוגדר: ${k}`); return d; }
   num(k: string): number {
     const d = this.def(k), v = this.p[k];
@@ -48,6 +51,10 @@ export class Reader {
     const ok = Array.isArray(v) && v.length > 0 && v.every((x) => Number.isFinite(x) && x >= (d.min ?? 300) && x <= (d.max ?? 30000));
     return ok ? (v as number[]) : (d.def as number[]);
   }
+  /** זהות קבועה לכל ציר: מרווחים + 1 */
+  keys(k: string): string[] { return this.legacy ? this.spans(k).concat(0).map((_, i) => String(i)) : axisIds(this.o, k, this.spans(k).length).ids; }
+  /** זהות לכל מפלס, בלי הקרקע */
+  levels(k: string): string[] { return this.legacy ? this.spans(k).map((_, i) => String(i)) : this.keys(k).slice(1); }
 }
 
 export const cum = (spans: number[]): number[] => spans.reduce<number[]>((a, s) => [...a, a[a.length - 1]! + s], [0]);
@@ -63,7 +70,7 @@ export class Builder {
   readonly surfaces: Surface[] = [];
   readonly grid = { x: [] as number[], y: [] as number[], z: [] as number[] };
   private c: number; private s: number;
-  constructor(private obj: StructObj, readonly stock: number) {
+  constructor(private obj: StructObj, readonly stock: number, private legacy = false) {
     const a = (obj.rot * Math.PI) / 180;
     this.c = Math.cos(a); this.s = Math.sin(a);
   }
@@ -76,8 +83,8 @@ export class Builder {
     this.elems.push({ id: `${this.obj.id}/${key}`, role, profile, a: this.W(a), b: this.W(b), objId: this.obj.id, ...(up ? { up: this.D(up) } : {}), ...(mirror ? { mirror } : {}) });
   }
 
-  /** קו רציף על סמכים: מפוצל מעל סמך כך שאף יחידה אינה ארוכה מחומר הגלם */
-  line(key: string, role: Role, profile: string, pts: Vec3[], up?: Vec3, over = 0): void {
+  /** קו רציף על סמכים: מפוצל מעל סמך כך שאף יחידה אינה ארוכה מחומר הגלם. at: זהות כל סמך; היחידה נקראת לפי הסמך שממנו היא מתחילה. */
+  line(key: string, role: Role, profile: string, pts: Vec3[], up?: Vec3, over = 0, at?: string[]): void {
     const ds = pts.map((q) => Math.hypot(...Object.values(sub(q, pts[0]!)) as [number, number, number]));
     const dir = norm(sub(pts[pts.length - 1]!, pts[0]!));
     let i = 0, n = 1;
@@ -86,7 +93,7 @@ export class Builder {
       while (j < pts.length - 1 && ds[j + 1]! - ds[i]! <= this.stock - 2 * over) j++;
       const a = i === 0 ? add(pts[0]!, scale(dir, -over)) : pts[i]!;
       const b = j === pts.length - 1 ? add(pts[j]!, scale(dir, over)) : pts[j]!;
-      this.el(`${key}.${n++}`, role, profile, a, b, up);
+      this.el(`${key}.${at && !this.legacy ? at[i]! : n}`, role, profile, a, b, up); n++;
       i = j;
     }
   }

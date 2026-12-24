@@ -60,14 +60,14 @@ export const edgeFor = (d: number) => up5(1.5 * holeD(d));
 export const pitchFor = (d: number) => up5(3 * holeD(d));
 export const boltFor = (h: number) => (h < 130 ? 12 : h < 230 ? 16 : h < 420 ? 20 : 24);
 
-const FORCE = { V: 'גזירה V', T: 'מתיחה T', C: 'לחיצה C', M: 'מומנט M' } as const;
+const FORCE = { V: 'גזירה V', T: 'מתיחה T', C: 'לחיצה C', M: 'מומנט M', Mr: 'מומנט הפוך' } as const;
 /** בדיקת חוזק מלאה: גם הכוחות שהמחבר אינו מיועד להם או שאינם מכוסים בבדיקה. אין התעלמות שקטה מכוח. */
 export function runCheck(t: ConnType, c: CheckCtx): StrengthReport {
   const r = t.check!(c), has = typeof t.carries === 'function' ? t.carries(c.site) : t.carries ?? '', x = c.site.sec, s = secOf(x.profile), uncovered: string[] = [];
   let out = r;
-  for (const k of ['V', 'T', 'C', 'M'] as const) {
-    const F = c.loads[k]; if (!F || has.includes(k)) continue;
-    if (k === 'M' && t.pinned) { out = { ...out, status: 'fail', maxUtil: Infinity, governing: 'מומנט במחבר פרקי', rows: [...out.rows, { name: 'מומנט במחבר פרקי', Ed: F, Rd: 0, unit: 'kNm', util: Infinity, ref: 'EN 1993-1-8 5.2.2.2' }] }; continue; }
+  for (const k of ['V', 'T', 'C', 'M', 'Mr'] as const) {
+    const F = c.loads[k]; if (!F || has.includes(k[0]!)) continue;
+    if (k[0] === 'M' && t.pinned) { out = { ...out, status: 'fail', maxUtil: Infinity, governing: 'מומנט במחבר פרקי', rows: [...out.rows, { name: 'מומנט במחבר פרקי', Ed: F, Rd: 0, unit: 'kNm', util: Infinity, ref: 'EN 1993-1-8 5.2.2.2' }] }; continue; }
     // כוח צירי עד 5% מחוזק הקורה מותר להזניח בחיבור מומנט (6.2.7.1)
     if ((k === 'T' || k === 'C') && has.includes('M') && F * 1e3 <= 0.05 * s.p.props.area * steel(x.material, s.tf).fy) continue;
     uncovered.push(FORCE[k]);

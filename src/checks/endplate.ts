@@ -11,6 +11,8 @@ export interface EndPlateInput extends ISecPair {
   /** שורות גזירה נוספות */
   shearRows: number;
   stiffened: boolean;
+  /** מרחק ממרכז האגף הלוחץ עד קצה העמוד */
+  toEnd?: number;
 }
 export interface EndPlateResult { Mj: number; V: number; rows: { y: number; F: number }[]; cap: number; capName: string }
 
@@ -50,7 +52,7 @@ export function endPlateResistance(i: EndPlateInput): EndPlateResult {
     return Math.min(C.tstub(L, tp, mp.fy, m, e, FtE, 2 * idx.length), (L.l1 * b.tw * mb.fy) / C.GAMMA.M0);
   });
   const caps: [string, number][] = [['לחיצת אגף הקורה', (b.Wply * mb.fy) / C.GAMMA.M0 / (b.h - b.tf)]];
-  if (c) caps.push(['לחיצת גוף העמוד', i.stiffened ? Infinity : C.colWebCompression(c, b.tf, i.aFlange, tp, mc.fy)], ['גזירת פנל העמוד', C.colWebShear(c, mc.fy)]);
+  if (c) caps.push(['לחיצת גוף העמוד', i.stiffened ? Infinity : C.colWebCompression(c, b.tf, i.aFlange, tp, mc.fy, i.toEnd)], ['גזירת פנל העמוד', C.colWebShear(c, mc.fy)]);
   const [capName, cap] = caps.reduce((a, x) => (x[1] < a[1] ? x : a));
   let tot = 0;
   for (const r of rows) { r.F = Math.max(0, Math.min(r.F, cap - tot)); tot += r.F; }

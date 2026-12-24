@@ -40,7 +40,14 @@ export interface StructObj {
   /** סיבוב סביב ציר Z, במעלות */
   rot: number;
   params: Record<string, number | string | boolean | number[]>;
+  /**
+   * זהות קבועה לכל ציר בפרמטר של מרווחים (מסגרות, קומות): מסגרת שומרת על מזהה האלמנטים שלה גם כשמוסיפים או מוחקים מסגרת לפניה.
+   * חסר = הצירים מזוהים לפי הסדר, 0 עד n.
+   */
+  axes?: Record<string, AxisIds>;
 }
+/** next: המספר הבא. מספר של ציר שנמחק אינו חוזר לשימוש. */
+export interface AxisIds { ids: string[]; next: number }
 
 /** שינוי שהמשתמש עשה לאלמנט שנוצר במחולל, בלי לפרק את המבנה */
 export interface ElemOverride {
@@ -121,8 +128,37 @@ export interface JointLoads {
   /** גזירה, kN */ V?: number;
   /** מתיחה בציר האלמנט (בבסיס: עקירה), kN */ T?: number;
   /** לחיצה בציר האלמנט, kN */ C?: number;
-  /** מומנט, kNm */ M?: number;
+  /** מומנט בכיוון הרגיל, kNm: מתיחה בצד העליון, וברכס בצד התחתון */ M?: number;
+  /** מומנט בכיוון ההפוך (עילוי רוח), kNm */ Mr?: number;
 }
+
+/**
+ * כוחות פנימיים בקצה האלמנט, מצירוף עומסים אחד. ששת הרכיבים פועלים יחד.
+ * צירי האלמנט: x מהקצה a לקצה b, z לכיוון הגב העליון של החתך, y משלים. kN, kNm.
+ */
+export interface EndForces {
+  /** האלמנט שהמחבר בקצה שלו */
+  member: string;
+  combo: string;
+  /** מתיחה חיובית */ N: number;
+  /** הכוח שהאלמנט מפעיל על הצומת: Vz חיובי לכיוון גב החתך (פטה בעילוי), Vy מחוץ למישור */ Vz: number; Vy: number;
+  /** מומנט סביב הציר החזק: חיובי = מתיחה בצד העליון */ My: number;
+  Mz: number;
+  /** פיתול */ Mx: number;
+}
+/** תוצאות אנליזה שנקלטו לפרויקט, עם חתימת המודל שממנו חושבו */
+export interface ForceSet { engine: string; version: string; at: string; modelKey: string; joints: Record<string, EndForces[]> }
+
+/** התנהגות הצומת במודל החישובי. sj: קשיחות סיבובית, kNm/rad */
+export type Fixity = 'rigid' | 'pinned' | { sj: number };
+
+/** נתוני התקן, בנפרד מהנוסחאות. הנוסחאות ב-ec3.ts קוראות אותם בזמן החישוב. */
+export interface CodeData {
+  /** המהדורה שלפיה נכתבו הנוסחאות */ edition: string;
+  /** שם הנספח הלאומי, או מקור אחר לערכים. ריק = ערכים מומלצים */ annex: string;
+  gamma: CodeGamma;
+}
+export interface CodeGamma { M0: number; M1: number; M2: number; M5: number; c: number }
 
 export interface LibraryItem extends ConnChoice { id: string; name: string; family: Family }
 
@@ -166,6 +202,8 @@ export interface Settings {
   paper: 'A4' | 'A3';
   /** חוזק בטון לבדיקת לחיצה מתחת לפלטת בסיס, MPa */
   fck: number;
+  /** מקדמי ביטחון, מהדורה ונספח */
+  code: CodeData;
   gutter: GutterSettings;
   plant: PlantInfo;
 }
@@ -187,7 +225,7 @@ export interface GridAxis { label: string; pos: Mm }
 export interface Grid { x: GridAxis[]; y: GridAxis[]; levels: { label: string; z: Mm }[] }
 
 export interface Project {
-  schemaVersion: 1;
+  schemaVersion: 2;
   app: 'construction-2027';
   id: string;
   meta: ProjectMeta;
@@ -203,7 +241,12 @@ export interface Project {
   rules: Partial<Record<Family, ConnChoice>>;
   /** חריג לצומת יחיד */
   joints: Record<string, ConnChoice>;
+  /** כוחות שהוזנו ביד */
   loads: Record<string, JointLoads>;
+  /** כוחות מאנליזה. נבדקים בנוסף להזנה הידנית ולא במקומה. */
+  forces: ForceSet | null;
+  /** התנהגות שהמשתמש קבע לצומת. חסר = לפי סוג המחבר */
+  fixity: Record<string, Fixity>;
   library: LibraryItem[];
   surfaces: Record<string, SurfaceSetting>;
   /** חיבורי המשך יזומים באלמנט: מרחקים מתחילתו */
@@ -326,6 +369,8 @@ export type IssueFix =
   | { kind: 'joint'; label: string; jointIds: string[]; type?: string; params?: ConnParams }
   | { kind: 'splice'; label: string; elementId: string; at: Mm[] }
   | { kind: 'connect'; label: string }
+  | { kind: 'purge'; label: string }
+  | { kind: 'forces'; label: string }
   | { kind: 'split'; label: string; elementId: string; at: Mm };
 
 export interface GridLine { dir: 'X' | 'Y'; label: string; pos: Mm }

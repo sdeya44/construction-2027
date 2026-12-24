@@ -16,7 +16,7 @@ import { Report, type StrengthReport } from './report';
 type Pt = [number, number];
 type AddArgs = Parameters<Report['add']>;
 const T30 = Math.tan(Math.PI / 6);
-const NAME = { V: 'גזירה V', T: 'מתיחה T', C: 'לחיצה C', M: 'מומנט M' } as const;
+const NAME = { V: 'גזירה V', T: 'מתיחה T', C: 'לחיצה C', M: 'מומנט M', Mr: 'מומנט הפוך' } as const;
 
 /** מרחק מנקודה עד שפת מצולע בכיוון נתון */
 function ray(c: Pt[], x: number, y: number, dx: number, dy: number): number {
@@ -55,15 +55,15 @@ function frameOf(c: CheckCtx, m: Placed): Frame {
 }
 
 export function placedCheck(c: CheckCtx): StrengthReport {
-  const r = new Report(), { site: s, b, loads } = c, given = (['V', 'T', 'C', 'M'] as const).filter((k) => loads[k] !== undefined);
+  const r = new Report(), { site: s, b, loads } = c, given = (['V', 'T', 'C', 'M', 'Mr'] as const).filter((k) => loads[k] !== undefined);
   if (s.family === 'base') return r.need('חישוב לפרט בסיס חופשי: מגע עם הבטון ועוגנים אינם נכללים בחישוב הכללי').done();
   if (s.family === 'cross' || !s.main) return r.need('חישוב לפרט הזה אינו קיים').done();
   if (!given.length) return r.need('כוחות תכן').done();
   const m = new Placed(s, b); for (const x of m.blocked) r.need(x);
-  const F = frameOf(c, m), uncovered = given.filter((k) => loads[k] && !F.has.includes(k)).map((k) => NAME[k] as string);
+  const F = frameOf(c, m), uncovered = given.filter((k) => loads[k] && !F.has.includes(k[0]!)).map((k) => NAME[k] as string);
   m.setFrame(F);
 
-  const N = (k: 'V' | 'T' | 'C' | 'M') => (F.has.includes(k) ? Math.abs(loads[k] ?? 0) : 0) * 1e3, V = N('V'), M = N('M') * 1e3, cases: { f: Vec3; m: Vec3; N: number }[] = [];
+  const N = (k: 'V' | 'T' | 'C' | 'M') => (F.has.includes(k) ? Math.abs(loads[k] ?? 0) : 0) * 1e3, V = N('V'), M = Math.max(N('M'), F.has.includes('M') ? Math.abs(loads.Mr ?? 0) * 1e3 : 0) * 1e3, cases: { f: Vec3; m: Vec3; N: number }[] = [];
   if (s.family === 'seat') { if (V) cases.push({ f: scale(F.X, -V), m: v3(), N: 0 }); if (N('T')) cases.push({ f: scale(F.X, N('T')), m: v3(), N: 0 }); }
   else for (const n of new Set([N('T'), 0 - N('C')])) for (const sm of M ? [1, -1] : [1]) for (const sv of F.both && V ? [1, -1] : [1]) if (n || M || V) cases.push({ f: add(scale(F.X, n), scale(F.Y, -sv * V)), m: scale(F.Z, sm * M), N: n });
   if (!cases.length) return uncovered.length ? { ...r.done(), status: 'none', uncovered } : r.need('כוח שונה מאפס').done();
