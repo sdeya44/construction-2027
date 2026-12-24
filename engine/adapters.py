@@ -98,7 +98,7 @@ def opensees(M, loads, points, second, active):
         o.geomTransf('PDelta' if second and e['profile'] != '~rigid' else 'Linear', t, *map(float, v))
         # אלכסון: רכיב מסגרת משוחרר בשני קצותיו, כדי שגם הוא יקבל את אפקט הסדר השני
         code = [3 if truss else sum(b for b, k in ((1, 'relI'), (2, 'relJ')) if m in e[k]) for m in ('Mz', 'My')]
-        o.element('elasticBeamColumn', t, i, j, s['A'], E, G, s['It'], s['Iy'], s['Iz'], t, '-releasez', code[1], '-releasey', code[0])
+        o.element('elasticBeamColumn', t, i, j, s['A'], E, G, s['It'], s['Iy'], s['Iz'], t, '-releasez', code[0], '-releasey', code[1])
         if e['id'] in line:
             q = line[e['id']]
             o.eleLoad('-ele', t, '-type', '-beamUniform', float(q @ u), float(q @ v), float(q @ x))
