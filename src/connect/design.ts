@@ -34,9 +34,12 @@ function growth(t: ConnType, base: ConnParams, moment: boolean): ConnParams[] {
     const h: ConnParams = f > 1 ? { hH: Math.ceil((num('hH') * f) / 10) * 10, hL: Math.ceil((num('hL') * f) / 50) * 50 } : {};
     return has('extT') && !base.extT ? [h, { ...h, extT: true }] : [h];
   });
-  for (const shape of shapes) for (const kt of [1, 1.25, 1.6, 2, 2.5]) for (const dr of has('rows') ? [0, 1, 2, 3, 4] : has('nf') ? [0, 1, 2, 3] : [0]) for (const d of has('d') ? sizes : [0]) for (const wide of t.families.includes('seat') && has('e') ? [0, 10, 20, 30] : [0]) {
+  for (const shape of shapes) for (const kt of [1, 1.25, 1.6, 2, 2.5]) for (const dr of has('rows') ? [0, 1, 2, 3, 4] : has('nf') ? [0, 1, 2, 3] : [0]) for (const d of has('d') ? sizes : [0]) for (const wide of t.families.includes('seat') && has('e') ? [0, 10, 20, 30] : [0]) for (const deep of has('emb') ? [1, 1.3, 1.7, 2.3] : [1]) {
     const c: ConnParams = { ...shape, ...(d ? { d, ...fix(d) } : {}) };
     // תושבת רחבה יותר: יעילה מול כוח לאורך הפטה
+    // עוגן בבסיס: עומק וראש לפי הקוטר
+    if (deep > 1) c.emb = Math.min(1200, Math.ceil((num('emb') * deep) / 10) * 10);
+    if (has('dh') && d) c.dh = Math.max(num('dh'), Math.ceil((3 * d) / 5) * 5);
     if (wide) c.e = Number(c.e ?? base.e) + wide;
     if (has('rows')) c.rows = num('rows') + dr;
     if (has('nf')) { c.nf = num('nf') + dr; c.nw = num('nw') + Math.min(2, dr); }
@@ -54,6 +57,11 @@ function thicker(c: ConnChoice, k: number): Partial<ConnChoice> {
   const names = new Set((c.vars ?? []).map((v) => v.name)), uses = (v: Val) => typeof v === 'string' && (v.match(/[A-Za-z_]\w*/g) ?? []).some((n) => names.has(n)), grow = new Set(c.comps.flatMap((q) => (q.k === 'plate' || q.k === 'stiff') && typeof q.t === 'string' && names.has(q.t) ? [q.t] : []));
   const val = (v: Val) => (uses(v) ? v : times(v, k));
   return { comps: c.comps.map((q): JointComp => (q.k === 'plate' || q.k === 'stiff' ? { ...q, t: val(q.t), a: val(q.a) } : q)), ...(c.vars ? { vars: c.vars.map((v) => (grow.has(v.name) ? { ...v, expr: times(v.expr, k) } : v)) } : {}) };
+}
+/** מידות היסוד הן נתון של המקום ולא של סוג המחבר: כשמחליפים סוג הן עוברות איתו. אחרת בדיקת הבטון הייתה עוברת רק כי הנתון אבד */
+const PLACE = ['fL', 'fW', 'fH', 'rebar'];
+export function onSite(j: JointState, c: ConnChoice): ConnChoice {
+  const t = connType(c.type), keep = Object.fromEntries(PLACE.filter((k) => j.params[k] && t?.params.some((d) => d.key === k)).map((k) => [k, j.params[k]!])); return Object.keys(keep).length ? { ...c, params: { ...c.params, ...keep } } : c;
 }
 export interface Sized { choice: ConnChoice; report: StrengthReport; state: JointState }
 
@@ -99,7 +107,7 @@ function strengthen0(p0: Project, id: string): Sized | null {
   const p = m.forcesValid ? p0 : { ...p0, forces: null };
   const q = aroundJoint(p, j0), cur = j0.choice ?? { type: j0.type.key }, own = sizeChoice(q, j0, j0.type, { ...cur, type: j0.type.key, params: j0.params }, limitOf(j0.type, q, j0));
   if (own) return own;
-  for (const t of typesFor(j0.family)) if (t !== j0.type && t.check && !t.fits(j0.site)) { const r = sizeChoice(q, j0, t, { type: t.key }, limitOf(t, q, j0)); if (r) return r; }
+  for (const t of typesFor(j0.family)) if (t !== j0.type && t.check && !t.fits(j0.site)) { const r = sizeChoice(q, j0, t, onSite(j0, { type: t.key }), limitOf(t, q, j0)); if (r) return r; }
   return null;
 }
 
@@ -122,9 +130,9 @@ export function quantities(j: JointState) {
 export function candidatesFor(p: Project, j: JointState, library: LibraryItem[]): { key: string; name: string; kind: Alternative['kind']; choice: ConnChoice }[] {
   const s = j.site;
   return [
-    ...typesFor(j.family).filter((t) => t.key !== 'custom' && !t.fits(s)).map((t) => ({ key: t.key, name: t.name, kind: 'type' as const, choice: t.key === j.type?.key && j.choice ? j.choice : { type: t.key } })),
+    ...typesFor(j.family).filter((t) => t.key !== 'custom' && !t.fits(s)).map((t) => ({ key: t.key, name: t.name, kind: 'type' as const, choice: t.key === j.type?.key && j.choice ? j.choice : onSite(j, { type: t.key }) })),
     ...TEMPLATES.filter((t) => t.families.includes(j.family) && !t.fits(s)).map((t) => ({ key: `tpl:${t.key}`, name: t.name, kind: 'template' as const, choice: t.make(s) })),
-    ...[...p.library, ...library.filter((x) => !p.library.some((q) => q.id === x.id))].filter((x) => x.family === j.family).map(({ id, name, family: _, ...c }) => ({ key: `lib:${id}`, name, kind: 'library' as const, choice: { ...c, label: name } })),
+    ...[...p.library, ...library.filter((x) => !p.library.some((q) => q.id === x.id))].filter((x) => x.family === j.family).map(({ id, name, family: _, ...c }) => ({ key: `lib:${id}`, name, kind: 'library' as const, choice: onSite(j, { ...c, label: name }) })),
   ];
 }
 /** local: הפרויקט סביב הצומת (aroundJoint), עם forces רק אם הם בתוקף */

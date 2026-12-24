@@ -38,10 +38,10 @@ export function computeBom(d: DerivedModel, fab: Fabrication): Bom {
         r.nuts++; bolts.set(k, r);
         continue;
       }
-      const desc = anchor ? `בורג עיגון M${b.d}×${b.length}` : `M${b.d}×${b.length}`;
+      const desc = anchor ? `בורג עיגון M${b.d}×${b.length}${b.head ? `, פלטת ראש ⌀${b.head.dh}×${b.head.t}` : ''}` : `M${b.d}×${b.length}`;
       const k = `${desc}|${b.grade}|${b.location}`;
       const r = bolts.get(k) ?? { desc, d: b.d, length: b.length, grade: b.grade, standard: b.standard, location: b.location, qty: 0, nuts: 0, washers: 0 };
-      r.qty++; r.nuts++; r.washers += anchor ? 1 : 2; bolts.set(k, r);
+      r.qty++; r.nuts += b.head ? 2 : 1; r.washers += anchor ? 1 : 2; bolts.set(k, r);
     }
     for (const w of c.welds) {
       const k = `${w.a}|${w.location}`;

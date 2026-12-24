@@ -127,15 +127,16 @@ export class JointBuilder {
     for (const pl of this.plates) if (plies.includes(pl.id)) { const r = sub(head, pl.o); pl.holes.push({ x: dot(r, pl.x), y: dot(r, pl.y), d: hole, bolt: key }); }
   }
 
-  anchor(key: string, top: Vec3, down: Vec3, d: number, proj: number, embed: number, hole: number, plate: PlateRef, grade: string): void {
-    const id = this.pid(key), h = HW[d]!, a = add(top, scale(down, -proj)), length = proj + plate.t + embed, desc = `עוגן M${d}×${Math.round(length)} ${grade}`;
+  anchor(key: string, top: Vec3, down: Vec3, d: number, proj: number, embed: number, hole: number, plate: PlateRef, grade: string, /** פלטת ראש עגולה בקצה התחתון. embed: עד פניה העליונים */ head?: { dh: number; t: number }): void {
+    const id = this.pid(key), h = HW[d]!, a = add(top, scale(down, -proj)), length = proj + plate.t + embed + (head ? head.t + h.m + 5 : 0), desc = `עוגן M${d}×${Math.round(length)} ${grade}${head ? `, ראש ⌀${head.dh}×${head.t}` : ''}`;
     const seg = (k: string, prof: string, s: Vec3, e: Vec3, kind: Member['kind']) => this.parts.push({
       id: `${id}.${k}`, kind, label: desc, start: s, end: e, profile: prof, material: 'S235', rollDeg: 0, mirror: false, anchor: 'center', refUp: { x: 1, y: 0, z: 0 },
       source: 'generated', manualPlacement: false, connId: this.site.id, partDesc: desc,
     });
     seg('S', `RD${d}`, a, add(a, scale(down, length)), 'anchor');
     seg('N', `HX${h.s}`, add(top, scale(down, -h.w - h.m)), add(top, scale(down, -h.w)), 'bolt');
-    this.bolts.push({ id, connId: this.site.id, p: top, axis: down, d, hole, grade, standard: 'עוגן', grip: plate.t, length: Math.round(length), location: 'site', holesIn: [plate.id] });
+    if (head) { const u = add(top, scale(down, plate.t + embed)), w = add(u, scale(down, head.t)); seg('H', `RD${head.dh}`, u, w, 'anchor'); seg('M', `HX${h.s}`, w, add(w, scale(down, h.m)), 'anchor'); }
+    this.bolts.push({ id, connId: this.site.id, p: top, axis: down, d, hole, grade, standard: 'עוגן', grip: plate.t, length: Math.round(length), location: 'site', holesIn: [plate.id], ...(head ? { head } : {}) });
     const r = sub(top, plate.o); plate.holes.push({ x: dot(r, plate.x), y: dot(r, plate.y), d: hole });
   }
 

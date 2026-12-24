@@ -144,7 +144,7 @@ export function jointSheet(p: Project, d: Model, fab: Fabrication, id: string, n
   for (const m of [...solidParts, ...c.members.map((x) => d.byId.get(x)!)]) { const f = fab.parts.find((x) => x.memberId === m.id); if (f) { const e = cnt.get(f.mark); if (e) e.q++; else cnt.set(f.mark, { desc: f.desc, q: 1 }); } }
   for (const [mk, e] of [...cnt].slice(0, 14)) row([mk, e.desc, String(e.q)]);
   y -= 3; row(['ברגים וריתוך'], true); rule();
-  const bc = new Map<string, number>(); for (const bo of c.bolts) { const t = `${bo.standard === 'עוגן' ? 'עוגן ' : ''}M${bo.d}×${bo.length} ${bo.grade}, קדח ${bo.hole}`; bc.set(t, (bc.get(t) ?? 0) + 1); }
+  const bc = new Map<string, number>(); for (const bo of c.bolts) { const t = `${bo.standard === 'עוגן' ? 'עוגן ' : ''}M${bo.d}×${bo.length} ${bo.grade}, קדח ${bo.hole}${bo.head ? `, ראש ⌀${bo.head.dh}×${bo.head.t}` : ''}`; bc.set(t, (bc.get(t) ?? 0) + 1); }
   for (const [t, q] of bc) row(['', t, String(q)]);
   const ws = new Map<number, number>(); for (const w of c.welds) ws.set(w.a, (ws.get(w.a) ?? 0) + w.length);
   for (const [t, L] of ws) row(['', `ריתוך פינה a=${t}`, `${(L / 1000).toFixed(2)} מ'`]);

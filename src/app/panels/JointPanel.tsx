@@ -8,6 +8,7 @@ import { sheetSet } from '../../drawing/set';
 import type { Family } from '../../model/types';
 import type { StrengthReport } from '../../checks/report';
 import * as A from '../actions';
+import { onSite } from '../../connect/design';
 import { exportLibrary, importLibrary, useShared } from '../library';
 import { jointDot } from '../../checks/centre';
 import { activeChecks, commit, fabrication, get, openJoint, setUi, shownInput, toast, useStore } from '../store';
@@ -69,7 +70,7 @@ function DetailTab({ j }: { j: JointState }) {
   const def = useMemo(() => { try { return j.type?.defaults(s) ?? {}; } catch { return {}; } }, [j]);
   return <>
     <Section title="סוג המחבר" extra={<span className="tag">{{ joint: 'נקבע לצומת הזה', rule: 'לפי כלל המשפחה', auto: 'נבחר אוטומטית', none: 'ללא מחבר' }[j.from]}</span>}>
-      <div className="types">{fit(types).map((t) => { const on = j.type?.key === t.key; return <button type="button" key={t.key} aria-pressed={on && !edited?.label} title={t.desc} onClick={() => (!on || edited?.label) && A.setJoint([j.id], { type: t.key })}><TypeIcon k={t.key} /><b>{t.name}</b><small>{t.desc}</small></button>; })}</div>
+      <div className="types">{fit(types).map((t) => { const on = j.type?.key === t.key; return <button type="button" key={t.key} aria-pressed={on && !edited?.label} title={t.desc} onClick={() => (!on || edited?.label) && A.setJoint([j.id], onSite(j, { type: t.key }))}><TypeIcon k={t.key} /><b>{t.name}</b><small>{t.desc}</small></button>; })}</div>
       <h4 className="sub">פרטים מורכבים, פתוחים לעריכה</h4>
       <div className="types">{fit(tpls).map((t) => <button type="button" key={t.key} aria-pressed={edited?.label === t.name} title={t.desc} onClick={() => edited?.label !== t.name && A.setJoint([j.id], t.make(s))}><TypeIcon k={t.key} /><b>{t.name}</b><small>{t.desc}</small></button>)}
         {free && !free.fits(s) && <button type="button" aria-pressed={j.type?.key === 'custom' && !edited?.label} title={free.desc} onClick={() => (j.type?.key !== 'custom' || edited?.label) && A.setJoint([j.id], { type: 'custom' })}><TypeIcon k="custom" /><b>{free.name}</b><small>{free.desc}</small></button>}</div>

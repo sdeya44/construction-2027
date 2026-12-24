@@ -1,7 +1,7 @@
 import { setValue, valueOf, type Value } from '../basis';
 import { makeApproval } from '../approval';
 import { record, statuses } from '../checks/centre';
-import { strengthen } from '../connect/design';
+import { onSite, strengthen } from '../connect/design';
 import type { ForcesStatus } from '../analysis/contract';
 import { derive, orphans, statusOf } from '../connect/engine';
 import { FAMILY_NAME } from '../connect/registry';
@@ -184,7 +184,7 @@ export function saveLibrary(id: string, name: string) {
   commit((p) => ({ ...p, library: [...p.library, x] })); toast(addShared([x]) ? `${name} נשמר בספרייה ויופיע גם בפרויקטים אחרים` : `${name} נשמר בפרויקט הזה בלבד: הדפדפן חוסם אחסון`);
 }
 export function deleteLibrary(id: string) { dropShared(id); if (get().p.library.some((x) => x.id === id)) commit((p) => ({ ...p, library: p.library.filter((x) => x.id !== id) })); }
-export const applyLibrary = (id: string, { id: _, name, family: _f, ...c }: LibraryItem) => setJoint([id], { ...structuredClone(c), label: name });
+export const applyLibrary = (id: string, { id: _, name, family: _f, ...c }: LibraryItem) => { const j = get().m.joints.get(id), x: ConnChoice = { ...structuredClone(c), label: name }; setJoint([id], j ? onSite(j, x) : x); };
 export function autoStrengthen(id: string) {
   setUi({ toast: { text: 'מחפש פרט שעומד בכוחות…' } });
   setTimeout(() => {
