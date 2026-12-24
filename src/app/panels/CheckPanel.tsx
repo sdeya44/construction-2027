@@ -3,7 +3,7 @@ import { needs, PICKS, statuses, type Status as State } from '../../checks/centr
 import { STATE_NAME, type CheckId } from '../../checks/coverage';
 import type { ValidationIssue } from '../../model/types';
 import { cancelRun, probe, useRun } from '../analysis';
-import { deferCheck, fixAndCheck, runChecks, undeferCheck, useCheckRun } from '../checks';
+import { deferCheck, fixAndCheck, runChecks, strengthenAll, undeferCheck, useCheckRun } from '../checks';
 import { commit, focusIssue, issueKey, setUi, shownIssues, useStore } from '../store';
 import { Btn, Section, Status } from '../ui/kit';
 
@@ -12,10 +12,12 @@ const LEFT = new Set(['not-run', 'stale']);
 export function CheckPanel() {
   const s = useStore((x) => x), all = shownIssues(s), off = new Set(s.p.dismissed), is = all.filter((i) => i.severity === 'error' || !off.has(issueKey(i))), err = is.filter((i) => i.severity === 'error'), warn = is.filter((i) => i.severity === 'warning'), info = is.filter((i) => i.severity === 'info'), hidden = all.length - is.length;
   const l = useMemo(() => (s.failed ? [] : statuses(s.p, s.m, s.env)), [s.p, s.m, s.env, s.failed]), left = l.filter((c) => PICKS.includes(c.id) && LEFT.has(c.state)).length;
+  const weak = err.filter((i) => i.code === 'STRENGTH').length, [fixing, setFixing] = useState(false);
   const title = s.failed ? 'החישוב לא הושלם' : !l.length ? 'בדיקות' : err.length ? `${err.length} בעיות חוסמות ייצור` : left ? left === PICKS.length ? 'טרם נבדק' : `${left} בדיקות טרם הושלמו` : 'אין בעיות חוסמות במה שנבדק';
   return <>
     <header className="ph"><h2>{title}</h2><p>בוחרים מה לבדוק ומפעילים. בדיקה שלא הופעלה, נדחתה או התיישנה אינה נחשבת כבדיקה שעברה.</p></header>
     {l.length > 0 && <Centre l={l} />}
+    {weak > 1 && <Btn disabled={fixing} busy={fixing} onClick={() => { setFixing(true); void strengthenAll().finally(() => setFixing(false)); }}>חיזוק אוטומטי של {weak} מחברים שנכשלו</Btn>}
     {err.length > 0 && <List title="חוסם ייצור" l={err} s="bad" />}{warn.length > 0 && <List title="לשים לב" l={warn} s="warn" dismiss />}{info.length > 0 && <List title="מידע" l={info} s="none" />}
     {hidden > 0 && <Btn kind="ghost" onClick={() => commit((p) => ({ ...p, dismissed: [] }))}>הצגת {hidden} הערות שהוסתרו</Btn>}
     {!s.failed && !s.m.elems.length && <p className="note">אין עדיין מה לבדוק.</p>}

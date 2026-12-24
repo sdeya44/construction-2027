@@ -26,7 +26,7 @@ const up = (a: Vec3): Vec3 => (a.z > 0.02 || (Math.abs(a.z) <= 0.02 && (a.x > 0.
 /** נקודת הייחוס של הצומת, ממנה נמדדות כל המידות של הרכיבים */
 export function refPoint(s: Site): Vec3 {
   if (s.family === 'apex' || s.family === 'splice') return pairOf(s).O;
-  if (s.main && s.family !== 'seat' && s.family !== 'cross' && s.family !== 'fly') return faceJoint(s).O;
+  if (s.main && s.family !== 'seat' && s.family !== 'cross' && s.family !== 'fly' && s.family !== 'hang') return faceJoint(s).O;
   if (s.family === 'seat') { const f = localFrame(s.sec); return add(s.sec.start, scale(f.ex, dot(sub(s.p, s.sec.start), f.ex))); }
   return endPoint(s.sec, s.end);
 }

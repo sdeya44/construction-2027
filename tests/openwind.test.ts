@@ -7,7 +7,7 @@ import type { Value } from '../src/basis';
 import { derive } from '../src/connect/engine';
 import { parseForces } from '../src/connect/forces';
 import type { Opening, Project, SurfaceSetting } from '../src/model/types';
-import { proj, resultsOf, withValues } from './results';
+import { proj, resultsOf, WEAK, withValues } from './results';
 
 const PHI = { phi: 0 };
 const shed = (params: object = {}, basis: Record<string, Value> = PHI, gen = 'shed'): Project => { const p = proj(gen); p.objects[0] = { ...p.objects[0]!, params: { ...p.objects[0]!.params, ...params } }; return { ...p, basis: withValues(p.basis, basis) }; };
@@ -63,7 +63,7 @@ describe('פתחים בקירות, EN 1991-1-4 7.2.9', () => {
   });
   it('פתח חופשי וקיר בלי חיפוי הם תמיד פתוחים', () => { const a = run(walls(shed({}, {}), { L: gate('opening') })); expect(a.problems).toEqual([]); expect(a.model!.shapes[0]!.open!.list[0]).toMatchObject({ side: 'L', door: false }); const b = run(walls(shed({}, {}), { F: off })); expect(b.problems).toEqual([]); expect(b.model!.shapes[0]!.open!.list[0]).toMatchObject({ side: 'F', door: false }); expect(b.model!.areas.some((x) => x.side === 'F')).toBe(false); });
   it('סככה סגורה וסככה פתוחה יחד (engine/tests/mixed.json)', () => {
-    const p = open(), o = p.objects[0]!, q: Project = { ...p, objects: [{ ...o, id: 'S1', params: {} }, { ...o, id: 'S2', name: 'פתוחה', origin: { x: 40000, y: 0, z: 0 } }], surfaces: Object.fromEntries(Object.keys(ALL).map((k) => [`S2/wall.${k}`, off])) }, r = run(q); expect(r.problems).toEqual([]);
+    const p = open(), o = p.objects[0]!, q: Project = { ...p, objects: [{ ...o, id: 'S1', params: WEAK }, { ...o, id: 'S2', name: 'פתוחה', origin: { x: 40000, y: 0, z: 0 } }], surfaces: Object.fromEntries(Object.keys(ALL).map((k) => [`S2/wall.${k}`, off])) }, r = run(q); expect(r.problems).toEqual([]);
     const w = Object.keys(Object.assign({}, ...r.model!.combos!.map((c) => c.factors))).filter((k) => k[0] === 'W'); expect(['p', 's', 'n', 'c'].map((t) => w.filter((k) => k.endsWith(t)).length)).toEqual([10, 10, 24, 8]); save('mixed', r.model!);
   });
   it('פתח מעל 30% בשני צדדים עובר לחישוב של גג פתוח, ולא לפני', () => { const two = (w: number) => run(walls(shed(), { L: gate('opening', w, 5000), R: gate('opening', w, 5000) })).model!.shapes[0]!; expect(two(6000).canopy).toBeUndefined(); expect(two(6000).open).toBeDefined(); expect(two(16000).canopy).toBeDefined(); });

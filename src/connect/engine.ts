@@ -30,11 +30,11 @@ import type { Site } from './site';
 
 const KIND: Record<Role, MemberKind> = {
   column: 'column', rafter: 'rafter', beam: 'beam', chord: 'beam', web: 'brace', brace: 'brace', purlin: 'purlin', girt: 'girt',
-  stringer: 'beam', tread: 'beam', post: 'column', rail: 'beam', crane: 'beam', fly: 'brace',
+  stringer: 'beam', tread: 'beam', post: 'column', rail: 'beam', crane: 'beam', fly: 'brace', hang: 'brace',
 };
 export const ROLE_NAME: Record<Role, string> = {
   column: 'עמוד', rafter: 'קורת גג', beam: 'קורה', chord: 'חגורה', web: 'אלכסון מסבך', brace: 'אלכסון קשירה', purlin: 'פטת גג', girt: 'פטת קיר',
-  stringer: 'לחי מדרגות', tread: 'מדרך', post: 'עמודון', rail: 'מאחז', crane: 'קורת עגורן', fly: 'מוט תמיכה לאגף',
+  stringer: 'לחי מדרגות', tread: 'מדרך', post: 'עמודון', rail: 'מאחז', crane: 'קורת עגורן', fly: 'מוט תמיכה לאגף', hang: 'מוט תלייה לפטות',
 };
 
 export interface JointState {
@@ -342,7 +342,7 @@ function compute(p: Project, trustForces: boolean): Model {
     raw.push(toMember(e, p.settings.steel));
   }
   const det = detect(raw), sites = new Map(det.sites.map((s) => [s.id, s]));
-  type Sel = { st: JointState; built: Built | null; list: Candidate[]; k: number; tried: { k: number; score: number }[] };
+  type Sel = { st: JointState; built: Built | null; list: Candidate[]; k: number; tried: { k: number; score: number; why: string }[] };
   const sel = new Map<string, Sel>();
   if (p.autoConnect) for (const s of det.sites) {
     // תקלה בצומת אחד נשארת בצומת הזה, וחוסמת אותו עם הסבר
@@ -382,7 +382,7 @@ function compute(p: Project, trustForces: boolean): Model {
     for (const [id, l] of probs) {
       const x = sel.get(id);
       if (!x || x.list.length < 2 || x.k >= x.list.length || x.tried.some((t) => t.k === x.k)) continue;
-      x.tried.push({ k: x.k, score: l.length + (x.st.error ? 100 : 0) });
+      x.tried.push({ k: x.k, score: l.length + (x.st.error ? 100 : 0), why: l[0] ?? '' });
       const next = x.k + 1;
       if (next < x.list.length && x.tried.length < 12) { use(x, next); moved = true; }
       // נגמרו האפשרויות: חוזרים לניסיון עם הכי מעט בעיות
@@ -394,6 +394,8 @@ function compute(p: Project, trustForces: boolean): Model {
 
   // ───── התנהגות הצמתים וכוחות האנליזה ─────
   const fix = new Map<string, Fixity | null>();
+  /** הפרט הקשיח שנבחר ראשון לא נכנס, והתוכנה עברה לפרט פרקי. זה משנה את שיטת הנשיאה, ולכן אינו נעשה בשקט. חיבור לגוף העמוד, כמו בעמוד חזית, אינו ברך */
+  const softened = [...sel.values()].filter((x) => x.st.from === 'auto' && x.st.type && x.list[0] && x.list[0].type !== x.st.type && p.fixity[x.st.id] === undefined && typeFixity(x.list[0].type, x.st.site) === 'rigid' && typeFixity(x.st.type, x.st.site) === 'pinned' && x.st.site.main && faceJoint(x.st.site).face.kind !== 'web').map((x) => ({ why: x.tried[0]?.why ?? '', id: x.st.id, was: x.list[0]!.type.name, now: x.st.type!.name, elem: x.st.site.sec.id, family: x.st.family }));
   for (const [id, { st: s }] of sel) if (s.type) { s.fixity = p.fixity[id] ?? typeFixity(s.type, s.site); fix.set(id, s.fixity); }
   const analysisKey = modelKey(elems, fix, p.settings.steel), surfaces = stamp(p.objects.flatMap((o) => buildStructure(o, p.settings.stockLength).surfaces), p);
   // trustForces: חישוב מקומי של צומת אחד, מתוך מודל שהכוחות שלו כבר אומתו
@@ -415,6 +417,7 @@ function compute(p: Project, trustForces: boolean): Model {
     try { memberChecks = new Map([...memberChecks, ...purlinReports(st.members, js, p.forces.members, design(), p.settings.steel, memberChecks)]); } catch (e) { issues.push({ code: 'THIN', severity: 'error', message: `תכן הפטות לא הושלם: ${(e as Error).message}` }); }
     for (const r of memberChecks.values()) if (r.status === 'fail') { const q = st.byId.get(r.id)!, w = r.rows[0]!; issues.push({ code: secOf(q.profile).cold ? 'THIN' : 'MEMBER', severity: 'error', elementId: r.id, message: `${q.label} ${q.profile}: ניצול ${r.util > 9.99 ? 'מעל 1000' : (r.util * 100).toFixed(0)}% (${w.name}, ${w.combo})` }); }
   }
+  for (const x of softened) issues.push({ code: 'FIXITY', severity: 'error', jointId: x.id, elementId: x.elem, message: `${FAMILY_NAME[x.family]}: הפרט "${x.was}" לא נכנס, ונבחר הפרט הפרקי "${x.now}". המסגרת מאבדת קשיחות${x.why ? `. הסיבה: ${x.why}` : ''}` });
   for (const message of basisProblems(p.basis)) issues.push({ code: 'BASIS', severity: 'error', message });
 
   // ───── בעיות ─────
@@ -447,7 +450,7 @@ function compute(p: Project, trustForces: boolean): Model {
   if (lostKeys.length && !trustForces) issues.push({ code: 'ORPHAN', severity: 'warning', message: lostKeys.length === 1 ? 'הגדרה אחת שייכת לאלמנט או לצומת שאינו במודל, ואינה בשימוש' : `${lostKeys.length} הגדרות שייכות לאלמנטים או לצמתים שאינם במודל, ואינן בשימוש`, detail: lostKeys.slice(0, 20).map((k) => k.name).join('\n'), fix: { kind: 'purge', label: 'ניקוי ההגדרות' } });
   if (!p.autoConnect && det.sites.length) issues.push({ code: 'NOCONN', severity: 'warning', message: `${det.sites.length} צמתים בלי מחברים`, fix: { kind: 'connect', label: 'חיבור כל הצמתים' } });
   for (const m of det.loose) if (raw.length > 1) issues.push({ code: 'LOOSE', severity: 'warning', elementId: m.id, message: `${m.label} ${m.profile} לא נוגע באף אלמנט` });
-  for (const m of raw) if (m.role === 'fly' && !det.loose.includes(m) && !(sites.has(`${m.id}:a`) && sites.has(`${m.id}:b`))) issues.push({ code: 'LOOSE', severity: 'warning', elementId: m.id, message: `${m.label} ${m.profile} מחובר רק בקצה אחד, ולכן אינו תומך באגף` });
+  for (const m of raw) if ((m.role === 'fly' || m.role === 'hang') && !det.loose.includes(m) && !(sites.has(`${m.id}:a`) && sites.has(`${m.id}:b`))) issues.push({ code: 'LOOSE', severity: 'warning', elementId: m.id, message: `${m.label} ${m.profile} מחובר רק בקצה אחד, ולכן אינו ${m.role === 'fly' ? 'תומך באגף' : 'נושא את הפטות'}` });
   for (const t of det.through) issues.push({ code: 'THROUGH', severity: 'warning', elementId: t.a.id, relatedIds: [t.b.id], message: `${t.a.label} ו${t.b.label} מצטלבים באמצע`, fix: { kind: 'split', label: 'פיצול בנקודת המפגש', elementId: t.b.id, at: Math.round(t.tb) } });
   const maxL = Math.max(...p.settings.stockLengths, p.settings.stockLength);
   const parts = buildParts(st.members);

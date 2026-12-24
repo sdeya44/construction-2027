@@ -7,7 +7,7 @@ const STEPS: { title: string; kinds: MemberKind[]; note: string }[] = [
   { title: 'עמודים', kinds: ['column'], note: 'פילוס על הבסיסים וייצוב זמני עד סגירת קשירה' },
   { title: 'קורות ראשיות ואגדים', kinds: ['rafter', 'beam'], note: 'לא לשחרר מהעגורן לפני הידוק ראשוני של כל הברגים' },
   { title: 'קשירות', kinds: ['brace'], note: 'להתחיל מהמפתח המקושר; יישור לפני הידוק סופי' },
-  { title: 'פטות', kinds: ['purlin', 'girt'], note: 'אחרי יישור השלד. מוטות התמיכה לאגף מיד אחרי הפטות' },
+  { title: 'פטות', kinds: ['purlin', 'girt'], note: 'אחרי יישור השלד. מוטות התמיכה לאגף ומוטות התלייה מיד אחרי הפטות' },
   { title: 'חלקים בודדים', kinds: ['plate', 'cleat'], note: 'פלטות וזוויתנים שמורכבים באתר' },
 ];
 
@@ -18,7 +18,7 @@ export function erectionSequence(d: DerivedModel, fab: Fabrication): ErectionSte
   for (const st of STEPS) {
     const by = new Map<string, { mark: string; qty: number; unit: number }>();
     for (const a of fab.assemblies) {
-      const m = d.byId.get(fab.byPart.get(a.main)?.memberId ?? ''), kind = m?.role === 'fly' ? 'purlin' : m?.kind;
+      const m = d.byId.get(fab.byPart.get(a.main)?.memberId ?? ''), kind = m?.role === 'fly' || m?.role === 'hang' ? 'purlin' : m?.kind;
       if (!kind || !st.kinds.includes(kind)) continue;
       const r = by.get(a.mark) ?? { mark: a.mark, qty: 0, unit: a.weight };
       r.qty++; by.set(a.mark, r);

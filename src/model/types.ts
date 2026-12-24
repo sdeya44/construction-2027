@@ -14,7 +14,8 @@ import type { Plane, Vec3 } from '../core/vec';
 export type Role =
   | 'column' | 'rafter' | 'beam' | 'chord' | 'web' | 'brace' | 'purlin' | 'girt'
   | 'stringer' | 'tread' | 'post' | 'rail' | 'crane'
-  /** מוט תמיכה מפטה לאגף הפנימי של הקורה או העמוד */ | 'fly';
+  /** מוט תמיכה מפטה לאגף הפנימי של הקורה או העמוד */ | 'fly'
+  /** מוט תלייה בין פטות קיר, ואלכסון שמעביר את המשקל שלהן לעמודים */ | 'hang';
 
 export type Steel = 'S235' | 'S275' | 'S355';
 
@@ -66,7 +67,7 @@ export interface ElemOverride {
 }
 
 /** משפחת צומת: איזה אלמנט פוגש איזה אלמנט, ולא איזה מבנה */
-export type Family = 'base' | 'beamColumn' | 'beamBeam' | 'apex' | 'splice' | 'cap' | 'brace' | 'web' | 'seat' | 'cross' | 'fly';
+export type Family = 'base' | 'beamColumn' | 'beamBeam' | 'apex' | 'splice' | 'cap' | 'brace' | 'web' | 'seat' | 'cross' | 'fly' | 'hang';
 
 export type ParamValue = number | string | boolean;
 export type ConnParams = Record<string, ParamValue>;

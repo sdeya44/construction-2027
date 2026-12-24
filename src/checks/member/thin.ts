@@ -89,6 +89,9 @@ export function thinSection(m: Modes, g: Geo, fy: number, y: Gamma, q: Station):
   return { bend: n + Math.abs(q.My) / (Math.min(...m.My.Wv) * f) + (shear > 0.5 ? (2 * shear - 1) ** 2 : 0), shear };
 }
 
+/** ניצול מכיפוף בציר החלש. המודול הוא של החתך האפקטיבי בלחיצה אחידה, שבו כל הרכיבים מוקטנים: קטן מהחתך האפקטיבי בכיפוף, לשני הסימנים */
+export const weakAxis = (m: Modes, g: Geo, fy: number, y: Gamma, Mz: number): number => { const e = m.N, d = g.kind === 'C' ? Math.max(e.u + g.t / 2, g.bp - e.u + g.t / 2) : g.bp + g.t / 2 + Math.abs(e.u); return (Math.abs(Mz) * d) / (e.Iz * (fy / Math.max(y.M0, y.M1))); };
+
 // ───────── EN 1993-1-3, 10.1: פטה שהחיפוי מחזיק את אחד האגפים שלה ─────────
 const NU = 0.3;
 /** עיוות מלוכד ומרכז גזירה, מהקואורדינטה הסקטוריאלית לאורך קו האמצע. Iw הוא השארית אחרי התאמה ליניארית ל-u ול-v */
