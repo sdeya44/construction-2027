@@ -528,6 +528,19 @@ class Run(unittest.TestCase):
             solve.run(M)
 
 
+class Windows(unittest.TestCase):
+    def test_start(self):
+        """start.bat: דורש 3.12, בודק שהמנוע נטען לפני שההתקנה מסומנת כתקינה, ושורותיו בפורמט של Windows"""
+        with open(os.path.join(HERE, '..', 'start.bat'), 'rb') as f:
+            b = f.read()
+        self.assertEqual(b.count(b'\n'), b.count(b'\r\n'))
+        t = b.decode('ascii')
+        self.assertIn('py -3.12', t)
+        self.assertLess(t.index('import openseespy.opensees'), t.index('echo ok>'))
+        labels = {x[1:].strip() for x in t.splitlines() if x.startswith(':')}
+        self.assertTrue({w.split()[0] for x in t.splitlines() for w in x.split('goto ')[1:]} <= labels)
+
+
 class Service(unittest.TestCase):
     def test_http(self):
         import server
