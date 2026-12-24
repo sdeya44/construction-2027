@@ -611,6 +611,171 @@ class OpenWind(unittest.TestCase):
         self.assertTrue(all(c['residual'] < .01 for c in R['report']['combos']))
 
 
+class Deflection(unittest.TestCase):
+    """שקיעה יחסית בין תמיכות, כולל בתוך רכיב יחיד. מול פתרונות סגורים, בשני המנועים"""
+    EI, EIz, L = E * 8356e4, E * 603.8e4, 6000.
+
+    def sag(self, M, W, spans, var=None):
+        M['spans'] = spans
+        for n, e in ENGINES.items():
+            r = e(M, W, {}, False, None)
+            with self.subTest(n):
+                yield solve.sag(M, solve.shape(M, r, W))
+
+    def one(self, ri, rj, fa, fb, w, web=Z):
+        M = model({'a': [0, 0, 0], 'b': [self.L, 0, 0]}, [('1', 'B', 'a', 'b', web, ri, rj, 'frame')], [('a', fa), ('b', fb)])
+        return M, {'1': np.array(w, float)}, [dict(id='s', els=[dict(id='1', dir=1)], tip=None, L=self.L)]
+
+    def test_single_element(self):
+        """5qL⁴/384EI, qL⁴/384EI ו-0.005416 לקצה אחד רתום: רכיב יחיד, בלי צומת באמצע"""
+        for ri, rj, k in (('My,Mz', 'My,Mz', 5 / 384), ('', '', 1 / 384), ('', 'My,Mz', .0054161)):
+            for o in self.sag(*self.one(ri, rj, [1] * 6, [1] * 6, [0, 0, -10])):
+                self.assertAlmostEqual(o['s']['v'][0] / (-k * 10 * self.L**4 / self.EI), 1, delta=2e-3)
+
+    def test_two_axes(self):
+        """עומס אלכסוני ופרופיל מסובב: הרכיב האנכי והשקול, כל ציר עם הקשיחות שלו"""
+        c, s = math.cos(math.radians(20)), math.sin(math.radians(20))
+        k = 5 / 384 * 4 * self.L**4
+        dv, du = k * c / self.EI, k * s / self.EIz
+        for o in self.sag(*self.one('My,Mz', 'My,Mz', [1] * 6, [1] * 6, [0, 0, -4], [0, s, c])):
+            self.assertAlmostEqual(o['s']['r'][0], math.hypot(dv, du), delta=.01)
+            self.assertAlmostEqual(o['s']['v'][0], -(dv * c + du * s), delta=.01)
+
+    def test_support_movement(self):
+        """שקיעת התמיכות עצמן אינה שקיעה של הקורה: קורה על שני עמודים גמישים שונים"""
+        M = model({'a': [0, 0, 0], 'b': [self.L, 0, 0], 'c': [0, 0, -3000], 'd': [self.L, 0, -9000]}, [('1', 'B', 'a', 'b', Z, 'My,Mz', 'My,Mz', 'frame'), ('2', 'B', 'c', 'a', X, '', '', 'frame'), ('3', 'B', 'd', 'b', X, '', '', 'frame')], [('c', [1] * 6), ('d', [1] * 6)])
+        for o in self.sag(M, {'1': np.array([0, 0, -10.])}, [dict(id='s', els=[dict(id='1', dir=1)], tip=None, L=self.L)]):
+            self.assertAlmostEqual(o['s']['v'][0], -5 / 384 * 10 * self.L**4 / self.EI, delta=.01)
+
+    def test_continuous(self):
+        """קורה רציפה בשני מפתחים, אחד עמוס: 0.00915 במפתח העמוס (על כל אורכו, wL⁴/109.3EI), ושקיעה הפוכה בשני"""
+        M = model({'a': [0, 0, 0], 'b': [self.L, 0, 0], 'c': [2 * self.L, 0, 0]}, [('1', 'B', 'a', 'b', Z, '', '', 'frame'), ('2', 'B', 'b', 'c', Z, '', '', 'frame')], [('a', [1, 1, 1, 1, 0, 0]), ('b', [0, 1, 1, 0, 0, 0]), ('c', [0, 1, 1, 0, 0, 0])])
+        sp = [dict(id=str(i), els=[dict(id=str(i), dir=1)], tip=None, L=self.L) for i in (1, 2)]
+        x = np.linspace(0, 1, 20001)
+        q = 10 * self.L**4 / self.EI
+        # M מעל הסמך qL²/16
+        y1 = (x / 24 - x**3 / 12 + x**4 / 24) - (x - x**3) / 96
+        y2 = -(2 * x - 3 * x**2 + x**3) / 96
+        for o in self.sag(M, {'1': np.array([0, 0, -10.])}, sp):
+            self.assertAlmostEqual(o['1']['v'][0], -q * y1.max(), delta=.02)
+            self.assertAlmostEqual(o['2']['v'][0], q * np.abs(y2).max(), delta=.02)
+
+    def test_cantilever(self):
+        """קצה חופשי: qL⁴/8EI יחסית לתמיכה. חלוקה לרכיבים וכיוון הפוך של הרכיב אינם משנים"""
+        for rev in (False, True):
+            a, b = ('m', 'c') if rev else ('c', 'm')
+            M = model({'a': [0, 0, 0], 'm': [2000, 0, 0], 'c': [self.L, 0, 0]}, [('1', 'B', 'a', 'm', Z, '', '', 'frame'), ('2', 'B', b, a, Z, '', '', 'frame')], [('a', [1] * 6)])
+            for o in self.sag(M, {k: np.array([0, 0, -2.]) for k in '12'}, [dict(id='s', els=[dict(id='1', dir=1), dict(id='2', dir=1 if rev else -1)], tip='b', L=self.L)]):
+                self.assertAlmostEqual(o['s']['v'][0], -2 * self.L**4 / 8 / self.EI, delta=.02)
+                self.assertAlmostEqual(o['s']['v'][1], self.L, delta=1)
+
+    def test_apex(self):
+        """קורת גג דרך הרכס: ירידת הרכס יחסית לקו בין הברכיים, מול עבודה וירטואלית במסגרת עם פרק בבסיס"""
+        h, f, B = 4000., 1500., 12000.
+        s = math.hypot(B / 2, f)
+        N = {'l': [0, 0, 0], 'a': [0, 0, h], 'r': [B / 2, 0, h + f], 'b': [B, 0, h], 'q': [B, 0, 0]}
+        M = model(N, [('c1', 'C', 'l', 'a', X, '', '', 'frame'), ('g1', 'B', 'a', 'r', Z, '', '', 'frame'), ('g2', 'B', 'b', 'r', Z, '', '', 'frame'), ('c2', 'C', 'q', 'b', X, '', '', 'frame')],
+                  [('l', [1, 1, 1, 1, 0, 1]), ('q', [1, 1, 1, 1, 0, 1])] + [(k, [0, 1, 0, 1, 0, 1]) for k in 'arb'])
+        w = 5.
+        for r in self.sag(M, {k: np.array([0, 0, -w * B / 2 / s]) for k in ('g1', 'g2')}, [dict(id='s', els=[dict(id='g1', dir=1), dict(id='g2', dir=-1)], tip=None, L=B)]):
+            # H מ-Kleinlogel. כוח וירטואלי אנכי 1 ברכס וחצי בכל ברך: m = x/2. אין בו כוח אופקי, ולכן התרחקות הברכיים אינה משנה את הסכום
+            k, m = 8356 / 5696 * h / s, 1 + f / h
+            H = w * B**2 * (3 + 5 * m) / (16 * (2 * (k + 1) + m + m * (1 + 2 * m))) / h
+            x = np.linspace(0, B / 2, 4001)
+            Mx = w * x * (B - x) / 2 - H * (h + f * x / (B / 2))
+            drop = 2 * np.trapezoid(Mx * x / 2, x) * s / (B / 2) / self.EI
+            self.assertAlmostEqual(r['s']['v'][0] / -drop, 1, delta=.01)
+
+    def test_shed(self):
+        """פטה בסככה, עומס שימושי: רציפה או פשוטה, השקיעה בין 1 ל-5 חלקי 384. העומס המשתנה: ההפרש בין הצירוף לקבוע"""
+        M = shed()
+        R = solve.run(M)
+        self.assertEqual(set(R['defl']), {s['id'] for s in M['spans']})
+        a = max((a for a in M['areas'] if a['kind'] == 'roof'), key=lambda a: a['width'])
+        for s in M['spans']:
+            o = R['defl'][s['id']]
+            self.assertTrue({o[k][1] for k in ('v', 'r', 'vv', 'vr', *(('top',) if s['role'] == 'column' else ()))} <= {c['id'] for c in M['combos'] if c['kind'] == 'sls'})
+            self.assertGreaterEqual(o['r'][0] + .02, abs(o['v'][0]))
+        C = LD.build(M)[0]
+        s = next(s for s in M['spans'] if any(e['id'] == a['element'] for e in s['els']))
+        W = {k: C['Q'].get(k, np.zeros(3)) for k in C['Q']}
+        r = A.opensees(M, W, solve.stub_points(M, W), False, None)
+        o = solve.sag({**M, 'spans': [s]}, solve.shape(M, r, W))[s['id']]
+        q, I = abs(float(W[a['element']][2])) * a['n'][2], M['sections'][next(e['profile'] for e in M['elements'] if e['id'] == a['element'])]['Iy']
+        k = abs(o['v'][0]) / (q * s['L']**4 / (E * I))
+        self.assertGreater(k, 1 / 384)
+
+    def test_weak_axis(self):
+        """מומנטי קצה בציר החלש, עם קצה אחד רתום: הצד הנכון והמיקום הנכון, 0.4215L מהפרק"""
+        for ri, rj, k, at in (('', '', 1 / 384, .5), ('My,Mz', '', .0054161, .4215), ('', 'My,Mz', .0054161, .5785)):
+            for o in self.sag(*self.one(ri, rj, [1] * 6, [1] * 6, [0, 0, -1], [0, 1, 0])):
+                self.assertAlmostEqual(o['s']['v'][0] / (-k * self.L**4 / self.EIz), 1, delta=5e-3)
+                self.assertAlmostEqual(o['s']['v'][1] / self.L, at, delta=.03)
+
+    def test_post(self):
+        """עמוד: הכיפוף יחסית לקו מהבסיס לראש, וההיסט של הראש בנפרד. זיז עם כוח בראש: PL³/3EI, והכיפוף 0.06415 PL³/EI"""
+        for fb, load, bow, top in (([1, 1, 1, 0, 0, 0], 'w', 5 / 384, 0), ([0] * 6, 'P', .06415, 1 / 3)):
+            M = model({'a': [0, 0, 0], 'b': [0, 0, self.L]}, [('1', 'B', 'a', 'b', X, '' if top else 'My,Mz', '', 'frame')], [('a', [1] * 6), ('b', fb)] if load == 'w' else [('a', [1] * 6)])
+            M['spans'] = [dict(id='s', role='column', els=[dict(id='1', dir=1)], tip=None, L=self.L)]
+            W, P = ({'1': np.array([2., 0, 0])}, {}) if load == 'w' else ({}, {'b': np.array([2000., 0, 0])})
+            q = 2 * self.L**4 / self.EI if load == 'w' else 2000 * self.L**3 / self.EI
+            for n, e in ENGINES.items():
+                with self.subTest(n + load):
+                    o = solve.sag(M, solve.shape(M, e(M, W, P, False, None), W))['s']
+                    self.assertAlmostEqual(o['r'][0], bow * q, delta=.01 * bow * q)
+                    self.assertAlmostEqual(o['top'][0], top * q, delta=.02)
+
+    def test_shed_mesh(self):
+        """סככה שלמה: השקיעה מהנוסחה בתוך כל רכיב, מול חלוקה לשמונה שבה נקראות רק תזוזות הצמתים, במנוע השני"""
+        M = shed()
+        cases, J, _, _ = LD.build(M)
+        R, W = copy.deepcopy(M), solve.factored(cases, J['S6']['factors'])
+        P = solve.stub_points(M, W)
+        r, act, _ = solve.tension_only(A.opensees, M, W, P, False, None)
+        o = solve.sag(M, solve.shape(M, r, W))
+        R['elements'], w, mid, n = [], {}, {}, 8
+        for e in M['elements']:
+            if e['kind'] != 'frame':
+                R['elements'].append({x: y for x, y in e.items() if x != '_ax'})
+                w[e['id']] = W[e['id']]
+                continue
+            p, q = (np.array(M['nodes'][e[k]], float) for k in 'ij')
+            ids = [e['i'], *(f'{e["id"]}~{k}' for k in range(1, n)), e['j']]
+            mid[e['id']] = ids
+            for k in range(1, n):
+                R['nodes'][ids[k]] = list(p + (q - p) * k / n)
+            for k in range(n):
+                R['elements'].append({**{x: y for x, y in e.items() if x != '_ax'}, 'id': f'{e["id"]}/{k}', 'i': ids[k], 'j': ids[k + 1], 'relI': '' if k else e['relI'], 'relJ': '' if k < n - 1 else e['relJ']})
+                w[f'{e["id"]}/{k}'] = W[e['id']]
+        d = A.pynite(R, w, P, False, act)['d']
+        for s in M['spans']:
+            X_ = [np.array([(R['nodes'][k], d[k]) for k in mid[q['id']]][::q['dir']]) for q in s['els']]
+            Y = np.vstack(X_)
+            p, u = Y[:, 0], Y[:, 1]
+            ax = (p[-1] - p[0]) / np.linalg.norm(p[-1] - p[0])
+            t = (p - p[0]) @ ax / np.linalg.norm(p[-1] - p[0])
+            g = u - u[0] - np.outer(t, u[-1] - u[0])
+            g = g - np.outer(g @ ax, ax)
+            top = np.linalg.norm(g, axis=1).max()
+            self.assertAlmostEqual(o[s['id']]['r'][0], top, delta=max(.15, .02 * top), msg=s['id'])
+
+    def test_first_order(self):
+        """שירות מחושב בסדר ראשון. בסככת ברירת המחדל הסגורה, בכל צירופי השירות, הפער מסדר שני עד 4% בשקיעת קורות, ובהיסט הוא מגדיל עד 3%"""
+        M = shed()
+        cases, J, _, _ = LD.build(M)
+        for n in (k for k, c in J.items() if c['kind'] == 'sls'):
+            W = solve.factored(cases, J[n]['factors'])
+            P = solve.stub_points(M, W)
+            a, act, _ = solve.tension_only(A.opensees, M, W, P, False, None)
+            b = A.pynite(M, W, P, True, act)
+            x, y = (solve.sag(M, solve.shape(M, r, W)) for r in (a, b))
+            for s in M['spans']:
+                if s['role'] in ('rafter', 'beam') and abs(x[s['id']]['v'][0]) > s['L'] / 1000:
+                    self.assertLess(abs(y[s['id']]['v'][0] / x[s['id']]['v'][0] - 1), .04, (n, s['id']))
+            top = [max(o[s['id']]['top'][0] / s['L'] for s in M['spans'] if s['role'] == 'column') for o in (x, y)]
+            self.assertLess(top[1] / top[0] - 1, .03, n)  # בעקירה סדר שני מקטין את ההיסט, עד 7%. רק הגדלה היא לצד המסוכן
+
+
 class Run(unittest.TestCase):
     def calm(self):
         M = shed()

@@ -18,7 +18,7 @@ export interface Design {
   /** רוח על מבנה פתוח או פתוח בחלקו. נשלח למנוע רק כשהוא נדרש. leak: חלק משטח הפאה */
   open: { doors: 'undecided' | 'closed' | 'open'; leak: number; phi: number | null; cfr: number; cfm: number };
   gamma: Gamma; fck: number; /** חלק מחוזק החתך */ minor: number; clash: number; contact: number;
-  limits: { drift: number | null; beam: number | null; purlin: number | null };
+  limits: { drift: number; beam: number; purlin: number; girt: number; post: number; /** על איזה חלק מהעומס חל גבול השקיעה */ part: 'total' | 'variable' };
 }
 
 /** ערך תקין לפי הקטלוג, או הסבר */
@@ -45,7 +45,7 @@ export function resolve(b: DesignBasis): Design {
     factors: { Gsup: n('Gsup'), Ginf: n('Ginf'), Q: n('Q'), psiW: n('psiW'), psiS: n('psiS'), cdir: n('cdir'), cseason: n('cseason'), rho: n('rho'), cpiP: n('cpiP'), cpiS: n('cpiS'), mu1: n('mu1'), phi0: 1 / n('phi0'), am: n('am') },
     open: { doors: valueOf(b, 'doors') as Design['open']['doors'], leak: n('leak') / 100, phi: l('phi'), cfr: n('cfr'), cfm: n('cfm') },
     gamma: { M0: n('M0'), M1: n('M1'), M2: n('M2'), M5: n('M5'), c: n('c') }, fck: n('fck'), minor: n('minor') / 100, clash: n('clash'), contact: n('contact'),
-    limits: { drift: l('driftLimit'), beam: l('beamLimit'), purlin: l('purlinLimit') },
+    limits: { drift: n('driftLimit'), beam: n('beamLimit'), purlin: n('purlinLimit'), girt: n('girtLimit'), post: n('postLimit'), part: valueOf(b, 'sagPart') as Design['limits']['part'] },
   };
   memo.set(b, d); return d;
 }
@@ -83,7 +83,7 @@ export function setValue(b: DesignBasis, id: string, value: Value, source: strin
   if (to === from) { const k = b.log.map((c) => c.id).lastIndexOf(id); return { ...next, log: k >= 0 && src && !b.log[k]!.source ? b.log.map((c, n) => (n === k ? { ...c, source: src } : c)) : b.log }; }
   return { ...next, log: last?.id === id && last.by === by && at.slice(0, 16) === last.at.slice(0, 16) ? [...b.log.slice(0, -1), { ...last, to, source: src, at }].filter((c) => c.from !== c.to) : [...b.log, { id, from, to, source: src, by, at }] };
 }
-export { GROUPS, ITEMS, itemOf, STANDARDS } from './catalog';
+export { GROUPS, ITEMS, itemOf, LIMIT_SOURCE, STANDARDS } from './catalog';
 export type { Affects, Evidence, GroupId, Item, Value } from './catalog';
 
 /** קריאה מקובץ. שדות פגומים נזרקים, וערך לא חוקי נשמר כדי ש-problems ידווח עליו. */

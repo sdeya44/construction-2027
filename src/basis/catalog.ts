@@ -38,7 +38,9 @@ const site = (id: string, label: string, value: number, unit: string, max: numbe
 const applies = (id: string, label: string): Item => ({ id, group: 'applies', label, unit: '', value: 'open', options: YES, ref: 'החלטת המתכנן', evidence: 'start', affects: 'none' });
 const gM = (id: string, label: string, value: number, ref: string, evidence: Evidence): Item => ({ id, group: 'resistance', label, unit: '', value, min: 1, max: 3, step: 0.05, ref, evidence, affects: 'joints', strict: true });
 const comb = (id: string, label: string, value: number, min: number, max: number, ref: string): Item => ({ id, group: 'combos', label, unit: '', value, min, max, step: 0.05, ref, evidence: 'library', affects: 'analysis', strict: true });
-const limit = (id: string, label: string, unit: string): Item => ({ id, group: 'service', label, unit, value: null, min: 50, max: 2000, step: 10, ref: 'EN 1993-1-1 7.2: הגבולות נקבעים בנספח הלאומי ומול הלקוח', evidence: 'start', affects: 'service' });
+/** EN 1993-1-1 7.2 משאיר את הגבולות לנספח הלאומי וללקוח */
+export const LIMIT_SOURCE = 'ערכי ההתחלה מהנספח הצרפתי ל-EN 1993-1-1, לצירוף אופייני, כפי שהוא מצוטט במדריך Steel Buildings in Europe חלק 4, נספח A. לגג תחת עומס משתנה בלבד המדריך מביא L/250. הנספח עצמו לא נקרא, והנספח של ת״י 1225 לא היה זמין. המתכנן קובע את הגבול מול הלקוח ויצרן החיפוי';
+const limit = (id: string, label: string, unit: string, value: number, row: string, hint: string): Item => ({ id, group: 'service', label, unit, value, min: 50, max: 2000, step: 10, ref: `הנספח הצרפתי, ${row}. ${LIMIT_SOURCE}`, evidence: 'start', affects: 'service', hint });
 
 export const ITEMS = [
   { id: 'wind', group: 'applies', label: 'רוח', unit: '', value: true, ref: 'EN 1991-1-4', evidence: 'start', affects: 'analysis', hint: 'אזורי לחץ לפי EN 1991-1-4, כל הכיוונים' },
@@ -69,7 +71,9 @@ export const ITEMS = [
   gM('M5', 'γM5, צינורות', 1, 'EN 1993-1-8 טבלה 2.1, ערך מומלץ', 'read'), gM('c', 'γc, בטון', 1.5, 'EN 1992-1-1 2.4.2.4, ערך מומלץ', 'library'),
   { id: 'fck', group: 'resistance', label: 'חוזק בטון לבסיסים', unit: 'MPa', value: 25, min: 12, max: 90, step: 5, ref: 'ערך התחלה. לפי תכנון היסודות', evidence: 'start', affects: 'joints' },
 
-  limit('driftLimit', 'היסט ראש עמוד', 'H /'), limit('beamLimit', 'שקיעת קורה', 'L /'), limit('purlinLimit', 'שקיעת פטה', 'L /'),
+  limit('driftLimit', 'היסט ראש עמוד', 'H /', 150, 'מסגרת בלי עגורן', 'יחסית לבסיס. קבוע ומשתנה יחד'), limit('beamLimit', 'שקיעת קורה', 'L /', 200, 'גגות', 'קורות וקורות גג. הרכיב האנכי, בין התמיכות'),
+  limit('purlinLimit', 'שקיעת פטת גג', 'L /', 200, 'גגות', 'השקול בשני הצירים. יצרן החיפוי עשוי לדרוש גבול אחר'), limit('girtLimit', 'שקיעת פטת קיר', 'L /', 150, 'פטה שנושאת חיפוי מתכת', 'השקול בשני הצירים'), limit('postLimit', 'כיפוף עמוד', 'L /', 150, 'עמוד שנושא חיפוי מתכת', 'גם עמוד חזית. יחסית לקו שבין הבסיס לראש'),
+  { id: 'sagPart', group: 'service', label: 'גבול השקיעה חל על', unit: '', value: 'total', options: [{ v: 'total', label: 'קבוע ומשתנה יחד' }, { v: 'variable', label: 'עומס משתנה בלבד' }], ref: 'EN 1990 A1.4.3: כל גבול נקבע יחד עם העומס שהוא חל עליו', evidence: 'software', affects: 'service' },
 
   { id: 'phi0', group: 'stability', label: 'סטיית עמודים התחלתית φ0', unit: '1 /', value: 200, min: 100, max: 400, step: 10, ref: 'EN 1993-1-1 5.3.2(3)', evidence: 'memory', affects: 'analysis', strict: true },
   { id: 'am', group: 'stability', label: 'מקדם מספר העמודים αm', unit: '', value: 1, min: 0.7, max: 1, step: 0.05, ref: 'EN 1993-1-1 5.3.2(3). 1 הוא הערך המחמיר', evidence: 'software', affects: 'analysis', strict: true },

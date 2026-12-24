@@ -253,7 +253,7 @@ def pynite(M, loads, points, second, active):
             # מעל עומס הקריסה למשוואות יש פתרון, אבל המטריצה אינה חיובית והפתרון חסר משמעות
             for i, t in low:
                 raise NoConvergence(f'{ROLE.get(role[i], "רכיב")} {prof[i]} ({i}) נלחץ ב-{-t / 1e3:.1f} kN, מעל כוח הקריסה שלו')
-            if not np.array_equal(lu.perm_r, lu.perm_c) or lu.U.diagonal().min() <= 0:
+            if len(free) and (not np.array_equal(lu.perm_r, lu.perm_c) or lu.U.diagonal().min() <= 0):
                 raise NoConvergence('העומס גבוה מעומס הקריסה של המבנה' + _weakest(M, K[free][:, free], free, n))
             break
         N = np.array([(q[6] - q[0]) / 2 for q in f])

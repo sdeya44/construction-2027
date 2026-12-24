@@ -138,6 +138,53 @@ def member_forces(M, r, W):
     return out
 
 
+STATIONS = 25
+
+
+def shape(M, r, W):
+    """{רכיב: (מיקום, תזוזה)} ב-25 נקודות לאורך כל רכיב שנדרשת לו שקיעה. מ"מ.
+    בין הצמתים: הפתרון המדויק של EI·y'' לפי מומנטי הקצה והעומס הקווי. לכן הוא נכון גם ברכיב יחיד בין שתי תמיכות, עם פרק או רתום. בלי עיוות גזירה, כמו במנוע."""
+    want, out, t = {q['id'] for s in M['spans'] for q in s['els']}, {}, np.linspace(0, 1, STATIONS)
+    for e in M['elements']:
+        if e['id'] not in want:
+            continue
+        (L, x, u, v), s, f, w = adapters.axes(M, e), M['sections'][e['profile']], r['f'][e['id']], np.asarray(W.get(e['id'], np.zeros(3)), float)
+
+        def bend(a, b, p):  # y'' = a(1-t) + bt + p·t(1-t), ואפס בשני הקצוות
+            return L**2 * (a * ((1 - t)**3 - (1 - t)) / 6 + b * (t**3 - t) / 6 + p * (t**3 / 6 - t**4 / 12 - t / 12))
+        yv = -bend(-f[4], f[10], float(w @ v) * L**2 / 2) / (adapters.E * s['Iy'])
+        yu = bend(-f[5], f[11], -float(w @ u) * L**2 / 2) / (adapters.E * s['Iz'])
+        a, d, g = np.array(M['nodes'][e['i']], float), np.array(r['d'][e['i']], float), np.array(r['d'][e['j']], float)
+        out[e['id']] = a + np.outer(t, x * L), d + np.outer(t, g - d) + np.outer(yv, v) + np.outer(yu, u)
+    return out
+
+
+def sag(M, S, base=None):
+    """השקיעה המרבית בכל מפתח, יחסית לקו שבין התמיכות. בקצה חופשי: יחסית לתמיכה, כולל הסיבוב שלה.
+    v: הרכיב האנכי, שלילי מטה. r: השקול בניצב למפתח. כל אחד עם המרחק מתחילת המפתח. top: ההיסט האופקי בין קצות עמוד. base: התזוזות של העומס הקבוע, להחסרה"""
+    out = {}
+    for s in M['spans']:
+        P, D = [], []
+        for q in s['els']:
+            p, d = S[q['id']]
+            d = d - base[q['id']][1] if base else d
+            P.append(p[::q['dir']])
+            D.append(d[::q['dir']])
+        P, D = np.vstack(P), np.vstack(D)
+        ax = P[-1] - P[0]
+        L = float(np.linalg.norm(ax))
+        ax /= L
+        at = (P - P[0]) @ ax
+        k = np.zeros(len(at)) if s['tip'] == 'b' else np.ones(len(at)) if s['tip'] == 'a' else at / L
+        R = D - np.outer(1 - k, D[0]) - np.outer(k, D[-1])
+        r = np.linalg.norm(R - np.outer(R @ ax, ax), axis=1)
+        i, j = int(np.abs(R[:, 2]).argmax()), int(r.argmax())
+        out[s['id']] = dict(v=(float(R[i, 2]), float(at[i])), r=(float(r[j]), float(at[j])))
+        if s.get('role') == 'column' and abs(ax[2]) > .9 and not base:
+            out[s['id']]['top'] = float(np.linalg.norm((D[-1] - D[0])[:2])), L
+    return out
+
+
 def check_model(M):
     if M.get('format') != 'k27-model/5' or M.get('units') != {'length': 'mm', 'force': 'N'}:
         raise LD.LoadError('המודל אינו בפורמט k27-model/5')
@@ -166,7 +213,7 @@ def part(M, role):
     held = {l[k] for l in links for k in 'ij' if l[k] not in mine} | {e[k] for e in M['elements'] if e['role'] != role for k in 'ij' if e[k] in mine}
     own = {s['node']: s['fix'] for s in M['supports'] if s['node'] in mine}
     return {**M, 'elements': el, 'links': links, 'nodes': {k: v for k, v in M['nodes'].items() if k in mine | held}, 'columns': [], 'stubs': [s for s in M['stubs'] if s['member'] in ids],
-            'ends': [e for e in M['ends'] if e['member'] in ids], 'track': [k for k in M['track'] if k in ids],
+            'spans': [s for s in M['spans'] if set(s['members']) <= ids], 'ends': [e for e in M['ends'] if e['member'] in ids], 'track': [k for k in M['track'] if k in ids],
             'supports': [dict(node=k, joint='', fix=[1] * 6) for k in sorted(held)] + [dict(node=k, joint='', fix=f) for k, f in own.items() if k not in held]}
 
 
@@ -188,7 +235,7 @@ def check_plan(M, jobs):
 def run(M, progress=lambda done, total: None, cancelled=lambda: False, main=adapters.opensees, second=adapters.pynite):
     check_model(M)
     cases, combos, facts, notes = LD.build(M)
-    rows, ends, reasons, status, mem = [], [], [], 'ok', {}
+    rows, ends, reasons, status, mem, defl = [], [], [], 'ok', {}, {}
     whole, parts = M, {}
     jobs = expand(combos)
     check_plan(M, jobs)
@@ -232,6 +279,17 @@ def run(M, progress=lambda done, total: None, cancelled=lambda: False, main=adap
         if row['residual'] > RESIDUAL:
             row.update(ok=False, why=f'אין שיווי משקל: שארית {row["residual"]:.2f} kN')
             continue
+        if not uls:
+            # השקיעה מהעומס המשתנה לבדו: ההפרש מהעומס הקבוע, עם אותם אלכסונים פעילים
+            Wg = {k: w for k, w in factored(cases, {'G': c['factors']['G']}).items() if not c['only'] or k in W}
+            S = shape(M, r, W)
+            G = shape(M, main(M, Wg, stub_points(M, Wg), False, act), Wg)
+            for tag, o in (('', sag(M, S)), ('v', sag(M, S, G))):
+                for k, q in o.items():
+                    for n, (x, at) in q.items():
+                        old = defl.setdefault(k, {}).get(tag + n)
+                        if old is None or abs(x) > abs(old[0]):
+                            defl[k][tag + n] = [round(x, 2), name, round(at)]
         if uls:
             try:
                 b = second(M, W, P, True, act)
@@ -253,6 +311,7 @@ def run(M, progress=lambda done, total: None, cancelled=lambda: False, main=adap
         status = 'mismatch' if status == 'mismatch' and all((x.get('why') or '').startswith('פער') for x in fail) else 'failed'
         reasons.append(f'{len(fail)} מתוך {len(rows)} צירופים לא הושלמו. אין מסירה של כוחות חלקיים')
     v = adapters.versions()
+    notes.append('שקיעות והיסטים: צירוף אופייני עם עומס משתנה אחד, בסדר ראשון ובלי עיוות גזירה, בקשיחות החתך המלא')
     notes += ['אנליזה אלסטית. עיוות מלוכד בחתך פתוח וקשיחות סיבובית של מחברים לא נכללו', 'פיתול מסדר שני (N·Ip/A) לא נכלל. בסככת ברירת המחדל השפעתו נמדדה: עד 0.2 kN, 0.2 kNm ו-1.5 מ"מ', 'קשיחות העיוות של החתך לא נכללה, ולכן עומס הקריסה בפיתול מחמיר. קריסה צידית-פיתולית מוכרעת בבדיקת האלמנט, שעדיין אינה בתוכנה', f'סטיית עמודים: φ=1/{LD.num(1 / M["factors"]["phi0"]).removesuffix(".0")}·αh, αm={LD.num(M["factors"]["am"]).removesuffix(".0")}. סטיות מקומיות נכללות בבדיקת האלמנט, לא כאן']
     return dict(format='k27-forces/1', units=dict(force='kN', moment='kNm'), engine=dict(name='OpenSees', version=v['OpenSees']), modelKey=M['modelKey'], loadsKey=M['loadsKey'], inputKey=M['inputKey'],
-                ends=ends if status == 'ok' else [], members=mem if status == 'ok' else {}, report=dict(status=status, check=f'PyNite {v["PyNite"]}', combos=rows, facts=facts, notes=notes, reasons=reasons))
+                ends=ends if status == 'ok' else [], members=mem if status == 'ok' else {}, defl={s['id']: dict({k: s[k] for k in ('role', 'members', 'L', 'tip')}, **defl[s['id']]) for s in M['spans'] if s['id'] in defl} if status == 'ok' else {}, report=dict(status=status, check=f'PyNite {v["PyNite"]}', combos=rows, facts=facts, notes=notes, reasons=reasons))
