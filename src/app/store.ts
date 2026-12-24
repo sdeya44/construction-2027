@@ -36,7 +36,7 @@ export interface Ui {
   show: Show;
   /** להציג רק את האלמנטים האלה */
   solo: string[] | null;
-  dialog: 'settings' | 'gallery' | 'sheets' | 'help' | null;
+  dialog: 'settings' | 'basis' | 'gallery' | 'sheets' | 'help' | null;
   sheetId: string | null;
   toast: { text: string; bad?: boolean; undo?: boolean } | null;
 }

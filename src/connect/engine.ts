@@ -14,7 +14,7 @@ import { clearWeb, sec as secOf } from '../profiles/sec';
 import { buildStructure, type Surface } from '../structures';
 import { BOLT_SIZES, JointBuilder, type PlateRef } from './builder';
 import { allVars, buildComps } from './comps';
-import { problems as basisProblems, type Design } from '../basis';
+import { gaps, problems as basisProblems, type Design, type Gap } from '../basis';
 import { design, withBasis } from '../checks/code';
 import { matchForces, type ForcesStatus } from '../analysis/contract';
 import { tryBuild, type Source } from '../analysis/model';
@@ -68,6 +68,7 @@ export interface Model extends DerivedModel {
   /** מצב הכוחות מול הקלט הנוכחי */ forces: ForcesStatus;
   /** הכוחות שייכים לקלט הזה ומשמשים בבדיקות. אינו אומר שהם מלאים. */ forcesValid: boolean;
   /** הערכים שהחישוב הזה השתמש בהם */ design: Design;
+  /** מה עוד לא הוכרע בהגדרות ההנדסיות */ gaps: Gap[];
   /** היסט מרבי של ראש עמוד בשירות, חלקי גובהו. null: אין תוצאה מלאה */ drift: number | null;
   elems: Elem[];
   surfaces: Surface[];
@@ -395,6 +396,8 @@ function compute(p: Project, trustForces: boolean): Model {
   const forcesValid = forces.state === 'partial' || forces.state === 'complete', redo = 'יש להריץ את האנליזה מחדש או למחוק את הכוחות';
   if (!trustForces && (forces.state === 'stale' || forces.state === 'invalid')) issues.push({ code: 'STALE_FORCES', severity: 'error', message: `${forces.state === 'stale' ? 'המודל או העומסים השתנו אחרי האנליזה. ' : ''}${forces.reasons.join('. ')}, ולכן אינם בשימוש. ${redo}`, fix: { kind: 'forces', label: 'מחיקת כוחות האנליזה' } });
   if (!trustForces && forces.state === 'partial') issues.push({ code: 'FORCES_PARTIAL', severity: 'error', message: 'תוצאות האנליזה חלקיות. הן משמשות לטיוטה בלבד', detail: forces.reasons.join('\n'), fix: { kind: 'forces', label: 'מחיקת כוחות האנליזה' } });
+  const drift = forces.state === 'complete' ? Math.max(0, ...p.forces!.report!.combos.filter((c) => c.kind === 'sls').map((c) => c.drift)) : null, lim = design().limits.drift;
+  if (drift !== null && lim && drift > 1 / lim) issues.push({ code: 'SERVICE', severity: 'error', message: `היסט ראש עמוד H/${Math.round(1 / drift)}, והגבול שנקבע הוא H/${lim}` });
   for (const message of basisProblems(p.basis)) issues.push({ code: 'BASIS', severity: 'error', message });
 
   // ───── בעיות ─────
@@ -436,6 +439,6 @@ function compute(p: Project, trustForces: boolean): Model {
   issues.sort((a, b) => rank[a.severity] - rank[b.severity]);
   return stamp({
     grid: [...g.x.map((a) => ({ dir: 'X' as const, ...a })), ...g.y.map((a) => ({ dir: 'Y' as const, ...a }))], elems, surfaces, members: st.members, byId: st.byId, parts, connections: st.conns, connById: new Map(st.conns.map((c) => [c.id, c])),
-    design: design(), issues, analysisKey, forces, forcesValid, drift: forces.state === 'complete' ? Math.max(0, ...p.forces!.report!.combos.filter((c) => c.kind === 'sls').map((c) => c.drift)) : null, sites, joints: new Map([...sel].map(([k, x]) => [k, x.st])),
+    design: design(), gaps: gaps(p.basis), issues, analysisKey, forces, forcesValid, drift, sites, joints: new Map([...sel].map(([k, x]) => [k, x.st])),
   }, p);
 }

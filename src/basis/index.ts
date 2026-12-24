@@ -1,4 +1,4 @@
-import { itemOf, type Item, type Value } from './catalog';
+import { itemOf, ITEMS, type Item, type Value } from './catalog';
 
 /*
  * בסיס התכן של הפרויקט. הפרויקט שומר רק את מה שהמתכנן קבע, וכל השאר בא מהקטלוג.
@@ -76,7 +76,8 @@ export function setValue(b: DesignBasis, id: string, value: Value, source: strin
   const from = valueOf(b, id), old = entryOf(b, id), src = (source ?? old?.source ?? '').trim(), v = value === i.value ? null : value, set = { ...b.set };
   if (v === null && !src) delete set[id]; else set[id] = { value: v, source: src };
   const next = { ...b, set }, to = valueOf(next, id), last = b.log[b.log.length - 1];
-  if (to === from) return { ...next, log: b.log };
+  // מקור שנוסף אחרי השינוי משלים את הרישום האחרון של אותו ערך
+  if (to === from) { const k = b.log.map((c) => c.id).lastIndexOf(id); return { ...next, log: k >= 0 && src && !b.log[k]!.source ? b.log.map((c, n) => (n === k ? { ...c, source: src } : c)) : b.log }; }
   return { ...next, log: last?.id === id && last.by === by && at.slice(0, 16) === last.at.slice(0, 16) ? [...b.log.slice(0, -1), { ...last, to, source: src, at }].filter((c) => c.from !== c.to) : [...b.log, { id, from, to, source: src, by, at }] };
 }
 export { GROUPS, ITEMS, itemOf, STANDARDS } from './catalog';
@@ -96,4 +97,22 @@ export function fromLegacy(actions: unknown, settings: unknown): DesignBasis {
   for (const k of ['dead', 'live', 'snow', 'wind', 'vb', 'terrain']) put(k, a[k], src);
   for (const k of G) { const v = s.code?.gamma?.[k]; if (v !== itemOf(k)!.value) put(k, v, annex); }
   put('fck', s.fck, ''); return b;
+}
+
+/** מה עוד לא הוכרע. אינו עוצר מידול או אנליזה, ונרשם במצב הבדיקות ובאישור. */
+export type GapKind = 'value' | 'site' | 'decide' | 'reason' | 'uncovered';
+export interface Gap { id: string; kind: GapKind; text: string }
+export const GAP_TEXT: Record<GapKind, string> = { value: 'חסר ערך', site: 'עדיין לא נקבע', decide: 'לא הוחלט אם חל', reason: 'לא חל, בלי נימוק', uncovered: 'חל, ואינו מחושב בתוכנה' };
+const COVERED = new Set(['wind', 'snowOn']);
+export function gaps(b: DesignBasis): Gap[] {
+  const out: Gap[] = [], put = (id: string, kind: GapKind) => out.push({ id, kind, text: GAP_TEXT[kind] }), wind = valueOf(b, 'wind'), snow = valueOf(b, 'snowOn');
+  for (const i of ITEMS) {
+    if (i.fixed) continue;
+    const v = valueOf(b, i.id), src = !!entryOf(b, i.id)?.source.trim();
+    if (i.group === 'applies') { if (v === 'open') put(i.id, 'decide'); else if ((v === 'no' || v === false) && !src) put(i.id, 'reason'); else if (v === 'yes' && !COVERED.has(i.id)) put(i.id, 'uncovered'); continue; }
+    if (v === null) { put(i.id, 'value'); continue; }
+    if ((!wind && (i.id === 'vb' || i.id === 'terrain')) || (i.id === 'snow' && snow !== 'yes')) continue;
+    if (i.id === 'snow' && v === 0) put(i.id, 'value'); else if (i.evidence === 'start' && !src && !isChanged(b, i)) put(i.id, 'site');
+  }
+  return out;
 }

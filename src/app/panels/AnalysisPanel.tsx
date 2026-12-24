@@ -1,31 +1,29 @@
 import { useEffect, useMemo } from 'react';
 import { buildAnalysisModel, type Built } from '../../analysis/model';
-import { itemOf, resolve } from '../../basis';
+import { gaps, itemOf, resolve } from '../../basis';
 import type { AnalysisReport, ComboReport } from '../../model/types';
 import * as A from '../actions';
 import { cancelRun, probe, runAnalysis, take, useRun } from '../analysis';
 import { download, pickFile } from '../files';
 import { exportName } from '../name';
-import { goto, shownInput, useStore } from '../store';
-import { Btn, Check, Num, Section, Select, Text } from '../ui/kit';
+import { goto, setUi, shownInput, useStore } from '../store';
+import { Btn, Section } from '../ui/kit';
 
-const ACT = ['dead', 'live', 'snow', 'wind', 'vb', 'terrain'];
 
 export function AnalysisPanel() {
-  const p = useStore(shownInput), m = useStore((s) => s.m), busy = useStore((s) => s.busy), failed = useStore((s) => s.failed), run = useRun(), a = resolve(p.basis).actions, src = p.basis.set.dead?.source ?? '';
+  const p = useStore(shownInput), m = useStore((s) => s.m), busy = useStore((s) => s.busy), failed = useStore((s) => s.failed), run = useRun(), a = resolve(p.basis).actions, open = gaps(p.basis).filter((g) => ['actions', 'applies'].includes(itemOf(g.id)!.group)).length;
   useEffect(() => { void probe(); }, []);
   const b = useMemo((): Built | { problems: string[]; notes: string[]; model: null } => { try { return buildAnalysisModel(p, m); } catch (e) { return { model: null, problems: [(e as Error).message], notes: [] }; } }, [p, m]);
-  const windOut = a.wind && !!b.model && (b.model.noWind.length > 0 || !b.model.shapes.length), problems = [...b.problems, ...(windOut ? ['למבנה הזה אין עדיין חישוב רוח. אפשר לכבות את הרוח ולקבל אנליזה בלעדיה'] : [])], can = !!b.model && !problems.length && !busy && !failed, on = run.state === 'running', report = run.report ?? (m.forcesValid ? p.forces?.report ?? null : null);
+  const windOut = a.wind && !!b.model && (b.model.noWind.length > 0 || !b.model.shapes.length), problems = [...b.problems, ...(windOut ? ['למבנה הזה אין עדיין חישוב רוח. אפשר לסמן בהגדרות ההנדסיות שרוח לא נכללת, ולקבל אנליזה בלעדיה'] : [])], can = !!b.model && !problems.length && !busy && !failed, on = run.state === 'running', report = run.report ?? (m.forcesValid ? p.forces?.report ?? null : null);
   if (!m.elems.length) return <><Head /><p className="note">אין עדיין מודל לחישוב.</p></>;
   return <><Head />
     <Section title="עומסים">
-      <Text label="מקור הערכים" value={src} placeholder="למשל ת״י 414, אזור ותאריך" onChange={(v) => A.setSource(ACT, v)} />
-      {!src && <p className="note">אלה ערכי התחלה, ולא ערכי תכן לאתר. קובעים לפי ת״י 412 ו-414.</p>}
-      <Num label="חיפוי ותוספות קבועות" unit="kN/m²" min={0} max={10} step={0.05} value={a.dead} onChange={(v) => v !== undefined && A.setBasis('dead', v)} />
-      <Num label="שימושי בגג" unit="kN/m²" min={0} max={10} step={0.05} value={a.live} onChange={(v) => v !== undefined && A.setBasis('live', v)} />
-      <Num label="שלג על הקרקע" unit="kN/m²" min={0} max={10} step={0.05} value={a.snow} onChange={(v) => v !== undefined && A.setBasis('snow', v)} />
-      <Check label="רוח" hint="אזורי לחץ לפי EN 1991-1-4, כל הכיוונים" value={a.wind} onChange={(v) => A.setBasis('wind', v)} />
-      {a.wind && <><Num label="מהירות רוח בסיסית" unit="m/s" min={10} max={80} step={1} value={a.vb} onChange={(v) => v !== undefined && A.setBasis('vb', v)} /><Select label="סוג שטח" value={a.terrain} options={itemOf('terrain')!.options as { v: typeof a.terrain; label: string }[]} onChange={(v) => A.setBasis('terrain', v)} /></>}
+      <table><tbody>
+        <tr><td>חיפוי ותוספות קבועות</td><td><b dir="ltr">{a.dead} kN/m²</b></td></tr><tr><td>שימושי בגג</td><td><b dir="ltr">{a.live} kN/m²</b></td></tr><tr><td>שלג על הקרקע</td><td>{a.snow ? <b dir="ltr">{a.snow} kN/m²</b> : 'לא נכלל'}</td></tr>
+        <tr><td>רוח</td><td>{a.wind ? <><b dir="ltr">{a.vb} m/s</b>, שטח {a.terrain}</> : 'לא נכללה'}</td></tr>
+      </tbody></table>
+      {open > 0 && <p className="note">{open === 1 ? 'ערך אחד עדיין לא נקבע' : `${open} ערכים עדיין לא נקבעו`} לאתר. האנליזה רצה עם ערכי ההתחלה.</p>}
+      <Btn small onClick={() => setUi({ dialog: 'basis' })}>שינוי בהגדרות ההנדסיות</Btn>
       <p className="note">המשקל העצמי מחושב מהמודל.</p>
     </Section>
     <Section title="הרצה">
