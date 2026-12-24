@@ -24,7 +24,7 @@ import { cachedSolidPure } from './solidCache';
 
 /** ערכת השרטוטים: כל גיליון מתואר כאן פעם אחת, וממנו נוצרים תצוגה, PDF ו-DXF */
 export type SheetKind = 'erection' | 'assembly' | 'part' | 'joint';
-export interface SheetRef { id: string; kind: SheetKind; title: string; sub: string; number: string; make: () => Sheet }
+export interface SheetRef { /** כל הצמתים שהשרטוט מתאר */ joints?: string[]; id: string; kind: SheetKind; title: string; sub: string; number: string; make: () => Sheet }
 export const KIND_NAME: Record<SheetKind, string> = { erection: 'הרכבה', assembly: 'מכלולים', part: 'חלקים', joint: 'מחברים' };
 
 const titleOf = (p: Project, title: string, number: string, extra: Partial<TitleInfo> = {}): TitleInfo => ({
@@ -102,9 +102,10 @@ export function jointSheet(p: Project, d: Model, fab: Fabrication, id: string, n
   ];
 
   const boxes = cells.map((q) => { const o = draw.flatMap((m) => outline(m, q.v)); return { x0: Math.min(...o.map((k) => k[0])), x1: Math.max(...o.map((k) => k[0])), y0: Math.min(...o.map((k) => k[1])), y1: Math.max(...o.map((k) => k[1])) }; });
-  const k = Math.max(...cells.map((q, i) => fitScale(boxes[i]!.x1 - boxes[i]!.x0, boxes[i]!.y1 - boxes[i]!.y0, q.w - 20, q.h - 26)));
+  // לכל מבט קנה מידה משלו, כדי שהמבט הראשי לא יוקטן בגלל המבטים הקטנים
+  const ks = cells.map((q, i) => fitScale(boxes[i]!.x1 - boxes[i]!.x0, boxes[i]!.y1 - boxes[i]!.y0, q.w - 20, q.h - 26)), one = ks.every((x) => x === ks[0]);
   cells.forEach((q, i) => {
-    const B = boxes[i]!, view = new View(sh, k, { x: q.x + q.w / 2 - (B.x1 - B.x0) / 2 / k, y: q.y + q.h / 2 - (B.y1 - B.y0) / 2 / k - 2 }, { x: B.x0, y: B.y0 }), labels: LabelReq[] = [], dimmed = new Set<string>();
+    const k = ks[i]!, B = boxes[i]!, view = new View(sh, k, { x: q.x + q.w / 2 - (B.x1 - B.x0) / 2 / k, y: q.y + q.h / 2 - (B.y1 - B.y0) / 2 / k - 2 }, { x: B.x0, y: B.y0 }), labels: LabelReq[] = [], dimmed = new Set<string>();
     for (const m of mem) view.poly(outline(m, q.v).map(([x, y]) => ({ x, y })), true, 'THIN');
     // קווי האגפים, כדי שהחתך יזוהה במבט
     const nv = cross(q.v.x, q.v.y);
@@ -127,7 +128,7 @@ export function jointSheet(p: Project, d: Model, fab: Fabrication, id: string, n
       if (u.length <= 8) u.slice(1).forEach((e, z) => { if (e - u[z]! > 15) view.dim(ax === 'x' ? { x: u[z]!, y: o } : { x: o, y: u[z]! }, ax === 'x' ? { x: e, y: o } : { x: o, y: e }, dir, off); });
     }
     placeLabels(sh, labels, { x0: q.x, x1: q.x + q.w, y0: q.y, y1: q.y + q.h });
-    sh.ents.push({ k: 'text', p: { x: q.x + q.w / 2, y: q.y + q.h - 7 }, s: q.t, h: 3.5, align: 'center', layer: 'TEXT', bold: true });
+    sh.ents.push({ k: 'text', p: { x: q.x + q.w / 2, y: q.y + q.h - 7 }, s: one ? q.t : `${q.t}, קנ"מ 1:${k}`, h: 3.5, align: 'center', layer: 'TEXT', bold: true });
   });
   // טבלאות
   let y = A.y1 - 4; const x1 = A.x1 - 2, x0 = A.x1 - 96;
@@ -146,7 +147,7 @@ export function jointSheet(p: Project, d: Model, fab: Fabrication, id: string, n
   y -= 3; row(['', j.report ? `ניצול מרבי ${(j.report.maxUtil * 100).toFixed(0)}% (בדיקה חלקית)` : 'חוזק: לא נבדק, לא הוזנו כוחות']);
   // תלת-ממד בשטח שמתחת לטבלה
   if (y - A.y0 > 55) renderIso(sh, draw, draw.map(() => ''), { x0, x1, y0: A.y0 + 2, y1: Math.min(y - 2, A.y0 + 110) }, null, (o) => { const f = localFrame(mem[0]!), r = sub(o, mem[0]!.start); return { t: dot(r, f.ex), u: dot(r, f.u), v: dot(r, f.v) }; }, 'תלת-ממד (ללא קנ"מ)');
-  return finish(sh, k);
+  return finish(sh, ks[0]!);
 }
 
 // ───────── רשימת הגיליונות ─────────
@@ -166,10 +167,10 @@ export function sheetSet(p: Project, d: Model, fab: Fabrication): SheetRef[] {
   const cmp = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true });
   for (const a of [...new Map(fab.assemblies.map((x) => [x.mark, x])).values()].filter((x) => x.parts.length > 1).sort((x, y) => cmp(x.mark, y.mark))) { const q = fab.assemblies.filter((x) => x.mark === a.mark).length, main = fab.byPart.get(a.main)!; out.push({ id: `A-${a.mark}`, kind: 'assembly', title: a.mark, sub: `${main.profile}, ${q} יח'`, number: a.mark, make: () => { const sh = newSheet('A3', titleOf(p, `מכלול ${a.mark} (${q} יח')`, a.mark, { weight: `${a.weight.toFixed(1)} ק"ג` }), 1); const s = assemblySheet(sh, fab, d, a.mark); sh.title.scale = s; frameAndTitle(sh); return sh; } }); }
   for (const x of [...new Map(fab.parts.map((q) => [q.mark, q])).values()].sort((a, b) => cmp(a.mark, b.mark))) { const q = fab.parts.filter((y) => y.mark === x.mark).length; out.push({ id: `P-${x.mark}`, kind: 'part', title: x.mark, sub: `${x.desc}, ${q} יח'`, number: x.mark, make: () => { const sh = newSheet('A4', titleOf(p, `חלק ${x.mark} (${q} יח')`, x.mark, { material: x.material, weight: `${x.weight.toFixed(2)} ק"ג` }), 1); const s = partSheet(sh, fab, d, x.mark); sh.title.scale = s; frameAndTitle(sh); return sh; } }); }
-  const js = new Map<string, { id: string; q: number }>();
-  for (const c of d.connections) if (c.bolts.length) { const j = d.joints.get(c.id)!, k = [c.type, j.type?.key, JSON.stringify(j.params), ...c.members.map((x) => d.byId.get(x)!.profile), ...c.parts.map((x) => fab.parts.find((q) => q.memberId === x)?.mark ?? '')].join('|'), h = js.get(k); if (h) h.q++; else js.set(k, { id: c.id, q: 1 }); }
+  const js = new Map<string, { id: string; ids: string[] }>();
+  for (const c of d.connections) if (c.bolts.length) { const j = d.joints.get(c.id)!, k = [c.type, j.type?.key, JSON.stringify(j.params), ...c.members.map((x) => d.byId.get(x)!.profile), ...c.parts.map((x) => fab.parts.find((q) => q.memberId === x)?.mark ?? '')].join('|'), h = js.get(k); if (h) h.ids.push(c.id); else js.set(k, { id: c.id, ids: [c.id] }); }
   let jn = 1;
-  for (const e of js.values()) { const c = d.connById.get(e.id)!, number = `J-${String(jn++).padStart(2, '0')}`; out.push({ id: number, kind: 'joint', title: `${c.label}`, sub: `${c.members.map((x) => d.byId.get(x)!.profile).join(' / ')}, ${e.q} צמתים`, number, make: () => jointSheet(p, d, fab, e.id, number) }); }
+  for (const e of js.values()) { const c = d.connById.get(e.id)!, number = `J-${String(jn++).padStart(2, '0')}`; out.push({ id: number, kind: 'joint', title: `${c.label}`, sub: `${c.members.map((x) => d.byId.get(x)!.profile).join(' / ')}, ${e.ids.length} צמתים`, number, joints: e.ids, make: () => jointSheet(p, d, fab, e.id, number) }); }
   return out;
 }
 

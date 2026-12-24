@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { jointName } from '../../connect/engine';
 import { addElement, moveElements, patchObj } from '../actions';
 import { dist, norm, scale, sub, add, v3, type Vec3 } from '../../core/vec';
 import { get, goto, openJoint, select, setUi, useStore, viewApi, type State } from '../store';
@@ -18,7 +19,7 @@ export function Viewport({ readOnly }: { readOnly: boolean }) {
     let S: Scene3; try { S = new Scene3(cv.current!, palette()); } catch { setFail(true); return; } sc.current = S;
     const ro = new ResizeObserver(() => S.resize(box.current!.clientWidth, box.current!.clientHeight)); ro.observe(box.current!); S.resize(box.current!.clientWidth, box.current!.clientHeight);
     S.onFrame = () => { const el = tags.current; if (!el) return; const t = get().ui.show.grid && !get().ui.jointId ? S.tags() : []; while (el.children.length < t.length) el.append(document.createElement('span')); [...el.children].forEach((c, i) => { const h = c as HTMLElement, q = t[i]; if (!q) { h.style.display = 'none'; return; } const k = S.px(q.p); h.style.display = k.z > 1 ? 'none' : ''; if (h.textContent !== q.t) h.textContent = q.t; h.className = q.lvl ? 'lvl' : ''; h.style.transform = `translate(${k.x.toFixed(1)}px,${k.y.toFixed(1)}px) translate(-50%,-50%)`; }); };
-    viewApi.fit = () => S.fit(); viewApi.look = (d) => { setUi({ view: { k: '3d' } }); S.look(d); }; viewApi.zoom = () => setTimeout(() => { const u = get().ui; S.fit(new Set(u.objId ? get().m.members.filter((x) => x.objId === u.objId).map((x) => x.id) : u.sel)); }, 40); viewApi.shot = () => { S.now(); return cv.current!.toDataURL('image/png'); }; viewApi.screen = (q) => S.px(q);
+    viewApi.fit = () => S.fit(); viewApi.look = (d) => { setUi({ view: { k: '3d' } }); S.look(d); }; viewApi.zoom = () => setTimeout(() => { const u = get().ui; S.fit(new Set(u.objId ? get().m.members.filter((x) => x.objId === u.objId).map((x) => x.id) : u.sel)); }, 40); viewApi.shot = () => { S.now(); return cv.current!.toDataURL('image/png'); }; viewApi.screen = (q) => S.px(q); viewApi.joint = (d) => { const id = get().ui.jointId; if (id) S.focusJoint(id, d); };
     const mq = matchMedia('(prefers-color-scheme: dark)'), th = () => { S.palette(palette()); const x = get(); S.update(x.p, x.m, x.env, x.ui); }; mq.addEventListener('change', th); window.addEventListener('themechange', th);
     return () => { ro.disconnect(); mq.removeEventListener('change', th); window.removeEventListener('themechange', th); S.dispose(); sc.current = null; };
   }, []);
@@ -26,9 +27,10 @@ export function Viewport({ readOnly }: { readOnly: boolean }) {
     const S = sc.current; if (!S) return; S.update(p, m, env, ui);
     // התאמה למסך כשנכנס מבנה ראשון, או כשהמבט משתנה
     const k = `${p.id}|${m.members.length ? 1 : 0}|${JSON.stringify(ui.view)}`; if (k !== lastFit.current) { const was = lastFit.current.split('|')[2]; lastFit.current = k; S.setView(ui.view, !ui.jointId || was !== JSON.stringify(ui.view)); if (ui.view.k === '3d' && !ui.jointId && was !== JSON.stringify(ui.view)) S.look('iso'); }
-  }, [m, env, ui.ws, ui.sel, ui.objId, ui.surfaceId, ui.jointId, ui.family, ui.show, ui.solo, ui.view, ui.level, !!ui.tool]);
+  }, [m, env, ui.ws, ui.sel, ui.objId, ui.surfaceId, ui.jointId, ui.partId, ui.xray, ui.family, ui.show, ui.solo, ui.view, ui.level, !!ui.tool]);
   const wasJoint = useRef<string | null>(null);
   useEffect(() => { const S = sc.current; if (!S) return; if (ui.jointId) S.focusJoint(ui.jointId); else if (wasJoint.current) S.look('iso'); wasJoint.current = ui.jointId; }, [ui.jointId]);
+  useEffect(() => { sc.current?.setLift(document.querySelector<HTMLElement>('.ped')?.offsetHeight ?? 0); }, [ui.partId, ui.jointId, m]);
   useEffect(() => { pts.current = []; type(''); setSnap(null); snapR.current = null; sc.current?.ghost([]); }, [ui.tool]);
 
   /** הנקודה שתיקבע בלחיצה, כולל אורך שהוקלד */
@@ -49,7 +51,7 @@ export function Viewport({ readOnly }: { readOnly: boolean }) {
     if (readOnly) return;
     const key = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement; if (el.closest('input,select,textarea,dialog')) return; const u = get().ui;
-      if (e.key === 'Escape') { if (u.tool) { if (pts.current.length) { pts.current = []; type(''); draw(); } else setUi({ tool: null }); } else if (u.jointId) setUi({ jointId: null }); else if (u.solo) setUi({ solo: null }); else select([]); return; }
+      if (e.key === 'Escape') { if (u.tool) { if (pts.current.length) { pts.current = []; type(''); draw(); } else setUi({ tool: null }); } else if (u.partId) setUi({ partId: null }); else if (u.jointId) setUi({ jointId: null }); else if (u.solo) setUi({ solo: null }); else select([]); return; }
       if (!u.tool) return;
       if (/^[\d.*+/()-]$/.test(e.key) && pts.current.length === 1) { type(typedR.current + e.key); draw(); e.preventDefault(); } else if (e.key === 'Backspace') { type(typedR.current.slice(0, -1)); draw(); e.preventDefault(); } else if (e.key === 'Enter' && !el.closest('button')) { const q = target(); if (q) place(q); }
     };
@@ -71,9 +73,9 @@ export function Viewport({ readOnly }: { readOnly: boolean }) {
     if (Math.hypot(d.x - q.x, d.y - q.y) > 5 || e.button) return;
     if (ui.tool) { if (e.pointerType === 'touch') snapR.current = S.snap(q.x, q.y, pts.current[0]); const t = target(); if (t) place(t); return; }
     const h = S.pick(q.x, q.y, ui.ws === 'envelope');
-    if (!h) { if (ui.ws === 'envelope') setUi({ surfaceId: null }); else if (!ui.jointId && !e.shiftKey && !e.ctrlKey) select([]); return; }
+    if (!h) { if (ui.jointId) { if (ui.partId) setUi({ partId: null }); } else if (ui.ws === 'envelope') setUi({ surfaceId: null }); else if (!ui.jointId && !e.shiftKey && !e.ctrlKey) select([]); return; }
     if (h.kind === 'joint') { openJoint(h.id); return; } if (h.kind === 'surface') { setUi({ surfaceId: h.id }); return; }
-    const x = m.byId.get(h.id)!; if (ui.jointId) return;
+    const x = m.byId.get(h.id)!; if (ui.jointId) { if (x.connId === ui.jointId) setUi({ partId: x.kind === 'bolt' || x.kind === 'anchor' ? x.id.slice(0, x.id.lastIndexOf('.')) : x.id }); return; }
     if (x.connId) { openJoint(x.connId); return; }
     if (ui.ws !== 'model') goto('model');
     if (e.shiftKey || e.ctrlKey || e.metaKey) select(ui.sel.includes(x.id) ? ui.sel.filter((i) => i !== x.id) : [...ui.sel, x.id]); else select([x.id]);
@@ -90,5 +92,5 @@ export function Viewport({ readOnly }: { readOnly: boolean }) {
     {s.busy && <div className="busy" role="status">מחשב…</div>}
   </div>;
 }
-const title = (s: State, id: string) => { const j = s.m.joints.get(id); return j ? `${j.type?.name ?? 'ללא מחבר'}: ${j.site.sec.profile}${j.site.main ? ` אל ${j.site.main.profile}` : ''}${j.problems[0] ? ` | ${j.problems[0]}` : ''}` : ''; };
+const title = (s: State, id: string) => { const j = s.m.joints.get(id); return j ? `${jointName(j) || 'ללא מחבר'}: ${j.site.sec.profile}${j.site.main ? ` אל ${j.site.main.profile}` : ''}${j.problems[0] ? ` | ${j.problems[0]}` : ''}` : ''; };
 const hint = (s: State, n: number) => { const t = s.ui.tool!; return t.k === 'draw' ? (t.vertical ? 'לחצו על נקודת הבסיס של העמוד' : n ? 'לחצו על הקצה השני, או הקלידו אורך במטרים ו-Enter' : 'לחצו על נקודת ההתחלה') : t.k === 'move' ? (n ? 'לחצו לאן להזיז' : 'לחצו על נקודת אחיזה') : t.k === 'place' ? 'לחצו על המקום החדש של ראשית המבנה' : n === 2 ? 'לחצו למדידה חדשה' : n ? 'לחצו על הנקודה השנייה' : 'לחצו על הנקודה הראשונה'; };

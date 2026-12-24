@@ -37,6 +37,8 @@ export class Scene3 {
   private model: Model | null = null;
   private pal!: Palette;
   private hov: string | null = null;
+  /** אלמנטים שקופים אינם חוסמים בחירה */
+  private ghosted = false;
   view: ViewKind = { k: '3d' };
   level = 0;
   onFrame: () => void = () => {};
@@ -56,9 +58,13 @@ export class Scene3 {
   }
   palette(p: Palette) { this.pal = p; this.scene.background = new THREE.Color(p.bg); }
   dispose() { cancelAnimationFrame(this.raf); this.ctl.dispose(); this.clear(this.grp); this.clear(this.temp); this.ren.dispose(); }
+  private lift = 0;
+  /** מרים את מרכז התצוגה מעל עורך הפלטה, כדי שהצומת לא יוסתר */
+  setLift(px: number) { if (px === this.lift) return; this.lift = px; this.offset(); this.draw(); }
+  private offset() { const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (this.lift && w && h) this.persp.setViewOffset(w, h, 0, this.lift / 2, w, h); else this.persp.clearViewOffset(); this.persp.updateProjectionMatrix(); }
   resize(w: number, h: number) {
     if (!w || !h) return;
-    this.ren.setSize(w, h, false); this.persp.aspect = w / h; this.persp.updateProjectionMatrix();
+    this.ren.setSize(w, h, false); this.persp.aspect = w / h; this.offset();
     const s = (this.ortho.top - this.ortho.bottom) / 2; this.ortho.left = (-s * w) / h; this.ortho.right = (s * w) / h; this.ortho.updateProjectionMatrix(); this.draw();
   }
   draw() { if (!this.raf) this.raf = requestAnimationFrame(() => { this.raf = 0; this.now(); }); }
@@ -81,11 +87,12 @@ export class Scene3 {
   private shown(x: Member, s: Show, joint: boolean) { if (joint) return true; if (x.kind === 'bolt' || x.kind === 'anchor') return s.bolts; if (x.kind === 'plate' || x.kind === 'cleat') return s.plates || !!x.role; return true; }
   private colorOf(x: Member): string { const p = this.pal; return x.kind === 'bolt' || x.kind === 'anchor' ? p.bolt : (x.kind === 'plate' || x.kind === 'cleat') && !x.role ? p.plate : x.role && LIGHT.has(x.role) ? p.light : x.role && SECOND.has(x.role) ? p.second : p.steel; }
   private steelMesh(ms: Member[], ui: Ui, joint: string | null) {
-    const parts = ms.map((x) => ({ x, s: memberSolid(x) })), n = parts.reduce((a, q) => a + q.s.tris.length, 0), pos = new Float32Array(n), col = new Uint8Array(n), sel = new Set(ui.sel);
+    const ghost = !!joint && ui.xray, order = ghost ? [...ms.filter((x) => !x.role), ...ms.filter((x) => x.role)] : ms, chosen = (x: Member) => !!ui.partId && (x.id === ui.partId || x.id.startsWith(`${ui.partId}.`) && (x.kind === 'bolt' || x.kind === 'anchor'));
+    const parts = order.map((x) => ({ x, s: memberSolid(x) })), n = parts.reduce((a, q) => a + q.s.tris.length, 0), pos = new Float32Array(n), col = new Uint8Array(n), sel = new Set(ui.sel);
     let o = 0; const lines: number[] = [];
     const selected = (x: Member) => sel.has(x.id) || (!!ui.objId && x.objId === ui.objId);
     for (const { x, s } of parts) {
-      const c = new THREE.Color(this.colorOf(x)); if (sel.has(x.id)) c.set(this.pal.select); else if (selected(x)) c.lerp(new THREE.Color(this.pal.select), 0.42); if (joint && x.role) c.lerp(new THREE.Color(this.pal.bg), 0.18);
+      const c = new THREE.Color(this.colorOf(x)); if (sel.has(x.id) || chosen(x)) c.set(this.pal.select); else if (selected(x)) c.lerp(new THREE.Color(this.pal.select), 0.42); if (joint && x.role) c.lerp(new THREE.Color(this.pal.bg), 0.18);
       const box = new THREE.Box3(); pos.set(s.tris, o);
       for (let i = 0; i < s.tris.length; i += 3) box.expandByPoint(new THREE.Vector3(s.tris[i], s.tris[i + 1], s.tris[i + 2]));
       this.ranges.push({ m: x, start: o / 3, count: s.tris.length / 3, box, color: c }); this.fill(col, o, s.tris.length, c); o += s.tris.length;
@@ -93,7 +100,9 @@ export class Scene3 {
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3, true));
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.72, metalness: 0.12, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-    mat.clippingPlanes = this.planes; this.steel = new THREE.Mesh(g, mat); this.steel.frustumCulled = false; this.grp.add(this.steel);
+    mat.clippingPlanes = this.planes;
+    const solid = parts.filter((q) => !q.x.role).reduce((a, q) => a + q.s.tris.length / 3, 0), pale = ghost ? new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, transparent: true, opacity: 0.16, depthWrite: false }) : null; if (pale) { g.addGroup(0, solid, 0); g.addGroup(solid, n / 3 - solid, 1); }
+    this.ghosted = ghost; this.steel = new THREE.Mesh(g, pale ? [mat, pale] : mat); this.steel.frustumCulled = false; this.grp.add(this.steel);
     if (lines.length) { const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3)); const lm = new THREE.LineBasicMaterial({ color: this.pal.edge, transparent: true, opacity: joint ? 0.5 : 0.28 }); lm.clippingPlanes = this.planes; const l = new THREE.LineSegments(lg, lm); l.frustumCulled = false; this.grp.add(l); }
   }
   private fill(col: Uint8Array, o: number, n: number, c: THREE.Color) { const r = Math.round(c.r * 255), g = Math.round(c.g * 255), b = Math.round(c.b * 255); for (let i = o; i < o + n; i += 3) { col[i] = r; col[i + 1] = g; col[i + 2] = b; } }
@@ -192,11 +201,11 @@ export class Scene3 {
     this.ctl.update(); this.draw();
   }
   look(k: 'iso' | 'front' | 'side' | 'top') { this.view = { k: '3d' }; this.setView({ k: '3d' }, false); this.fit(undefined, { iso: new THREE.Vector3(-0.55, -0.9, 0.5), front: new THREE.Vector3(0, -1, 0.02), side: new THREE.Vector3(1, 0, 0.02), top: new THREE.Vector3(0, -0.001, 1) }[k]); }
-  focusJoint(id: string) {
+  focusJoint(id: string, view: 'iso' | 'front' | 'end' | 'top' = 'iso') {
     const j = this.model?.joints.get(id); if (!j) return; this.setView({ k: '3d' }, false);
     const s = j.site, X = s.dir, side = s.main ? norm(cross(X, norm(sub(s.main.end, s.main.start)))) : v3(0, -1, 0), z = Number.isFinite(side.x) && Math.hypot(side.x, side.y, side.z) > 0.3 ? side : v3(0, -1, 0), off = j.plates.reduce((a, q) => a + (Math.abs(dot(q.n, z)) > 0.9 ? dot(sub(q.o, s.p), z) : 0), 0), sg = Math.abs(off) > 3 ? Math.sign(off) : Math.abs(z.z) > 0.7 ? Math.sign(z.z) : z.y > 0.3 || (Math.abs(z.y) <= 0.3 && z.x > 0) ? -1 : 1;
     const c = this.model!.connById.get(id), b = new THREE.Box3().expandByPoint(V(s.p)); for (const r of this.ranges) if (c?.parts.includes(r.m.id)) b.union(r.box);
-    const R = Math.max(230, b.getSize(new THREE.Vector3()).length() / 2), t = b.getCenter(new THREE.Vector3()), d = add(add(scale(z, sg), scale(X, 0.55)), v3(0, 0, Math.abs(z.z) > 0.7 ? 0 : 0.45));
+    const R = Math.max(230, b.getSize(new THREE.Vector3()).length() / 2), t = b.getCenter(new THREE.Vector3()), d = view === 'front' ? scale(z, sg) : view === 'end' ? add(X, v3(0, 0, 0.001)) : view === 'top' ? add(scale(z, 0.001 * sg), v3(0, 0, 1)) : add(add(scale(z, sg), scale(X, 0.55)), v3(0, 0, Math.abs(z.z) > 0.7 ? 0 : 0.45));
     this.ctl.target.copy(t); this.persp.position.copy(t).addScaledVector(V(norm(d)), R * 4.4); this.ctl.update(); this.draw();
   }
   px(p: Vec3): { x: number; y: number; z: number } { const q = V(p).project(this.cam), r = this.canvas; return { x: ((q.x + 1) / 2) * r.clientWidth, y: ((1 - q.y) / 2) * r.clientHeight, z: q.z }; }
@@ -212,7 +221,7 @@ export class Scene3 {
     if (!this.steel) return null;
     const pos = this.steel.geometry.getAttribute('position').array, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), hit = new THREE.Vector3(); let id: string | null = null, D = Infinity;
     for (const r of this.ranges) {
-      if (!rc.ray.intersectBox(r.box, hit)) continue;
+      if ((this.ghosted && r.m.role) || !rc.ray.intersectBox(r.box, hit)) continue;
       for (let i = r.start * 3; i < (r.start + r.count) * 3; i += 9) { a.fromArray(pos, i); b.fromArray(pos, i + 3); c.fromArray(pos, i + 6); if (rc.ray.intersectTriangle(a, b, c, false, hit)) { const d = hit.distanceTo(rc.ray.origin); if (d < D && this.visible(hit)) { D = d; id = r.m.id; } } }
     }
     return id ? { kind: 'member', id } : null;

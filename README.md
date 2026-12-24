@@ -24,6 +24,9 @@ npm run build:single # קובץ HTML אחד שעובד גם ללא רשת
 | `src/model` | הפרויקט הנשמר והמודל הנגזר |
 | `src/structures` | מחוללי מבנים |
 | `src/connect` | זיהוי צמתים, משפחות מחברים, מנוע |
+| `src/connect/comps.ts`, `templates.ts` | רכיבים חופשיים עם נוסחאות (פלטות, זוויתנים, ברגים, צלעות) ותבניות |
+| `src/connect/design.ts` | התאמה לכוחות והשוואת חלופות לצומת |
+| `src/checks/placed.ts` | חישוב חוזק כללי מהגאומטריה, לפרט שנבנה או נערך ידנית |
 | `src/checks` | חוזק לפי EN 1993-1-8 |
 | `src/envelope` | חיפוי, מזחלות ומרזבים |
 | `src/geometry`, `src/profiles` | גופים, חתכים, התנגשויות |

@@ -63,13 +63,57 @@ export interface PlateEdit {
   /** קיטום פינות */
   chamfer?: Mm;
   holes?: ExtraHole[];
+  /** הזזת פינות המתאר, לפי מספר הפינה. נשמר כהפרש, ולכן שורד שינוי מידות */
+  corners?: Record<string, [Mm, Mm]>;
 }
+/** הזזה או מחיקה של בורג יחיד, במערכת הפלטה הראשונה שהוא עובר בה */
+export interface BoltEdit { dx?: Mm; dy?: Mm; off?: boolean }
+
+/** מידה: מספר, או נוסחה במשתני הצומת (h, tw, mh, d…) */
+export type Val = number | string;
+interface CompBase {
+  id: string; name: string;
+  /** תנאי קיום: נוסחה שערכה 0 מבטלת את הרכיב */
+  when?: Val;
+}
+export type PlateShape = 'rect' | 'tri' | 'rib' | 'round' | 'free';
+/** פלטה על משטח: שוכבת (flat) או ניצבת לו (stand) */
+export interface CompPlate extends CompBase {
+  k: 'plate'; on: string; mode: 'flat' | 'stand'; shape: PlateShape;
+  x: Val; y: Val; w: Val; h: Val; t: Val; rot: Val;
+  /** מתאר חופשי, יחסית למרכז הפלטה (בניצבת: למרכז הבסיס) */
+  pts?: [Val, Val][];
+  /** קיטום הפינה הפנימית, לפינוי ריתוך או רדיוס */
+  snip?: Val;
+  /** גרון הריתוך; 0 = בלי ריתוך */
+  a: Val;
+  /** גם על המשטח הנגדי */
+  both?: boolean;
+  n?: Val; step?: Val;
+}
+export interface CompAngle extends CompBase { k: 'angle'; on: string; profile: string; len: Val; x: Val; y: Val; rot: Val; a: Val; both?: boolean }
+export interface CompBolts extends CompBase {
+  k: 'bolts'; on: string; x: Val; y: Val; nx: Val; ny: Val; px: Val; py: Val; d: Val; loc: 'site' | 'shop';
+  /** בורג ארוך שעובר גם דרך חלל (שני דפנות צינור) */
+  through?: boolean; both?: boolean;
+}
+/** צלעות בין אגפי I, במרחק x מהצומת */
+export interface CompStiff extends CompBase { k: 'stiff'; on: 'sec' | 'main'; x: Val; t: Val; a: Val; sides: 'both' | 'a' | 'b' }
+export type JointComp = CompPlate | CompAngle | CompBolts | CompStiff;
+/** פרמטר של המשתמש, זמין בנוסחאות של הפרט */
+export interface JointVar { name: string; label: string; expr: Val }
 
 /** בחירת מחבר: סוג + פרמטרים ששונו + עריכות פלטה */
 export interface ConnChoice {
   type: string;
+  /** שם הפרט, כשנבנה מתבנית או מהספרייה */
+  label?: string;
   params?: ConnParams;
   edits?: Record<string, PlateEdit>;
+  bolts?: Record<string, BoltEdit>;
+  /** רכיבים שהמשתמש הוסיף מעל הסוג */
+  comps?: JointComp[];
+  vars?: JointVar[];
 }
 
 /** כוחות תכן בצומת, ערכים חיוביים. חסר = לא נבדק חוזק (לעולם לא מניחים 0). */

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ROLE_NAME } from '../../connect/engine';
+import { jointName, ROLE_NAME } from '../../connect/engine';
 import { dist } from '../../core/vec';
 import type { Role, Steel, StructObj } from '../../model/types';
 import { getProfile, massPerMeter, tryProfile } from '../../profiles/library';
@@ -102,7 +102,7 @@ function ElemPanel({ ids }: { ids: string[] }) {
       <div className="row2"><Btn disabled={at === undefined} onClick={() => at !== undefined && A.splitElement(one.id, at)} title="שני אלמנטים נפרדים">פיצול</Btn><Btn disabled={at === undefined} onClick={() => at !== undefined && A.setSplices(one.id, [...(p.splices[one.id.replace(/~\d+$/, '')] ?? []), at].sort((x, y) => x - y))} title="האלמנט נשאר אחד ומקבל מחבר המשך">חיבור המשך</Btn></div>
       {one.objId && <p className="note">שינוי מיקום של אלמנט ממבנה הופך אותו לאלמנט חופשי. שאר המבנה ממשיך להתעדכן.</p>}
     </Section>}
-    {js.length > 0 && <Section title={`מחברים (${js.length})`} open={js.length < 9}><ul className="list">{js.map((j) => <li key={j.id}><button type="button" onClick={() => openJoint(j.id)}><Status s={j.problems.length || j.report?.status === 'fail' ? 'bad' : j.report?.status === 'partial' ? 'ok' : 'none'} /><b>{j.type?.name ?? 'ללא מחבר'}</b><small dir="ltr">{j.site.main?.id === one?.id ? j.site.sec.profile : j.site.main?.profile ?? ''}</small></button></li>)}</ul></Section>}
+    {js.length > 0 && <Section title={`מחברים (${js.length})`} open={js.length < 9}><ul className="list">{js.map((j) => <li key={j.id}><button type="button" onClick={() => openJoint(j.id)}><Status s={j.problems.length || j.report?.status === 'fail' ? 'bad' : j.report?.status === 'partial' ? 'ok' : 'none'} /><b>{jointName(j) || 'ללא מחבר'}</b><small dir="ltr">{j.site.main?.id === one?.id ? j.site.sec.profile : j.site.main?.profile ?? ''}</small></button></li>)}</ul></Section>}
     <Btn kind="danger" onClick={() => A.deleteElements(ids)}>מחיקה</Btn>
   </>;
 }
