@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { exportName } from './name';
 import * as A from './actions';
-import { forgetFile, openProject, parseProject, restore, saveProject } from './files';
+import { backups, download, forgetFile, openProject, parseProject, restore, saveProject, EXT, type Backup } from './files';
 import { CheckPanel } from './panels/CheckPanel';
 import { applyTheme, Gallery, GenGrid, HelpDialog, SettingsDialog, SheetsDialog } from './panels/Dialogs';
 import { EnvelopePanel } from './panels/EnvelopePanel';
@@ -26,7 +26,7 @@ export function App() {
   const s = useStore((x) => x), { ui, p, m } = s, [ready, setReady] = useState(false), [phone, setPhone] = useState(matchMedia('(max-width: 760px)').matches), [panel, setPanel] = useState(true);
   useEffect(() => {
     let t = 'auto'; try { t = localStorage.getItem('k27-theme') ?? 'auto'; } catch { /* אין אחסון */ } applyTheme(t);
-    void restore().then((r) => { if (r && (r.objects.length || r.elements.length)) { load(r); toast('הפרויקט האחרון שוחזר'); } setReady(true); });
+    void restore().then(({ p: r, broken }) => { if (r && (r.objects.length || r.elements.length)) { load(r); toast('הפרויקט האחרון שוחזר'); } else if (broken) toast('לא ניתן לקרוא את העותק האחרון. הוא נשמר ברשימת העותקים הקודמים.', true); setReady(true); });
     const mq = matchMedia('(max-width: 760px)'), f = () => setPhone(mq.matches); mq.addEventListener('change', f); return () => mq.removeEventListener('change', f);
   }, []);
   useEffect(() => { document.title = `${p.meta.name} | קונסטרוקציה 2027`; }, [p.meta.name]);
@@ -58,13 +58,24 @@ export function App() {
       {panel && <aside className="panel" aria-label="הגדרות">{ui.ws === 'model' ? <ModelPanel /> : ui.ws === 'joints' ? <JointPanel /> : ui.ws === 'envelope' ? <EnvelopePanel /> : ui.ws === 'check' ? <CheckPanel /> : <MakePanel />}</aside>}
       <div className="stage"><Viewport readOnly={false} /><button type="button" className="fold" onClick={() => setPanel(!panel)} aria-label={panel ? 'הסתרת החלונית' : 'הצגת החלונית'} title={panel ? 'הסתרת החלונית' : 'הצגת החלונית'}><i className={panel ? 'chev r' : 'chev'} /></button>
         <ViewBar /><Tools /><PlateEditor />
+        <Stale />
         {ui.solo && <div className="banner">מוצגים רק {ui.solo.length} אלמנטים<Btn small onClick={() => setUi({ solo: null })}>הצגת הכול</Btn></div>}
-        {empty && <div className="start"><div><h1>מה בונים?</h1><p>בוחרים מבנה ומשנים מידות, או מציירים חופשי. המחברים, השרטוטים וקובצי החיתוך נוצרים מהמודל.</p><GenGrid /><p className="alt"><button type="button" className="lnk" onClick={open}>פתיחת פרויקט קיים</button></p></div></div>}
+        {empty && <div className="start"><div><h1>מה בונים?</h1><p>בוחרים מבנה ומשנים מידות, או מציירים חופשי. המחברים, השרטוטים וקובצי החיתוך נוצרים מהמודל.</p><GenGrid /><p className="alt"><button type="button" className="lnk" onClick={open}>פתיחת פרויקט קיים</button></p><Backups /></div></div>}
       </div>
     </main>
     {ui.dialog === 'gallery' && <Gallery />}{ui.dialog === 'settings' && <SettingsDialog />}{ui.dialog === 'sheets' && <SheetsDialog />}{ui.dialog === 'help' && <HelpDialog />}
     <Toast />
   </div>;
+}
+/** מצב קבוע, לא הודעה שנעלמת: התצוגה אינה של הקלט הנוכחי */
+function Stale() {
+  const failed = useStore((s) => s.failed), canUndo = useStore((s) => s.canUndo); if (!failed) return null;
+  return <div className="stale" role="alert"><div><b>המודל המוצג אינו מעודכן</b><p>החישוב לא הושלם: {failed}. הנתונים לא נמחקו, ואי אפשר להפיק קבצים עד שהחישוב יושלם.</p></div>{canUndo && <Btn small onClick={undo}>ביטול הפעולה האחרונה</Btn>}</div>;
+}
+function Backups() {
+  const [l, setL] = useState<Backup[]>([]); useEffect(() => { void backups().then(setL); }, []); if (!l.length) return null;
+  const take = (b: Backup) => { try { const r = parseProject(b.json); forgetFile(); load(r); toast(`נפתח עותק של ${b.name}`); } catch { download(`${b.name}${EXT}`, b.json); toast('העותק אינו נקרא. הוא ירד כקובץ לבדיקה.', true); } };
+  return <div className="copies"><h2>עותקים קודמים במחשב הזה</h2><ul>{l.map((b) => <li key={b.id}><button type="button" className="lnk" onClick={() => take(b)}>{b.name}</button><small>{new Date(b.at).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' })}</small></li>)}</ul></div>;
 }
 function Toast() { const t = useStore((s) => s.ui.toast); return <div className={`toast ${t ? 'on' : ''} ${t?.bad ? 'bad' : ''}`} role="status" aria-live="polite">{t?.text}{t?.undo && <button type="button" onClick={() => { undo(); setUi({ toast: null }); }}>ביטול</button>}</div>; }
 const Mark = () => <svg className="mark" viewBox="0 0 32 32" aria-hidden><path d="M4 5H28V10H19V22H28V27H4V22H13V10H4Z" /></svg>;
@@ -83,7 +94,7 @@ function Tools() {
 /** טלפון: צפייה בלבד */
 function Phone({ empty, errs }: { empty: boolean; errs: number }) {
   const s = useStore((x) => x), { p, m, ui } = s;
-  return <div className="app phone"><header className="top"><div className="brand"><Mark /><b>{p.meta.name}</b></div><Btn small onClick={open}>פתיחה</Btn></header><div className="stage"><Viewport readOnly />{empty && <div className="start"><div><h1>צפייה בפרויקט</h1><p>בטלפון אפשר לפתוח קובץ, להסתובב במודל ולראות שרטוטים. עריכה נעשית במחשב.</p><Btn kind="main" onClick={open}>פתיחת קובץ פרויקט</Btn></div></div>}</div>
+  return <div className="app phone"><header className="top"><div className="brand"><Mark /><b>{p.meta.name}</b></div><Btn small onClick={open}>פתיחה</Btn></header><div className="stage"><Viewport readOnly /><Stale />{empty && <div className="start"><div><h1>צפייה בפרויקט</h1><p>בטלפון אפשר לפתוח קובץ, להסתובב במודל ולראות שרטוטים. עריכה נעשית במחשב.</p><Btn kind="main" onClick={open}>פתיחת קובץ פרויקט</Btn></div></div>}</div>
     {!empty && <footer className="pf"><span>{m.elems.length} אלמנטים{errs ? `, ${errs} בעיות` : ''}</span><Btn small on={ui.show.clad} onClick={() => setUi({ show: { ...ui.show, clad: !ui.show.clad } })}>חיפוי</Btn><Btn small onClick={() => viewApi.look?.('iso')}>מבט מלא</Btn><Btn small kind="main" onClick={() => setUi({ dialog: 'sheets' })}>שרטוטים</Btn></footer>}
     {ui.dialog === 'sheets' && <SheetsDialog />}<Toast /></div>;
 }

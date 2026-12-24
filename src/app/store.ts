@@ -1,10 +1,12 @@
 import { useSyncExternalStore } from 'react';
 import { derive, type Model } from '../connect/engine';
+import { sourceOf } from '../core/source';
 import type { Vec3 } from '../core/vec';
 import { buildEnvelope, type Envelope } from '../envelope';
 import { computeFabrication, type Fabrication } from '../fab/marks';
 import { newProject } from '../model/defaults';
 import type { Family, Project, Role, ValidationIssue } from '../model/types';
+import { refusals, type Refusal } from '../release';
 import { autosave } from './files';
 
 export type Workspace = 'model' | 'joints' | 'envelope' | 'check' | 'make';
@@ -38,13 +40,21 @@ export interface Ui {
   sheetId: string | null;
   toast: { text: string; bad?: boolean; undo?: boolean } | null;
 }
-export interface State { p: Project; m: Model; env: Envelope; busy: boolean; canUndo: boolean; canRedo: boolean; dirty: boolean; ui: Ui; fileName: string | null }
+/** failed: למה החישוב של p לא הושלם. כל עוד הוא קיים, m ו-env שייכים לקלט אחר ומשמשים לצפייה בלבד. */
+export interface State { p: Project; m: Model; env: Envelope; failed: string | null; busy: boolean; canUndo: boolean; canRedo: boolean; dirty: boolean; ui: Ui; fileName: string | null }
 
 const ui0: Ui = { ws: 'model', sel: [], objId: null, jointId: null, surfaceId: null, partId: null, xray: false, family: null, tool: null, level: 0, view: { k: '3d' }, show: { bolts: true, plates: true, clad: false, edges: true, grid: true }, solo: null, dialog: null, sheetId: null, toast: null };
 const calc = (p: Project) => { const m = derive(p); return { m, env: buildEnvelope(p, m.surfaces) }; };
+/** חישוב בפתיחת קובץ. קובץ שהחישוב שלו נכשל עדיין נפתח: מוצגים האלמנטים בלי מחברים, כדי שאפשר יהיה לתקן ולשמור. */
+function calcOpen(p: Project): ReturnType<typeof calc> & { failed: string | null } {
+  try { return { ...calc(p), failed: null }; } catch (e) {
+    const failed = (e as Error).message;
+    try { return { ...calc({ ...p, autoConnect: false }), failed }; } catch { return { ...calc(newProject()), failed }; }
+  }
+}
 
 const first = newProject();
-let S: State = { p: first, ...calc(first), busy: false, canUndo: false, canRedo: false, dirty: false, ui: ui0, fileName: null };
+let S: State = { p: first, ...calc(first), failed: null, busy: false, canUndo: false, canRedo: false, dirty: false, ui: ui0, fileName: null };
 const subs = new Set<() => void>();
 const emit = (n: Partial<State>) => { S = { ...S, ...n }; subs.forEach((f) => f()); };
 export const get = (): State => S;
@@ -58,10 +68,10 @@ function recompute() {
   timer = setTimeout(() => {
     timer = null;
     let r: ReturnType<typeof calc>;
-    try { r = calc(S.p); } catch (e) { emit({ busy: false }); toast(`החישוב נכשל: ${(e as Error).message}. אפשר לבטל את הפעולה האחרונה.`, true); return; }
+    try { r = calc(S.p); } catch (e) { emit({ busy: false, failed: (e as Error).message }); return; }
     // בחירות שכבר אינן קיימות
     const u = S.ui, ids = new Set(r.m.elems.map((e) => e.id));
-    emit({ ...r, busy: false, ui: { ...u, sel: u.sel.filter((x) => ids.has(x)), jointId: u.jointId && r.m.joints.has(u.jointId) ? u.jointId : null, objId: S.p.objects.some((o) => o.id === u.objId) ? u.objId : null, surfaceId: r.env.surfaces.some((s) => s.s.id === u.surfaceId) ? u.surfaceId : null } });
+    emit({ ...r, failed: null, busy: false, ui: { ...u, sel: u.sel.filter((x) => ids.has(x)), jointId: u.jointId && r.m.joints.has(u.jointId) ? u.jointId : null, objId: S.p.objects.some((o) => o.id === u.objId) ? u.objId : null, surfaceId: r.env.surfaces.some((s) => s.s.id === u.surfaceId) ? u.surfaceId : null } });
   }, 12);
 }
 /** כל שינוי בפרויקט עובר כאן, ולכן כל שינוי ניתן לביטול. key זהה ברצף מהיר נחשב פעולה אחת. */
@@ -74,7 +84,7 @@ export function commit(f: (p: Project) => Project, key = '') {
 }
 export function undo() { const p = past.pop(); if (!p) return; future.push(S.p); lastKey = ''; emit({ p, busy: true, dirty: true, canUndo: past.length > 0, canRedo: true }); autosave(p); recompute(); }
 export function redo() { const p = future.pop(); if (!p) return; past.push(S.p); lastKey = ''; emit({ p, busy: true, dirty: true, canUndo: true, canRedo: future.length > 0 }); autosave(p); recompute(); }
-export function load(p: Project, fileName: string | null = null) { past = []; future = []; lastKey = ''; emit({ p, ...calc(p), busy: false, dirty: false, canUndo: false, canRedo: false, fileName, ui: { ...ui0, show: S.ui.show } }); autosave(p); }
+export function load(p: Project, fileName: string | null = null) { past = []; future = []; lastKey = ''; emit({ p, ...calcOpen(p), busy: false, dirty: false, canUndo: false, canRedo: false, fileName, ui: { ...ui0, show: S.ui.show } }); autosave(p); }
 export const saved = (fileName: string) => emit({ dirty: false, fileName });
 
 export function setUi(u: Partial<Ui>) { emit({ ui: { ...S.ui, ...u } }); }
@@ -90,11 +100,17 @@ export function focusIssue(i: ValidationIssue) {
   else if (i.elementId) { setUi({ ws: 'model', jointId: null, sel: [i.elementId, ...(i.relatedIds ?? [])].filter((x) => S.m.byId.has(x)), objId: null, view: { k: '3d' } }); viewApi.zoom?.(); }
 }
 
-/** מספור וסימונים מחושבים רק כשצריך אותם */
-let fabOf: { m: Model; p: Project; f: Fabrication } | null = null;
-export function fabrication(): Fabrication { if (!fabOf || fabOf.m !== S.m || fabOf.p !== S.p) fabOf = { m: S.m, p: S.p, f: computeFabrication(S.p, S.m) }; return fabOf.f; }
+/** הקלט שממנו חושב המודל המוצג. שונה מ-p בזמן חישוב ואחרי חישוב שנכשל, ולכן כל תצוגה של שרטוט או רשימה משתמשת בו. */
+export const shownInput = (s: State): Project => sourceOf(s.m) ?? s.p;
+/** מספור וסימונים מחושבים רק כשצריך אותם, ותמיד מהקלט של המודל עצמו */
+let fabOf: { m: Model; f: Fabrication } | null = null;
+export function fabrication(): Fabrication { if (!fabOf || fabOf.m !== S.m) fabOf = { m: S.m, f: computeFabrication(shownInput(S), S.m) }; return fabOf.f; }
+/** למה אי אפשר להפיק קבצים עכשיו. רשימה ריקה: אפשר. */
+export const releaseRefusals = (s: State): Refusal[] => refusals({ p: s.p, m: s.m, env: s.env, failed: s.failed, current: () => s.p });
+/** הסיבה כטקסט לממשק. בזמן חישוב רגיל הכפתורים ממתינים בלי הודעה. */
+export const useWhy = (): string => useStore((s) => (s.busy ? '' : releaseRefusals(s).map((r) => r.message).join('. ')));
 /** כל הבעיות: שלד, מחברים ומעטפת */
-export const allIssues = (s: State): ValidationIssue[] => { const r = { error: 0, warning: 1, info: 2 }; return [...s.m.issues, ...s.env.issues].sort((a, b) => r[a.severity] - r[b.severity]); };
+export const allIssues = (s: State): ValidationIssue[] => { if (s.failed) return [{ code: 'CALC', severity: 'error', message: `החישוב לא הושלם: ${s.failed}`, detail: 'הבדיקות של המודל הקודם אינן מוצגות, כי הן אינן שייכות לקלט הנוכחי.' }]; const r = { error: 0, warning: 1, info: 2 }; return [...s.m.issues, ...s.env.issues].sort((a, b) => r[a.severity] - r[b.severity]); };
 export const issueKey = (i: ValidationIssue) => `${i.code}|${i.jointId ?? i.elementId ?? i.surfaceId ?? ''}|${i.message}`;
 
 /** גישה לתצוגה מתוך החלוניות */

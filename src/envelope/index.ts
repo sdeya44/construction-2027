@@ -1,3 +1,4 @@
+import { stamp } from '../core/source';
 import { add, cross, dist, dot, norm, scale, sub, v3, type Vec3 } from '../core/vec';
 import type { GutterSettings, Opening, Project, ValidationIssue } from '../model/types';
 import type { Surface } from '../structures';
@@ -134,7 +135,7 @@ export function buildEnvelope(p: Project, surfaces: Surface[]): Envelope {
       w.openings.filter((x) => x.id > o.id && x.x < o.x + o.w && x.x + x.w > o.x && x.z < o.z + o.h && x.z + x.h > o.z).forEach(() => issues.push({ code: 'OPENING', severity: 'error', surfaceId: w.s.id, message: `שני פתחים חופפים ב${w.s.name}` }));
     }
   }
-  return { surfaces: cs, flashings, gutters, issues };
+  return stamp({ surfaces: cs, flashings, gutters, issues }, p, surfaces);
 }
 const insideP = (c: P2[], q: P2) => { let r = false; for (let i = 0, j = c.length - 1; i < c.length; j = i++) { const a = c[i]!, b = c[j]!; if (a[1] > q[1] + 0.01 !== b[1] > q[1] + 0.01 && q[0] < ((b[0] - a[0]) * (q[1] + 0.01 - a[1])) / (b[1] - a[1]) + a[0] + 1) r = !r; } return r; };
 

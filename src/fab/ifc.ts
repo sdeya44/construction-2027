@@ -6,8 +6,8 @@
 import { memberSolid } from '../geometry/solid';
 import { massPerMeter, tryProfile } from '../profiles/library';
 import { getMaterial } from '../profiles/materials';
-import type { DerivedModel, Member, Project } from '../model/types';
-import type { Fabrication } from './marks';
+import type { Member } from '../model/types';
+import { assertRelease, type Release } from '../release';
 
 const B64 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$';
 function guid(): string {
@@ -30,7 +30,9 @@ const f = (n: number) => { const s = n.toFixed(2); return s.includes('.') ? s.re
 
 const TYPE: Record<string, string> = { column: 'IFCCOLUMN', rafter: 'IFCBEAM', beam: 'IFCBEAM', purlin: 'IFCMEMBER', girt: 'IFCMEMBER', brace: 'IFCMEMBER', cleat: 'IFCPLATE', plate: 'IFCPLATE', anchor: 'IFCMECHANICALFASTENER', bolt: 'IFCMECHANICALFASTENER' };
 
-export function projectToIfc(p: Project, d: DerivedModel, fab: Fabrication): string {
+export function projectToIfc(r: Release): string {
+  assertRelease(r);
+  const { p, m: d, fab } = r;
   const L: string[] = [];
   let id = 0;
   const e = (s: string) => { id++; L.push(`#${id}=${s};`); return `#${id}`; };
@@ -70,7 +72,7 @@ export function projectToIfc(p: Project, d: DerivedModel, fab: Fabrication): str
   const asmOf = new Map(fab.assemblies.map((a) => [a.id, a.mark]));
   const members: Member[] = d.members.filter((m) => m.kind !== 'bolt' || m.id.endsWith('.S'));
   for (const m of members) {
-    let s; try { s = memberSolid(m); } catch { continue; }
+    const s = memberSolid(m);
     if (!s.tris.length) continue;
     // אינדוקס נקודות משותפות
     const key = new Map<string, number>(); const pts: string[] = []; const idx: string[] = [];

@@ -1,6 +1,8 @@
 import { strToU8, zipSync } from 'fflate';
 import { cross, dot, norm, sub, type Vec3 } from '../core/vec';
 import type { Model } from '../connect/engine';
+import { stamp } from '../core/source';
+import { assertRelease, type Release } from '../release';
 import { FAMILY_NAME } from '../connect/registry';
 import { gutterFiles, plateDxf, plateFile, profileFiles, toBytes } from '../fab/cutfiles';
 import { bomTables, sequenceTable, toXlsx, type Table } from '../fab/export';
@@ -171,12 +173,13 @@ export function sheetSet(p: Project, d: Model, fab: Fabrication): SheetRef[] {
   for (const c of d.connections) if (c.bolts.length) { const j = d.joints.get(c.id)!, k = [c.type, j.type?.key, JSON.stringify(j.params), ...c.members.map((x) => d.byId.get(x)!.profile), ...c.parts.map((x) => fab.parts.find((q) => q.memberId === x)?.mark ?? '')].join('|'), h = js.get(k); if (h) h.ids.push(c.id); else js.set(k, { id: c.id, ids: [c.id] }); }
   let jn = 1;
   for (const e of js.values()) { const c = d.connById.get(e.id)!, number = `J-${String(jn++).padStart(2, '0')}`; out.push({ id: number, kind: 'joint', title: `${c.label}`, sub: `${c.members.map((x) => d.byId.get(x)!.profile).join(' / ')}, ${e.ids.length} צמתים`, number, joints: e.ids, make: () => jointSheet(p, d, fab, e.id, number) }); }
-  return out;
+  return out.map((x) => stamp({ ...x, make: () => stamp(x.make(), p, d, fab) }, p, d, fab));
 }
 
-export async function setPdf(p: Project, refs: SheetRef[]): Promise<Uint8Array> {
-  const kinds: SheetKind[] = ['erection', 'assembly', 'joint', 'part'], sorted = kinds.flatMap((k) => refs.filter((r) => r.kind === k)), sheets = sorted.map((r) => r.make());
-  return sheetsToPdf(sheets, { title: p.meta.name, outline: kinds.map((k) => ({ title: KIND_NAME[k], items: sorted.flatMap((r, i) => (r.kind === k ? [{ title: `${r.number} ${r.title}`, page: i }] : [])) })) });
+export async function setPdf(r: Release, refs: SheetRef[]): Promise<Uint8Array> {
+  assertRelease(r, ...refs);
+  const kinds: SheetKind[] = ['erection', 'assembly', 'joint', 'part'], sorted = kinds.flatMap((k) => refs.filter((x) => x.kind === k)), sheets = sorted.map((x) => x.make());
+  return sheetsToPdf(r, sheets, { title: r.p.meta.name, outline: kinds.map((k) => ({ title: KIND_NAME[k], items: sorted.flatMap((x, i) => (x.kind === k ? [{ title: `${x.number} ${x.title}`, page: i }] : [])) })) });
 }
 
 // ───────── טבלאות ─────────
@@ -190,28 +193,35 @@ export function envelopeTables(e: Envelope): Table[] {
     { name: 'מזחלות ומרזבים', headers: ['מזחלת', 'אורך (מ\')', 'שטח ניקוז (מ"ר)', 'יחידות', 'מרזבים', 'גובה מרזב (מ\')', 'מתלים', 'מ"ר למרזב'], rows: e.gutters.map((g) => [g.name, r2(g.length / 1000), r2(g.area), g.pieces.length, g.downs.length, r2((g.downs[0]?.h ?? 0) / 1000), g.hangers, r2(g.areaPer)]) },
   ];
 }
-export function allTables(p: Project, d: Model, fab: Fabrication, e: Envelope): Table[] { return [...bomTables(computeBom(d, fab), cutPlans(fab, p)), sequenceTable(d, fab), ...envelopeTables(e)]; }
+export function allTables(p: Project, d: Model, fab: Fabrication, e: Envelope): Table[] { return [...bomTables(computeBom(d, fab), cutPlans(fab, p)), sequenceTable(d, fab), ...envelopeTables(e)].map((t) => stamp(t, p, d, fab, e)); }
 
 // ───────── חבילת ייצור ─────────
-export const nesting = (p: Project, d: DerivedModel, fab: Fabrication): NestResult => nestPlates(nestParts(d, fab), { sheetW: p.settings.sheetW, sheetH: p.settings.sheetH, kerf: 2, margin: p.settings.nestMargin, rotate: true, cell: 5 });
+export function nesting(p: Project, d: DerivedModel, fab: Fabrication): NestResult {
+  const r = nestPlates(nestParts(d, fab), { sheetW: p.settings.sheetW, sheetH: p.settings.sheetH, kerf: 2, margin: p.settings.nestMargin, rotate: true, cell: 5 });
+  for (const s of r.sheets) stamp(s, p, d, fab);
+  return stamp(r, p, d, fab);
+}
 /** מה חוסם הוצאה לייצור: שגיאות גאומטריה וכשל חוזק */
 export const blockers = (d: Model) => d.issues.filter((i) => i.severity === 'error');
 export interface PackParts { drawings: boolean; plates: boolean; profiles: boolean; nest: boolean; gutters: boolean; lists: boolean; ifc: boolean }
-export async function productionZip(p: Project, d: Model, fab: Fabrication, e: Envelope, want: PackParts, step: (s: string) => void = () => {}): Promise<Uint8Array> {
-  const files: Record<string, Uint8Array> = {}, put = (dir: string, r: Record<string, Uint8Array>) => { for (const [k, v] of Object.entries(r)) files[`${dir}/${k}`] = v; }, wait = () => new Promise((r) => setTimeout(r, 0));
+export async function productionZip(r: Release, want: PackParts, step: (s: string) => void = () => {}): Promise<Uint8Array> {
+  assertRelease(r);
+  const { p, m: d, fab, env: e } = r, files: Record<string, Uint8Array> = {}, put = (dir: string, q: Record<string, Uint8Array>) => { for (const [k, v] of Object.entries(q)) files[`${dir}/${k}`] = v; }, wait = () => new Promise((r) => setTimeout(r, 0));
   const np = nestParts(d, fab);
-  if (want.plates) { step('קובצי פלטות'); await wait(); put('01-plates-dxf', toBytes(Object.fromEntries(np.map((n) => [plateFile(n), plateDxf(n)])))); }
-  if (want.profiles) { step('קובצי פרופילים'); await wait(); put('02-profiles-dxf', toBytes(profileFiles(fab, d))); }
-  if (want.gutters && e.gutters.length) put('03-gutters-dxf', toBytes(gutterFiles(e, p.settings.gutter)));
-  if (want.nest) { step('סידור על לוחות'); await wait(); const r = nesting(p, d, fab); files['04-nesting/nesting.zip'] = nestZip(r).zip; files['04-nesting/nesting.xlsx'] = toXlsx(nestTables(np, r), p.meta.name); }
-  if (want.lists) { step('רשימות'); await wait(); files['05-lists/lists.xlsx'] = toXlsx(allTables(p, d, fab, e), p.meta.name); }
+  if (want.plates) { step('קובצי פלטות'); await wait(); put('01-plates-dxf', toBytes(Object.fromEntries(np.map((n) => [plateFile(n), plateDxf(r, n)])))); }
+  if (want.profiles) { step('קובצי פרופילים'); await wait(); put('02-profiles-dxf', toBytes(profileFiles(r))); }
+  if (want.gutters && e.gutters.length) put('03-gutters-dxf', toBytes(gutterFiles(r)));
+  if (want.nest) { step('סידור על לוחות'); await wait(); const n = nesting(p, d, fab); files['04-nesting/nesting.zip'] = nestZip(r, n).zip; files['04-nesting/nesting.xlsx'] = toXlsx(r, nestTables(np, n).map((t) => stamp(t, p, n)), p.meta.name); }
+  if (want.lists) { step('רשימות'); await wait(); files['05-lists/lists.xlsx'] = toXlsx(r, allTables(p, d, fab, e), p.meta.name); }
   if (want.drawings) {
     step('שרטוטים'); await wait();
-    const refs = sheetSet(p, d, fab); files['06-drawings/drawings.pdf'] = await setPdf(p, refs);
-    for (const r of refs.filter((x) => x.kind === 'erection')) files[`06-drawings/${r.number}.dxf`] = strToU8(sheetToDxf(r.make()));
+    const refs = sheetSet(p, d, fab); files['06-drawings/drawings.pdf'] = await setPdf(r, refs);
+    for (const x of refs.filter((q) => q.kind === 'erection')) files[`06-drawings/${x.number}.dxf`] = strToU8(sheetToDxf(r, x.make()));
   }
-  if (want.ifc) files['07-model/model.ifc'] = strToU8(projectToIfc(p, d, fab));
+  if (want.ifc) files['07-model/model.ifc'] = strToU8(projectToIfc(r));
   files['README.txt'] = strToU8(`${p.meta.name}\r\nטרום-תכן - לאשר מול מהנדס\r\nיחידות: מ"מ, 1:1\r\nשכבות DXF: CUT חיתוך, HOLE קדחים, THIN כיפוף או קו עזר (לא לחיתוך), MARK סימון\r\nשם קובץ פלטה: סימון_פלדה_עובי_כמות\r\n`);
-  step('אריזה');
+  step('אריזה'); await wait();
+  // עריכה בזמן ההפקה: החבילה לא נמסרת
+  assertRelease(r);
   return zipSync(files, { level: 6 });
 }

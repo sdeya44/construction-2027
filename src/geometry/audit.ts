@@ -54,10 +54,11 @@ function lineHits(B: Box, p: Vec3, a: Vec3, e: number, s0r = -1e9, s1r = 1e9): b
   return true;
 }
 
-export function auditContacts(d: DerivedModel, tol = 1.5): AuditFinding[] {
+/** failed: חלק שהגוף שלו לא נבנה, ולכן המגע שלו לא נבדק */
+export function auditContacts(d: DerivedModel, tol = 1.5, failed?: (m: Member) => void): AuditFinding[] {
   const out: AuditFinding[] = [];
   const boxes = new Map<string, Box | null>();
-  const box = (id: string) => { if (!boxes.has(id)) { const m = d.byId.get(id); boxes.set(id, m && m.kind !== 'bolt' ? boxOf(m) : null); } return boxes.get(id)!; };
+  const box = (id: string) => { if (!boxes.has(id)) { const m = d.byId.get(id); const b = m && m.kind !== 'bolt' ? boxOf(m) : null; if (m && m.kind !== 'bolt' && !b) failed?.(m); boxes.set(id, b); } return boxes.get(id)!; };
   for (const c of d.connections) {
     for (const w of c.welds) {
       const [a, b] = w.between;
