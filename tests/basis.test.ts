@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildAnalysisModel } from '../src/analysis/model';
-import { fromLegacy, GROUPS, invalid, isChanged, itemOf, ITEMS, newBasis, note, parseBasis, problems, resolve, setValue, valueOf, type Item, type Value } from '../src/basis';
+import { fromLegacy, gaps, GROUPS, invalid, isChanged, itemOf, ITEMS, newBasis, note, parseBasis, problems, resolve, setValue, valueOf, type Item, type Value } from '../src/basis';
 import { contentKey } from '../src/approval';
 import { parseProject } from '../src/app/files';
 import { derive } from '../src/connect/engine';
-import { proj, withValues } from './results';
+import { coverage } from '../src/checks/coverage';
+import { parseForces } from '../src/connect/forces';
+import { proj, resultsFor, withValues } from './results';
 
 const other = (i: Item): Value => (typeof i.value === 'boolean' ? !i.value : i.options ? i.options.find((o) => o.v !== i.value)!.v : i.id === 'cpiS' ? -0.5 : i.value === i.max ? i.min! : typeof i.value === 'number' ? Math.min(i.max!, i.value + i.step!) : 300);
 
@@ -53,6 +55,7 @@ describe('תיעוד שינויים', () => {
     b = setValue(b, 'vb', null, '', 'דיא', '2026-12-24T11:00:00Z'); expect(b.set.vb).toBeUndefined(); expect(b.log.map((c) => [c.from, c.to])).toEqual([[30, 33], [33, 30]]);
   });
   it('הקלדה רצופה של אותו ערך היא שורה אחת', () => { let b = newBasis(); for (const v of [31, 32, 33]) b = setValue(b, 'vb', v, undefined, 'א', '2026-12-24T10:00:30Z'); expect(b.log.map((c) => [c.from, c.to])).toEqual([[30, 33]]); });
+  it('מקור שנוסף אחרי השינוי נכנס לרישום שלו', () => { let b = setValue(newBasis(), 'M2', 1.35, undefined, 'א', ''); b = setValue(b, 'M2', 1.35, 'נספח', '', ''); b = setValue(b, 'M2', null, '', 'א', '2026-12-24T10:00:00Z'); expect(b.log.map((c) => c.source)).toEqual(['נספח', '']); });
   it('מקור נשמר גם לערך שלא שונה, ואינו נחשב שינוי', () => { const b = setValue(newBasis(), 'live', 0.5, 'ת"י 412', 'א', ''); expect(b.set.live).toEqual({ value: null, source: 'ת"י 412' }); expect(b.log).toEqual([]); expect(isChanged(b, itemOf('live')!)).toBe(false); });
   it('דוח המחבר אומר איזה מקדם שונה ולפי מה', () => { expect(note(newBasis())).toContain('ערכים מומלצים'); expect(note(withValues(newBasis(), { M2: 1.3 }, 'נספח X'))).toMatch(/γM2=1\.3 \(נספח X\)/); });
   it('ערך תקני בלי מקור, ערך זר, ערך קבוע ולחץ פנימי הפוך נעצרים', () => {
@@ -69,5 +72,18 @@ describe('קובץ', () => {
   it('קובץ מלפני מרכז ההגדרות: העומסים, המקדמים והבטון עוברים, והמפתחות הישנים נעלמים', () => {
     const { basis: _, ...p } = proj('shed'), q = parseProject(JSON.stringify({ ...p, actions: { source: 'ת"י 414', dead: 0.12, live: 0.75, snow: 0, wind: true, vb: 33, terrain: 'III' }, settings: { ...p.settings, fck: 30, code: { edition: 'x', annex: 'נספח', gamma: { M0: 1, M1: 1, M2: 1.3, M5: 1, c: 1.5 } } } }));
     expect(resolve(q.basis)).toMatchObject({ actions: { dead: 0.12, live: 0.75, vb: 33, terrain: 'III' }, gamma: { M2: 1.3 }, fck: 30 }); expect(problems(q.basis)).toEqual([]); expect(q.basis.set.dead).toEqual({ value: null, source: 'ת"י 414' }); expect(q).not.toHaveProperty('actions'); expect(q.settings).not.toHaveProperty('code'); expect(fromLegacy(undefined, undefined)).toEqual(newBasis());
+  });
+});
+
+describe('מה עוד לא הוכרע', () => {
+  const g = (b = newBasis()) => Object.fromEntries(gaps(b).map((x) => [x.id, x.kind]));
+  it('פרויקט חדש: ערכי ההתחלה, הגבולות והפעולות רשומים כפתוחים. ערך תקני אינו פער', () => expect(g()).toEqual({ snowOn: 'decide', seismic: 'decide', temperature: 'decide', cranes: 'decide', floors: 'decide', dead: 'site', live: 'site', vb: 'site', terrain: 'site', fck: 'site', driftLimit: 'value', beamLimit: 'value', purlinLimit: 'value' }));
+  it('מקור סוגר ערך התחלה, "לא חל" דורש נימוק, ו"חל" שאינו מחושב נשאר פתוח', () => {
+    expect(g(setValue(newBasis(), 'live', 0.5, 'ת"י 412', '', ''))).not.toHaveProperty('live'); expect(g(withValues(newBasis(), { cranes: 'no' }, '')).cranes).toBe('reason'); expect(g(withValues(newBasis(), { cranes: 'no' }))).not.toHaveProperty('cranes'); expect(g(withValues(newBasis(), { seismic: 'yes' })).seismic).toBe('uncovered');
+    const s = withValues(newBasis(), { snowOn: 'yes' }); expect(g(s)).toMatchObject({ snow: 'value' }); expect(g(withValues(s, { snow: 0.3 }))).not.toHaveProperty('snow'); const w = g(withValues(newBasis(), { wind: false }, '')); expect(w.wind).toBe('reason'); expect(w).not.toHaveProperty('vb');
+  });
+  it('גבול היסט: בלי גבול הבדיקה חלקית, חריגה נכשלת וחוסמת ייצור, והאנליזה נשארת בתוקף', () => {
+    const p = proj('shed'), q = { ...p, forces: { ...parseForces(JSON.stringify(resultsFor(p))), at: '' } }, env = { issues: [] } as unknown as Parameters<typeof coverage>[1], at = (lim: number | null) => { const m = derive({ ...q, basis: lim ? withValues(q.basis, { driftLimit: lim }) : q.basis }); return [m.forces.state, coverage(m, env).find((c) => c.id === 'deflection')!.state, m.issues.filter((i) => i.code === 'SERVICE').length]; };
+    expect(at(null)).toEqual(['complete', 'partial', 0]); expect(at(500)).toEqual(['complete', 'partial', 0]); expect(at(1500)).toEqual(['complete', 'fail', 1]);
   });
 });
