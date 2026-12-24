@@ -43,6 +43,7 @@ describe('כל סוג מחבר נבנה נקי', () => {
     weld: [free({ role: 'chord', profile: 'CHS139.7x6', a: v(-3000, 0, 3000), b: v(3000, 0, 3000) }, { role: 'web', profile: 'CHS76.1x4', a: v(0, 0, 3000), b: v(1200, 0, 4500) }), 'E1:a'],
     ...Object.fromEntries((['cleatPlate', 'cleatAngle'] as const).map((k) => [k, [free({ role: 'rafter', profile: 'IPE300', a: v(-3000, 0, 3000), b: v(3000, 0, 3000) }, { role: 'purlin', profile: 'C200x70x20x2.5', a: v(0, -3000, 3250), b: v(0, 3000, 3250) }), 'E1@E0']])),
     seatBolts: [free({ role: 'rafter', profile: 'IPE300', a: v(-3000, 0, 3000), b: v(3000, 0, 3000) }, { role: 'purlin', profile: 'IPE200', a: v(0, -3000, 3250), b: v(0, 3000, 3250) }), 'E1@E0'],
+    ...Object.fromEntries(([['flyWeb', 'a'], ['flyLug', 'b']] as const).map(([k, e]): [string, [Project, string]] => { const p = structure('shed', { fly: 2 }); return [k, [p, `${derive(p).elems.find((x) => x.role === 'fly')!.id}:${e}`]]; })),
     seatWeld: [free({ role: 'rafter', profile: 'IPE300', a: v(-3000, 0, 3000), b: v(3000, 0, 3000) }, { role: 'purlin', profile: 'RHS100x50x4', a: v(0, -3000, 3200), b: v(0, 3000, 3200) }), 'E1@E0'],
   };
   for (const t of CONN_TYPES) if (t.key !== 'crossBolt') it(`${t.name} (${t.key})`, () => {

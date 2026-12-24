@@ -2,9 +2,8 @@ import { add, dot, norm, scale, sub, type Vec3 } from '../../core/vec';
 import * as C from '../../checks/ec3';
 import { Report } from '../../checks/report';
 import type { ConnParams, Member, SideForce } from '../../model/types';
-import { getProfile, webCenterU } from '../../profiles/library';
 import { localFrame } from '../../geometry/frame';
-import { sec as secOf } from '../../profiles/sec';
+import { freeSide, sec as secOf } from '../../profiles/sec';
 import { rect, type JointBuilder } from '../builder';
 import { bolt, clamp, edgeFor, gaugeRange, mm, P, pitchFor, thick, throat, up5, type ConnType } from '../conntype';
 import { faceOf, view, type Site } from '../site';
@@ -17,14 +16,6 @@ function seatGeo(s: Site) {
   const c = add(s.p, scale(N, dot(sub(add(q.m.start, scale(T, dot(sub(s.p, q.m.start), T))), s.p), N))), half = (top ? S.h : S.b) / 2, lift = dot(sub(c, O), N) - half;
   const U = q.f.u, vN = dot(q.f.v, N) >= 0 ? 1 : -1;
   return { q, m, N, T, U, O, S, top, lift, half, kind: N0.kind, vN };
-}
-/** צד הגוף הפנוי מאגף תחתון: שם עומדת התושבת */
-function freeSide(profile: string, vN: number): { side: 1 | -1; web: number; t: number } {
-  const p = getProfile(profile), S = secOf(profile), wc = webCenterU(profile), low = p.outline.outer.filter((o) => vN * o.v < -S.h / 2 + S.tw + 1).map((o) => o.u);
-  const lo = Math.min(...low), hi = Math.max(...low);
-  // האגף התחתון נמצא בצד הארוך; בפרופיל I אין צד פנוי
-  const side: 1 | -1 = hi - wc > wc - lo ? -1 : 1;
-  return { side, web: wc, t: S.tw };
 }
 /** ציר הפטה בנקודת הסמך */
 const axisAt = (s: Site, m: Member): Vec3 => { const f = localFrame(m); return add(m.start, scale(f.ex, dot(sub(s.p, m.start), f.ex))); };
