@@ -15,7 +15,9 @@ import { buildStructure, type Surface } from '../structures';
 import { BOLT_SIZES, JointBuilder, type PlateRef } from './builder';
 import { allVars, buildComps } from './comps';
 import { gaps, problems as basisProblems, type Design, type Gap } from '../basis';
+import { exceeded, head, PART_NAME, perL, ratio, sagOf } from '../checks/service';
 import { memberReports, type MemberReport } from '../checks/member/members';
+import { purlinReports } from '../checks/member/purlins';
 import { design, withBasis } from '../checks/code';
 import { matchForces, type ForcesStatus } from '../analysis/contract';
 import { tryBuild, type Source } from '../analysis/model';
@@ -28,11 +30,11 @@ import type { Site } from './site';
 
 const KIND: Record<Role, MemberKind> = {
   column: 'column', rafter: 'rafter', beam: 'beam', chord: 'beam', web: 'brace', brace: 'brace', purlin: 'purlin', girt: 'girt',
-  stringer: 'beam', tread: 'beam', post: 'column', rail: 'beam', crane: 'beam',
+  stringer: 'beam', tread: 'beam', post: 'column', rail: 'beam', crane: 'beam', fly: 'brace',
 };
 export const ROLE_NAME: Record<Role, string> = {
   column: 'עמוד', rafter: 'קורת גג', beam: 'קורה', chord: 'חגורה', web: 'אלכסון מסבך', brace: 'אלכסון קשירה', purlin: 'פטת גג', girt: 'פטת קיר',
-  stringer: 'לחי מדרגות', tread: 'מדרך', post: 'עמודון', rail: 'מאחז', crane: 'קורת עגורן',
+  stringer: 'לחי מדרגות', tread: 'מדרך', post: 'עמודון', rail: 'מאחז', crane: 'קורת עגורן', fly: 'מוט תמיכה לאגף',
 };
 
 export interface JointState {
@@ -70,6 +72,7 @@ export interface Model extends DerivedModel {
   /** הכוחות שייכים לקלט הזה ומשמשים בבדיקות. אינו אומר שהם מלאים. */ forcesValid: boolean;
   /** הערכים שהחישוב הזה השתמש בהם */ design: Design;
   /** תכן אלמנטים. ריק כשאין כוחות לאורך האלמנטים */ memberReports: Map<string, MemberReport>;
+  /** שקיעה בכל מפתח. null: אין תוצאות מלאות, או שהן מגרסה שלא מדדה */ defl: ForceSet['defl'] | null;
   /** מה עוד לא הוכרע בהגדרות ההנדסיות */ gaps: Gap[];
   /** היסט מרבי של ראש עמוד בשירות, חלקי גובהו. null: אין תוצאה מלאה */ drift: number | null;
   elems: Elem[];
@@ -398,13 +401,19 @@ function compute(p: Project, trustForces: boolean): Model {
   const forcesValid = forces.state === 'partial' || forces.state === 'complete', redo = 'יש להריץ את האנליזה מחדש או למחוק את הכוחות';
   if (!trustForces && (forces.state === 'stale' || forces.state === 'invalid')) issues.push({ code: 'STALE_FORCES', severity: 'error', message: `${forces.state === 'stale' ? 'המודל או העומסים השתנו אחרי האנליזה. ' : ''}${forces.reasons.join('. ')}, ולכן אינם בשימוש. ${redo}`, fix: { kind: 'forces', label: 'מחיקת כוחות האנליזה' } });
   if (!trustForces && forces.state === 'partial') issues.push({ code: 'FORCES_PARTIAL', severity: 'error', message: 'תוצאות האנליזה חלקיות. הן משמשות לטיוטה בלבד', detail: forces.reasons.join('\n'), fix: { kind: 'forces', label: 'מחיקת כוחות האנליזה' } });
-  const drift = forces.state === 'complete' ? Math.max(0, ...p.forces!.report!.combos.filter((c) => c.kind === 'sls').map((c) => c.drift)) : null, lim = design().limits.drift;
-  if (drift !== null && lim && drift > 1 / lim) issues.push({ code: 'SERVICE', severity: 'error', message: `היסט ראש עמוד H/${Math.round(1 / drift)}, והגבול שנקבע הוא H/${lim}` });
+  // ראש העמוד נמדד גם לאורך עמוד עם חיבורי המשך, ולכן נלקח הגדול מבין שתי המדידות
+  const defl = forces.state === 'complete' ? p.forces!.defl ?? null : null, top = head({ defl }), drift = forces.state === 'complete' ? Math.max(top ? top.top![0] / top.L : 0, ...p.forces!.report!.combos.filter((c) => c.kind === 'sls').map((c) => c.drift)) : null, lim = design().limits.drift;
+  if (drift !== null && drift > 1 / lim) issues.push({ code: 'SERVICE', severity: 'error', ...(top ? { elementId: top.members[0]! } : {}), message: `היסט ראש עמוד H/${Math.round(1 / drift)}, והגבול הוא H/${lim}` });
+  // חריגה אחת לכל תפקיד ופרופיל, החמורה, עם מספר האחרים. אחרת עשרות פטות זהות דוחקות את כשלי החוזק מהרשימה
+  const past = new Map<string, ReturnType<typeof exceeded>>(), part = design().limits.part; for (const x of exceeded({ defl, design: design() })) { const q = st.byId.get(x.id), k = `${x.s.role}|${q?.label}|${q?.profile}`; (past.get(k) ?? past.set(k, []).get(k)!).push(x); }
+  for (const l of past.values()) { const { id, s, limit } = l.reduce((a, x) => (ratio(x.s, part) > ratio(a.s, part) ? x : a)), q = st.byId.get(id), [x, c] = sagOf(s, part); issues.push({ code: 'SERVICE', severity: 'error', elementId: id, message: `${q ? `${q.label} ${q.profile}` : id}: ${s.role === 'column' ? 'כיפוף' : 'שקיעה'} ${perL(ratio(s, part))}, והגבול הוא L/${limit} (${Math.abs(x).toFixed(0)} מ"מ, ${PART_NAME[part]}, ${c})${l.length > 1 ? l.length === 2 ? '. חורג גם אלמנט דומה אחד' : `. חורגים גם ${l.length - 1} אלמנטים דומים` : ''}` }); }
   let memberChecks = new Map<string, MemberReport>();
   if (forcesValid && !trustForces && p.forces?.members) {
-    try { memberChecks = memberReports(st.members, new Map([...sel].map(([k, x]) => [k, x.st])), p.forces.members, design().gamma, p.settings.steel, new Map(elems.flatMap((e) => (e.buckling ? [[e.id, e.buckling] as const] : [])))); }
+    const js = new Map([...sel].map(([k, x]) => [k, x.st] as const));
+    try { memberChecks = memberReports(st.members, js, p.forces.members, design().gamma, p.settings.steel, new Map(elems.flatMap((e) => (e.buckling ? [[e.id, e.buckling] as const] : [])))); }
     catch (e) { issues.push({ code: 'MEMBER', severity: 'error', message: `תכן האלמנטים לא הושלם: ${(e as Error).message}` }); }
-    for (const r of memberChecks.values()) if (r.status === 'fail') { const q = st.byId.get(r.id)!, w = r.rows[0]!; issues.push({ code: 'MEMBER', severity: 'error', elementId: r.id, message: `${q.label} ${q.profile}: ניצול ${r.util > 9.99 ? 'מעל 1000' : (r.util * 100).toFixed(0)}% (${w.name}, ${w.combo})` }); }
+    try { memberChecks = new Map([...memberChecks, ...purlinReports(st.members, js, p.forces.members, design(), p.settings.steel, memberChecks)]); } catch (e) { issues.push({ code: 'THIN', severity: 'error', message: `תכן הפטות לא הושלם: ${(e as Error).message}` }); }
+    for (const r of memberChecks.values()) if (r.status === 'fail') { const q = st.byId.get(r.id)!, w = r.rows[0]!; issues.push({ code: secOf(q.profile).cold ? 'THIN' : 'MEMBER', severity: 'error', elementId: r.id, message: `${q.label} ${q.profile}: ניצול ${r.util > 9.99 ? 'מעל 1000' : (r.util * 100).toFixed(0)}% (${w.name}, ${w.combo})` }); }
   }
   for (const message of basisProblems(p.basis)) issues.push({ code: 'BASIS', severity: 'error', message });
 
@@ -412,7 +421,9 @@ function compute(p: Project, trustForces: boolean): Model {
   for (const [id, x] of sel) {
     const s = x.st; s.problems = probs.get(id) ?? [];
     if (x.st.type && x.built && !x.st.error) {
-      const cases = casesOf(p, s.site, x.st.type, s.choice, forcesValid);
+      const cases = casesOf(p, s.site, x.st.type, s.choice, forcesValid), hold = s.family === 'fly' ? memberChecks.get(s.site.sec.id)?.restraint : undefined;
+      // כוח התמיכה באגף נבדק לבדו, כפי שהסעיף דורש, ובשני הסימנים
+      if (hold?.N) cases.push({ name: `תמיכה באגף, ${hold.combo}`, loads: { T: hold.N / 1e3, C: hold.N / 1e3 }, neglected: [], lost: [] });
       if (cases.length) {
         try { s.report = checkCases(x.st.type, { site: s.site, p: new P(s.params), steel: p.settings.steel, grade: p.settings.boltGrade, fck: design().fck, b: x.built.b }, s.choice, cases); }
         catch (e) { s.report = null; s.problems = [...s.problems, `חוזק לא חושב: ${(e as Error).message}`]; }
@@ -436,6 +447,7 @@ function compute(p: Project, trustForces: boolean): Model {
   if (lostKeys.length && !trustForces) issues.push({ code: 'ORPHAN', severity: 'warning', message: lostKeys.length === 1 ? 'הגדרה אחת שייכת לאלמנט או לצומת שאינו במודל, ואינה בשימוש' : `${lostKeys.length} הגדרות שייכות לאלמנטים או לצמתים שאינם במודל, ואינן בשימוש`, detail: lostKeys.slice(0, 20).map((k) => k.name).join('\n'), fix: { kind: 'purge', label: 'ניקוי ההגדרות' } });
   if (!p.autoConnect && det.sites.length) issues.push({ code: 'NOCONN', severity: 'warning', message: `${det.sites.length} צמתים בלי מחברים`, fix: { kind: 'connect', label: 'חיבור כל הצמתים' } });
   for (const m of det.loose) if (raw.length > 1) issues.push({ code: 'LOOSE', severity: 'warning', elementId: m.id, message: `${m.label} ${m.profile} לא נוגע באף אלמנט` });
+  for (const m of raw) if (m.role === 'fly' && !det.loose.includes(m) && !(sites.has(`${m.id}:a`) && sites.has(`${m.id}:b`))) issues.push({ code: 'LOOSE', severity: 'warning', elementId: m.id, message: `${m.label} ${m.profile} מחובר רק בקצה אחד, ולכן אינו תומך באגף` });
   for (const t of det.through) issues.push({ code: 'THROUGH', severity: 'warning', elementId: t.a.id, relatedIds: [t.b.id], message: `${t.a.label} ו${t.b.label} מצטלבים באמצע`, fix: { kind: 'split', label: 'פיצול בנקודת המפגש', elementId: t.b.id, at: Math.round(t.tb) } });
   const maxL = Math.max(...p.settings.stockLengths, p.settings.stockLength);
   const parts = buildParts(st.members);
@@ -447,6 +459,6 @@ function compute(p: Project, trustForces: boolean): Model {
   issues.sort((a, b) => rank[a.severity] - rank[b.severity]);
   return stamp({
     grid: [...g.x.map((a) => ({ dir: 'X' as const, ...a })), ...g.y.map((a) => ({ dir: 'Y' as const, ...a }))], elems, surfaces, members: st.members, byId: st.byId, parts, connections: st.conns, connById: new Map(st.conns.map((c) => [c.id, c])),
-    memberReports: memberChecks, design: design(), gaps: gaps(p.basis), issues, analysisKey, forces, forcesValid, drift, sites, joints: new Map([...sel].map(([k, x]) => [k, x.st])),
+    memberReports: memberChecks, design: design(), gaps: gaps(p.basis), issues, analysisKey, forces, forcesValid, drift, defl, sites, joints: new Map([...sel].map(([k, x]) => [k, x.st])),
   }, p);
 }

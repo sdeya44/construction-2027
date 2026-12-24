@@ -15,9 +15,13 @@ export interface Design {
   actions: { dead: number; live: number; snow: number; wind: boolean; vb: number; terrain: '0' | 'I' | 'II' | 'III' | 'IV' };
   /** מה שנשלח למנוע עם העומסים */
   factors: { Gsup: number; Ginf: number; Q: number; psiW: number; psiS: number; cdir: number; cseason: number; rho: number; cpiP: number; cpiS: number; mu1: number; phi0: number; am: number };
+  /** רוח על מבנה פתוח או פתוח בחלקו. נשלח למנוע רק כשהוא נדרש. leak: חלק משטח הפאה */
+  open: { doors: 'undecided' | 'closed' | 'open'; leak: number; phi: number | null; cfr: number; cfm: number };
   gamma: Gamma; fck: number; /** חלק מחוזק החתך */ minor: number; clash: number; contact: number;
-  limits: { drift: number | null; beam: number | null; purlin: number | null };
+  limits: { drift: number; beam: number; purlin: number; girt: number; post: number; /** על איזה חלק מהעומס חל גבול השקיעה */ part: 'total' | 'variable' };
+  /** פטות דקות דופן. S: N. C: N, כלומר Nmm למ"מ ולרדיאן. null: לא נמסר, ולכן אין ריסון */ thin: { roof: Cladding; wall: Cladding; screw: number; bendR: number };
 }
+export interface Cladding { S: number | null; C: number | null }
 
 /** ערך תקין לפי הקטלוג, או הסבר */
 export function invalid(i: Item, v: unknown): string | null {
@@ -37,12 +41,14 @@ const memo = new WeakMap<DesignBasis, Design>();
 /** ערך פגום נשאר כמו שהוא ונרשם ב-problems. הוא אינו מוחלף בערך אחר. */
 export function resolve(b: DesignBasis): Design {
   let d = memo.get(b); if (d) return d;
-  const n = (id: string) => valueOf(b, id) as number, l = (id: string) => valueOf(b, id) as number | null;
+  const n = (id: string) => valueOf(b, id) as number, l = (id: string) => valueOf(b, id) as number | null, k1 = (v: number | null) => (v === null ? null : v * 1e3);
   d = {
     actions: { dead: n('dead'), live: n('live'), snow: valueOf(b, 'snowOn') === 'no' ? 0 : n('snow'), wind: valueOf(b, 'wind') as boolean, vb: n('vb'), terrain: valueOf(b, 'terrain') as Design['actions']['terrain'] },
     factors: { Gsup: n('Gsup'), Ginf: n('Ginf'), Q: n('Q'), psiW: n('psiW'), psiS: n('psiS'), cdir: n('cdir'), cseason: n('cseason'), rho: n('rho'), cpiP: n('cpiP'), cpiS: n('cpiS'), mu1: n('mu1'), phi0: 1 / n('phi0'), am: n('am') },
+    open: { doors: valueOf(b, 'doors') as Design['open']['doors'], leak: n('leak') / 100, phi: l('phi'), cfr: n('cfr'), cfm: n('cfm') },
     gamma: { M0: n('M0'), M1: n('M1'), M2: n('M2'), M5: n('M5'), c: n('c') }, fck: n('fck'), minor: n('minor') / 100, clash: n('clash'), contact: n('contact'),
-    limits: { drift: l('driftLimit'), beam: l('beamLimit'), purlin: l('purlinLimit') },
+    limits: { drift: n('driftLimit'), beam: n('beamLimit'), purlin: n('purlinLimit'), girt: n('girtLimit'), post: n('postLimit'), part: valueOf(b, 'sagPart') as Design['limits']['part'] },
+    thin: { roof: { S: k1(l('roofS')), C: l('roofC') }, wall: { S: k1(l('wallS')), C: l('wallC') }, screw: n('screw'), bendR: n('bendR') },
   };
   memo.set(b, d); return d;
 }
@@ -55,7 +61,7 @@ export function problems(b: DesignBasis): string[] {
     if (i.fixed) { out.push(`${i.label}: ערך קבוע שאי אפשר לשנות`); continue; }
     if (e.value === null) continue;
     const bad = invalid(i, e.value); if (bad) out.push(`${i.label}: הערך ${String(e.value)} ${bad}`);
-    else if (i.strict && e.value !== i.value && !e.source.trim()) out.push(`${i.label} שונה מ-${String(i.value)} ל-${String(e.value)} בלי לציין מקור`);
+    else if (i.strict && e.value !== i.value && !e.source.trim()) out.push(i.value === null ? `${i.label} נקבע בלי לציין מקור` : `${i.label} שונה מ-${String(i.value)} ל-${String(e.value)} בלי לציין מקור`);
   }
   const cp = valueOf(b, 'cpiP'), cs = valueOf(b, 'cpiS'); if (typeof cp === 'number' && typeof cs === 'number' && cp < cs) out.push('הלחץ הפנימי הגבוה קטן מהנמוך');
   return out;
@@ -80,7 +86,7 @@ export function setValue(b: DesignBasis, id: string, value: Value, source: strin
   if (to === from) { const k = b.log.map((c) => c.id).lastIndexOf(id); return { ...next, log: k >= 0 && src && !b.log[k]!.source ? b.log.map((c, n) => (n === k ? { ...c, source: src } : c)) : b.log }; }
   return { ...next, log: last?.id === id && last.by === by && at.slice(0, 16) === last.at.slice(0, 16) ? [...b.log.slice(0, -1), { ...last, to, source: src, at }].filter((c) => c.from !== c.to) : [...b.log, { id, from, to, source: src, by, at }] };
 }
-export { GROUPS, ITEMS, itemOf, STANDARDS } from './catalog';
+export { GROUPS, ITEMS, itemOf, LIMIT_SOURCE, STANDARDS } from './catalog';
 export type { Affects, Evidence, GroupId, Item, Value } from './catalog';
 
 /** קריאה מקובץ. שדות פגומים נזרקים, וערך לא חוקי נשמר כדי ש-problems ידווח עליו. */
@@ -110,6 +116,7 @@ export function gaps(b: DesignBasis): Gap[] {
     if (i.fixed) continue;
     const v = valueOf(b, i.id), src = !!entryOf(b, i.id)?.source.trim();
     if (i.group === 'applies') { if (v === 'open') put(i.id, 'decide'); else if ((v === 'no' || v === false) && !src) put(i.id, 'reason'); else if (v === 'yes' && !COVERED.has(i.id)) put(i.id, 'uncovered'); continue; }
+    if (i.only) continue;
     if (v === null) { put(i.id, 'value'); continue; }
     if ((!wind && (i.id === 'vb' || i.id === 'terrain')) || (i.id === 'snow' && snow !== 'yes')) continue;
     if (i.id === 'snow' && v === 0) put(i.id, 'value'); else if (i.evidence === 'start' && !src && !isChanged(b, i)) put(i.id, 'site');

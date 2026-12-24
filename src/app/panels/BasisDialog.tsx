@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { entryOf, gaps, GROUPS, invalid, isChanged, itemOf, ITEMS, note, problems, STANDARDS, valueOf, type Evidence, type GroupId, type Item, type Value } from '../../basis';
+import { entryOf, gaps, GROUPS, invalid, isChanged, itemOf, ITEMS, LIMIT_SOURCE, note, problems, STANDARDS, valueOf, type Evidence, type GroupId, type Item, type Value } from '../../basis';
 import type { Project, Steel } from '../../model/types';
 import * as A from '../actions';
 import { commit, setUi, useStore } from '../store';
@@ -7,7 +7,7 @@ import { Check, Modal, Num, Seg, Select, Text } from '../ui/kit';
 
 /** על מה נשען הערך המוצג. "נקרא מהתקן" נאמר רק על ערך שנקרא מהמסמך עצמו. */
 const EVIDENCE: Record<Evidence, string> = { read: 'נקרא מהתקן', library: 'הוצלב עם ספרייה', memory: 'לא הוצלב מול מסמך', software: 'הנחת תוכנה', start: 'ערך התחלה' };
-const EFFECT = { analysis: 'שינוי מחייב הרצה חדשה של האנליזה', joints: 'שינוי מחשב מחדש את המחברים. האנליזה נשארת', service: 'שינוי משפיע על בדיקת השירות בלבד', geometry: 'שינוי בודק מחדש את ההתנגשויות', none: '' } as const;
+const EFFECT = { analysis: 'שינוי מחייב הרצה חדשה של האנליזה', joints: 'שינוי מחשב מחדש את המחברים. האנליזה נשארת', service: 'שינוי משפיע על בדיקת השירות בלבד', geometry: 'שינוי בודק מחדש את ההתנגשויות', thin: 'שינוי מחשב מחדש את בדיקת הפטות. האנליזה נשארת', none: '' } as const;
 type Tab = GroupId | 'standards' | 'log';
 type Filter = 'all' | 'gaps' | 'changed';
 const show = (i: Item | undefined, v: Value): string => (v === null ? 'חסר' : typeof v === 'boolean' ? (v ? 'כן' : 'לא') : i?.options?.find((o) => o.v === v)?.label ?? `${v}`);
@@ -27,6 +27,7 @@ export function BasisDialog() {
         {filter === 'all' && tab === 'resistance' && <Materials p={p} />}
         {rows.length ? <div className="brows"><div className="brow head" aria-hidden><span>ערך</span><span /><span>מקור או נימוק</span><span>מצב</span></div>{rows.map((i) => <Row key={i.id} p={p} i={i} gap={gap.get(i.id)} />)}</div> : <p className="note">{filter === 'gaps' ? 'כל הערכים נקבעו.' : 'לא שונה אף ערך.'}</p>}
         {filter === 'all' && tab === 'resistance' && <p className="note">{note(b)}</p>}{filter === 'all' && tab === 'engine' && <p className="note">הספים האלה מגינים על התוצאה, ולכן אינם ניתנים לשינוי.</p>}
+        {filter === 'all' && tab === 'service' && <p className="note">{LIMIT_SOURCE}.</p>}
         {eff.map((e) => <p className="note" key={e}>{EFFECT[e]}.</p>)}
       </>}
     </div>
@@ -35,7 +36,7 @@ export function BasisDialog() {
 
 function Row({ p, i, gap }: { p: Project; i: Item; gap: string | undefined }) {
   const b = p.basis, e = entryOf(b, i.id), v = valueOf(b, i.id), changed = isChanged(b, i), set = (x: Value) => A.setBasis(i.id, x), back = { changed, onReset: () => A.setBasis(i.id, null, '') }, wrong = !i.fixed && v !== null && !!invalid(i, v), hint = i.hint ? { hint: i.hint } : {};
-  const src = i.strict && changed && !e?.source.trim(), state = wrong ? 'ערך לא תקין' : src ? 'חסר מקור' : gap ?? (changed || (i.evidence === 'start' && e?.source) ? 'נקבע לפרויקט' : EVIDENCE[i.evidence]);
+  const src = i.strict && changed && !e?.source.trim(), state = wrong ? 'ערך לא תקין' : src ? 'חסר מקור' : gap ?? (changed || (i.evidence === 'start' && e?.source) ? 'נקבע לפרויקט' : i.only && i.evidence === 'start' ? i.only : EVIDENCE[i.evidence]);
   return <div className="brow">
     {i.fixed ? <div className="fld"><label>{i.label}</label><div className="ctl"><b dir="ltr">{String(v)} {i.unit}</b></div></div>
       : typeof i.value === 'boolean' ? <div className="fld"><label>{i.label}{i.hint && <small>{i.hint}</small>}</label><div className="ctl"><Check label={v ? 'חלה' : 'לא חלה'} value={v === true} onChange={set} /></div></div>

@@ -36,7 +36,7 @@ describe('מה הופעל, מה התיישן ומה נדחה', () => {
     const p = forced(); await settled(); void p; await runChecks(['geometry', 'connections', 'deflection', 'fabrication']); const all = () => ['geometry', 'analysis', 'connections', 'deflection', 'fabrication'].filter((x) => state(x as CheckId) === 'stale');
     expect(all()).toEqual([]);
     const after = async (f: () => void) => { f(); await settled(); const l = all(); undo(); await settled(); expect(all()).toEqual([]); return l; };
-    expect(await after(() => A.setBasis('vb', 35))).toEqual(['analysis', 'connections', 'deflection']); expect(await after(() => A.setBasis('M2', 1.3, 'נספח'))).toEqual(['connections']); expect(await after(() => A.setBasis('driftLimit', 150))).toEqual(['deflection']); expect(await after(() => A.setBasis('clash', 1))).toEqual(['geometry']);
+    expect(await after(() => A.setBasis('vb', 35))).toEqual(['analysis', 'connections', 'deflection']); expect(await after(() => A.setBasis('M2', 1.3, 'נספח'))).toEqual(['connections']); expect(await after(() => A.setBasis('driftLimit', 200))).toEqual(['deflection']); expect(await after(() => A.setBasis('clash', 1))).toEqual(['geometry']);
     expect(await after(() => A.setSource(['vb'], 'ת"י 414'))).toEqual([]); expect(await after(() => commit((q) => ({ ...q, meta: { ...q.meta, client: 'x' } })))).toEqual([]); expect(await after(() => commit((q) => ({ ...q, settings: { ...q.settings, kerf: 5 } })))).toEqual(['fabrication']); expect(await after(() => A.setParam('S1', 'height', 7000))).toHaveLength(5);
   }, 60000);
   it('דחייה דורשת סיבה, אינה בדיקה שעברה, ואינה מסתירה כשל שנמצא', async () => {
