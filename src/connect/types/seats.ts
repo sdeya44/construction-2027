@@ -62,7 +62,8 @@ const check: ConnType['check'] = ({ site, p, loads, steel, grade }) => {
   r.add('ריתוך התושבת לנושא', Math.hypot(R / (2 * W) + Mw / (t * W) + (3 * Mi) / (W * W), Math.hypot(H, A) / (2 * W)), fw, 'EN 1993-1-8 4.5.3.3', '', 'N/mm לאורך הריתוך');
   if (loads.Vy === undefined) r.open('כוח לאורך השיפוע: כיפוף התושבת בציר החלש');
   else if (Mw) r.open('כיפוף מקומי של אגף הנושא מתחת לתושבת');
-  r.open('קריסה מקומית של הפטה מעל הסמך (EN 1993-1-3)');
+  // 6.1.7.1(3): תושבת שמונעת עיוות של הגוף ונושאת את כל התגובה. שורה אחת אינה מונעת סיבוב
+  if (n < 2) r.open('קריסה מקומית של הפטה מעל הסמך (EN 1993-1-3)');
   return r.done();
 };
 const seatParams = [bolt, { key: 'rows', label: 'ברגים בגובה', kind: 'int' as const, min: 1, max: 3 }, mm('p', 'מרווח ברגים בגובה', 25, 250), mm('e', 'מרחק בורג מהקצה', 10, 80), throat, mm('gap', 'מרווח בין יחידות הפטה', 2, 60, 1)];

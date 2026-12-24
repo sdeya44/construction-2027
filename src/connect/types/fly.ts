@@ -44,7 +44,7 @@ export const flyWeb: ConnType = {
   check(c) {
     const r = new Report(), F = force(c, r); if (!F) return r.done(); const q = common(c.site), m = q.m, v = m.s.h / 2 - Math.abs(dot(sub(q.back, m.m.start), m.f.v));
     boltRows(r, c, q.S, F.N, F.T, { t: m.s.tw, fu: 430, e: v, thin: m.s.tw <= 3, name: 'גוף הפטה' });
-    return r.open('כיפוף מקומי של גוף הפטה מחוץ למישורו, מהאקסצנטריות של רגל הזוויתן', 'כיפוף הפטה מהכוח של המוט, כשהפטה דקת דופן').done();
+    return r.open('כיפוף מקומי של גוף הפטה מחוץ למישורו, מהאקסצנטריות של רגל הזוויתן').done();
   },
 };
 /** הרווח בין גב הרגל לפני גוף הפטה בצד שלה */

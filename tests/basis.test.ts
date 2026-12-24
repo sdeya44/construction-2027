@@ -38,7 +38,7 @@ describe('הערכים מגיעים לחישוב רק מבסיס התכן', () =
   it.each(ITEMS.filter((i) => !i.fixed).map((i) => [i.id, i] as const))('%s: השינוי מגיע לחישוב, ופוסל רק את מה שתלוי בו', (id, i) => {
     const b = withValues(base, { [id]: id === 'snow' ? 0.6 : other(i) }), D = resolve(b), D0 = resolve(base);
     if (i.affects !== 'none') expect(D).not.toEqual(D0); expect(key(b) !== k1).toBe(i.affects === 'analysis' || id === 'snowOn' && valueOf(b, id) === 'no');
-    if (i.affects === 'joints') expect([D.gamma, D.fck, D.minor]).not.toEqual([D0.gamma, D0.fck, D0.minor]); if (i.affects === 'geometry') expect([D.clash, D.contact]).not.toEqual([D0.clash, D0.contact]);
+    if (i.affects === 'joints') expect([D.gamma, D.fck, D.minor]).not.toEqual([D0.gamma, D0.fck, D0.minor]); if (i.affects === 'thin') expect(D.thin).not.toEqual(D0.thin); if (i.affects === 'geometry') expect([D.clash, D.contact]).not.toEqual([D0.clash, D0.contact]);
     expect(contentKey({ ...p, basis: b })).not.toBe(contentKey({ ...p, basis: base }));
   });
   it('מקור והערה אינם פוסלים אנליזה', () => expect(key({ ...setValue(p.basis, 'vb', 30, 'ת"י 414, אזור ב', 'א', ''), annex: 'x' })).toBe(k0));
@@ -60,6 +60,7 @@ describe('תיעוד שינויים', () => {
   it('דוח המחבר אומר איזה מקדם שונה ולפי מה', () => { expect(note(newBasis())).toContain('ערכים מומלצים'); expect(note(withValues(newBasis(), { M2: 1.3 }, 'נספח X'))).toMatch(/γM2=1\.3 \(נספח X\)/); });
   it('ערך תקני בלי מקור, ערך זר, ערך קבוע ולחץ פנימי הפוך נעצרים', () => {
     const b = newBasis(), one = (set: object) => problems({ ...b, set: set as typeof b.set }).length; expect(one({ Q: { value: 1.4, source: '' } })).toBe(1); expect(one({ Q: { value: 1.4, source: 'נספח' } })).toBe(0); expect(one({ abc: { value: 1, source: '' } })).toBe(1); expect(one({ dN: { value: 50, source: 'x' } })).toBe(1); expect(one({ cpiP: { value: -0.5, source: 'x' } })).toBe(1); expect(one({ vb: { value: 'a', source: '' } })).toBe(1);
+    expect(problems(withValues(b, { roofS: 5000 }, ''))).toEqual(['גג: קשיחות גזירה של החיפוי נקבע בלי לציין מקור']); expect(problems(withValues(b, { roofS: 5000 }))).toEqual([]);
     expect(() => setValue(b, 'dN', 5, '', '', '')).toThrow(); expect(() => setValue(b, 'vb', 500, '', '', '')).toThrow(/מחוץ לתחום/);
   });
 });
@@ -77,7 +78,7 @@ describe('קובץ', () => {
 
 describe('מה עוד לא הוכרע', () => {
   const g = (b = newBasis()) => Object.fromEntries(gaps(b).map((x) => [x.id, x.kind]));
-  it('פרויקט חדש: ערכי ההתחלה, הגבולות והפעולות רשומים כפתוחים. ערך תקני אינו פער', () => expect(g()).toEqual({ snowOn: 'decide', seismic: 'decide', temperature: 'decide', cranes: 'decide', floors: 'decide', dead: 'site', live: 'site', vb: 'site', terrain: 'site', fck: 'site', driftLimit: 'value', beamLimit: 'value', purlinLimit: 'value' }));
+  it('פרויקט חדש: ערכי ההתחלה, הגבולות והפעולות רשומים כפתוחים. ערך תקני אינו פער', () => expect(g()).toEqual({ snowOn: 'decide', seismic: 'decide', temperature: 'decide', cranes: 'decide', floors: 'decide', dead: 'site', live: 'site', vb: 'site', terrain: 'site', fck: 'site', driftLimit: 'value', beamLimit: 'value', purlinLimit: 'value', roofS: 'value', roofC: 'value', wallS: 'value', wallC: 'value' }));
   it('מקור סוגר ערך התחלה, "לא חל" דורש נימוק, ו"חל" שאינו מחושב נשאר פתוח', () => {
     expect(g(setValue(newBasis(), 'live', 0.5, 'ת"י 412', '', ''))).not.toHaveProperty('live'); expect(g(withValues(newBasis(), { cranes: 'no' }, '')).cranes).toBe('reason'); expect(g(withValues(newBasis(), { cranes: 'no' }))).not.toHaveProperty('cranes'); expect(g(withValues(newBasis(), { seismic: 'yes' })).seismic).toBe('uncovered');
     const s = withValues(newBasis(), { snowOn: 'yes' }); expect(g(s)).toMatchObject({ snow: 'value' }); expect(g(withValues(s, { snow: 0.3 }))).not.toHaveProperty('snow'); const w = g(withValues(newBasis(), { wind: false }, '')); expect(w.wind).toBe('reason'); expect(w).not.toHaveProperty('vb');

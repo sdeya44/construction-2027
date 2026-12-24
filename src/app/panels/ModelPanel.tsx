@@ -1,3 +1,4 @@
+import { sec } from '../../profiles/sec';
 import { Fragment, useMemo, useRef, useState } from 'react';
 import { jointName, ROLE_NAME } from '../../connect/engine';
 import { dist } from '../../core/vec';
@@ -82,15 +83,15 @@ function Strength({ e }: { e: Elem }) {
   const m = useStore((s) => s.m), on = useStore(activeChecks), r = m.memberReports.get(e.id), b = e.buckling, [why, setWhy] = useState(b?.why ?? ''), [all, setAll] = useState(false);
   const set = (x: { y?: number | undefined; z?: number | undefined; lt?: number | undefined }) => { const n = { ...b, ...x }, c = Object.fromEntries(Object.entries(n).filter(([k, v]) => k !== 'why' && v !== undefined)); if (Object.keys(c).length && !(why.trim() || b?.why)) { toast('כותבים קודם על מה נשען האורך', true); return; } keepChecks(() => A.editElements([e.id], { buckling: Object.keys(c).length ? { ...c, why: why.trim() || b!.why } : undefined }, `buck-${e.id}`)); };
   // בזמן חישוב קצר נשארת התצוגה הקודמת, כדי שהשדות לא ייעלמו באמצע הקלדה
-  const busy = useStore((s) => s.busy), last = useRef(false); if (!busy) last.current = on.has('members');
-  if (!last.current || !r) return b ? <Section key="off" title="חוזק ויציבות" open={false}><p className="note">נקבעו אורכי קריסה: {b.why}. התוצאה תוצג אחרי הפעלת בדיקת האלמנטים.</p></Section> : null;
+  const busy = useStore((s) => s.busy), last = useRef(false); if (!busy) last.current = on.has(sec(e.profile).cold ? 'thin' : 'members');
+  if (!last.current || !r) return b ? <Section key="off" title="חוזק ויציבות" open={false}><p className="note">נקבעו אורכי קריסה: {b.why}. התוצאה תוצג אחרי הפעלת הבדיקה.</p></Section> : null;
   const len = (k: 'y' | 'z' | 'lt', l: string, v: number) => <Num label={l} unit="מ׳" scale={1000} step={0.5} min={100} max={60000} value={b?.[k] ?? Math.round(v)} changed={b?.[k] !== undefined} onReset={() => set({ [k]: undefined })} onChange={(x) => x !== undefined && set({ [k]: x })} />;
   return <Section title="חוזק ויציבות">
     <div className={`verdict ${r.status === 'fail' ? 'fail' : 'partial'}`}><b>{r.status === 'none' ? 'אין מסקנה' : `ניצול מרבי ${pct(r.util)}`}</b><span>{r.status === 'none' ? r.open[0] : `${r.rows[0]?.name}, צירוף ${r.rows[0]?.combo}`}</span></div>
     {r.rows.length > 0 && <table><tbody>{(all ? r.rows : r.rows.slice(0, 4)).map((x) => <tr key={x.name} className={x.util > 1 ? 'bad' : ''} title={x.ref}><td>{x.name}<br /><small><bdi dir="ltr">{x.combo}: {x.detail.split('. ')[0]}</bdi>{x.detail.includes('. ') && <><br />{x.detail.split('. ')[1]}</>}</small></td><td><b dir="ltr">{pct(x.util)}</b></td></tr>)}</tbody></table>}
     {r.rows.length > 4 && <Btn small kind="ghost" onClick={() => setAll(!all)}>{all ? 'פחות' : 'כל הבדיקות'}</Btn>}
     {r.L && <><Text label="על מה נשענים האורכים" value={why} placeholder="לפי התמיכות במודל" onChange={(v) => { setWhy(v); if (b && v.trim()) keepChecks(() => A.editElements([e.id], { buckling: { ...b, why: v.trim() } })); }} />{len('y', 'אורך קריסה, ציר חזק', r.L.y)}{len('z', 'אורך קריסה, ציר חלש', r.L.z)}{len('lt', 'מרחק בין תמיכות צידיות', r.L.lt)}{r.L.lto !== null && <p className="note">כשהאגף של הפטות לחוץ, המרחק הוא {mtr(r.L.lto)} מ׳.</p>}</>}
-    {r.open.length > 0 && r.status !== 'none' && <ul className="dots">{r.open.map((x) => <li key={x}>{x}</li>)}</ul>}
+    {r.open.length > (r.status === 'none' ? 1 : 0) && <ul className="dots">{r.open.slice(r.status === 'none' ? 1 : 0).map((x) => <li key={x}>{x}</li>)}</ul>}
   </Section>;
 }
 

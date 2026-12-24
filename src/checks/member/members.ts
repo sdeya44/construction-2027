@@ -29,13 +29,13 @@ export interface MemberReport {
 interface Link { q: Member; at: number; dir: 1 | -1; flip: 1 | -1 }
 interface Chain { links: Link[]; T: number; ys: number[]; zs: number[]; flange: { s: number; side: 1 | -1 }[]; free: [boolean, boolean]; /** מוטות תמיכה פעילים */ fly: { s: number; side: 1 | -1; id: string }[] }
 /** בליטה קצרה מהתמיכה האחרונה שייכת לקטע שלידה */
-const TIP = 500;
+export const TIP = 500;
 const NAME = { N: 'חתך: כוח צירי וכפיפה', V: 'גזירה', T: 'פיתול', y: 'קריסה בציר החזק עם כפיפה', z: 'קריסה בציר החלש עם כפיפה', LT: 'קריסה צידית-פיתולית', tie: 'מתיחה', fly: 'לחיצה עם אקסצנטריות', hold: 'כוח התמיכה באגף, 2.5%' };
 /** מוט ופטה באותו מקום לאורך הנושא. ההיסט ביניהם הוא רוחב הזוויתן */
 const SAME = 80;
 
 export function memberReports(members: Member[], joints: Map<string, JointState>, f: ForceSet['members'], g: Gamma, defSteel: string, own: Map<string, BucklingInput>): Map<string, MemberReport> {
-  const out = new Map<string, MemberReport>(), mem = members.filter((q) => q.role && f?.[q.id]), F = new Map(mem.map((q) => [q.id, localFrame(q)] as const)), byId = new Map(mem.map((q) => [q.id, q]));
+  const out = new Map<string, MemberReport>(), mem = members.filter((q) => q.role && f?.[q.id] && !sec(q.profile).cold), F = new Map(mem.map((q) => [q.id, localFrame(q)] as const)), byId = new Map(mem.map((q) => [q.id, q]));
   const at = new Map<string, { t: number; other: Member | null; fam: JointState['family']; end: boolean }[]>(mem.map((q) => [q.id, []])), next = new Map<string, { id: string; end: 'a' | 'b' }>();
   const legs = new Map<string, JointState[]>();
   /** כיוון של אלמנט שאינו נבדק כאן */ const F0 = (q: Member) => localFrame(q).ex;

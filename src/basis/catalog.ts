@@ -12,9 +12,9 @@
  */
 export type Evidence = 'read' | 'library' | 'memory' | 'software' | 'start';
 export type Value = number | string | boolean | null;
-export type GroupId = 'applies' | 'actions' | 'wind' | 'combos' | 'resistance' | 'stability' | 'service' | 'tolerance' | 'engine';
+export type GroupId = 'applies' | 'actions' | 'wind' | 'combos' | 'resistance' | 'stability' | 'service' | 'tolerance' | 'engine' | 'thin';
 /** מה מתבטל בשינוי: האנליזה וכל מה שאחריה, המחברים, בדיקת השירות או הגאומטריה */
-export type Affects = 'analysis' | 'joints' | 'service' | 'geometry' | 'none';
+export type Affects = 'analysis' | 'joints' | 'service' | 'geometry' | 'thin' | 'none';
 export interface Item {
   id: string; group: GroupId; label: string; unit: string; value: Value; ref: string; evidence: Evidence; affects: Affects;
   min?: number; max?: number; step?: number; options?: { v: string; label: string }[];
@@ -24,11 +24,11 @@ export interface Item {
 }
 export const GROUPS: { id: GroupId; name: string }[] = [
   { id: 'applies', name: 'מה חל על המבנה' }, { id: 'actions', name: 'עומסים באתר' }, { id: 'wind', name: 'רוח ושלג' }, { id: 'combos', name: 'צירופי עומסים' }, { id: 'resistance', name: 'חומרים ומקדמי ביטחון' },
-  { id: 'service', name: 'גבולות שקיעה והיסט' }, { id: 'stability', name: 'הנחות יציבות וחישוב' }, { id: 'tolerance', name: 'סבולות גאומטריות' }, { id: 'engine', name: 'בקרת החישוב' },
+  { id: 'service', name: 'גבולות שקיעה והיסט' }, { id: 'thin', name: 'פטות וחיפוי' }, { id: 'stability', name: 'הנחות יציבות וחישוב' }, { id: 'tolerance', name: 'סבולות גאומטריות' }, { id: 'engine', name: 'בקרת החישוב' },
 ];
 export const STANDARDS = [
   { part: 'EN 1990:2002+A1', topic: 'צירופי עומסים' }, { part: 'EN 1991-1-1, 1991-1-3, 1991-1-4', topic: 'עומסים קבועים, שימושיים, שלג ורוח' },
-  { part: 'EN 1993-1-1:2005', topic: 'יציבות, סטיות ומקדמי חתך' }, { part: 'EN 1993-1-8:2005', topic: 'מחברים' }, { part: 'EN 1992-1-1', topic: 'לחץ על הבטון בבסיסים' },
+  { part: 'EN 1993-1-1:2005', topic: 'יציבות, סטיות ומקדמי חתך' }, { part: 'EN 1993-1-3:2006, 1993-1-5:2006', topic: 'פטות דקות דופן' }, { part: 'EN 1993-1-8:2005', topic: 'מחברים' }, { part: 'EN 1992-1-1', topic: 'לחץ על הבטון בבסיסים' },
 ];
 const YES = [{ v: 'open', label: 'לא הוחלט' }, { v: 'yes', label: 'חל' }, { v: 'no', label: 'לא חל' }];
 const TERRAIN = [{ v: '0', label: '0: ים או חוף פתוח' }, { v: 'I', label: 'I: שטח מישורי חשוף' }, { v: 'II', label: 'II: שטח פתוח, מכשולים בודדים' }, { v: 'III', label: 'III: פרברים, יער, כפר' }, { v: 'IV', label: 'IV: עירוני צפוף' }];
@@ -37,6 +37,8 @@ const applies = (id: string, label: string): Item => ({ id, group: 'applies', la
 const gM = (id: string, label: string, value: number, ref: string, evidence: Evidence): Item => ({ id, group: 'resistance', label, unit: '', value, min: 1, max: 3, step: 0.05, ref, evidence, affects: 'joints', strict: true });
 const comb = (id: string, label: string, value: number, min: number, max: number, ref: string): Item => ({ id, group: 'combos', label, unit: '', value, min, max, step: 0.05, ref, evidence: 'library', affects: 'analysis', strict: true });
 const limit = (id: string, label: string, unit: string): Item => ({ id, group: 'service', label, unit, value: null, min: 50, max: 2000, step: 10, ref: 'EN 1993-1-1 7.2: הגבולות נקבעים בנספח הלאומי ומול הלקוח', evidence: 'start', affects: 'service' });
+const clad = (id: string, label: string, unit: string, max: number, step: number, ref: string, hint: string): Item => ({ id, group: 'thin', label, unit, value: null, min: 0, max, step, ref, hint, evidence: 'start', affects: 'thin', strict: true });
+const CS = 'EN 1993-1-3 10.1.1(6). מיצרן החיפוי, לפי ההברגה בפועל', CC = 'EN 1993-1-3 10.1.5.2. מיצרן החיפוי, מחישוב או מניסוי', HS = 'S, החלק ששייך לפטה אחת', HC = 'CD, מומנט למטר פטה ולרדיאן';
 
 export const ITEMS = [
   { id: 'wind', group: 'applies', label: 'רוח', unit: '', value: true, ref: 'EN 1991-1-4', evidence: 'start', affects: 'analysis', hint: 'אזורי לחץ לפי EN 1991-1-4, כל הכיוונים' },
@@ -63,6 +65,10 @@ export const ITEMS = [
   { id: 'fck', group: 'resistance', label: 'חוזק בטון לבסיסים', unit: 'MPa', value: 25, min: 12, max: 90, step: 5, ref: 'ערך התחלה. לפי תכנון היסודות', evidence: 'start', affects: 'joints' },
 
   limit('driftLimit', 'היסט ראש עמוד', 'H /'), limit('beamLimit', 'שקיעת קורה', 'L /'), limit('purlinLimit', 'שקיעת פטה', 'L /'),
+
+  clad('roofS', 'גג: קשיחות גזירה של החיפוי', 'kN', 1e6, 100, CS, HS), clad('roofC', 'גג: קשיחות סיבוב של החיפוי', 'Nm/m', 1e5, 50, CC, HC), clad('wallS', 'קיר: קשיחות גזירה של החיפוי', 'kN', 1e6, 100, CS, HS), clad('wallC', 'קיר: קשיחות סיבוב של החיפוי', 'Nm/m', 1e5, 50, CC, HC),
+  { id: 'screw', group: 'thin', label: 'מקום הבורג על האגף', unit: 'מרוחב האגף', value: 0.5, min: 0.1, max: 0.9, step: 0.05, ref: 'הנחת תוכנה: הבורג באמצע האגף', hint: 'מרחק מהגוף', evidence: 'software', affects: 'thin', strict: true },
+  { id: 'bendR', group: 'thin', label: 'רדיוס כיפוף פנימי', unit: 'מהעובי', value: 1.5, min: 0, max: 5, step: 0.25, ref: 'הנחת תוכנה. בקטלוג אין רדיוס. EN 1993-1-3 5.1(4)', evidence: 'software', affects: 'thin', strict: true },
 
   { id: 'phi0', group: 'stability', label: 'סטיית עמודים התחלתית φ0', unit: '1 /', value: 200, min: 100, max: 400, step: 10, ref: 'EN 1993-1-1 5.3.2(3)', evidence: 'memory', affects: 'analysis', strict: true },
   { id: 'am', group: 'stability', label: 'מקדם מספר העמודים αm', unit: '', value: 1, min: 0.7, max: 1, step: 0.05, ref: 'EN 1993-1-1 5.3.2(3). 1 הוא הערך המחמיר', evidence: 'software', affects: 'analysis', strict: true },
