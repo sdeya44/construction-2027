@@ -1,6 +1,6 @@
 import { add, norm, scale, v3, type Vec3 } from '../core/vec';
 import { sec } from '../profiles/sec';
-import { cum, divide, mids, type Generator } from './kit';
+import { between, cum, divide, mids, type Generator } from './kit';
 
 const I = ['IPE', 'HEA', 'HEB', 'HEM', 'INP'] as const, H = ['RHS', 'SHS', 'CHS'] as const;
 
@@ -23,11 +23,12 @@ export const shed: Generator = {
     { key: 'girt', label: 'פטת קיר', kind: 'profile', def: 'C150x50x20x2', families: ['C', 'Z', 'RHS'], group: 'גג וקירות', when: (p) => p.girts !== false },
     { key: 'girtStep', label: 'מרווח פטות קיר', kind: 'm', def: 1500, min: 400, max: 3000, group: 'גג וקירות', when: (p) => p.girts !== false },
     { key: 'gable', label: 'עמודי חזית', kind: 'bool', def: true, group: 'גג וקירות' },
-    { key: 'post', label: 'עמוד חזית', kind: 'profile', def: 'IPE200', families: [...I, ...H], group: 'גג וקירות', when: (p) => p.gable !== false },
+    { key: 'post', label: 'עמוד חזית', kind: 'profile', def: 'IPE240', families: [...I, ...H], group: 'גג וקירות', when: (p) => p.gable !== false },
     { key: 'postStep', label: 'מרווח מרבי בין עמודי חזית', kind: 'm', def: 6000, min: 1500, max: 12000, group: 'גג וקירות', when: (p) => p.gable !== false },
     { key: 'over', label: 'בליטת גג בחזיתות', kind: 'mm', def: 150, min: 0, max: 1500, group: 'גג וקירות' },
     { key: 'braced', label: 'קשירות', kind: 'select', def: 'ends', options: [{ v: 'none', label: 'ללא' }, { v: 'first', label: 'מפתח ראשון' }, { v: 'ends', label: 'שני מפתחי הקצה' }], group: 'ייצוב' },
     { key: 'brace', label: 'אלכסון', kind: 'profile', def: 'L70x7', families: ['L', 'RHS', 'SHS', 'CHS'], group: 'ייצוב', when: (p) => p.braced !== 'none' },
+    { key: 'strut', label: 'מוט לחיצה בגג', kind: 'profile', def: 'HEA140', families: [...I, ...H], group: 'ייצוב', when: (p) => p.braced !== 'none', hint: 'ממשיך את עמודי החזית אל קשירת הגג' },
   ],
   build(b, p) {
     const span = p.num('span'), n = p.num('nspan'), ys = cum(p.spans('bays')), fk = p.keys('bays'), Hh = p.num('height'), sl = p.num('slope') / 100;
@@ -117,15 +118,23 @@ export const shed: Generator = {
             b.cross(`BW${i}.${fk[f]!}.${bk[k]!}`, prof, v3(x, y0, a), v3(x, y1, c), v3(x, y0, c), v3(x, y1, a));
           }
         }
-        for (const q of planes) {
-          const dir = Math.sign(q.b - q.a), z = (x: number) => Hh + Math.abs(x - q.a) * sl - drop;
-          const x0 = q.a + dir * (sc.h / 2 + 550), x1 = q.b - dir * 550;
-          const m = Math.max(1, Math.round(Math.abs(x1 - x0) / (y1 - y0))), bk = b.ids(`BR${q.key}.${fk[f]!}`, mids(Math.abs(x0 - q.a), Math.abs(x1 - q.a), m), 'none');
-          for (let k = 0; k < m; k++) {
-            const a = x0 + ((x1 - x0) * k) / m + (k ? dir * 160 : 0), c = x0 + ((x1 - x0) * (k + 1)) / m - (k < m - 1 ? dir * 160 : 0);
-            b.cross(`BR${q.key}.${fk[f]!}.${bk[k]!}`, prof, v3(a, y0, z(a)), v3(c, y1, z(c)), v3(c, y0, z(c)), v3(a, y1, z(a)));
-          }
-        }
+      }
+      // קשירת גג: צומת בכל עמוד חזית, כדי שהרוח על החזית תעבור ישר לקשירה ולא תכופף ותפתל את קורת הגג
+      const strut = p.str('strut'), far = br === 'first' ? ys.slice(1).map((_, f) => f) : bays;
+      for (const q of planes) {
+        const dir = Math.sign(q.b - q.a), z = (x: number) => Hh + Math.abs(x - q.a) * sl - drop, w = Math.min(...bays.map((f) => ys[f + 1]! - ys[f]!));
+        const s0 = sc.h / 2 + 550, s1 = Math.abs(q.b - q.a) - 550, at: number[] = [s0];
+        for (const x of posts.map((x) => (x - q.a) * dir).filter((x) => x > s0 && x < s1).sort((c, d) => c - d)) if (x - at[at.length - 1]! >= 1800) at.push(x);
+        // עמוד קרוב לרכס מחליף את צומת הרכס
+        if (s1 - at[at.length - 1]! >= 1800 || at.length === 1) at.push(s1);
+        // בין הצמתים, תאים קרובים לריבוע
+        const nodes = at.flatMap((c, i) => (i ? divide(at[i - 1]!, c, w * 1.5).slice(1) : [c])), nk = b.ids(`N${q.key}`, nodes, 'both'), bk = b.ids(`BR${q.key}`, between(nodes), 'none');
+        for (const f of bays) nodes.slice(1).forEach((c, k) => {
+          const y0 = ys[f]!, y1 = ys[f + 1]!, u = q.a + dir * (nodes[k]! + (k ? 200 : 0)), v = q.a + dir * (c - 200);
+          b.cross(`BR${q.key}.${fk[f]!}.${bk[k]!}`, prof, v3(u, y0, z(u)), v3(v, y1, z(v)), v3(v, y0, z(v)), v3(u, y1, z(u)));
+        });
+        // מוט לחיצה בכל צומת. בצומת הנמוך זו קורת הקשר שבראש העמודים.
+        for (const f of far) nodes.slice(1).forEach((c, k) => { const x = q.a + dir * c; b.el(`ST${q.key}.${nk[k + 1]!}.${fk[f]!}`, 'beam', strut, v3(x, ys[f]!, z(x)), v3(x, ys[f + 1]!, z(x))); });
       }
     }
 

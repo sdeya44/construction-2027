@@ -87,6 +87,8 @@ export function detect(members: Member[]): Detected {
         else k = inner ? 1 : 2;
         // אלכסון גג שנופל ליד ראש עמוד שייך לקורה; עמודון לא נשען על קצה שנחתך
         if (e.role === 'brace' && q.role === 'column' && q.L - r.t < 150) k += 1.5;
+        // קורה שמגיעה לקורה רצופה מעל ראש עמוד שייכת לקורה: העמוד נגמר מתחתיה
+        if (e.role === 'beam' && q.role === 'column' && q.L - r.t < 150 && near.some((x) => x !== q && MAINS[x.role] && x.role !== 'column' && Math.abs(dot(x.ex, e.ex)) < 0.5 && ((y) => y.d < 40 && y.t > 130 && y.t < x.L - 130)(nearest(p, x)))) k += 2;
         if (e.role === 'post' && (r.t < 90 || q.L - r.t < 90)) k += 0.6;
         const w = k + r.d / 1000 - secOf(q.m.profile).h / 1e5;
         if (!best || w < best.w) best = { q, t: r.t, c: r.c, par, inner, w };
