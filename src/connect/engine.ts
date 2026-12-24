@@ -390,7 +390,7 @@ function compute(p: Project, trustForces: boolean): Model {
   for (const [id, x] of sel) {
     const s = x.st; s.problems = probs.get(id) ?? [];
     if (x.st.type && x.built && !x.st.error) {
-      const cases = casesOf(p, s.site, x.st.type, forcesValid);
+      const cases = casesOf(p, s.site, x.st.type, s.choice, forcesValid);
       if (cases.length) {
         try { s.report = checkCases(x.st.type, { site: s.site, p: new P(s.params), steel: p.settings.steel, grade: p.settings.boltGrade, fck: p.settings.fck, b: x.built.b }, s.choice, cases); }
         catch (e) { s.report = null; s.problems = [...s.problems, `חוזק לא חושב: ${(e as Error).message}`]; }

@@ -1,11 +1,11 @@
-import { dot } from '../core/vec';
+import { add, dot, len, scale, sub } from '../core/vec';
 import type { StrengthReport, StrengthRow } from '../checks/report';
-import type { ConnChoice, Elem, EndForces, Fixity, ForceSet, JointLoads, Project, Steel } from '../model/types';
+import type { ConnChoice, Elem, EndForces, Fixity, ForceSet, JointLoads, Project, SideForce, Steel } from '../model/types';
 import { steel as steelOf } from '../checks/ec3';
 import { sec as secOf } from '../profiles/sec';
 import { designProps } from '../profiles/design';
-import { checkJoint } from './check';
-import type { CheckCtx, ConnType } from './conntype';
+import { checkJoint, handEdited } from './check';
+import { faceJoint, type CheckCtx, type ConnType } from './conntype';
 import { view, type Site } from './site';
 import { pairOf } from './types/endplates';
 
@@ -21,7 +21,8 @@ const MINOR = 0.05;
 const NOISE = 0.05;
 const kN = (x: number) => (Math.abs(x) < 10 ? x.toFixed(1) : x.toFixed(0));
 
-export function toCase(site: Site, t: ConnType, name: string, ends: EndForces[], steel: string): LoadCase {
+/** takes: הרכיבים המשניים שהבדיקה של הפרט הזה מכסה */
+export function toCase(site: Site, t: ConnType, name: string, ends: EndForces[], steel: string, takes: SideForce[]): LoadCase {
   const S = secOf(site.sec.profile), D = designProps(site.sec.profile), fy = steelOf(site.sec.material || steel, S.tf || S.tw).fy;
   const sum = (k: 'N' | 'Vy' | 'Vz' | 'Mx' | 'My' | 'Mz') => ends.reduce((a, e) => a + e[k], 0), neglected: string[] = [], lost: string[] = [], z = (x: number) => (Math.abs(x) < NOISE ? 0 : x);
   const minor = (label: string, x: number, lim: number, unit: string) => { if (!z(x)) return; (Math.abs(x) <= lim ? neglected : lost).push(`${label} ${kN(Math.abs(x))} ${unit}`); };
@@ -29,24 +30,30 @@ export function toCase(site: Site, t: ConnType, name: string, ends: EndForces[],
   const Mz = (D.Wplz * fy) / 1e6, Mx = D.It ? ((D.It / Math.max(S.tf, S.tw)) * fy) / Math.sqrt(3) / 1e6 : 0;
   // שתי יחידות פטה מאותו סמך: המומנט עובר ביניהן ולא למחבר
   const big = (k: 'Mx' | 'My' | 'Mz') => ends.reduce((a, e) => (Math.abs(e[k]) > Math.abs(a) ? e[k] : a), 0);
-  minor('פיתול Mx', big('Mx'), MINOR * Mx, 'kNm'); minor('מומנט מחוץ למישור Mz', big('Mz'), MINOR * Mz, 'kNm');
+  const side = (k: SideForce, label: string, x: number, lim: number, unit: string) => { if (takes.includes(k)) l[k] = Math.abs(z(x)); else minor(label, x, lim, unit); };
+  // צירי המחבר: X ניצב לפלטה. באלמנט משופע חלק מהגזירה הופך לכוח ניצב, ולהפך.
+  const ax = ['beamColumn', 'beamBeam', 'cap'].includes(site.family) ? faceJoint(site).ax : null, pr = site.family === 'apex' || site.family === 'splice' ? pairOf(site) : null;
+  const X = ax?.X ?? (pr ? scale(pr.N, dot(pr.N, site.dir) >= 0 ? 1 : -1) : null), c = X ? Math.min(1, Math.abs(dot(site.dir, X))) : 1, sn = Math.sqrt(1 - c * c), mx = big('Mx') * c, mz = big('Mz') * c;
+  side('Mx', 'פיתול Mx', Math.abs(mx) + Math.abs(big('Mz')) * sn, MINOR * Mx, 'kNm'); side('Mz', 'מומנט מחוץ למישור Mz', Math.abs(mz) + Math.abs(big('Mx')) * sn, MINOR * Mz, 'kNm');
 
   if (site.family === 'seat') {
     // V לוחץ אל הנושא, T מרחיק ממנו
     if (Vz > 0) l.T = Vz; else l.V = -Vz;
-    minor('כוח לאורך השיפוע', Vy, small(Vz), 'kN');
-    minor('כוח לאורך הפטה', ends.length > 1 ? ends[0]!.N - ends[1]!.N : sum('N'), small(Vz), 'kN');
-    if (ends.length === 1) minor('מומנט בקצה הפטה', sum('My'), (MINOR * D.Wply * fy) / 1e6, 'kNm');
+    side('Vy', 'כוח לאורך השיפוע', Vy, small(Vz), 'kN');
+    // הברגים של כל יחידה נושאים את הכוח שלה, והתושבת את ההפרש. נלקח הגדול.
+    side('A', 'כוח לאורך הפטה', Math.max(...ends.map((e) => Math.abs(e.N)), ends.length > 1 ? Math.abs(ends[0]!.N - ends[1]!.N) : 0), small(Vz), 'kN');
+    side('Me', 'מומנט בקצה הפטה', big('My'), (MINOR * D.Wply * fy) / 1e6, 'kNm');
     return { name, loads: l, neglected, lost };
   }
-  const N = z(sum('N')); if (N > 0) l.T = N; else l.C = -N;
+  const f = view(site.sec).f, on = X ? add(add(scale(site.dir, sum('N')), scale(f.v, sum('Vz'))), scale(f.u, sum('Vy'))) : null, N = z(on ? dot(on, X!) : sum('N')); if (N > 0) l.T = N; else l.C = -N;
   if (site.family === 'brace' || site.family === 'web') {
     minor('גזירה באלכסון', Math.hypot(Vy, Vz), small(N), 'kN'); minor('מומנט באלכסון', sum('My'), (MINOR * D.Wply * fy) / 1e6, 'kNm');
     return { name, loads: l, neglected, lost };
   }
-  // בפלטות קצה ובבסיס הברגים נושאים גזירה בכל כיוון, ולכן נבדק השקול
-  if (site.family === 'base' || rigidType(t, site)) l.V = Math.hypot(Vy, Vz);
-  else { l.V = Math.abs(Vz); minor('גזירה מחוץ למישור Vy', Vy, small(Vz), 'kN'); }
+  const inP = on ? z(len(sub(sub(on, scale(X!, dot(on, X!))), scale(f.u, dot(on, f.u))))) : Math.abs(Vz);
+  // בבסיס ובפלטת ראש הברגים נושאים גזירה בכל כיוון, ולכן נבדק השקול
+  if (site.family === 'base' || site.family === 'cap' || (rigidType(t, site) && !takes.includes('Vy'))) l.V = Math.hypot(Vy, inP);
+  else { l.V = inP; side('Vy', 'גזירה מחוץ למישור Vy', Vy, small(Vz), 'kN'); }
   // My מוגדר לפי גב האלמנט. ברכס הבדיקה מוגדרת לפי הצד העליון בעולם.
   let M = z(sum('My'));
   if ((site.family === 'apex' || site.family === 'splice') && dot(view(site.sec).f.v, pairOf(site).Y) < 0) M = -M;
@@ -63,11 +70,11 @@ export function typeFixity(t: ConnType, s: Site): 'rigid' | 'pinned' | null {
 }
 
 /** כל המצבים שהצומת נבדק בהם: ההזנה הידנית, וכל צירוף מהאנליזה */
-export function casesOf(p: Project, site: Site, t: ConnType, analysis: boolean): LoadCase[] {
+export function casesOf(p: Project, site: Site, t: ConnType, ch: ConnChoice | null, analysis: boolean): LoadCase[] {
   const own = p.loads[site.id], out: LoadCase[] = [], by = new Map<string, EndForces[]>();
   if (own && Object.values(own).some((v) => v !== undefined)) out.push({ name: '', loads: own, neglected: [], lost: [] });
   if (analysis) for (const e of p.forces?.joints[site.id] ?? []) { const l = by.get(e.combo); if (l) l.push(e); else by.set(e.combo, [e]); }
-  for (const [k, l] of by) out.push(toCase(site, t, k, l, p.settings.steel));
+  for (const [k, l] of by) out.push(toCase(site, t, k, l, p.settings.steel, t.check && !handEdited(ch) ? (typeof t.takes === 'function' ? t.takes(site) : t.takes ?? []) : []));
   return out;
 }
 
