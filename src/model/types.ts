@@ -246,6 +246,8 @@ export interface MarkRegistry {
 }
 
 export interface RevisionEntry { rev: string; date: string; note: string; status: 'approved' | 'draft' }
+/** אישור הנדסי מרוכז למהדורה. open: מה שהתוכנה לא השלימה ברגע האישור, והמאשר לקח על עצמו לפי האסמכתא. */
+export interface Approval { rev: string; key: string; by: string; license: string; ref: string; at: string; open: { id: string; name: string; state: string }[] }
 export interface RevisionState { current: string; locked: boolean; log: RevisionEntry[] }
 
 export interface GridAxis { label: string; pos: Mm }
@@ -283,6 +285,7 @@ export interface Project {
   marks: MarkRegistry;
   revision: RevisionState;
   dismissed: string[];
+  approval: Approval | null;
 }
 
 // ───────────────────────── המודל הנגזר ─────────────────────────

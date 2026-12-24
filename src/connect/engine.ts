@@ -65,6 +65,7 @@ export interface Model extends DerivedModel {
   /** יש כוחות מאנליזה והם שייכים למודל הזה */
   /** מצב הכוחות מול הקלט הנוכחי */ forces: ForcesStatus;
   /** הכוחות שייכים לקלט הזה ומשמשים בבדיקות. אינו אומר שהם מלאים. */ forcesValid: boolean;
+  /** היסט מרבי של ראש עמוד בשירות, חלקי גובהו. null: אין תוצאה מלאה */ drift: number | null;
   elems: Elem[];
   surfaces: Surface[];
   sites: Map<string, Site>;
@@ -431,6 +432,6 @@ function compute(p: Project, trustForces: boolean): Model {
   issues.sort((a, b) => rank[a.severity] - rank[b.severity]);
   return stamp({
     grid: [...g.x.map((a) => ({ dir: 'X' as const, ...a })), ...g.y.map((a) => ({ dir: 'Y' as const, ...a }))], elems, surfaces, members: st.members, byId: st.byId, parts, connections: st.conns, connById: new Map(st.conns.map((c) => [c.id, c])),
-    issues, analysisKey, forces, forcesValid, sites, joints: new Map([...sel].map(([k, x]) => [k, x.st])),
+    issues, analysisKey, forces, forcesValid, drift: forces.state === 'complete' ? Math.max(0, ...p.forces!.report!.combos.filter((c) => c.kind === 'sls').map((c) => c.drift)) : null, sites, joints: new Map([...sel].map(([k, x]) => [k, x.st])),
   }, p);
 }

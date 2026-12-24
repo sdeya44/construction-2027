@@ -2,6 +2,8 @@ import { strToU8, zipSync } from 'fflate';
 import { cross, dot, norm, sub, type Vec3 } from '../core/vec';
 import type { Model } from '../connect/engine';
 import { stamp } from '../core/source';
+import { approvalOf } from '../approval';
+import { coverage, STATE_NAME } from '../checks/coverage';
 import { assertRelease, type Release } from '../release';
 import { FAMILY_NAME } from '../connect/registry';
 import { gutterFiles, plateDxf, plateFile, profileFiles, toBytes } from '../fab/cutfiles';
@@ -29,9 +31,9 @@ export type SheetKind = 'erection' | 'assembly' | 'part' | 'joint';
 export interface SheetRef { /** כל הצמתים שהשרטוט מתאר */ joints?: string[]; id: string; kind: SheetKind; title: string; sub: string; number: string; make: () => Sheet }
 export const KIND_NAME: Record<SheetKind, string> = { erection: 'הרכבה', assembly: 'מכלולים', part: 'חלקים', joint: 'מחברים' };
 
-const titleOf = (p: Project, title: string, number: string, extra: Partial<TitleInfo> = {}): TitleInfo => ({
+const titleOf = (p: Project, title: string, number: string, extra: Partial<TitleInfo> = {}, ok = approvalOf(p)): TitleInfo => ({
   company: p.settings.plant.name, project: p.meta.name, projectNo: p.meta.number, client: p.meta.client, title, number, rev: p.revision.current, scale: '', date: today(),
-  status: p.revision.locked ? 'מאושר לייצור' : 'טיוטה', drawnBy: p.meta.drawnBy, checkedBy: p.settings.checkedBy, approvedBy: p.settings.approvedBy, note: 'טרום-תכן – לאשר מול מהנדס',
+  status: ok ? 'לייצור' : 'טיוטה', drawnBy: p.meta.drawnBy, checkedBy: p.settings.checkedBy, approvedBy: ok?.by ?? '', note: ok ? `אושר: ${ok.by}, ${ok.ref}`.slice(0, 70) : 'טיוטה, לא לייצור. טרום-תכן – לאשר מול מהנדס',
   revisions: p.revision.log.map((r) => ({ rev: r.rev, date: r.date, note: r.note })), material: p.settings.steel, finish: p.settings.finish, exec: p.settings.execClass, details: p.settings.plant.details, logo: p.settings.plant.logo, ...extra,
 });
 const finish = (s: Sheet, scale: number) => { s.scale = scale; s.title.scale = scale ? `1:${scale}` : 'ללא'; frameAndTitle(s); return s; };
@@ -206,7 +208,9 @@ export const blockers = (d: Model) => d.issues.filter((i) => i.severity === 'err
 export interface PackParts { drawings: boolean; plates: boolean; profiles: boolean; nest: boolean; gutters: boolean; lists: boolean; ifc: boolean }
 export async function productionZip(r: Release, want: PackParts, step: (s: string) => void = () => {}): Promise<Uint8Array> {
   assertRelease(r);
-  const { p, m: d, fab, env: e } = r, files: Record<string, Uint8Array> = {}, put = (dir: string, q: Record<string, Uint8Array>) => { for (const [k, v] of Object.entries(q)) files[`${dir}/${k}`] = v; }, wait = () => new Promise((r) => setTimeout(r, 0));
+  // טיוטה: בלי קובצי חיתוך, גם אם התבקשו
+  if (r.kind === 'draft') want = { ...want, plates: false, profiles: false, nest: false, gutters: false };
+  const ok = approvalOf(r.p), { p, m: d, fab, env: e } = r, files: Record<string, Uint8Array> = {}, put = (dir: string, q: Record<string, Uint8Array>) => { for (const [k, v] of Object.entries(q)) files[`${dir}/${k}`] = v; }, wait = () => new Promise((r) => setTimeout(r, 0));
   const np = nestParts(d, fab);
   if (want.plates) { step('קובצי פלטות'); await wait(); put('01-plates-dxf', toBytes(Object.fromEntries(np.map((n) => [plateFile(n), plateDxf(r, n)])))); }
   if (want.profiles) { step('קובצי פרופילים'); await wait(); put('02-profiles-dxf', toBytes(profileFiles(r))); }
@@ -219,7 +223,7 @@ export async function productionZip(r: Release, want: PackParts, step: (s: strin
     for (const x of refs.filter((q) => q.kind === 'erection')) files[`06-drawings/${x.number}.dxf`] = strToU8(sheetToDxf(r, x.make()));
   }
   if (want.ifc) files['07-model/model.ifc'] = strToU8(projectToIfc(r));
-  files['README.txt'] = strToU8(`${p.meta.name}\r\nטרום-תכן - לאשר מול מהנדס\r\nיחידות: מ"מ, 1:1\r\nשכבות DXF: CUT חיתוך, HOLE קדחים, THIN כיפוף או קו עזר (לא לחיתוך), MARK סימון\r\nשם קובץ פלטה: סימון_פלדה_עובי_כמות\r\n`);
+  files['README.txt'] = strToU8(`${p.meta.name}, מהדורה ${p.revision.current}\r\n${r.kind === 'draft' || !ok ? 'טיוטה - לא לייצור. טרום-תכן, לאשר מול מהנדס' : `אושר לייצור: ${ok.by}${ok.license ? `, רישיון ${ok.license}` : ''}, אסמכתא: ${ok.ref}, ${ok.at.slice(0, 10)}`}\r\nמצב הבדיקות בתוכנה:\r\n${coverage(d, e).map((c) => `- ${c.name}: ${STATE_NAME[c.state]}${c.why.length ? `. ${c.why.join('. ')}` : ''}`).join('\r\n')}\r\nיחידות: מ"מ, 1:1\r\nשכבות DXF: CUT חיתוך, HOLE קדחים, THIN כיפוף או קו עזר (לא לחיתוך), MARK סימון\r\nשם קובץ פלטה: סימון_פלדה_עובי_כמות\r\n`);
   step('אריזה'); await wait();
   // עריכה בזמן ההפקה: החבילה לא נמסרת
   assertRelease(r);

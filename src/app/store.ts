@@ -6,7 +6,7 @@ import { buildEnvelope, type Envelope } from '../envelope';
 import { computeFabrication, type Fabrication } from '../fab/marks';
 import { newProject } from '../model/defaults';
 import type { Family, Project, Role, ValidationIssue } from '../model/types';
-import { refusals, type Refusal } from '../release';
+import { refusals, type Refusal, type ReleaseKind } from '../release';
 import { autosave } from './files';
 
 export type Workspace = 'model' | 'joints' | 'analysis' | 'envelope' | 'check' | 'make';
@@ -106,9 +106,9 @@ export const shownInput = (s: State): Project => sourceOf(s.m) ?? s.p;
 let fabOf: { m: Model; f: Fabrication } | null = null;
 export function fabrication(): Fabrication { if (!fabOf || fabOf.m !== S.m) fabOf = { m: S.m, f: computeFabrication(shownInput(S), S.m) }; return fabOf.f; }
 /** למה אי אפשר להפיק קבצים עכשיו. רשימה ריקה: אפשר. */
-export const releaseRefusals = (s: State): Refusal[] => refusals({ p: s.p, m: s.m, env: s.env, failed: s.failed, current: () => s.p });
+export const releaseRefusals = (s: State, kind: ReleaseKind): Refusal[] => refusals({ kind, p: s.p, m: s.m, env: s.env, failed: s.failed, current: () => s.p });
 /** הסיבה כטקסט לממשק. בזמן חישוב רגיל הכפתורים ממתינים בלי הודעה. */
-export const useWhy = (): string => useStore((s) => (s.busy ? '' : releaseRefusals(s).map((r) => r.message).join('. ')));
+export const useWhy = (kind: ReleaseKind): string => useStore((s) => (s.busy ? '' : releaseRefusals(s, kind).map((r) => r.message).join('. ')));
 /** כל הבעיות: שלד, מחברים ומעטפת */
 export const allIssues = (s: State): ValidationIssue[] => { if (s.failed) return [{ code: 'CALC', severity: 'error', message: `החישוב לא הושלם: ${s.failed}`, detail: 'הבדיקות של המודל הקודם אינן מוצגות, כי הן אינן שייכות לקלט הנוכחי.' }]; const r = { error: 0, warning: 1, info: 2 }; return [...s.m.issues, ...s.env.issues].sort((a, b) => r[a.severity] - r[b.severity]); };
 export const issueKey = (i: ValidationIssue) => `${i.code}|${i.jointId ?? i.elementId ?? i.surfaceId ?? ''}|${i.message}`;
