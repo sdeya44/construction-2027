@@ -8,7 +8,7 @@ import type { Family } from '../../model/types';
 import type { StrengthReport } from '../../checks/report';
 import * as A from '../actions';
 import { exportLibrary, importLibrary, useShared } from '../library';
-import { commit, fabrication, openJoint, setUi, toast, useStore } from '../store';
+import { commit, fabrication, get, openJoint, setUi, shownInput, toast, useStore } from '../store';
 import { Btn, Check, Num, ProfilePick, Section, Seg, Select, Status } from '../ui/kit';
 import { he, pct } from '../ui/text';
 import { CompareTab, CompsTab } from './StudioTabs';
@@ -99,8 +99,8 @@ function LoadsTab({ j, sim }: { j: JointState; sim: string[] }) {
 }
 
 function ApplyTab({ j, sim }: { j: JointState; sim: string[] }) {
-  const p = useStore((s) => s.p), m = useStore((s) => s.m), conn = m.connById.get(j.id), [name, setName] = useState<string | null>(null);
-  const sheet = () => { const r = sheetSet(p, m, fabrication()).find((x) => x.joints?.includes(j.id)); if (r) setUi({ dialog: 'sheets', sheetId: r.id }); else toast('לצומת בלי ברגים אין שרטוט צומת. הריתוכים מופיעים בשרטוט ההרכבה.'); };
+  const m = useStore((s) => s.m), conn = m.connById.get(j.id), [name, setName] = useState<string | null>(null);
+  const sheet = () => { const r = sheetSet(shownInput(get()), m, fabrication()).find((x) => x.joints?.includes(j.id)); if (r) setUi({ dialog: 'sheets', sheetId: r.id }); else toast('לצומת בלי ברגים אין שרטוט צומת. הריתוכים מופיעים בשרטוט ההרכבה.'); };
   return <Section title="החלה ושמירה">
     <div className="col">{sim.length > 0 && <Btn kind="main" disabled={!j.type} onClick={() => A.applySimilar(j.id)}>החלה על {sim.length} הצמתים הזהים</Btn>}<Btn disabled={!j.type} onClick={() => A.applyRule(j.id)}>קביעה ככלל לכל {FAMILY_NAME[j.family]}</Btn>
       {name === null ? <Btn disabled={!j.type} onClick={() => setName(`${jointName(j)} ${j.site.sec.profile}`)}>שמירה בספרייה</Btn> : <form className="inline" onSubmit={(e) => { e.preventDefault(); if (name.trim()) { A.saveLibrary(j.id, name.trim()); setName(null); } }}><input className="txt" autoFocus aria-label="שם המחבר בספרייה" value={name} onChange={(e) => setName(e.target.value)} /><button className="btn main small">שמירה</button></form>}

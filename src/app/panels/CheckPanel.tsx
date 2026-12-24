@@ -8,10 +8,10 @@ export function CheckPanel() {
   const s = useStore((x) => x), all = allIssues(s), off = new Set(s.p.dismissed), is = all.filter((i) => i.severity === 'error' || !off.has(issueKey(i)));
   const err = is.filter((i) => i.severity === 'error'), warn = is.filter((i) => i.severity === 'warning'), info = is.filter((i) => i.severity === 'info'), hidden = all.length - is.length;
   return <>
-    <header className="ph"><h2>{err.length ? `${err.length} בעיות חוסמות ייצור` : warn.length ? 'אין בעיות חוסמות' : 'הבדיקות שרצו עברו'}</h2><p>נבדקים מפגשים והתנגשויות, מרחקי קדחים, מקום לברגים, מגע בריתוך, אורכי גלם וחוזק מחברים שהוזנו להם כוחות. לא נבדקת יציבות המבנה כולו.</p></header>
+    <header className="ph"><h2>{s.failed ? 'החישוב לא הושלם' : err.length ? `${err.length} בעיות חוסמות ייצור` : warn.length ? 'אין בעיות חוסמות' : 'הבדיקות שרצו עברו'}</h2><p>נבדקים מפגשים והתנגשויות, מרחקי קדחים, מקום לברגים, מגע בריתוך, אורכי גלם וחוזק מחברים שהוזנו להם כוחות. לא נבדקת יציבות המבנה כולו.</p></header>
     {err.length > 0 && <List title="חוסם ייצור" l={err} s="bad" />}{warn.length > 0 && <List title="לשים לב" l={warn} s="warn" dismiss />}{info.length > 0 && <List title="מידע" l={info} s="none" />}
     {hidden > 0 && <Btn kind="ghost" onClick={() => commit((p) => ({ ...p, dismissed: [] }))}>הצגת {hidden} הערות שהוסתרו</Btn>}
-    {!s.m.elems.length && <p className="note">אין עדיין מה לבדוק.</p>}
+    {!s.failed && !s.m.elems.length && <p className="note">אין עדיין מה לבדוק.</p>}
   </>;
 }
 function List({ title, l, s, dismiss }: { title: string; l: ValidationIssue[]; s: 'bad' | 'warn' | 'none'; dismiss?: boolean }) {

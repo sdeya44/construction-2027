@@ -1,14 +1,15 @@
 import { strToU8 } from 'fflate';
 import { add, dot, scale, sub } from '../core/vec';
-import { flatWidth, type Envelope } from '../envelope';
+import { flatWidth } from '../envelope';
 import { localFrame } from '../geometry/frame';
 import { saddleT } from '../geometry/solid';
 import { axialExtent } from '../geometry/parts';
-import { sheetToDxf } from '../drawing/dxf';
-import type { Ent, Layer, Sheet } from '../drawing/sheet';
+import { dxfOf } from '../drawing/dxf';
+import type { Ent, Layer } from '../drawing/sheet';
 import type { DerivedModel, GutterSettings, Member } from '../model/types';
 import { sec as secOf } from '../profiles/sec';
-import type { Fabrication, MarkedPart } from './marks';
+import { assertRelease, type Release } from '../release';
+import type { MarkedPart } from './marks';
 import type { NestPart } from './nesting';
 
 /**
@@ -18,12 +19,12 @@ import type { NestPart } from './nesting';
 type P = { x: number; y: number };
 const poly = (pts: P[], layer: Layer, closed = true): Ent => ({ k: 'poly', pts, closed, layer });
 const text = (s: string, p: P, h: number): Ent => ({ k: 'text', p, s: s.replace(/[^\x20-\x7E]/g, ''), h, align: 'left', layer: 'MARK' });
-export function dxf(ents: Ent[]): string {
+function dxf(r: Release, ents: Ent[]): string {
   const pts = ents.flatMap((e) => (e.k === 'poly' ? e.pts : e.k === 'line' ? [e.a, e.b] : e.k === 'circle' ? [{ x: e.c.x + e.r, y: e.c.y + e.r }] : [e.p]));
-  return sheetToDxf({ w: Math.max(...pts.map((q) => q.x)), h: Math.max(...pts.map((q) => q.y)), scale: 1, ents } as unknown as Sheet);
+  return dxfOf(r, { w: Math.max(...pts.map((q) => q.x)), h: Math.max(...pts.map((q) => q.y)), scale: 1, ents });
 }
 /** פלטה בודדת: מתאר וקדחים בלבד, מוכן לחיתוך לייזר */
-export const plateDxf = (n: NestPart): string => dxf([poly(n.poly, 'CUT'), ...n.holes.map((h): Ent => ({ k: 'circle', c: { x: h.x, y: h.y }, r: h.d / 2, layer: 'HOLE' }))]);
+export const plateDxf = (r: Release, n: NestPart): string => { assertRelease(r, n); return dxf(r, [poly(n.poly, 'CUT'), ...n.holes.map((h): Ent => ({ k: 'circle', c: { x: h.x, y: h.y }, r: h.d / 2, layer: 'HOLE' }))]); };
 export const plateFile = (n: NestPart) => `${n.mark}_${n.material}_t${n.t}_x${n.qty}.dxf`;
 
 // ───────── פרופילים ─────────
@@ -100,8 +101,9 @@ export function wrapCurve(m: Member, end: 's' | 'e', n = 72): P[] | null {
   }
   return pts;
 }
-export function profileDxf(part: MarkedPart, d: DerivedModel): string | null {
-  const m = d.byId.get(part.memberId)!, s = secOf(m.profile), ents: Ent[] = [];
+export function profileDxf(rel: Release, part: MarkedPart): string | null {
+  assertRelease(rel, part);
+  const d = rel.m, m = d.byId.get(part.memberId)!, s = secOf(m.profile), ents: Ent[] = [];
   const head = `${part.mark}  ${part.profile}  L=${part.length.toFixed(1)}`;
   if (s.round) {
     const ex = axialExtent(m), C = Math.PI * s.h;
@@ -118,7 +120,7 @@ export function profileDxf(part: MarkedPart, d: DerivedModel): string | null {
       y += top + 80;
     }
     if (!ents.some((e) => e.k === 'poly')) { ents.push(poly([{ x: 0, y: 0 }, { x: part.length, y: 0 }, { x: part.length, y: s.h }, { x: 0, y: s.h }], 'CUT')); }
-    return dxf(ents);
+    return dxf(rel, ents);
   }
   const vs = faceViews(part, d);
   if (!vs.length) return null;
@@ -134,42 +136,44 @@ export function profileDxf(part: MarkedPart, d: DerivedModel): string | null {
     ents.push(text(label[v.key] ?? v.key, { x: 5, y: y + v.h + 12 }, 12));
     y += v.h + 60;
   }
-  return dxf(ents);
+  return dxf(rel, ents);
 }
 const half = (x: number, y: number, r: number, s: number): P[] => Array.from({ length: 9 }, (_, i) => { const a = -Math.PI / 2 + (Math.PI * i) / 8 + (s > 0 ? Math.PI : 0); return { x: x + r * Math.cos(a), y: y + r * Math.sin(a) }; });
 
-export function profileFiles(fab: Fabrication, d: DerivedModel): Record<string, string> {
+export function profileFiles(r: Release): Record<string, string> {
+  assertRelease(r);
   const by = new Map<string, MarkedPart[]>(), out: Record<string, string> = {};
-  for (const p of fab.parts) { const f = secOf(p.profile).p.family; if (f === 'PL') continue; const l = by.get(p.mark); if (l) l.push(p); else by.set(p.mark, [p]); }
-  for (const [mark, l] of by) { const s = profileDxf(l[0]!, d); if (s) out[`${mark}_${l[0]!.profile}_x${l.length}.dxf`] = s; }
+  for (const p of r.fab.parts) { const f = secOf(p.profile).p.family; if (f === 'PL') continue; const l = by.get(p.mark); if (l) l.push(p); else by.set(p.mark, [p]); }
+  for (const [mark, l] of by) { const s = profileDxf(r, l[0]!); if (s) out[`${mark}_${l[0]!.profile}_x${l.length}.dxf`] = s; }
   return out;
 }
 
 // ───────── מזחלות ─────────
 /** פריסת יחידת מזחלת: מתאר, פתחי מרזב וקווי כיפוף */
-export function gutterDxf(len: number, outlets: number[], g: GutterSettings): string {
+export function gutterDxf(r: Release, len: number, outlets: number[], g: GutterSettings): string {
   const dims = [g.back, g.width, g.front, g.lip], W = flatWidth(dims, g.t), n = dims.length - 1, bd = (dims.reduce((a, x) => a + x, 0) - W) / n;
   // מרכז כל כיפוף בפריסה
   const bends = dims.slice(0, -1).map((_, i) => dims.slice(0, i + 1).reduce((a, x) => a + x, 0) - bd * (i + 0.5));
   const ents: Ent[] = [poly([{ x: 0, y: 0 }, { x: len, y: 0 }, { x: len, y: W }, { x: 0, y: W }], 'CUT')];
   outlets.forEach((x) => ents.push({ k: 'circle', c: { x, y: (bends[0]! + bends[1]!) / 2 }, r: g.downD / 2, layer: 'HOLE' }));
   bends.forEach((y) => ents.push({ k: 'line', a: { x: 0, y }, b: { x: len, y }, layer: 'THIN' }));
-  return dxf(ents);
+  return dxf(r, ents);
 }
 /** פקק קצה: צורת החתך עם שוליים לכיפוף */
-export function endCapDxf(g: GutterSettings, flange = 15): string {
+export function endCapDxf(r: Release, g: GutterSettings, flange = 15): string {
   const w = g.width - 2 * g.t, b = g.back - g.t, f = g.front - g.t;
   const line = (a: P, b: P): Ent => ({ k: 'line', a, b, layer: 'THIN' });
-  return dxf([poly([
+  return dxf(r, [poly([
     { x: 0, y: 0 }, { x: 3, y: -flange }, { x: w - 3, y: -flange }, { x: w, y: 0 }, { x: w + flange, y: 3 }, { x: w + flange, y: f - 3 }, { x: w, y: f }, { x: 0, y: b }, { x: -flange, y: b - 3 }, { x: -flange, y: 3 },
   ], 'CUT'), line({ x: 0, y: 0 }, { x: w, y: 0 }), line({ x: w, y: 0 }, { x: w, y: f }), line({ x: 0, y: 0 }, { x: 0, y: b })]);
 }
-export function gutterFiles(e: Envelope, g: GutterSettings): Record<string, string> {
-  const out: Record<string, string> = {}, by = new Map<string, { len: number; outlets: number[]; qty: number }>();
+export function gutterFiles(rel: Release): Record<string, string> {
+  assertRelease(rel);
+  const e = rel.env, g = rel.p.settings.gutter, out: Record<string, string> = {}, by = new Map<string, { len: number; outlets: number[]; qty: number }>();
   for (const r of e.gutters) for (const p of r.pieces) { const k = `${p.len}|${p.outlets.join()}`, h = by.get(k); if (h) h.qty++; else by.set(k, { len: p.len, outlets: p.outlets, qty: 1 }); }
   let i = 1;
-  for (const p of by.values()) out[`GU${i++}_L${p.len}_t${g.t}_x${p.qty}.dxf`] = gutterDxf(p.len, p.outlets, g);
-  if (e.gutters.length) out[`GU-CAP_t${g.t}_x${e.gutters.length * 2}.dxf`] = endCapDxf(g);
+  for (const p of by.values()) out[`GU${i++}_L${p.len}_t${g.t}_x${p.qty}.dxf`] = gutterDxf(rel, p.len, p.outlets, g);
+  if (e.gutters.length) out[`GU-CAP_t${g.t}_x${e.gutters.length * 2}.dxf`] = endCapDxf(rel, g);
   return out;
 }
 export const toBytes = (r: Record<string, string>): Record<string, Uint8Array> => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, strToU8(v)]));

@@ -12,13 +12,15 @@ import { zipSync, strToU8 } from 'fflate';
 import { dot, sub } from '../core/vec';
 import { localFrame } from '../geometry/frame';
 import { cachedSolidPure } from '../drawing/solidCache';
-import { sheetToDxf } from '../drawing/dxf';
-import type { Ent, Sheet } from '../drawing/sheet';
+import { dxfOf } from '../drawing/dxf';
+import type { Ent } from '../drawing/sheet';
 import { getProfile } from '../profiles/library';
 import { getMaterial } from '../profiles/materials';
 import type { DerivedModel } from '../model/types';
 import type { Table } from './export';
 import type { Fabrication } from './marks';
+import { sourceOf, stamp } from '../core/source';
+import { assertRelease, type Release } from '../release';
 
 export interface Pt { x: number; y: number }
 export interface NestHole { x: number; y: number; d: number }
@@ -72,6 +74,7 @@ export function nestParts(d: DerivedModel, fab: Fabrication): NestPart[] {
       poly: poly.map((q) => ({ x: q.x - mnx, y: q.y - mny })), holes: hs.map((h) => ({ x: h.x - mnx, y: h.y - mny, d: h.d })), area: area(poly),
     });
   }
+  const src = sourceOf(fab); if (src) for (const x of out) stamp(x, src, d, fab);
   return out.sort((a, b) => a.mark.localeCompare(b.mark, 'en', { numeric: true }));
 }
 
@@ -199,7 +202,8 @@ export function nestPlates(parts: NestPart[], o: NestOptions): NestResult {
 }
 
 /** DXF של לוח אחד: מסגרת הלוח (FRAME), קונטורים (CUT), חורים (HOLE), סימון (MARK). מ"מ אמיתיים, ציר Y כלפי מעלה */
-export function nestSheetDxf(s: NestSheet, margin: number): string {
+export function nestSheetDxf(r: Release, s: NestSheet, margin: number): string {
+  assertRelease(r, s);
   const ents: Ent[] = [];
   ents.push({ k: 'poly', pts: [{ x: 0, y: 0 }, { x: s.w, y: 0 }, { x: s.w, y: s.h }, { x: 0, y: s.h }], closed: true, layer: 'FRAME' });
   if (margin > 0) ents.push({ k: 'poly', pts: [{ x: margin, y: margin }, { x: s.w - margin, y: margin }, { x: s.w - margin, y: s.h - margin }, { x: margin, y: s.h - margin }], closed: true, layer: 'THIN' });
@@ -209,14 +213,14 @@ export function nestSheetDxf(s: NestSheet, margin: number): string {
     const cx = it.poly.reduce((a, q) => a + q.x, 0) / it.poly.length, cy = it.poly.reduce((a, q) => a + q.y, 0) / it.poly.length;
     ents.push({ k: 'text', p: { x: cx, y: cy }, s: it.mark.replace(/[^\x20-\x7E]/g, '?'), h: 12, align: 'center', layer: 'MARK' });
   }
-  // sheetToDxf קורא רק w/h/scale/ents
-  return sheetToDxf({ w: s.w, h: s.h, scale: 1, ents } as unknown as Sheet);
+  return dxfOf(r, { w: s.w, h: s.h, scale: 1, ents });
 }
 
 /** ZIP: DXF לכל לוח + דוח CSV של הלוחות */
-export function nestZip(r: NestResult): { zip: Uint8Array; count: number } {
+export function nestZip(rel: Release, r: NestResult): { zip: Uint8Array; count: number } {
+  assertRelease(rel, r);
   const files: Record<string, Uint8Array> = {};
-  for (const s of r.sheets) files[`lauch-${String(s.id).padStart(2, '0')}_${s.material}_t${s.t}.dxf`] = strToU8(nestSheetDxf(s, r.opts.margin));
+  for (const s of r.sheets) files[`lauch-${String(s.id).padStart(2, '0')}_${s.material}_t${s.t}.dxf`] = strToU8(nestSheetDxf(rel, s, r.opts.margin));
   return { zip: zipSync(files, { level: 6 }), count: r.sheets.length };
 }
 

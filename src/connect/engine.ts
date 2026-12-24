@@ -1,5 +1,6 @@
 import { add, dot, scale, sub, type Plane, type Vec3 } from '../core/vec';
 import type { StrengthReport } from '../checks/report';
+import { stamp } from '../core/source';
 import { auditContacts } from '../geometry/audit';
 import { aabb, clash } from '../geometry/clash';
 import { localFrame } from '../geometry/frame';
@@ -193,7 +194,8 @@ function depth(a: Member, b: Member): number {
   let m = clashCache.get(a);
   if (!m) clashCache.set(a, (m = new WeakMap()));
   let d = m.get(b);
-  if (d === undefined) { try { d = clash(a, b)?.depth ?? 0; } catch { d = 0; } m.set(b, d); }
+  // בדיקה שלא הושלמה מוחזרת כ-NaN וחוסמת. היא אינה "אין התנגשות".
+  if (d === undefined) { try { d = clash(a, b)?.depth ?? 0; if (!Number.isFinite(d)) d = NaN; } catch { d = NaN; } m.set(b, d); }
   return d;
 }
 
@@ -260,7 +262,7 @@ const boxCache = new WeakMap<Member, { min: Vec3; max: Vec3 }>();
 const boxOf = (m: Member) => { let b = boxCache.get(m); if (!b) boxCache.set(m, (b = aabb(m))); return b; };
 
 interface Hit { a: Member; b: Member; depth: number }
-function clashes(st: Stage): Hit[] {
+function clashes(st: Stage, failed: (a: Member, b: Member) => void): Hit[] {
   const skip = new Set<string>(), key = (a: string, b: string) => (a < b ? `${a}¦${b}` : `${b}¦${a}`), out: Hit[] = [];
   for (const c of st.conns) {
     // בורג וחלקים שהוא עובר בהם; לשון בתוך חריץ; צינור שיושב על צינור עגול
@@ -272,9 +274,24 @@ function clashes(st: Stage): Hit[] {
     if (a.connId && a.connId === b.connId && (a.kind === 'bolt' || a.kind === 'anchor') && (b.kind === 'bolt' || b.kind === 'anchor') && a.id.slice(0, a.id.lastIndexOf('.')) === b.id.slice(0, b.id.lastIndexOf('.'))) continue;
     if (skip.has(key(a.id, b.id))) continue;
     const d = depth(a, b);
-    if (d > 0.8) out.push({ a, b, depth: d });
+    if (Number.isNaN(d)) failed(a, b); else if (d > 0.8) out.push({ a, b, depth: d });
   }
   return out;
+}
+
+/**
+ * שני אלמנטים על אותו ציר עם חפיפה לאורך: אותה פלדה פעמיים. נבדק רק כשהחפיפה ודאית (אותו פרופיל, או שני חתכי I),
+ * כדי לא לסמן צינור שנכנס בתוך צינור.
+ */
+function doubled(ms: Member[]): { a: Member; b: Member; len: number }[] {
+  return pairs(ms).flatMap(([a, b]) => {
+    if (a.profile !== b.profile && !(secOf(a.profile).isI && secOf(b.profile).isI)) return [];
+    const f = localFrame(a), g = localFrame(b); if (Math.abs(dot(f.ex, g.ex)) < 0.99999) return [];
+    const at = (p: Vec3) => { const r = sub(p, a.start), t = dot(r, f.ex), q = sub(r, scale(f.ex, t)); return { t, off: Math.hypot(q.x, q.y, q.z) }; }, s = at(b.start), e = at(b.end);
+    if (Math.max(s.off, e.off) > 2) return [];
+    const len = Math.min(f.length, Math.max(s.t, e.t)) - Math.max(0, Math.min(s.t, e.t));
+    return len > 20 ? [{ a, b, len }] : [];
+  });
 }
 
 const partName = (m: Member) => m.partDesc ?? `${m.label} ${m.profile}`;
@@ -292,7 +309,10 @@ export function derive(p: Project): Model {
   type Sel = { st: JointState; built: Built | null; list: Candidate[]; k: number; tried: { k: number; score: number }[] };
   const sel = new Map<string, Sel>();
   if (p.autoConnect) for (const s of det.sites) {
-    const c = candidates(s, p), st: JointState = { id: s.id, site: s, family: s.family, type: null, params: {}, from: c.from, tuned: null, plates: [], b: null, choice: null, notes: [], report: null, problems: [], ...(c.error ? { error: c.error } : {}) };
+    // תקלה בצומת אחד נשארת בצומת הזה, וחוסמת אותו עם הסבר
+    let c: ReturnType<typeof candidates>;
+    try { c = candidates(s, p); } catch (e) { c = { list: [], from: p.joints[s.id] ? 'joint' : 'auto', error: `החיבור לא חושב: ${(e as Error).message}` }; }
+    const st: JointState = { id: s.id, site: s, family: s.family, type: null, params: {}, from: c.from, tuned: null, plates: [], b: null, choice: null, notes: [], report: null, problems: [], ...(c.error ? { error: c.error } : {}) };
     sel.set(s.id, { st, built: null, list: c.list, k: 0, tried: [] });
   }
   const use = (x: Sel, k: number) => {
@@ -304,9 +324,10 @@ export function derive(p: Project): Model {
   for (const x of sel.values()) if (x.list.length) use(x, 0);
 
   // בנייה, בדיקה, ותיקון מדורג של מחברים שנבחרו אוטומטית
-  let st = assemble(raw, sel), hits: Hit[] = [];
+  let st = assemble(raw, sel), hits: Hit[] = [], unchecked = new Map<string, ValidationIssue>();
   const evaluate = () => {
-    hits = clashes(st);
+    unchecked = new Map();
+    hits = clashes(st, (a, b) => { unchecked.set(`${a.id}|${b.id}`, { code: 'CHECK_FAILED', severity: 'error', elementId: a.id, relatedIds: [b.id], message: `בדיקת ההתנגשות בין ${partName(a)} ל${partName(b)} לא הושלמה` }); });
     const pr = new Map<string, string[]>(), put = (id: string | undefined, msg: string) => { if (!id) return; const l = pr.get(id); if (l) { if (!l.includes(msg)) l.push(msg); } else pr.set(id, [msg]); };
     for (const x of sel.values()) { if (x.built) for (const q of x.built.problems) put(x.st.id, q); if (x.st.error) put(x.st.id, x.st.error); }
     for (const h of hits) {
@@ -316,7 +337,7 @@ export function derive(p: Project): Model {
       if (!h.a.connId && !h.b.connId) for (const c of st.conns) if (c.members.includes(h.a.id) && c.members.includes(h.b.id)) put(c.id, msg);
     }
     for (const c of st.conns) for (const b of c.bolts) for (const h of b.holesIn) { const m = st.byId.get(h); if (m?.role) { const w = memberHole(m, b.p, b.axis, b.d, b.hole); if (w) put(c.id, w); } }
-    for (const f of auditContacts({ connections: st.conns, byId: st.byId } as unknown as DerivedModel)) if (!(f.kind === 'bolt' && st.byId.get(f.a)?.role && f.gap < 900)) put(f.conn, f.kind === 'weld' ? `ריתוך: מרווח ${f.gap.toFixed(1)} מ"מ בין החלקים` : `בורג לא עובר דרך ${partName(st.byId.get(f.a)!)}`);
+    for (const f of auditContacts({ connections: st.conns, byId: st.byId } as unknown as DerivedModel, undefined, (m) => { unchecked.set(m.id, { code: 'CHECK_FAILED', severity: 'error', elementId: m.id, message: `הגוף של ${partName(m)} לא נבנה, ולכן המגעים שלו לא נבדקו` }); })) if (!(f.kind === 'bolt' && st.byId.get(f.a)?.role && f.gap < 900)) put(f.conn, f.kind === 'weld' ? `ריתוך: מרווח ${f.gap.toFixed(1)} מ"מ בין החלקים` : `בורג לא עובר דרך ${partName(st.byId.get(f.a)!)}`);
     return pr;
   };
   let probs = evaluate();
@@ -350,7 +371,9 @@ export function derive(p: Project): Model {
     if (s.report?.uncovered) issues.push({ code: 'UNCOVERED', severity: 'warning', jointId: id, elementId: s.site.sec.id, message: `${nm}: ${s.report.uncovered.join(', ')} לא נבדק במחבר הזה, ולכן אין מסקנת חוזק` });
     if (s.problems.length) issues.push({ code: s.error ? 'JOINT' : 'GEOMETRY', severity: 'error', jointId: id, elementId: s.site.sec.id, message: `${nm}: ${s.problems[0]}`, ...(s.problems.length > 1 ? { detail: s.problems.slice(1).join('\n') } : {}), ...(s.from === 'joint' ? { fix: { kind: 'joint', label: 'החזרה לבחירה אוטומטית', jointIds: [id], type: 'auto' } as IssueFix } : {}) });
   }
+  issues.push(...unchecked.values());
   const seen = new Set<string>();
+  for (const { a, b, len } of doubled(raw)) { seen.add([a.id, b.id].sort().join()); issues.push({ code: 'OVERLAP', severity: 'error', elementId: a.id, relatedIds: [b.id], message: `${partName(a)} ו${partName(b)} חופפים על אותו ציר לאורך ${(len / 1000).toFixed(2)} מ'` }); }
   for (const h of hits) if (!h.a.connId && !h.b.connId && !st.conns.some((c) => c.members.includes(h.a.id) && c.members.includes(h.b.id))) {
     const k = [h.a.id, h.b.id].sort().join(); if (seen.has(k)) continue; seen.add(k);
     issues.push({ code: 'CLASH', severity: 'error', elementId: h.a.id, relatedIds: [h.b.id], message: `${partName(h.a)} עובר דרך ${partName(h.b)} (${h.depth.toFixed(0)} מ"מ)` });
@@ -366,8 +389,9 @@ export function derive(p: Project): Model {
   const g = effectiveGrid(p);
   const rank = { error: 0, warning: 1, info: 2 };
   issues.sort((a, b) => rank[a.severity] - rank[b.severity]);
-  return {
-    grid: [...g.x.map((a) => ({ dir: 'X' as const, ...a })), ...g.y.map((a) => ({ dir: 'Y' as const, ...a }))], elems, surfaces: p.objects.flatMap((o) => buildStructure(o, p.settings.stockLength).surfaces), members: st.members, byId: st.byId, parts, connections: st.conns, connById: new Map(st.conns.map((c) => [c.id, c])),
+  const surfaces = stamp(p.objects.flatMap((o) => buildStructure(o, p.settings.stockLength).surfaces), p);
+  return stamp({
+    grid: [...g.x.map((a) => ({ dir: 'X' as const, ...a })), ...g.y.map((a) => ({ dir: 'Y' as const, ...a }))], elems, surfaces, members: st.members, byId: st.byId, parts, connections: st.conns, connById: new Map(st.conns.map((c) => [c.id, c])),
     issues, sites, joints: new Map([...sel].map(([k, x]) => [k, x.st])),
-  };
+  }, p);
 }

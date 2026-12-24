@@ -1,3 +1,4 @@
+import { assertRelease, type Release } from '../release';
 import { visualOrder, type Layer, type Sheet } from './sheet';
 
 /** צבעי ACI לשכבות */
@@ -13,7 +14,10 @@ function dxfText(s: string): string {
  * DXF (AutoCAD R12, ASCII) של גיליון. קואורדינטות בקנה מידה אמיתי של המודל (מ"מ נייר × קנה המידה),
  * כך שמדידה ב-CAD נותנת מ"מ אמיתיים. מסגרת וגוש הכותרת מוגדלים בהתאם.
  */
-export function sheetToDxf(sh: Sheet): string {
+export function sheetToDxf(r: Release, sh: Sheet): string { assertRelease(r, sh); return dxfOf(r, sh); }
+/** DXF של ישויות חופשיות (פלטה, פרופיל, לוח גלם) */
+export function dxfOf(r: Release, sh: Pick<Sheet, 'w' | 'h' | 'scale' | 'ents'>): string {
+  assertRelease(r);
   const k = sh.scale || 1;
   const o: string[] = [];
   const g = (code: number, v: string | number) => { o.push(String(code), typeof v === 'number' ? (Number.isInteger(v) ? String(v) : v.toFixed(4)) : v); };

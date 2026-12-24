@@ -1,4 +1,5 @@
 import { add, dot, scale, sub, type Vec3 } from '../core/vec';
+import { stamp } from '../core/source';
 import { localFrame } from '../geometry/frame';
 import { clipRing, contourArea, memberSolid } from '../geometry/solid';
 import { axialExtent } from '../geometry/parts';
@@ -416,7 +417,8 @@ export function computeFabrication(project: Project, d: DerivedModel): Fabricati
   assemblies.sort((a, b) => a.mark.localeCompare(b.mark, 'en', { numeric: true }));
   const changed = parts.filter((x) => reg.lastByPart[x.id] && reg.lastByPart[x.id] !== x.mark).map((x) => ({ id: x.id, from: reg.lastByPart[x.id], to: x.mark }));
   for (const u of unified) u.mark = parts.find((x) => x.signature === u.signature)?.mark;
-  return { parts, assemblies, byPart, changed, unified };
+  for (const x of parts) stamp(x, project, d);
+  return stamp({ parts, assemblies, byPart, changed, unified }, project, d);
 }
 
 /** כתיבת הסימונים הזמניים לרישום (פקודת "מספור"), כולל היסטוריית שינויים. */

@@ -7,6 +7,7 @@ import { faceViews, plateDxf } from '../src/fab/cutfiles';
 import { computeFabrication, type Fabrication } from '../src/fab/marks';
 import { nestParts } from '../src/fab/nesting';
 import { newProject } from '../src/model/defaults';
+import { openRelease } from '../src/release';
 import type { Project } from '../src/model/types';
 import { defaultParams, GENERATORS } from '../src/structures';
 
@@ -23,9 +24,9 @@ beforeAll(() => { shed = make('shed'); });
 
 describe('פלטות', () => {
   it('ב-DXF יש אותם קדחים ואותן מידות כמו בפלטה', () => {
-    const ns = nestParts(shed.d, shed.fab); expect(ns.length).toBeGreaterThan(5);
+    const ns = nestParts(shed.d, shed.fab), rel = openRelease({ p: shed.p, m: shed.d, env: shed.e, fab: shed.fab, current: () => shed.p }); expect(ns.length).toBeGreaterThan(5);
     for (const n of ns) {
-      const e = read(plateDxf(n)), c = e.filter((x) => x.type === 'CIRCLE'); expect(c.length, n.mark).toBe(n.holes.length);
+      const e = read(plateDxf(rel, n)), c = e.filter((x) => x.type === 'CIRCLE'); expect(c.length, n.mark).toBe(n.holes.length);
       const xs = e.filter((x) => x.type === 'VERTEX' && x.layer === 'CUT').map((x) => x.v['10']![0]!); expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(Math.max(...n.poly.map((q) => q.x)), 2);
     }
   });
@@ -59,7 +60,7 @@ describe('מעטפת', () => {
 describe('חבילה', () => {
   it('כל המחוללים מפיקים את כל הגיליונות והרשימות', () => { for (const g of GENERATORS) { const x = make(g.key); for (const r of sheetSet(x.p, x.d, x.fab)) { const s = r.make(); expect(s.ents.length, `${g.key} ${r.id}`).toBeGreaterThan(10); for (const e of s.ents) { const q = e.k === 'poly' ? e.pts : e.k === 'line' ? [e.a, e.b] : e.k === 'circle' ? [e.c] : [e.p]; if (q.some((k) => !Number.isFinite(k.x) || !Number.isFinite(k.y))) throw new Error(`${g.key} ${r.id}: קואורדינטה לא חוקית`); } } expect(allTables(x.p, x.d, x.fab, x.e).length).toBeGreaterThan(4); } }, 120000);
   it('ה-ZIP מלא', async () => {
-    const z = unzipSync(await productionZip(shed.p, shed.d, shed.fab, shed.e, { drawings: true, plates: true, profiles: true, nest: true, gutters: true, lists: true, ifc: true })), n = Object.keys(z);
+    const z = unzipSync(await productionZip(openRelease({ p: shed.p, m: shed.d, env: shed.e, fab: shed.fab, current: () => shed.p }), { drawings: true, plates: true, profiles: true, nest: true, gutters: true, lists: true, ifc: true })), n = Object.keys(z);
     for (const d of ['01-', '02-', '03-', '04-', '05-', '06-', '07-']) expect(n.some((x) => x.startsWith(d)), d).toBe(true);
     expect(strFromU8(z['06-drawings/drawings.pdf']!.slice(0, 5))).toBe('%PDF-'); expect(n.filter((x) => x.startsWith('01-')).length).toBe(nestParts(shed.d, shed.fab).length);
     const { writeFileSync } = await import('node:fs'); if (process.env.OUT) writeFileSync(process.env.OUT, z['06-drawings/drawings.pdf']!);

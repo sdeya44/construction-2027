@@ -104,6 +104,29 @@ await step('פרט חופשי מאפס', async () => {
   await pg.locator('.types button', { hasText: 'פרט חופשי' }).click(); await idle(); await part('רכיבים'); await btn('+ פלטה').click(); await idle(); await btn('+ ברגים').click(); await idle(); await shot('custom'); ok(await pg.locator('.list li').count() === 2, 'שני רכיבים'); await part('פרט'); await btn('חזרה לאוטומטי').click(); await idle();
 });
 await step('כל המחוללים נטענים בלי חסימות', async () => { for (let i = 0; i < 9; i++) { await btn('חדש').click(); await idle(); await pg.locator('.gens button').nth(i).click(); await idle(); await pg.waitForTimeout(250); await shot(`gen${i}`); const t = await pg.locator('.top nav .badge').count(); ok(t === 0, `מחולל ${i}: ${t} בעיות`); } });
+const file = async (name, o) => { const [c] = await Promise.all([pg.waitForEvent('filechooser'), btn('פתיחה').click()]); await c.setFiles({ name, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ schemaVersion: 1, app: 'construction-2027', ...o })) }); await idle(); await pg.waitForTimeout(300); };
+const beam = (id, profile, y, x0 = 0, x1 = 12000) => ({ id, role: 'beam', profile, a: { x: x0, y, z: 3000 }, b: { x: x1, y, z: 3000 } });
+await step('חישוב שנכשל: מצב קבוע, אין הפקה, השמירה והשחזור עובדים', async () => {
+  await file('broken.k27', { id: 'prj-broken', meta: { name: 'חישוב שנכשל' }, elements: [beam('B', 'IPE300', 0), beam('C', 'HEA300', 6000)], settings: { stockLengths: null } });
+  ok(await pg.locator('.stale').count() === 1, 'הודעה קבועה'); await pg.waitForTimeout(8500); ok(await pg.locator('.stale').count() === 1, 'נשארת אחרי שהתראה הייתה נעלמת'); await shot('failed');
+  await tab('בדיקה'); ok((await pg.locator('.ph h2').innerText()) === 'החישוב לא הושלם', 'לשונית בדיקה'); await tab('ייצור'); ok(await btn('הורדת חבילת ZIP').count() === 0 || await btn('הורדת חבילת ZIP').isDisabled(), 'ZIP חסום'); await shot('failed-make');
+  const s = await grab(() => btn('שמירה').click()); ok(JSON.parse(s.data.toString()).elements.length === 2, 'הקלט נשמר לקובץ');
+  await pg.waitForTimeout(800); await pg.reload(); await pg.waitForSelector('.stale'); ok(await pg.locator('.start').count() === 0, 'שוחזר אחרי רענון');
+  await btn('חדש').click(); await idle(); await pg.locator('.gens button').first().click(); await idle(); await pg.waitForTimeout(900); await btn('חדש').click(); await idle(); await pg.waitForTimeout(900); await pg.reload(); await pg.waitForSelector('.start');
+  await pg.locator('.copies button', { hasText: 'חישוב שנכשל' }).waitFor(); await shot('copies'); await pg.locator('.copies button', { hasText: 'חישוב שנכשל' }).click(); await idle(); ok(await pg.locator('.stale').count() === 1, 'העותק נפתח');
+});
+await step('שתי קורות על אותו ציר: כל שש ההורדות חסומות', async () => {
+  await file('double.k27', { id: 'prj-double', meta: { name: 'כפול' }, elements: [beam('B', 'IPE300', 0), beam('C', 'IPE300', 0, 3000, 9000), { id: 'P', role: 'column', profile: 'HEB200', a: { x: 0, y: 9000, z: 0 }, b: { x: 0, y: 9000, z: 4000 } }] });
+  ok(await pg.locator('.stale').count() === 0, 'החישוב הושלם'); await tab('בדיקה'); ok(await pg.getByText('חופפים על אותו ציר').count() > 0, 'הבעיה מוסברת'); await shot('double');
+  await tab('ייצור'); ok(await btn('הורדת חבילת ZIP').isDisabled(), 'ZIP'); await part('רשימות'); ok(await btn('הורדה לאקסל').isDisabled(), 'אקסל');
+  await part('חיתוך'); await btn('סידור על לוחות', false).click(); await pg.waitForSelector('.nest'); ok(await pg.locator('.nest button').first().isDisabled(), 'DXF של לוח'); await shot('double-nest');
+  await part('חבילה'); await btn('הרכבה', false).click(); await pg.waitForSelector('.sheet-p svg'); for (const l of ['DXF', 'PDF']) ok(await btn(l).isDisabled(), l); ok(await pg.locator('.sheet-t .btn.main').isDisabled(), 'PDF של סוג'); await shot('double-sheet'); await btn('סגירה').click();
+});
+await step('שש ההורדות במודל תקין', async () => {
+  await btn('חדש').click(); await idle(); await pg.locator('.gens button').first().click(); await idle(); await tab('ייצור'); const got = [];
+  await part('רשימות'); got.push((await grab(() => btn('הורדה לאקסל').click())).name); await part('חיתוך'); await btn('סידור על לוחות', false).click(); await pg.waitForSelector('.nest', { timeout: 60000 }); got.push((await grab(() => pg.locator('.nest button').first().click())).name);
+  await part('חבילה'); got.push((await grab(() => btn('הורדת חבילת ZIP').click())).name); await btn('הרכבה', false).click(); await pg.waitForSelector('.sheet-p svg'); for (const l of ['DXF', 'PDF']) got.push((await grab(() => btn(l).click())).name); got.push((await grab(() => pg.locator('.sheet-t .btn.main').click())).name); await btn('סגירה').click(); ok(got.length === 6, got.join()); console.log(`  ${got.join(' | ')}`);
+});
 await step('הגדרות, עזרה וערכה כהה', async () => { await btn('הגדרות').click(); await pg.getByLabel('שם המפעל').fill('מפעל לדוגמה'); await pg.keyboard.press('Enter'); await shot('settings'); await pg.getByLabel('ערכת צבעים').selectOption('dark'); await btn('סגירה').click(); await pg.waitForTimeout(400); await shot('dark'); await btn('?').click(); await pg.waitForTimeout(150); await shot('help'); await btn('סגירה').click(); });
 await step('טלפון: צפייה בלבד', async () => { const m = await browser.newContext({ ...devices['iPhone 13'] }), q = await m.newPage(); q.on('pageerror', (e) => errors.push(e.message)); await q.goto(url); await q.waitForTimeout(700); ok(await q.getByText('צפייה בפרויקט').count() === 1, 'מסך פתיחה'); ok(await q.locator('.panel').count() === 0, 'אין עריכה'); if (process.env.SHOTS) await q.screenshot({ path: join(process.env.SHOTS, 'phone.png') }); await m.close(); });
 await browser.close(); console.log(`${done} שלבים עברו`);

@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { sheetToDxf } from '../../drawing/dxf';
+import { deliver } from '../deliver';
 import { KIND_NAME, setPdf, sheetSet, type SheetKind } from '../../drawing/set';
 import { sheetToSvg } from '../../drawing/svg';
 import type { Settings, Steel } from '../../model/types';
 import { buildStructure, defaultParams, GENERATORS } from '../../structures';
 import * as A from '../actions';
-import { download, readLogo } from '../files';
-import { commit, fabrication, setUi, toast, useStore } from '../store';
+import { readLogo } from '../files';
+import { commit, fabrication, setUi, shownInput, toast, useStore, useWhy } from '../store';
 import { Btn, Field, Modal, Num, Section, Select, Text } from '../ui/kit';
 import { parseSpans, showSpans } from '../ui/text';
 import { startDraw } from './ModelPanel';
@@ -42,17 +43,18 @@ export function applyTheme(v: string) { if (v === 'auto') delete document.docume
 
 // ───────── שרטוטים ─────────
 export function SheetsDialog() {
-  const p = useStore((s) => s.p), m = useStore((s) => s.m), ui = useStore((s) => s.ui), refs = useMemo(() => sheetSet(p, m, fabrication()), [p, m]), i = Math.max(0, refs.findIndex((r) => r.id === ui.sheetId)), r = refs[i], [q, setQ] = useState(''), [busy, setBusy] = useState(false), [z, setZ] = useState({ k: 1, x: 0, y: 0 }), drag = useRef<number[] | null>(null), pane = useRef<HTMLDivElement>(null);
+  const p = useStore(shownInput), m = useStore((s) => s.m), ui = useStore((s) => s.ui), calcBusy = useStore((s) => s.busy), why = useWhy(), refs = useMemo(() => sheetSet(p, m, fabrication()), [p, m]), i = Math.max(0, refs.findIndex((r) => r.id === ui.sheetId)), r = refs[i], [q, setQ] = useState(''), [busy, setBusy] = useState(false), [z, setZ] = useState({ k: 1, x: 0, y: 0 }), drag = useRef<number[] | null>(null), pane = useRef<HTMLDivElement>(null);
   const svg = useMemo(() => { try { return r ? sheetToSvg(r.make()) : ''; } catch (e) { return `<p>השרטוט לא נוצר: ${(e as Error).message}</p>`; } }, [r]);
   const go = (d: number) => { const n = refs[(i + d + refs.length) % refs.length]; if (n) { setUi({ sheetId: n.id }); setZ({ k: 1, x: 0, y: 0 }); } };
   useEffect(() => { const k = (e: KeyboardEvent) => { if ((e.target as HTMLElement).tagName === 'INPUT') return; if (e.key === 'ArrowLeft' || e.key === 'PageDown') go(1); else if (e.key === 'ArrowRight' || e.key === 'PageUp') go(-1); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); });
   useEffect(() => { document.querySelector('.sheets [aria-current=true]')?.scrollIntoView({ block: 'nearest' }); }, [r]);
   useEffect(() => { const el = pane.current; if (!el) return; const w = (e: WheelEvent) => { e.preventDefault(); const b = el.getBoundingClientRect(), mx = e.clientX - b.left - b.width / 2, my = e.clientY - b.top - b.height / 2; setZ((s) => { const k = Math.min(12, Math.max(1, s.k * Math.exp(-e.deltaY * 0.0016))), f = k / s.k; return k === 1 ? { k: 1, x: 0, y: 0 } : { k, x: mx - (mx - s.x) * f, y: my - (my - s.y) * f }; }); }; el.addEventListener('wheel', w, { passive: false }); return () => el.removeEventListener('wheel', w); }, []);
-  const pdf = async (all: boolean) => { if (!r) return; setBusy(true); await new Promise((f) => setTimeout(f, 30)); try { const l = all ? refs.filter((x) => x.kind === r.kind) : [r]; download(all ? `${p.meta.name} - ${KIND_NAME[r.kind]}.pdf` : `${r.number}.pdf`, await setPdf(p, l), 'application/pdf'); } catch (e) { toast(`PDF נכשל: ${(e as Error).message}`, true); } setBusy(false); };
+  const pdf = async (all: boolean) => { if (!r) return; setBusy(true); await new Promise((f) => setTimeout(f, 30)); try { const l = all ? refs.filter((x) => x.kind === r.kind) : [r]; await deliver(() => (all ? `${p.meta.name} - ${KIND_NAME[r.kind]}.pdf` : `${r.number}.pdf`), 'application/pdf', (rel) => setPdf(rel, l)); } catch (e) { toast(`הקובץ לא הופק: ${(e as Error).message}`, true); } setBusy(false); };
+  const dxf = () => { if (r) void deliver(() => `${r.number}.dxf`, 'application/dxf', (rel) => sheetToDxf(rel, r.make())).catch((e: Error) => toast(`הקובץ לא הופק: ${e.message}`, true)); }, shut = !!why || calcBusy;
   const show = refs.filter((x) => !q || `${x.number} ${x.title} ${x.sub}`.toLowerCase().includes(q.toLowerCase()));
   return <Modal wide title="שרטוטים" onClose={close}><div className="sheets">
     <nav><input className="txt" placeholder="חיפוש סימון או פרופיל" aria-label="חיפוש שרטוט" value={q} onChange={(e) => setQ(e.target.value)} />{(Object.keys(KIND_NAME) as SheetKind[]).map((k) => { const l = show.filter((x) => x.kind === k); return l.length ? <div key={k}><h4>{KIND_NAME[k]} ({l.length})</h4>{l.map((x) => <button type="button" key={x.id} aria-current={x === r} onClick={() => { setUi({ sheetId: x.id }); setZ({ k: 1, x: 0, y: 0 }); }}><b>{x.kind === 'erection' || x.kind === 'joint' ? x.title : x.number}</b><small>{x.sub}</small></button>)}</div> : null; })}</nav>
-    <div className="sheet-m"><div className="sheet-t"><Btn small onClick={() => go(-1)} title="הקודם">הקודם</Btn><Btn small onClick={() => go(1)} title="הבא">הבא</Btn><span>{r ? `${i + 1} מתוך ${refs.length}` : ''}</span><i /><Btn small kind="ghost" onClick={() => setZ({ k: 1, x: 0, y: 0 })}>גיליון מלא</Btn><Btn small onClick={() => r && download(`${r.number}.dxf`, sheetToDxf(r.make()), 'application/dxf')}>DXF</Btn><Btn small busy={busy} onClick={() => pdf(false)}>PDF</Btn><Btn small kind="main" busy={busy} onClick={() => pdf(true)}>PDF של כל ה{r ? KIND_NAME[r.kind] : ''}</Btn></div>
+    <div className="sheet-m"><div className="sheet-t"><Btn small onClick={() => go(-1)} title="הקודם">הקודם</Btn><Btn small onClick={() => go(1)} title="הבא">הבא</Btn><span>{r ? `${i + 1} מתוך ${refs.length}` : ''}</span><i /><Btn small kind="ghost" onClick={() => setZ({ k: 1, x: 0, y: 0 })}>גיליון מלא</Btn><Btn small disabled={shut} onClick={dxf}>DXF</Btn><Btn small disabled={shut} busy={busy} onClick={() => pdf(false)}>PDF</Btn><Btn small kind="main" disabled={shut} busy={busy} onClick={() => pdf(true)}>PDF של כל ה{r ? KIND_NAME[r.kind] : ''}</Btn></div>{why && <p className="shut">צפייה בלבד. {why}</p>}
       <div className="sheet-p" ref={pane} onPointerDown={(e) => { drag.current = [e.clientX - z.x, e.clientY - z.y]; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={(e) => { if (drag.current && z.k > 1) setZ({ ...z, x: e.clientX - drag.current[0]!, y: e.clientY - drag.current[1]! }); }} onPointerUp={() => { drag.current = null; }} onDoubleClick={() => setZ(z.k > 1 ? { k: 1, x: 0, y: 0 } : { k: 2.5, x: 0, y: 0 })}><div style={{ transform: `translate(${z.x}px,${z.y}px) scale(${z.k})` }} dangerouslySetInnerHTML={{ __html: svg }} /></div></div>
   </div></Modal>;
 }

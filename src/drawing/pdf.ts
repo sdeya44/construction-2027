@@ -2,6 +2,7 @@ import { PDFDocument, PDFHexString, PDFName, PDFNull, PDFNumber, rgb, degrees, L
 import fontkit from '@pdf-lib/fontkit';
 import { KSP_BOLD, KSP_REGULAR } from './font/fontData';
 import { fillOf, logoBox, penOf, visualRuns, type Sheet } from './sheet';
+import { assertRelease, type Release } from '../release';
 import { shadeTuple } from './svg';
 
 const MM = 72 / 25.4;
@@ -41,7 +42,8 @@ function addOutline(doc: PDFDocument, groups: OutlineGroup[]) {
   doc.catalog.set(PDFName.of('PageMode'), PDFName.of('UseOutlines'));
 }
 
-export async function sheetsToPdf(sheets: Sheet[], meta: { title: string; author?: string; outline?: OutlineGroup[]; images?: { page: number; x: number; y: number; w: number; h: number; png: Uint8Array }[] }, fonts?: { regular: Uint8Array; bold: Uint8Array }): Promise<Uint8Array> {
+export async function sheetsToPdf(r: Release, sheets: Sheet[], meta: { title: string; author?: string; outline?: OutlineGroup[]; images?: { page: number; x: number; y: number; w: number; h: number; png: Uint8Array }[] }, fonts?: { regular: Uint8Array; bold: Uint8Array }): Promise<Uint8Array> {
+  assertRelease(r, ...sheets);
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
   doc.setTitle(meta.title); doc.setCreator('Construction 2027'); doc.setProducer('Construction 2027');

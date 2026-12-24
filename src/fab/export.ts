@@ -2,6 +2,7 @@ import { erectionSequence } from './sequence';
 import { zipSync, strToU8 } from 'fflate';
 import type { DerivedModel, Project } from '../model/types';
 import type { Fabrication } from './marks';
+import { assertRelease, type Release } from '../release';
 import { memberLocation } from './location';
 import type { Bom, CutPlan } from './bom';
 
@@ -81,7 +82,8 @@ const colName = (i: number) => { let s = ''; i++; while (i) { const m = (i - 1) 
  * קובץ XLSX (Office Open XML) מינימלי ותקני: גיליון לכל טבלה, כיוון ימין לשמאל, כותרת מודגשת וקפואה.
  * נכתב ידנית ונדחס עם fflate — ללא ספריית Excel חיצונית.
  */
-export function toXlsx(tables: Table[], title: string): Uint8Array {
+export function toXlsx(r: Release, tables: Table[], title: string): Uint8Array {
+  assertRelease(r, ...tables);
   const sheetXml = (t: Table) => {
     const rows = [t.headers, ...t.rows].map((r, ri) => `<row r="${ri + 1}">${r.map((v, ci) => {
       const ref = `${colName(ci)}${ri + 1}`;
