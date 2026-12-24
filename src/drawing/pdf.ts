@@ -1,7 +1,7 @@
 import { PDFDocument, PDFHexString, PDFName, PDFNull, PDFNumber, rgb, degrees, LineCapStyle, type PDFDict, type PDFFont, type PDFPage, type PDFRef } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { KSP_BOLD, KSP_REGULAR } from './font/fontData';
-import { fillOf, penOf, visualRuns, type Sheet } from './sheet';
+import { fillOf, logoBox, penOf, visualRuns, type Sheet } from './sheet';
 import { shadeTuple } from './svg';
 
 const MM = 72 / 25.4;
@@ -49,6 +49,13 @@ export async function sheetsToPdf(sheets: Sheet[], meta: { title: string; author
   const reg = await doc.embedFont(fonts?.regular ?? b64(KSP_REGULAR), { subset: true });
   const bold = await doc.embedFont(fonts?.bold ?? b64(KSP_BOLD), { subset: true });
   const pages = sheets.map((sh) => { const pg = doc.addPage([sh.w * MM, sh.h * MM]); drawSheet(pg, sh, reg, bold); return pg; });
+  const logos = new Map<string, Awaited<ReturnType<PDFDocument['embedPng']>>>();
+  for (const [i, sh] of sheets.entries()) {
+    const src = sh.title.logo; if (!src?.startsWith('data:image/png;base64,')) continue;
+    if (!logos.has(src)) logos.set(src, await doc.embedPng(b64(src.slice(22))));
+    const img = logos.get(src)!, b = logoBox(sh), k = Math.min(b.w / img.width, b.h / img.height), w = img.width * k, h = img.height * k;
+    pages[i]!.drawImage(img, { x: (b.x + (b.w - w) / 2) * MM, y: (b.y + (b.h - h) / 2) * MM, width: w * MM, height: h * MM });
+  }
   for (const im of meta.images ?? []) {
     const img = await doc.embedPng(im.png);
     // התאמה לתיבה תוך שמירת יחס

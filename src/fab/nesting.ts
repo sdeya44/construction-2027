@@ -46,7 +46,6 @@ export function nestParts(d: DerivedModel, fab: Fabrication): NestPart[] {
   const out: NestPart[] = [];
   for (const [mark, ps] of byMark) {
     const part = ps[0]!;
-    if (part.kind !== 'plate') continue;
     const prof = getProfile(part.profile);
     if (prof.family !== 'PL') continue;
     const m = d.byId.get(part.memberId);

@@ -25,7 +25,11 @@ export interface TitleInfo {
   revisions?: { rev: string; date: string; note: string }[];
   /** שדות ISO 7200: חומר, גימור, דרגת ביצוע, משקל, גיליון X/Y */
   material?: string; finish?: string; exec?: string; weight?: string; sheetNo?: string;
+  /** פרטי המפעל ולוגו (PNG כ-data URL) */
+  details?: string; logo?: string;
 }
+/** תיבת הלוגו על הנייר (מ"מ, ראשית למטה משמאל) */
+export const logoBox = (s: Sheet) => (isCompact(s) ? { x: 35, y: 10.7, w: 13, h: 7.6 } : { x: 20 + 66, y: 10 + TB_H - 8.4, w: 44, h: 7.8 });
 
 export interface Sheet { size: SheetSize; w: number; h: number; ents: Ent[]; title: TitleInfo; scale: number; /** הדפסה בשחור-לבן (ברירת מחדל) */ mono?: boolean }
 
@@ -46,7 +50,7 @@ export function fillOf(mono: boolean): [number, number, number] { return mono ? 
 /** גובה טקסט מינימלי על הנייר (מ"מ) — בכל הגיליונות ובכל הפלטים (TXT-01) */
 export const MIN_TEXT_H = 2.5;
 
-export const STD_SCALES = [1, 2, 5, 10, 15, 20, 25, 50, 75, 100, 150, 200, 250, 500, 1000];
+export const STD_SCALES = [1, 2, 5, 7.5, 10, 15, 20, 25, 50, 75, 100, 150, 200, 250, 500, 1000];
 
 /** קנה מידה תקני מינימלי שבו תיבה (מ"מ במודל) נכנסת לאזור (מ"מ נייר). */
 export function fitScale(wModel: number, hModel: number, wPaper: number, hPaper: number): number {
@@ -165,6 +169,7 @@ export function frameAndTitle(s: Sheet) {
   T(cx - 2, rowY(3), `לקוח: ${t.client || '—'}`, 2.6);
   T(bx + 2, rowY(3), `תאריך: ${t.date}`, 2.5, 'left');
   T(cx - 2, rowY(4) + 0.4, t.title, 3.6, 'right', true);
+  if (t.details) T(bx + 2, rowY(4) + 0.4, t.details, MIN_TEXT_H, 'left');
   const cellRow = (k: number, cells: [string, string][], wts: number[], big: number) => {
     const sum = wts.reduce((a, x) => a + x, 0);
     let x = cx;
@@ -205,12 +210,12 @@ export function frameAndTitle(s: Sheet) {
     let x = rx1; for (const w of cw.slice(0, -1)) { x -= w; L({ x, y: y0 }, { x, y: top }, 'TITLE'); }
   }
   // 1.68: הערת הסטטוס ליד אבן הכותרת — במקום הקרוב שלא עולה על מידות/סימונים של השרטוט
-  if (t.note) placeLabels(s, [{ p: { x: bx + bw + 3 + approxMeasure(t.note, MIN_TEXT_H) / 2, y: by + bh - 4 }, s: t.note, h: MIN_TEXT_H, layer: 'TITLE' }], { x0: x0 + 1, x1: x1 - 1, y0: y0 + 1, y1: y1 - 1 }, approxMeasure, false);
+  if (t.note) placeLabels(s, [{ p: { x: bx + bw + 6 + approxMeasure(t.note, MIN_TEXT_H) * 0.62, y: by + bh - 4 }, s: t.note, h: MIN_TEXT_H, layer: 'TITLE' }], { x0: x0 + 1, x1: x1 - 1, y0: y0 + 1, y1: y1 - 1 }, approxMeasure, false);
 }
 
 // -------------- סדר תצוגה דו־כיווני (לפלט שאינו תומך RTL: PDF/DXF) --------------
 const HEB = /[֐-׿]/;
-const MIRROR: Record<string, string> = { '(': ')', ')': '(', '[': ']', ']': '[', '<': '>', '>': '<', '{': '}', '}': '{' };
+export const MIRROR: Record<string, string> = { '(': ')', ')': '(', '[': ']', ']': '[', '<': '>', '>': '<', '{': '}', '}': '{' };
 
 /**
  * המרת מחרוזת לסדר חזותי משמאל לימין (אלגוריתם דו־כיווני מפושט): אם יש בה עברית — כיוון בסיס ימין לשמאל,
@@ -228,7 +233,12 @@ export function visualRuns(s: string): { t: string; rtl: boolean }[] {
     last = m.index + m[0].length;
   }
   if (last < s.length) runs.push({ ltr: false, t: s.slice(last) });
-  return runs.reverse().map((r) => ({ t: r.t, rtl: !r.ltr }));
+  return runs.reverse().map((r) => {
+    if (r.ltr) return { t: r.t, rtl: false };
+    const t = [...r.t].map((c) => MIRROR[c] ?? c);
+    // הגופן הופך רק רצף שיש בו אות עברית; רצף סימנים בלבד הופכים כאן
+    return { t: (HEB.test(r.t) ? t : t.reverse()).join(''), rtl: true };
+  });
 }
 
 export function visualOrder(s: string): string {

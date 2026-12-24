@@ -1,4 +1,4 @@
-import { fillOf, penOf, type Sheet } from './sheet';
+import { fillOf, logoBox, penOf, type Sheet } from './sheet';
 
 const hex = (c: [number, number, number]) => `rgb(${c.map((x) => Math.round(x * 255)).join(',')})`;
 /** גוון מילוי למבט מוצלל: 0 כהה … 1 בהיר, בגוון אפור-ירקרק */
@@ -37,6 +37,7 @@ export function sheetToSvg(sh: Sheet): string {
       out.push(`<text x="${e.p.x.toFixed(3)}" y="${Y(e.p.y)}" font-size="${e.h}" fill="${c}" text-anchor="${anchor}" direction="ltr" unicode-bidi="plaintext"${e.bold ? ' font-weight="700"' : ''}${rot}>${esc(e.s)}</text>`);
     }
   }
+  if (sh.title.logo) { const b = logoBox(sh); out.push(`<image href="${esc(sh.title.logo)}" x="${b.x}" y="${Y(b.y + b.h)}" width="${b.w}" height="${b.h}"/>`); }
   out.push('</svg>');
   return out.join('');
 }
