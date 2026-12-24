@@ -61,6 +61,7 @@ export class JointBuilder {
   readonly holes: NonNullable<Connection['holes']> = [];
   readonly slots: SlotCut[] = [];
   readonly cuts: Cut[] = [];
+  readonly reaches: { memberId: string; end: EndKey; point: Vec3 }[] = [];
   readonly copes: { memberId: string; end: EndKey; cope: CopeEnd }[] = [];
   readonly notes: string[] = [];
   constructor(readonly site: Site, readonly material: string, readonly grade: string, private edits: Record<string, PlateEdit> = {}) {}
@@ -133,6 +134,8 @@ export class JointBuilder {
 
   /** חיתוך קצה אלמנט במישור; saddle לצינור עגול על צינור עגול */
   cut(m: Member, end: EndKey, point: Vec3, normal: Vec3, saddle?: Saddle): void { this.cuts.push({ memberId: m.id, end, plane: { point, normal }, ...(saddle ? { saddle } : {}) }); }
+  /** האלמנט חייב להגיע לפחות עד הנקודה (עמוד מתארך עד ראש פלטת הקצה); כשכמה מחברים מבקשים, הרחוק קובע */
+  reach(m: Member, end: EndKey, point: Vec3): void { this.reaches.push({ memberId: m.id, end, point }); }
   cope(m: Member, end: EndKey, cope: CopeEnd): void { this.copes.push({ memberId: m.id, end, cope }); }
 }
 

@@ -85,13 +85,18 @@ export function detect(members: Member[]): Detected {
         else if (q.role === 'column') k = 0;
         else if (!MAINS[q.role]) continue;
         else k = inner ? 1 : 2;
+        // אלכסון גג שנופל ליד ראש עמוד שייך לקורה; עמודון לא נשען על קצה שנחתך
+        if (e.role === 'brace' && q.role === 'column' && q.L - r.t < 150) k += 1.5;
+        if (e.role === 'post' && (r.t < 90 || q.L - r.t < 90)) k += 0.6;
         const w = k + r.d / 1000 - secOf(q.m.profile).h / 1e5;
         if (!best || w < best.w) best = { q, t: r.t, c: r.c, par, inner, w };
       }
       if (!best) continue;
       const { q, t, c, par, inner } = best;
       e.n++; q.n++;
-      const o = { sec: e.m, end, main: q.m, p: c, t, dir };
+      // אלכסון שמגיע לקודקוד בין שתי חגורות נחתך לפי שתיהן
+      const twin = e.role === 'web' && !inner ? near.find((x) => x !== q && MAINS[x.role] && x.role === q.role && Math.min(dist(x.m.start, c), dist(x.m.end, c)) < 60 && Math.abs(dot(x.ex, q.ex)) < 0.9995) : undefined;
+      const o = { ...(twin ? { sec2: twin.m } : {}), sec: e.m, end, main: q.m, p: c, t, dir };
       if (e.role === 'brace') put({ id, family: 'brace', ...o });
       else if (WELDED[e.role] || (e.role === 'post' && q.role === 'rail')) put({ id, family: 'web', ...o });
       else if (par || (!inner && e.role !== 'post' && q.role !== 'column' && MAINS[e.role] && e.role !== 'column')) {
@@ -142,6 +147,6 @@ function seats(e: Info, near: Info[], put: (s: Site) => void): void {
     const ids = [e.m.id, ...(mate ? [mate.m.id] : [])].sort();
     const own = ids[0] === e.m.id;
     if (!own) continue;
-    put({ id: `${ids[0]}@${q.m.id}`, family: 'seat', sec: e.m, end: c.s < e.L / 2 ? 'a' : 'b', main: q.m, p: c.p, t: c.t, dir: norm(sub(c.p, c.q)), ...(mate ? { sec2: mate.m } : {}) });
+    put({ id: `${ids[0]}@${q.m.id}`, family: 'seat', sec: e.m, end: c.s < e.L / 2 ? 'a' : 'b', main: q.m, p: c.q, t: c.t, dir: norm(sub(c.p, c.q)), ...(mate ? { sec2: mate.m } : {}) });
   }
 }

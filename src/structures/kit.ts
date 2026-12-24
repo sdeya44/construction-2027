@@ -70,7 +70,9 @@ export class Builder {
   private W(p: Vec3): Vec3 { const d = this.D(p); return add(this.obj.origin, d); }
   private D(p: Vec3): Vec3 { return v3(p.x * this.c - p.y * this.s, p.x * this.s + p.y * this.c, p.z); }
 
-  el(key: string, role: Role, profile: string, a: Vec3, b: Vec3, up?: Vec3, mirror = false): void {
+  el(key: string, role: Role, profile: string, a: Vec3, b: Vec3, up0?: Vec3, mirror = false): void {
+    // עמוד אנכי מסתובב יחד עם המבנה
+    const up = up0 ?? (Math.abs(this.obj.rot % 180) > 1e-6 && Math.hypot(b.x - a.x, b.y - a.y) < 0.045 * Math.abs(b.z - a.z) ? v3(1, 0, 0) : undefined);
     this.elems.push({ id: `${this.obj.id}/${key}`, role, profile, a: this.W(a), b: this.W(b), objId: this.obj.id, ...(up ? { up: this.D(up) } : {}), ...(mirror ? { mirror } : {}) });
   }
 
@@ -114,17 +116,18 @@ export class Builder {
   }
 }
 
-/** מעקה לאורך קו: עמודונים, מאחז ומוט ביניים, ביחידות עד 6 מ' */
-export function railing(b: Builder, key: string, a: Vec3, c: Vec3, height: number, profile = 'CHS42.4x3'): void {
-  const L = Math.hypot(c.x - a.x, c.y - a.y, c.z - a.z);
-  const units = Math.max(1, Math.ceil(L / 6000));
-  const at = (t: number, dz: number) => add(lerp(a, c, t), v3(0, 0, dz));
+/** מעקה לאורך קו: עמודונים, מאחז ומוט ביניים, ביחידות עד 6 מ'. clear = קטעים אסורים לעמודון (מעל ראש עמוד) */
+export function railing(b: Builder, key: string, a: Vec3, c: Vec3, height: number, clear: { at: number[]; r: number } = { at: [], r: 0 }, profile = 'CHS42.4x3'): void {
+  const L = Math.hypot(c.x - a.x, c.y - a.y, c.z - a.z), units = Math.max(1, Math.ceil(L / 6000));
+  const at = (x: number, dz: number) => add(lerp(a, c, x / L), v3(0, 0, dz));
   for (let u = 0; u < units; u++) {
-    const gap = 40 / L, t0 = u / units + (u ? gap : 100 / L), t1 = (u + 1) / units - (u < units - 1 ? gap : 100 / L);
-    const n = Math.max(1, Math.ceil(((t1 - t0) * L) / 1500));
-    const ts = Array.from({ length: n + 1 }, (_, i) => t0 + ((t1 - t0) * i) / n);
-    ts.forEach((t, i) => b.el(`${key}.U${u}.P${i}`, 'post', profile, at(t, 0), at(t, height)));
-    b.el(`${key}.U${u}.H`, 'rail', profile, at(t0, height), at(t1, height));
-    ts.slice(1).forEach((t, i) => b.el(`${key}.U${u}.M${i}`, 'rail', 'CHS33.7x3', at(ts[i]!, height / 2), at(t, height / 2)));
+    const x0 = (u * L) / units + (u ? 20 : 60), x1 = ((u + 1) * L) / units - (u < units - 1 ? 20 : 60), n = Math.max(1, Math.ceil((x1 - x0 - 160) / 1500));
+    const ps = Array.from({ length: n + 1 }, (_, i) => x0 + 80 + ((x1 - x0 - 160) * i) / n).map((x, i) => {
+      const k = clear.at.find((q) => Math.abs(q - x) < clear.r);
+      return k === undefined ? x : i === 0 || (i < n && x >= k) ? k + clear.r : k - clear.r;
+    });
+    ps.forEach((x, i) => b.el(`${key}.U${u}.P${i}`, 'post', profile, at(x, 0), at(x, height)));
+    b.el(`${key}.U${u}.H`, 'rail', profile, at(x0, height), at(x1, height));
+    ps.slice(1).forEach((x, i) => b.el(`${key}.U${u}.M${i}`, 'rail', 'CHS33.7x3', at(ps[i]!, height / 2), at(x, height / 2)));
   }
 }

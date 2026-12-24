@@ -68,11 +68,11 @@ export const platform: Generator = {
     const g = base(p), z = p.num('height');
     skeleton(b, { ...g, zs: [z], joist: p.str('joist'), joistStep: p.num('joistStep') });
     if (!p.bool('rail')) return;
-    const X = g.xs[g.xs.length - 1]!, Y = g.ys[g.ys.length - 1]!, h = p.num('railH'), w = p.num('open');
-    railing(b, 'RB', v3(0, Y, z), v3(X, Y, z), h);
-    railing(b, 'RL', v3(0, 0, z), v3(0, Y, z), h);
-    railing(b, 'RR', v3(X, 0, z), v3(X, Y, z), h);
-    if (X - w > 700) railing(b, 'RF', v3(w, 0, z), v3(X, 0, z), h);
+    const X = g.xs[g.xs.length - 1]!, Y = g.ys[g.ys.length - 1]!, h = p.num('railH'), w = p.num('open'), cs = sec(g.column), r = Math.max(cs.h, cs.b) / 2 + 60;
+    railing(b, 'RB', v3(0, Y, z), v3(X, Y, z), h, { at: g.xs, r });
+    railing(b, 'RL', v3(0, 0, z), v3(0, Y, z), h, { at: g.ys, r });
+    railing(b, 'RR', v3(X, 0, z), v3(X, Y, z), h, { at: g.ys, r });
+    if (X - w > 700) railing(b, 'RF', v3(w, 0, z), v3(X, 0, z), h, { at: g.xs.map((x) => x - w), r });
   },
 };
 

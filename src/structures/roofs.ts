@@ -64,7 +64,7 @@ export const truss: Generator = {
     const pur = p.str('purlin'), sp = sec(pur);
     xs.forEach((x, i) => {
       const sg = i < n / 2 ? 1 : i > n / 2 ? -1 : 0, nr = norm(v3(-sg * sl, 0, 1));
-      const xx = i === 0 ? x + 80 : i === n ? x - 80 : i === n / 2 ? x - 150 : x;
+      const off = sec(p.str('column')).h / 2 + 120, xx = i === 0 ? x + off : i === n ? x - off : i === n / 2 ? x - 150 : x;
       const s2 = i === n / 2 ? norm(v3(-sl, 0, 1)) : nr, c = add(v3(xx, 0, zt(xx)), scale(s2, sh.h / 2 + sp.h / 2));
       b.line(`P${i}`, 'purlin', pur, ys.map((y) => v3(c.x, y, c.z)), s2, 150);
       if (i === n / 2 && sl > 0) { const m = S - xx, r = norm(v3(sl, 0, 1)), q = add(v3(m, 0, zt(m)), scale(r, sh.h / 2 + sp.h / 2)); b.line(`P${i}b`, 'purlin', pur, ys.map((y) => v3(q.x, y, q.z)), r, 150); }

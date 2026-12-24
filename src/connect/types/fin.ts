@@ -9,20 +9,19 @@ import type { Site } from '../site';
 import type { CopeEnd } from '../../model/types';
 
 /** תחום הגוף הפנוי המשותף לאלמנט ולנושא, לאורך Y */
-export function webZone(j: FaceJoint, coped: boolean): { c: number; h: number } {
+export function webZone(j: FaceJoint): { c: number; h: number } {
   const hs = clearWeb(j.s.s) / 2;
   let lo = -hs, hi = hs;
   if (j.face.kind === 'web' && Math.abs(dot(j.m.f.v, j.ax.Y)) > 0.7) {
     const hm = clearWeb(j.m.s) / 2;
     lo = Math.max(lo, j.ym - hm); hi = Math.min(hi, j.ym + hm);
   }
-  void coped;
   return { c: (lo + hi) / 2, h: Math.max(0, hi - lo) };
 }
 
 /** קיטום אגפים כדי שהאלמנט ייכנס בין אגפי הנושא עד מרחק end מהפאה */
 export function copeFor(j: FaceJoint, end: number): CopeEnd | null {
-  if (j.enters || j.face.kind !== 'web') return null;
+  if (j.enters || j.face.kind !== 'web' || Math.abs(j.slope) > 10) return null;
   const hs = j.s.s.h / 2, hm = j.m.s.h / 2, c = Math.ceil(j.face.tip - j.face.off + 10 - end), clear = j.m.s.tf + Math.max(3, j.m.s.r * 0.6);
   if (c <= 0) return null;
   const top = hs - (j.ym + hm - clear), bot = j.ym - hm + clear + hs, out: CopeEnd = { r: 10 };
@@ -38,7 +37,7 @@ const layout = (s: Site, p: P) => {
   const reach = enters ? p.n('gap') : j.face.tip - j.face.off + p.n('gap');
   const Y = j.ax.Y, X = norm(sub(j.dir, scale(Y, dot(j.dir, Y)))), k = Math.max(0.3, dot(X, j.face.N));
   const xe = reach / k, xb = xe + p.n('e'), W = xb + p.n('e'), H = 2 * p.n('e') + (p.n('rows') - 1) * p.n('p');
-  return { j, coped, reach, X, Y, xe, xb, W, H, tan: dot(j.dir, Y) / Math.max(0.2, dot(j.dir, X)), zone: webZone(j, coped) };
+  return { j, coped, reach, X, Y, xe, xb, W, H, tan: dot(j.dir, Y) / Math.max(0.2, dot(j.dir, X)), zone: webZone(j) };
 };
 
 export const fin: ConnType = {
@@ -46,7 +45,7 @@ export const fin: ConnType = {
   families: ['beamColumn', 'beamBeam'],
   params: [bolt, rows(1, 9), pitch, edge, thick(), gap, throat, flag('cope', 'קיטום אגף הקורה', 'הקורה נכנסת בין אגפי הקורה הנושאת ומקצרת את הפלטה')],
   defaults(s) {
-    const j = faceJoint(s), z = webZone(j, false), h = j.s.s.h;
+    const j = faceJoint(s), z = webZone(j), h = j.s.s.h;
     let d = boltFor(h);
     while (d > 12 && 2 * edgeFor(d) + pitchFor(d) > z.h) d = d === 24 ? 20 : d === 20 ? 16 : 12;
     const e = edgeFor(d), pt = pitchFor(d), n = Math.max(1, Math.min(6, Math.floor((z.h - 2 * e) / pt) + 1)), t = d >= 20 ? 10 : 8;
@@ -57,7 +56,7 @@ export const fin: ConnType = {
     if (!S.open && !S.cold) return S.hollow ? 'לקורה חלולה אין גוף פתוח לברגים' : 'דורש פרופיל עם גוף ישר';
     if (j.face.kind === 'round' && j.m.s.h < 60) return 'הצינור הנושא קטן מדי';
     if (Math.abs(j.skew) > 50) return 'הזווית חדה מדי לפלטה ישרה';
-    if (webZone(j, false).h < 2 * edgeFor(12)) return 'אין גובה גוף משותף לבורג אחד';
+    if (webZone(j).h < 2 * edgeFor(12)) return 'אין גובה גוף משותף לבורג אחד';
     return null;
   },
   build(b, p) {
@@ -104,17 +103,16 @@ export const fin: ConnType = {
 };
 
 /** קבוצת ברגים בגוף קורה עם אקסצנטריות z */
-export function finGroup(r: Report, i: { V: number; N: number; z: number; n: number; pt: number; e: number; d: number; grade: string; t: number; tw: number; h: number; steel: string; planes?: number }): void {
-  const d0 = holeD(i.d), pl = i.planes ?? 1, mp = C.steel(i.steel, i.t), mb = C.steel(i.steel, i.tw);
+export function finGroup(r: Report, i: { V: number; N: number; z: number; n: number; pt: number; e: number; d: number; grade: string; t: number; tw: number; h: number; steel: string; planes?: number; /** מרחק אופקי משפת הפלטה ומקצה הקורה */ eh?: number }): void {
+  const eh = i.eh ?? i.e, pl = i.planes ?? 1, mp = C.steel(i.steel, i.t), mb = C.steel(i.steel, i.tw);
   const g = C.boltGroup(spread(i.n, i.pt).map((y) => [0, y]), i.N, -i.V, -i.V * i.z), F = Math.max(...g.map((b) => b.F));
   r.add('גזירת ברגים עם אקסצנטריות', F, C.Fv(i.d, i.grade, pl), 'EN 1993-1-8 טבלה 3.4');
   const pp = i.n > 1 ? i.pt : null;
   const vec = (t: number, fu: number, e1v: number | null) => Math.max(...g.map((b) => Math.hypot(
-    Math.abs(b.Fy) / (C.Fb(i.d, i.grade, t, fu, e1v, pp, i.e, null)), Math.abs(b.Fx) / (C.Fb(i.d, i.grade, t, fu, i.e, null, e1v, pp)))));
+    Math.abs(b.Fy) / (C.Fb(i.d, i.grade, t, fu, e1v, pp, eh, null)), Math.abs(b.Fx) / (C.Fb(i.d, i.grade, t, fu, eh, null, e1v, pp)))));
   r.add('לחץ דופן בפלטה', vec(i.t * pl, mp.fu, i.e), 1, 'EN 1993-1-8 טבלה 3.4; SCI P358 בדיקה 2', '');
   const yMax = ((i.n - 1) / 2) * i.pt;
   r.add('לחץ דופן בגוף הקורה', vec(i.tw, mb.fu, i.h / 2 - yMax), 1, 'EN 1993-1-8 טבלה 3.4; SCI P358 בדיקה 2', '');
-  void d0;
 }
 
 /** כוח ניצב על דופן הנושא */
@@ -132,7 +130,7 @@ const ANGLES = ['L60x6', 'L70x7', 'L80x8', 'L90x9', 'L100x10', 'L120x12'];
 const cleatGeo = (s: Site, p: P) => {
   const j = faceJoint(s), S = j.s.s, L = secOf(p.s('angle')), H = 2 * p.n('e') + (p.n('rows') - 1) * p.n('p');
   const coped = copeFor(j, p.n('gap')), g = down5(L.h * 0.56);
-  return { j, S, L, H, coped, g, zone: webZone(j, true) };
+  return { j, S, L, H, coped, g, zone: webZone(j) };
 };
 export const cleats: ConnType = {
   key: 'cleats', name: 'זוג זוויתנים', desc: 'שני זוויתנים בברגים בלבד, בלי ריתוך. נוח כשאין גישה לריתוך בנושא.',

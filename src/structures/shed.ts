@@ -60,7 +60,8 @@ export const shed: Generator = {
     const pur = p.str('purlin'), sp = sec(pur), over = p.num('over');
     for (const q of planes) {
       const dir = Math.sign(q.b - q.a), nrm = norm(v3(-dir * sl, 0, 1));
-      const x0 = q.a + dir * 60, x1 = q.b - dir * (mono ? 60 : 160);
+      // הפטה הראשונה על קורת הגג עצמה, אחרי פלטת הקצה שבפני העמוד
+      const x0 = q.a + dir * (sc.h / 2 + 100), x1 = q.b - dir * (mono ? sc.h / 2 + 100 : 160);
       divide(x0, x1, p.num('purlinStep') * cos).forEach((x, k) => {
         const c = add(v3(x, 0, Hh + Math.abs(x - q.a) * sl), scale(nrm, sp.h / 2));
         b.line(`P${q.key}.${k}`, 'purlin', pur, ys.map((y) => v3(c.x, y, c.z)), nrm, over);
@@ -90,7 +91,7 @@ export const shed: Generator = {
         levels(zMax).forEach((z, k) => {
           // רק בין סמכים שמגיעים לגובה הזה
           let run: Vec3[] = [], r = 0;
-          const flush = () => { if (run.length > 1) b.line(`H${e}.${k}.${r++}`, 'girt', g, run, v3(0, out, 0), 0); run = []; };
+          const flush = () => { if (run.length > 1) b.line(`H${e}.${k}.${r++}`, 'girt', g, run, v3(0, out, 0), 60); run = []; };
           for (const x of sup) { if (top(x) - drop - sr.h / 2 > z + sg.b) run.push(v3(x, yf, z)); else flush(); }
           flush();
         });
