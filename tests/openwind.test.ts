@@ -59,7 +59,7 @@ describe('פתחים בקירות, EN 1991-1-4 7.2.9', () => {
   it('שער: נדרשת החלטה אם הוא נחשב סגור בסערה', () => {
     const p = (v: Record<string, Value>) => walls(shed({}, v), { F: gate('door') }); expect(run(p({})).problems.join()).toMatch(/שערים/);
     expect(run(p({ doors: 'closed' })).model!.shapes[0]!.open).toBeUndefined(); expect(run(p({ doors: 'closed' })).notes.join()).toMatch(/מצב תאונתי/);
-    const o = run(p({ doors: 'open' })); expect(o.problems).toEqual([]); expect(o.model!.shapes[0]!.open!.list).toMatchObject([{ side: 'F', area: 16e6, door: true }]); expect(o.model!.combos!.length).toBe(65); save('gate', o.model!);
+    const o = run(p({ doors: 'open' })); expect(o.problems).toEqual([]); expect(o.model!.shapes[0]!.open!.list).toMatchObject([{ side: 'F', area: 16e6, door: true }]); expect(o.model!.combos!.length).toBe(125); save('gate', o.model!);
   });
   it('פתח חופשי וקיר בלי חיפוי הם תמיד פתוחים', () => { const a = run(walls(shed({}, {}), { L: gate('opening') })); expect(a.problems).toEqual([]); expect(a.model!.shapes[0]!.open!.list[0]).toMatchObject({ side: 'L', door: false }); const b = run(walls(shed({}, {}), { F: off })); expect(b.problems).toEqual([]); expect(b.model!.shapes[0]!.open!.list[0]).toMatchObject({ side: 'F', door: false }); expect(b.model!.areas.some((x) => x.side === 'F')).toBe(false); });
   it('סככה סגורה וסככה פתוחה יחד (engine/tests/mixed.json)', () => {

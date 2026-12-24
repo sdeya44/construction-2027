@@ -21,13 +21,13 @@ describe('תוצאות חסרות או זרות', () => {
   const p = proj('shed'); let full: R;
   beforeAll(() => { full = resultsFor(p); });
   const put = async (f: (r: R) => void) => { load(p); const r = structuredClone(full); f(r); const s = A.importForces(JSON.stringify(r)); await idle(); return s; };
-  it('קובץ מלא: כל קצה בכל צירוף', async () => { const s = await put(() => {}); expect(s).toMatchObject({ state: 'complete', reasons: [], rows: 313 * 44, need: 313 * 44 }); expect(get().m.forces.state).toBe('complete'); });
+  it('קובץ מלא: כל קצה בכל צירוף', async () => { const s = await put(() => {}); expect(s).toMatchObject({ state: 'complete', reasons: [], rows: 313 * 44 + 200 * 40, need: 313 * 44 + 200 * 40 }); expect(get().m.forces.state).toBe('complete'); });
   it.each<[string, (r: R) => void, RegExp]>([
-    ['צירוף אחד לכל המודל', (r) => { r.ends = r.ends.filter((e) => e.combo === 'U1X+'); }, /חסרים 43 מתוך 44 צירופי הרס/],
-    ['כל הצירופים חוץ מאחד', (r) => { r.ends = r.ends.filter((e) => e.combo !== 'U36'); }, /חסרים 1 מתוך 44/],
+    ['צירוף אחד לכל המודל', (r) => { r.ends = r.ends.filter((e) => e.combo === 'U1X+'); }, /חסרים 83 מתוך 84 צירופי הרס/],
+    ['כל הצירופים חוץ מאחד', (r) => { r.ends = r.ends.filter((e) => e.combo !== 'U36'); }, /חסרים 1 מתוך 84/],
     ['מחבר אחד בלבד', (r) => { r.ends = r.ends.filter((e) => e.joint === 'S1/F0.C0:a'); }, /חסרים כוחות ל-312 מתוך 313 קצוות, ב-240 מחברים/],
     ['אלמנט אחד משני האלמנטים בסמך', (r) => { const two = r.ends.find((e) => r.ends.some((x) => x.joint === e.joint && x.member !== e.member))!; r.ends = r.ends.filter((e) => e.joint !== two.joint || e.member !== two.member); }, /חסרים כוחות ל-1 מתוך 313/],
-    ['צירוף שנמחק גם מהשורות וגם מהדוח', (r) => { r.ends = r.ends.filter((e) => e.combo !== 'U36'); r.report!.combos = r.report!.combos.filter((c) => c.id !== 'U36'); }, /בדוח ההרצה חסרים 1 מתוך 65/],
+    ['צירוף שנמחק גם מהשורות וגם מהדוח', (r) => { r.ends = r.ends.filter((e) => e.combo !== 'U36'); r.report!.combos = r.report!.combos.filter((c) => c.id !== 'U36'); }, /בדוח ההרצה חסרים 1 מתוך 125/],
     ['צירוף שירות חסר בדוח', (r) => { r.report!.combos = r.report!.combos.filter((c) => c.id !== 'S19'); }, /בדוח ההרצה חסרים 1/],
     ['בלי דוח', (r) => { delete r.report; }, /אין בקובץ דוח/],
     ['בלי חתימת נתוני החישוב', (r) => { delete r.inputKey; delete r.loadsKey; }, /אין חתימה/],

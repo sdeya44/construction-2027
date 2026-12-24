@@ -537,6 +537,50 @@ class OpenWind(unittest.TestCase):
         L = A.axes(P, e)[0]
         self.assertAlmostEqual(r['f'][e['id']][2] + r['f'][e['id']][8], -w * L, delta=1)
 
+    def test_loaded_area(self):
+        """7.2.1, איור 7.2: ממצא ביקורת F-06. cpe,1 עד 1 מ"ר, cpe,10 מ-10, לוגריתמי ביניהם. והתגובה בתושבת קצה לפי חצי מפתח"""
+        for a, want in ((.5, -2.5), (1, -2.5), (math.sqrt(10), -2.1), (10, -1.7), (40, -1.7)):
+            self.assertAlmostEqual(LD.cpe((-1.7, -2.5), a), want, places=9)
+        M = shed()
+        cases, combos, _, _ = LD.build(M)
+        only = {n for n, c in combos.items() if c['only'] == 'clad'}
+        self.assertEqual({k for n in only for k in combos[n]['factors'] if k != 'G'}, {f'W{x}{s}{i}{t}l' for x, k in (('X', 4), ('Y', 1)) for s in '+−' for i in range(1, k + 1) for t in 'ps'})
+        # פטת קיר בחזית שהרוח מכה בה: כל האורך באזור D. חישוב ידני של השטח ושל המקדם
+        q, h, d = LD.peak_pressure(M['actions']['vb'], M['actions']['terrain'], M['shapes'][0]['ridge'] / 1e3, 1.25), M['shapes'][0]['ridge'] / 1e3, max(max(a['from'][0], a['to'][0]) for a in M['areas']) / 1e3 - min(min(a['from'][0], a['to'][0]) for a in M['areas']) / 1e3
+        c10 = .7 + .1 * (h / d - .25) / .75
+        L = {e['id']: s['L'] for s in M['spans'] for e in s['els']}
+        n = 0
+        for a in M['areas']:
+            if a['side'] != 'L' or a['kind'] != 'wall' or '/W' not in a['element']:
+                continue
+            A = a['width'] * L[a['element']] / 1e6
+            for tag, share in (('l', 1), ('lr', .5)):
+                k = min(1, max(0, math.log10(A * share)))
+                w = float(cases['WX+1s' + tag][a['element']] @ -np.array(a['n']))
+                self.assertAlmostEqual(w, (1 - (1 - c10) * k + .3) * q * 1e-3 * a['width'], delta=.01 * w)
+            n += 1
+        self.assertGreater(n, 8)
+        # המצב הכללי לא השתנה: cpe,10
+        a = next(a for a in M['areas'] if a['side'] == 'L' and '/W' in a['element'])
+        self.assertAlmostEqual(float(cases['WX+1s'][a['element']] @ -np.array(a['n'])), (c10 + .3) * q * 1e-3 * a['width'], delta=.004)
+
+    def test_strip_width(self):
+        """אזור הקצה בגג צר מרצועת הפטה. הסכום על הגג חייב להתאים לשטחי האזורים, ולא לקו האמצע של הרצועות"""
+        from eurocodepy.ec1.wind import pitched
+        M = shed()
+        s, q, C = M['shapes'][0], LD.peak_pressure(30, 'II', M['shapes'][0]['ridge'] / 1e3, 1.25), LD.build(M)[0]
+        A = [a for a in M['areas'] if a['kind'] == 'roof']
+        x0, x1, y0, y1 = (f(f(a['from'][i], a['to'][i]) for a in M['areas']) / 1e3 for i, f in ((0, min), (0, max), (1, min), (1, max)))
+        B, Ln, h = x1 - x0, y1 - y0, s['ridge'] / 1e3
+        co = math.cos(math.radians(s['slope']))
+        v = pitched.variants('duo_0', s['slope'])[0]
+        z = pitched.duo_roof_zones('duo_0', Ln, B, h, B / 2)
+        c = pitched.roof_cpe('duo_0', s['slope'], v)
+        hand = sum(c[k][0] * (min(b, B / 2) - a) * (t1 - t0) for k, a, b, t0, t1 in z if a < B / 2 - 1e-6) / co  # המדרון שמול הרוח
+        got = sum(-float(C['WX+1p'][a['element']] @ np.array(a['n'])) / (q * a['width'] * 1e-3) * a['width'] * math.dist(a['from'], a['to']) / 1e6 for a in A if a['n'][0] < 0)
+        got += .2 * sum(a['width'] * math.dist(a['from'], a['to']) for a in A if a['n'][0] < 0) / 1e6
+        self.assertAlmostEqual(got / hand, 1, delta=.02)
+
     def test_walls(self):
         """7.4: קיר 24.6 על 6.2 מ' בין שתי חזיתות פתוחות. אזורים, הסתרה של הקיר שמאחור, ו-φ=1 לרוחב"""
         M = saved('open-gables')
@@ -613,7 +657,7 @@ class OpenWind(unittest.TestCase):
         solve.check_plan(M, solve.expand(J))
         own = {o: {a['element'] for a in M['areas'] if a['object'] == o} for o in ('S1', 'S2')}
         for c in C:
-            if c[0] == 'W':
+            if c[0] == 'W' and not c.endswith(('l', 'lr')):  # הלחץ לפי השטח העמוס שייך למבנה הסגור בלבד
                 for o, e in own.items():
                     self.assertTrue(any(np.abs(C[c][x]).max() > 0 for x in e if x in C[c]), (c, o))
 
@@ -779,7 +823,7 @@ class Deflection(unittest.TestCase):
         """שירות מחושב בסדר ראשון. בסככת ברירת המחדל הסגורה, בכל צירופי השירות, הפער מסדר שני עד 4% בשקיעת קורות, ובהיסט הוא מגדיל עד 3%"""
         M = shed()
         cases, J, _, _ = LD.build(M)
-        for n in (k for k, c in J.items() if c['kind'] == 'sls'):
+        for n in (k for k, c in J.items() if c['kind'] == 'sls' and not c['only']):
             W = solve.factored(cases, J[n]['factors'])
             P = solve.stub_points(M, W)
             a, act, _ = solve.tension_only(A.opensees, M, W, P, False, None)
@@ -839,11 +883,12 @@ class Run(unittest.TestCase):
         R = solve.run(M)
         self.assertEqual(R['report']['status'], 'ok', R['report']['reasons'])
         uls = [c['id'] for c in R['report']['combos'] if c['kind'] == 'uls']
-        self.assertEqual(len(R['ends']), len(uls) * len(M['ends']))
+        role, only = {e['member']: e['role'] for e in M['elements']}, {c['id']: c.get('only') for c in M['combos']}
         self.assertTrue(all(c['residual'] < .01 for c in R['report']['combos']))
         self.assertEqual([R[k] for k in ('modelKey', 'loadsKey', 'inputKey')], [M[k] for k in ('modelKey', 'loadsKey', 'inputKey')])
         self.assertEqual([c['id'] for c in R['report']['combos']], [c['id'] for c in M['combos']])
-        self.assertEqual({(e['joint'], e['member'], e['combo']) for e in R['ends']}, {(e['joint'], e['member'], c) for e in M['ends'] for c in uls})
+        self.assertEqual({(e['joint'], e['member'], e['combo']) for e in R['ends']}, {(e['joint'], e['member'], c) for e in M['ends'] for c in uls if not only[c] or role[e['member']] in ('purlin', 'girt', 'hang')})
+        self.assertEqual(len(R['ends']), len({(e['joint'], e['member'], e['combo']) for e in R['ends']}))
         # רוח לאורך: עמודי החזית נשענים על הקשירה. לפני התיקון ההיסט היה 1/28.5. הסף הוא זקיף לשינוי לא מכוון, ולא גבול תכן: היום 1/289, אחרי שכל רוח החזית נכללת
         self.assertLess(max(c['drift'] for c in R['report']['combos'] if c['kind'] == 'sls' and 'רוח Y' in c['text']), 1 / 280)
         g = [e for e in R['ends'] if e['combo'] == 'U1X+' and e['member'].startswith('S1/F2.R')]
