@@ -7,6 +7,7 @@ import { weld } from './types/welds';
 import { crossBolt, gussetBolt, gussetTongue } from './types/braces';
 import { cleatAngle, cleatPlate, seatBolts, seatWeld } from './types/seats';
 import { flyLug, flyWeb } from './types/fly';
+import { hangBolt, hangLug } from './types/hang';
 import { custom } from './types/custom';
 import type { Site } from './site';
 
@@ -16,13 +17,13 @@ export const CONN_TYPES: ConnType[] = [
   haunch, endplate, fin, shearPlate, cleats, platePair,
   apexPlate, splicePlate, cover, miter,
   cap, gussetBolt, gussetTongue, weld,
-  cleatPlate, cleatAngle, seatBolts, seatWeld, crossBolt, flyWeb, flyLug, custom,
+  cleatPlate, cleatAngle, seatBolts, seatWeld, crossBolt, flyWeb, flyLug, hangBolt, hangLug, custom,
 ];
 export const connType = (key: string): ConnType | undefined => CONN_TYPES.find((t) => t.key === key);
 export const typesFor = (f: Family): ConnType[] => CONN_TYPES.filter((t) => t.families.includes(f));
 
 export const FAMILY_NAME: Record<Family, string> = {
-  base: 'בסיס עמוד', beamColumn: 'קורה לעמוד', beamBeam: 'קורה לקורה', apex: 'רכס או פינה', splice: 'המשך', cap: 'ראש עמוד', brace: 'אלכסון', web: 'מסבך, מעקה ומדרגה', seat: 'פטה על נושא', cross: 'הצטלבות', fly: 'מוט תמיכה לאגף',
+  base: 'בסיס עמוד', beamColumn: 'קורה לעמוד', beamBeam: 'קורה לקורה', apex: 'רכס או פינה', splice: 'המשך', cap: 'ראש עמוד', brace: 'אלכסון', web: 'מסבך, מעקה ומדרגה', seat: 'פטה על נושא', cross: 'הצטלבות', fly: 'מוט תמיכה לאגף', hang: 'מוט תלייה לפטות',
 };
 
 /** סדר ההעדפה בבחירה אוטומטית, לפי מה שמקובל בכל צומת */
@@ -39,6 +40,7 @@ export function preferred(s: Site): string[] {
     case 'seat': return ['cleatPlate', 'cleatAngle', 'seatBolts', 'seatWeld'];
     case 'cross': return ['crossBolt'];
     case 'fly': return ['flyWeb', 'flyLug'];
+    case 'hang': return ['hangBolt', 'hangLug'];
   }
 }
 /** מה לנסות כשהפרט הראשון מתנגש או לא נכנס: צעדים קטנים לפני החלפת סוג */

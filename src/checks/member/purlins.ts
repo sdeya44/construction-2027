@@ -9,7 +9,7 @@ import { steel } from '../ec3';
 import type { Station } from './ec3-member';
 import { flyCos } from './fly';
 import { TIP, type MemberReport, type MemberRow } from './members';
-import { freeCheck, modes, shearNeed, strongAxis, thinGeo, thinSection } from './thin';
+import { freeCheck, modes, shearNeed, strongAxis, thinGeo, thinSection, weakAxis } from './thin';
 
 /*
  * פטות C ו-Z לפי EN 1993-1-3: חוזק חתך, קריסה בציר החזק ויציבות האגף החופשי.
@@ -17,7 +17,7 @@ import { freeCheck, modes, shearNeed, strongAxis, thinGeo, thinSection } from '.
  * האגף המוחזק הוא זה שרחוק מהנושא, לפי מקום הפטה במודל.
  * האנליזה מזניחה את מכפלת האינרציה של Z. זה נכון כשהאגף מוחזק: הפטה מתכופפת בציר הגוף, והחיפוי נושא את הכוח הצידי. הכוח הזה נכנס כאן דרך kh.
  */
-const NAME = { bend: 'חתך אפקטיבי: כפיפה וכוח צירי', V: 'גזירת הגוף', y: 'קריסה בציר החזק עם כפיפה', free: 'קריסת האגף החופשי', prop: 'כוח התמיכה מהמוט לאגף הקורה' };
+const NAME = { bend: 'חתך אפקטיבי: כפיפה וכוח צירי', two: 'חתך אפקטיבי: כפיפה בשני הצירים', V: 'גזירת הגוף', y: 'קריסה בציר החזק עם כפיפה', free: 'קריסת האגף החופשי', prop: 'כוח התמיכה מהמוט לאגף הקורה' };
 const kN = (x: number) => (x / 1e3).toFixed(1), kNm = (x: number) => (x / 1e6).toFixed(2);
 
 /** שלוש תחנות במרווח שווה: העומס המפוזר, והמומנט המרבי כשהוא נופל ביניהן. המנוע מוסר רק התחלה, אמצע וסוף של כל רכיב */
@@ -28,10 +28,11 @@ function parabola(l: Station[]): { q: number; peak: Station | null } {
 }
 
 export function purlinReports(members: Member[], joints: Map<string, JointState>, f: NonNullable<ForceSet['members']>, D: Design, defSteel: string, main: Map<string, MemberReport>): Map<string, MemberReport> {
-  const out = new Map<string, MemberReport>(), g = D.gamma, seats = new Map<string, { t: number; cleat: boolean; side: 1 | -1 }[]>(), legs: { id: string; pur: Member; t: number }[] = [], byId = new Map(members.map((q) => [q.id, q]));
+  const out = new Map<string, MemberReport>(), g = D.gamma, seats = new Map<string, { t: number; cleat: boolean; side: 1 | -1 }[]>(), legs: { id: string; pur: Member; t: number }[] = [], hung = new Set<string>(), byId = new Map(members.map((q) => [q.id, q]));
   for (const J of joints.values()) {
     const s = J.site; if (!J.type || J.error) continue;
     if (J.family === 'seat') for (const q of [s.sec, s.sec2]) if (q) { const F = localFrame(q), t = dot(sub(s.p, q.start), F.ex); (seats.get(q.id) ?? seats.set(q.id, []).get(q.id)!).push({ t, cleat: ['cleatPlate', 'cleatAngle'].includes(J.type.key) && Number(J.params.rows) >= 2, side: dot(sub(add(q.start, scale(F.ex, t)), s.p), F.v) >= 0 ? 1 : -1 }); }
+    if (J.family === 'hang') hung.add(s.main!.id);
     if (J.family === 'fly' && s.main && ['purlin', 'girt'].includes(s.main.role!)) legs.push({ id: s.sec.id, pur: s.main, t: s.t });
   }
   for (const q of members) {
@@ -46,7 +47,9 @@ export function purlinReports(members: Member[], joints: Map<string, JointState>
     const tip = { M: 0, combo: '' };
     for (const [c, a] of Object.entries(F.f)) {
       const all: Station[] = F.x.map((x, i) => { const [N, Vy, Vz, Mx, My, Mz] = [0, 1, 2, 3, 4, 5].map((k) => a[6 * i + k]! * (k > 2 ? 1e6 : 1e3)) as [number, number, number, number, number, number]; return { x, N, Vy, Vz, Mx, My, Mz }; }), tri = all.slice(2).map((_, i) => ({ x: all[i + 1]!.x, ...parabola(all.slice(i, i + 3)) })), l = [...all, ...tri.flatMap((t) => t.peak ?? [])];
-      for (const s of l) { const r = thinSection(m, geo, fy, g, s), at = `x=${(s.x / 1e3).toFixed(2)} m`; put('bend', 'EN 1993-1-3 6.1.8, 6.1.9', r.bend, c, () => `${at}, N=${kN(s.N)} kN, My=${kNm(s.My)} kNm`); put('V', 'EN 1993-1-3 6.1.5', r.shear, c, () => `${at}, Vz=${kN(s.Vz)}, Vy=${kN(s.Vy)} kN`); if (side * s.My > tip.M) Object.assign(tip, { M: side * s.My, combo: c }); }
+      for (const s of l) { const r = thinSection(m, geo, fy, g, s), at = `x=${(s.x / 1e3).toFixed(2)} m`;
+        // המשקל נתלה במוטות ולא בחיפוי, ולכן הכיפוף בציר החלש נשאר בפטה
+        if (hung.has(q.id)) put('two', 'EN 1993-1-3 6.1.9', r.bend + weakAxis(m, geo, fy, g, s.Mz), c, () => `${at}, N=${kN(s.N)} kN, My=${kNm(s.My)}, Mz=${kNm(s.Mz)} kNm`); put('bend', 'EN 1993-1-3 6.1.8, 6.1.9', r.bend, c, () => `${at}, N=${kN(s.N)} kN, My=${kNm(s.My)} kNm`); put('V', 'EN 1993-1-3 6.1.5', r.shear, c, () => `${at}, Vz=${kN(s.Vz)}, Vy=${kN(s.Vy)} kN`); if (side * s.My > tip.M) Object.assign(tip, { M: side * s.My, combo: c }); }
       for (const p of spans) {
         const z = l.filter((s) => s.x > p.a - 1 && s.x < p.b + 1), N = Math.max(0, ...z.map((s) => -s.N)), M = Math.max(0, ...z.map((s) => Math.abs(s.My))); if (N > 0) { const r = strongAxis(m, fy, g, N, M, p.L); put('y', 'EN 1993-1-3 6.2.2, 6.2.5(2)', r.util, c, () => `N=${kN(-N)} kN, My=${kNm(M)} kNm, L=${(p.L / 1e3).toFixed(2)} m, χ=${r.X.toFixed(2)}`); }
         if (no) continue; const load = Math.max(0, ...tri.filter((t) => t.x > p.a && t.x < p.b).map((t) => t.q)), ends = Math.max(...[p.a, p.b].map((x) => Math.abs(all.reduce((o, s) => (Math.abs(s.x - x) < Math.abs(o.x - x) ? s : o)).My))), simple = spans.length === 1 && !mine.length && ends <= 0.02 * M;
@@ -62,6 +65,7 @@ export function purlinReports(members: Member[], joints: Map<string, JointState>
     }
     if (no) open.unshift(`${no}${tip.M > 1e4 ? `. בצירוף ${tip.combo} נלחץ האגף החופשי, ${kNm(tip.M)} kNm` : ''}`);
     else open.push(`החיפוי מחזיק את הפטה לצד לפי נתוני המתכנן: S=${kN(C.S!)} kN מול ${kN(need)} נדרש, CD=${C.C} Nm/m, בורג ב-${D.thin.screw} מרוחב האגף`);
+    if (hung.has(q.id)) open.push('המוטות נושאים את המשקל של הקיר. הם אינם נחשבים תמיכה צידית לאגף החופשי, לצד הבטוח', 'פיתול הפטה מההיסט בין החיפוי למוט התלייה לא נבדק');
     open.push(st.every((s) => s.cleat) ? 'מעיכת הגוף בסמך אינה נדרשת: התגובה עוברת בתושבת שמוברגת לגוף ונבדקת לכולה, 6.1.7.1(3)' : 'מעיכת הגוף בסמך לא נבדקה', 'לא נבדקו: ההברגה של החיפוי, מסירת הכוח במישור החיפוי לסמכים, שקיעת הפטה, החלשה בקדחים', `הנחות: fy=${fy} לפי דרגת הפלדה של האלמנט, רדיוס כיפוף ${D.thin.bendR}t, והעובי ${S.tw} מ"מ הוא של הפלדה בלי הציפוי`);
     end(!no);
   }

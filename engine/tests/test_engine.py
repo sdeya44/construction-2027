@@ -792,6 +792,40 @@ class Deflection(unittest.TestCase):
             self.assertLess(top[1] / top[0] - 1, .03, n)  # בעקירה סדר שני מקטין את ההיסט, עד 7%. רק הגדלה היא לצד המסוכן
 
 
+class Hang(unittest.TestCase):
+    """מוטות תלייה לפטות קיר, מול חישוב ידני: המוט הוא סמך אמצעי, ולכן נושא 5/8 מהעומס של כל פטה"""
+
+    def pull(self, wall, parts):
+        M = saved('hang')
+        G = [e for e in M['elements'] if e['role'] == 'girt' and any(e['member'].startswith(w) for w in parts)]
+        N = M['nodes']
+        lo, hi = wall
+        G = [e for e in G if all(lo - 1 < N[e[k]][0 if parts[0].startswith('S1/H') else 1] < hi + 1 for k in 'ij')]
+        W = {e['id']: np.array([0, 0, -1.0]) for e in G}
+        rows = len({e['member'] for e in G})
+        r = [k(M, W, {}, False, None) for k in (A.opensees, A.pynite)]
+        self.assertFalse(solve.compare(M, *r)[1])
+        return M, rows, r[0]['f']
+
+    def test_gable(self):
+        """חזית: הכול נתלה על קורת הגג"""
+        M, n, f = self.pull((0, 6000), ['S1/H0.'])
+        e = next(x for x in M['elements'] if x['member'] == 'S1/HH0.L.T')
+        self.assertAlmostEqual(abs(f[e['id']][0]) / (n * .625 * 6000), 1, delta=.05)
+
+    def test_long_wall(self):
+        """קיר אורך: שני האלכסונים נושאים יחד את כל המשקל שבאמצע המרווח"""
+        M, n, f = self.pull((0, 6000), ['S1/W0.'])
+        V = 0
+        for k in ('DA', 'DB'):
+            e = next(x for x in M['elements'] if x['member'] == f'S1/HW0.0.{k}')
+            a, b = (np.array(M['nodes'][e[q]]) for q in 'ij')
+            N = abs(f[e['id']][0])
+            self.assertGreater(N, 0)
+            V += N * abs(b - a)[2] / np.linalg.norm(b - a)
+        self.assertAlmostEqual(V / (n * .625 * 6000), 1, delta=.07)
+
+
 class Run(unittest.TestCase):
     def calm(self):
         M = shed()

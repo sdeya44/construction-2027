@@ -82,7 +82,7 @@ function wallStrips(s: Surface, lines: Line[]): { strips: (Line & { width: numbe
 }
 
 /** מוט תמיכה שקצה אחד שלו באוויר, למשל אחרי מחיקת הפטה */
-const halfFly = (m: Source) => { const n = new Map<string, number>(); for (const x of m.members) if (x.role === 'fly') n.set(x.id, 0); for (const j of m.joints.values()) if (j.family === 'fly') n.set(j.site.sec.id, (n.get(j.site.sec.id) ?? 0) + 1); return new Set([...n].filter(([, k]) => k < 2).map(([id]) => id)); };
+const halfFly = (m: Source) => { const n = new Map<string, number>(); for (const x of m.members) if (x.role === 'fly' || x.role === 'hang') n.set(x.id, 0); for (const j of m.joints.values()) if (j.family === 'fly' || j.family === 'hang') n.set(j.site.sec.id, (n.get(j.site.sec.id) ?? 0) + 1); return new Set([...n].filter(([, k]) => k < 2).map(([id]) => id)); };
 /** מה שנדרש מהמודל הפיזי */
 export interface Source { members: Member[]; joints: Map<string, JointState>; surfaces: Surface[]; analysisKey: string }
 export function buildAnalysisModel(p: Project, m: Source): Built {
@@ -99,7 +99,10 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
   const links: AnalysisModel['links'] = [], supports: AnalysisModel['supports'] = [], ends: (AnalysisModel['ends'][number] & { end?: 'a' | 'b' })[] = [], stubs: AnalysisModel['stubs'] = [], rel = new Set<string>(), held = new Map<string, number[]>(), hold = (q: Member, t: number) => { (held.get(q.id) ?? held.set(q.id, []).get(q.id)!).push(t); }, trim = new Map(mem.map((q) => [q.id, [0, L(q)] as [number, number]]));
   const undecided: string[] = [], semi: string[] = [], propped = new Set<string>();
 
-  for (const J of [...m.joints.values()].sort((a, b) => Number(a.family === 'fly') - Number(b.family === 'fly'))) {
+  // המוטות שנפגשים על פטה אחת מוברגים זה ליד זה, עד 110 מ"מ מהאמצע. במודל הם נפגשים בנקודה אחת, הממוצע שלהם
+  const hung = new Map<string, number[][]>(); for (const J of m.joints.values()) if (J.family === 'hang' && J.site.main!.role === 'girt' && !half.has(J.site.sec.id)) { const l = hung.get(J.site.main!.id) ?? hung.set(J.site.main!.id, []).get(J.site.main!.id)!, g = l.find((x) => x.some((t) => Math.abs(t - J.site.t) < 150)); if (g) g.push(J.site.t); else l.push([J.site.t]); }
+  const late = (f: string) => Number(f === 'fly' || f === 'hang');
+  for (const J of [...m.joints.values()].sort((a, b) => late(a.family) - late(b.family))) {
     const s = J.site, nm = `${FAMILY_NAME[J.family]} ${s.sec.profile}`;
     if (!J.type) { problems.push(`אין מחבר: ${nm}`); continue; }
     if (half.has(s.sec.id)) continue;
@@ -116,6 +119,15 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
       if (m0.role !== 'purlin' && m0.role !== 'girt') { node = `N${++nn}`; nodes.set(node, sub(e, scale(ex, dot(sub(e, nodes.get(a)!), ex)))); link = `LK${links.length + 1}`; links.push({ id: link, i: a, j: node, joint: J.id, web: v3(ex), relJ: '' }); }
       cuts.get(q.id)!.push({ t, node }); ends.push({ joint: J.id, member: q.id, at: s.end === 'a' ? 'i' : 'j', end: s.end }); if (!link) propped.add(m0.id); continue;
     }
+    if (J.family === 'hang') {
+      const q = s.sec;
+      if (s.main!.role !== 'girt') {
+        // המוט נשאר במישור ציר הפטה, והקשר אל ציר הקורה כולל את כל ההיסט: הקורה מקבלת גם פיתול
+        const low = [...m.joints.values()].find((x) => x.family === 'hang' && x.site.sec.id === q.id && x.id !== J.id)!.site, gm = low.main!, fq = F.get(q.id)!, a = nodeAt(s.main!, s.t), e = at(q, s.end === 'a' ? 0 : L(q)), node = `N${++nn}`; nodes.set(node, add(e, scale(fq.u, dot(sub(gm.start, e), fq.u))));
+        const link = `LK${links.length + 1}`; links.push({ id: link, i: a, j: node, joint: J.id, web: v3(F.get(s.main!.id)!.ex), relJ: '' }); cuts.get(q.id)!.push({ t: s.end === 'a' ? 0 : L(q), node }); ends.push({ joint: J.id, member: q.id, at: s.end === 'a' ? 'i' : 'j', end: s.end }); continue;
+      }
+      const g = hung.get(s.main!.id)!.find((x) => x.includes(s.t))!, node = nodeAt(s.main!, g.reduce((a, x) => a + x, 0) / g.length); cuts.get(q.id)!.push({ t: s.end === 'a' ? 0 : L(q), node }); ends.push({ joint: J.id, member: q.id, at: s.end === 'a' ? 'i' : 'j', end: s.end }); continue;
+    }
     for (const q of [s.sec, s.sec2]) {
       if (!q) continue;
       const [ts, tm] = near(q, s.main!), fl = L(q), end = ts < fl / 2 ? 'a' as const : 'b' as const, over = end === 'a' ? ts : fl - ts, mid = over > STUB, a = nodeAt(s.main!, tm), b = nodeAt(q, ts), gap = len(sub(nodes.get(a)!, nodes.get(b)!));
@@ -129,8 +141,9 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
       ends.push({ joint: J.id, member: q.id, at: mid ? 'j' : end === 'a' ? 'i' : 'j', ...(mid ? { link: link! } : { end }) });
     }
   }
-  if (half.size) notes.push(`${half.size} מוטות תמיכה לאגף אינם מחוברים בשני הקצוות, ולכן אינם במודל ואינם תומכים`);
+  if (half.size) notes.push(`${half.size} מוטות תמיכה או תלייה אינם מחוברים בשני הקצוות, ולכן אינם במודל ואינם תומכים`);
   if (propped.size) notes.push('מוטות התמיכה לאגף הפנימי נכללים במודל. ציר המוט הועבר למישור ציר הפטה, והפיתול הקטן שהאקסצנטריות הזו יוצרת בפטה אינו נכלל');
+  if (hung.size) notes.push('מוטות התלייה מחוברים במודל לציר הפטה. ההיסט בין הציר לאגף הפנימי, והפיתול שהוא יוצר, אינם נכללים');
   if (undecided.length) problems.push(`${undecided.length} מחברים בלי הגדרה אם הם קשיחים או פרקיים. קובעים בלשונית חוזק של המחבר`);
   if (semi.length) problems.push(`${semi.length} מחברים הוגדרו חצי-קשיחים. האנליזה עדיין אינה תומכת בקפיץ בצומת`);
   if (!supports.length) problems.push('אין בסיסים: למבנה אין סמכים');
@@ -144,7 +157,7 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
     if (propped.has(q.id)) { const l = cuts.get(q.id)!.map((x) => x.t).filter((t) => t > a - 1 && t < b + 1).sort((x, y) => x - y); l.slice(1).forEach((t, i) => { const n = Math.ceil((t - l[i]!) / 1600); for (let k = 1; k < n; k++) nodeAt(q, l[i]! + ((t - l[i]!) * k) / n); }); }
     const c = cuts.get(q.id)!.filter((x) => x.t > a - 1 && x.t < b + 1).sort((x, y) => x.t - y.t), f = F.get(q.id)!, S = sec(q.profile), D = designProps(q.profile);
     if (!sections[q.profile]) { sections[q.profile] = { A: S.p.props.area, Iy: S.p.props.Iy, Iz: S.p.props.Iz, It: D.It ?? 0 }; if (!D.It) problems.push(`אין קבוע פיתול לפרופיל ${q.profile}`); if (Math.abs(D.Iyz) > 0.02 * S.p.props.Iy && !S.angle) approx.add(q.profile); }
-    const kind = q.role === 'fly' ? 'truss' as const : q.role === 'brace' ? (S.angle || S.p.family === 'RD' ? 'tie' as const : 'truss' as const) : 'frame' as const;
+    const kind = q.role === 'fly' ? 'truss' as const : q.role === 'hang' ? (Math.abs(f.ex.z) > 0.9 ? 'truss' as const : 'tie' as const) : q.role === 'brace' ? (S.angle || S.p.family === 'RD' ? 'tie' as const : 'truss' as const) : 'frame' as const;
     if (kind !== 'frame' && c.length > 2) problems.push(`אלכסון ${q.profile} מחובר גם באמצעו, וזה אינו נתמך`);
     for (let k = 0; k < c.length - 1; k++) elements.push({ id: `${q.id}#${k + 1}`, member: q.id, role: q.role!, profile: q.profile, i: c[k]!.node, j: c[k + 1]!.node, x0: c[k]!.t, x1: c[k + 1]!.t, web: v3(f.v), relI: k === 0 && rel.has(`${q.id}:a`) ? 'My,Mz' : '', relJ: k === c.length - 2 && rel.has(`${q.id}:b`) ? 'My,Mz' : '', kind });
   }

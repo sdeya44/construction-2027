@@ -10,6 +10,7 @@ import { evalExpr } from '../src/core/expr';
 import { newProject } from '../src/model/defaults';
 import type { ConnChoice, Elem, JointLoads, Project } from '../src/model/types';
 import { defaultParams, GENERATORS } from '../src/structures';
+import { paramsOf } from './results';
 
 const v = (x: number, y: number, z: number) => ({ x, y, z });
 const free = (...e: Omit<Elem, 'id'>[]): Project => { const p = newProject(); p.elements = e.map((x, i) => ({ ...x, id: `E${i}` })); return p; };
@@ -104,7 +105,7 @@ describe('תבניות בקורה משופעת', () => {
     const w = joint(p, q).b!.welds; expect(Math.max(...w.map((x) => x.length))).toBeLessThan(230);
   });
   it('צומת השוליים בסככה: העמוד מתארך עד מעל הברגים', () => {
-    const g = GENERATORS.find((x) => x.key === 'shed')!, p = newProject(); p.objects.push({ id: 'o', gen: g.key, name: g.name, origin: v(0, 0, 0), rot: 0, params: defaultParams(g) });
+    const g = GENERATORS.find((x) => x.key === 'shed')!, p = newProject(); p.objects.push({ id: 'o', gen: g.key, name: g.name, origin: v(0, 0, 0), rot: 0, params: paramsOf('shed') });
     const j = [...derive(p).joints.values()].find((x) => x.family === 'beamColumn' && x.site.sec.profile === 'IPE330')!, t = TEMPLATES.find((x) => x.key === 'ribEndplate')!; expect(t.fits(j.site)).toBeNull();
     const x = joint(p, t.make(j.site), { V: 40, M: 40 }, j.id); expect(x.problems).toEqual([]); expect(x.report?.status).toBe('partial'); expect(Math.max(...x.b!.reaches.map((r) => r.point.z))).toBeGreaterThan(Math.max(...x.b!.bolts.map((q) => q.p.z)) + 20);
   });

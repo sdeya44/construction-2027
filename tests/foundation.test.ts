@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { wasConverted, parseProject } from '../src/app/files';
 import { shiftFirst, withParam } from '../src/app/actions';
 import { newBasis, problems } from '../src/basis';
-import { withValues } from './results';
+import { withValues , WEAK } from './results';
 import { gamma, withBasis } from '../src/checks/code';
 import * as C from '../src/checks/ec3';
 import { derive } from '../src/connect/engine';
@@ -138,7 +138,7 @@ describe('קובץ מגרסה 1', () => {
   it('כל הגדרה עוברת לאותו אלמנט ולאותו צומת, בכל המחוללים', () => {
     for (const g of GENERATORS) {
       const all = (v1 as unknown as Record<string, { elems: [string, string][]; joints: [string, string][] }>)[g.key]!, was = { elems: all.elems.filter(([id]) => !anew(g.key, id)) }, js = all.joints.filter(([id]) => !anew(g.key, id));
-      const old = { app: 'construction-2027', schemaVersion: 1, id: 'x', meta: { name: 'x' }, objects: [obj(g.key, g.key === 'shed' ? { post: 'IPE200' } : {})], overrides: Object.fromEntries(was.elems.map(([id, at]) => [id, { at }])), loads: Object.fromEntries(js.map(([id, at]) => [id, { at }])), joints: {}, splices: {} };
+      const old = { app: 'construction-2027', schemaVersion: 1, id: 'x', meta: { name: 'x' }, objects: [obj(g.key, g.key === 'shed' ? { ...WEAK, post: 'IPE200' } : {})], overrides: Object.fromEntries(was.elems.map(([id, at]) => [id, { at }])), loads: Object.fromEntries(js.map(([id, at]) => [id, { at }])), joints: {}, splices: {} };
       const p = parseProject(JSON.stringify(old)), now = buildStructure(p.objects[0]!).elems.filter((e) => !anew(g.key, e.id)), ov = p.overrides as unknown as Record<string, { at: string }>, ld = p.loads as unknown as Record<string, { at: string }>;
       expect(Object.keys(ov)).toHaveLength(now.length); for (const e of now) { expect(ov[e.id], `${g.key} ${e.id}`).toBeTruthy(); if (!stairs(g.key, longer, e.id)) expect(ov[e.id]!.at, `${g.key} ${e.id}`).toBe(place(e)); }
       const m = derive({ ...p, overrides: {}, loads: {} }); const js2 = [...m.joints.values()].filter((j) => !stairs(g.key, added, j.id) && !anew(g.key, j.id)); expect(Object.keys(ld)).toHaveLength(js2.length);

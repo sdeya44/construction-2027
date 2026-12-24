@@ -11,20 +11,20 @@ import { endPoint, view, type Site } from '../site';
  * מוט תמיכה לאגף הפנימי: זוויתן שרגלו צמודה לגוף הפטה ומוברגת אליו, ובקצה השני מוברגת לאוזן שמרותכת לגוף ולאגף הפנימי של הנושא.
  * הבורג נמצא בקצה הציר של האלמנט. גב הרגל, פני גוף הפטה ופני האוזן באותו מישור.
  */
-const common = (s: Site) => { const a = view(s.sec), m = view(s.main!), at = endPoint(s.sec, s.end), D = scale(a.f.ex, s.end === 'a' ? 1 : -1), back = add(at, scale(a.f.u, -a.s.b / 2)); return { a, m, at, D, /** הבורג על גב הרגל */ back, n: a.f.u, S: a.s }; };
-const base = (s: Site): string | null => (!s.main ? 'חסר אלמנט נושא' : !view(s.sec).s.angle ? 'מיועד לזוויתן' : null);
+export const common = (s: Site) => { const a = view(s.sec), m = view(s.main!), at = endPoint(s.sec, s.end), D = scale(a.f.ex, s.end === 'a' ? 1 : -1), back = add(at, scale(a.f.u, -a.s.b / 2)); return { a, m, at, D, /** הבורג על גב הרגל */ back, n: a.f.u, S: a.s }; };
+export const base = (s: Site): string | null => (!s.main ? 'חסר אלמנט נושא' : !view(s.sec).s.angle ? 'מיועד לזוויתן' : null);
 /** קצה הזוויתן: מרחק e מהבורג, ולא במקום שבו נגמר הציר */
-const trim = (b: JointBuilder, q: ReturnType<typeof common>, e: number) => b.cut(q.a.m, b.site.end, add(q.at, scale(q.D, -e)), q.D);
+export const trim = (b: JointBuilder, q: ReturnType<typeof common>, e: number) => b.cut(q.a.m, b.site.end, add(q.at, scale(q.D, -e)), q.D);
 /** בורג יחיד: גזירה, לחץ דופן, חתך נטו לפי 3.10.3 */
-function boltRows(r: Report, c: CheckCtx, S: Sec, N: number, T: number, other: { t: number; fu: number; e: number | null; thin: boolean; name: string }): void {
+export function boltRows(r: Report, c: CheckCtx, S: Sec, N: number, T: number, other: { t: number; fu: number; e: number | null; thin: boolean; name: string }): void {
   const d = c.p.n('d'), e = c.p.n('e'), d0 = holeD(d), ms = C.steel(c.steel, S.tw);
   r.add('גזירת הבורג', N, C.Fv(d, c.grade), 'EN 1993-1-8 טבלה 3.4');
   r.add('לחץ דופן בזוויתן', N, C.Fb(d, c.grade, S.tw, ms.fu, e, null, S.h / 2, null), 'EN 1993-1-8 טבלה 3.4');
   r.add(`לחץ דופן ב${other.name}`, N, other.thin ? C.FbThin(d, other.t, other.fu, other.e ?? 3 * d) : C.Fb(d, c.grade, other.t, other.fu, other.e, null, other.e, null), other.thin ? 'EN 1993-1-3 טבלה 8.4' : 'EN 1993-1-8 טבלה 3.4', 'kN', other.thin ? 'לפי fu=430; יש לאמת מול תעודת הפטה' : undefined);
   if (T) r.add('זוויתן מחובר ברגל אחת, חתך נטו', T, C.angleNet(1, 0, S.tw, d0, S.h / 2, 0, ms.fu), 'EN 1993-1-8 3.10.3');
 }
-const force = (c: CheckCtx, r: Report) => { const { T, C: K } = c.loads; if (T === undefined && K === undefined) { r.need('כוח במוט: מתיחה T או לחיצה C'); return null; } return { N: Math.max(T ?? 0, K ?? 0) * 1e3, T: (T ?? 0) * 1e3 }; };
-const boltD = (S: Sec) => (S.h < 65 ? 12 : 16);
+export const force = (c: CheckCtx, r: Report) => { const { T, C: K } = c.loads; if (T === undefined && K === undefined) { r.need('כוח במוט: מתיחה T או לחיצה C'); return null; } return { N: Math.max(T ?? 0, K ?? 0) * 1e3, T: (T ?? 0) * 1e3 }; };
+export const boltD = (S: Sec) => (S.h < 65 ? 12 : 16);
 
 export const flyWeb: ConnType = {
   key: 'flyWeb', carries: 'TC', name: 'בורג לגוף הפטה', desc: 'רגל הזוויתן צמודה לגוף הפטה ומוברגת אליו בבורג אחד.', families: ['fly'], params: [bolt, edge],

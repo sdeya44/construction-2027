@@ -1,10 +1,11 @@
 import { useSyncExternalStore } from 'react';
 import { defer, needs, record, RUNS, undefer, type RunId } from '../checks/centre';
 import type { CheckId } from '../checks/coverage';
-import type { IssueFix } from '../model/types';
+import { strengthen } from '../connect/design';
+import type { ConnChoice, IssueFix } from '../model/types';
 import { applyFix } from './actions';
 import { analysisInput, runAnalysis, service } from './analysis';
-import { activeChecks, annotate, get, settled, subscribe, toast } from './store';
+import { activeChecks, annotate, commit, get, setUi, settled, subscribe, toast } from './store';
 
 /* הפעלת הבדיקות שהמשתמש בחר. בדיקה נרשמת רק אחרי שהסתיימה, ומה שלא יכול היה לרוץ נשאר "טרם נבדק" עם הסיבה. */
 let blocked: Partial<Record<CheckId, string>> = {}, running = false;
@@ -35,4 +36,16 @@ export const fixAndCheck = (f: IssueFix) => keepChecks(() => applyFix(f));
 export function keepChecks(edit: () => void) {
   const ids = [...activeChecks(get())], p0 = get().p; edit(); if (!ids.length) return;
   const go = () => { const s = get(); if (s.p === p0 || s.busy) return; stop(); clearTimeout(t); if (!s.failed) setTimeout(() => { if (!get().busy && !get().failed) mark(ids); }); }, stop = subscribe(go), t = setTimeout(stop, 60000); go();
+}
+
+/** חיזוק של כל המחברים שנכשלו, בפעולה אחת שאפשר לבטל. מחבר שלא נמצא לו פרט שעומד נשאר כפי שהיה */
+export async function strengthenAll(): Promise<void> {
+  const p0 = get().p, ids = [...get().m.joints.values()].filter((j) => j.report?.status === 'fail').map((j) => j.id), got: Record<string, ConnChoice> = {};
+  for (const [i, id] of ids.entries()) {
+    setUi({ toast: { text: `מחזק מחבר ${i + 1} מתוך ${ids.length}…` } }); await new Promise((r) => setTimeout(r));
+    if (get().p !== p0) { toast('הפרויקט השתנה, והחיזוק הופסק', true); return; }
+    const r = strengthen(p0, id); if (r) got[id] = r.choice;
+  }
+  const n = Object.keys(got).length, left = ids.length - n; if (n) keepChecks(() => commit((p) => ({ ...p, joints: { ...p.joints, ...got } })));
+  toast(n ? `${n} מחברים חוזקו ועומדים במה שנבדק${left ? `. ל-${left} לא נמצא פרט שעומד` : ''}` : 'לא נמצא חיזוק שעומד. כדאי להחליף פרופיל או סוג מחבר', !n, n > 0);
 }

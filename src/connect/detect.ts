@@ -55,6 +55,7 @@ export function detect(members: Member[]): Detected {
     const near = nb.get(e)!;
     if (SEAT[e.role]) { seats(e, near, put); continue; }
     if (e.role === 'fly') { flies(e, near, put); continue; }
+    if (e.role === 'hang') { hangs(e, near, put); continue; }
 
     for (const end of ['a', 'b'] as EndKey[]) {
       const p = endPoint(e.m, end), other = endPoint(e.m, end === 'a' ? 'b' : 'a'), dir = norm(sub(other, p));
@@ -66,7 +67,7 @@ export function detect(members: Member[]): Detected {
       }
       let best: { q: Info; t: number; c: Vec3; par: boolean; inner: boolean; w: number } | null = null;
       for (const q of near) {
-        if (SEAT[q.role] || q.role === 'brace' || q.role === 'tread' || q.role === 'fly') continue;
+        if (SEAT[q.role] || q.role === 'brace' || q.role === 'tread' || q.role === 'fly' || q.role === 'hang') continue;
         if (q.role === 'web' && e.role !== 'web') continue;
         if (q.role === 'web') continue;
         if ((q.role === 'rail' || q.role === 'post') && e.role !== 'rail' && e.role !== 'post') continue;
@@ -167,5 +168,14 @@ function flies(e: Info, near: Info[], put: (s: Site) => void): void {
       if (!best || r.d < best.d) best = { q, t: r.t, c: r.c, d: r.d };
     }
     if (best) { e.n++; best.q.n++; put({ id: `${e.m.id}:${end}`, family: 'fly', sec: e.m, end, main: best.q.m, p: best.c, t: best.t, dir: scale(e.ex, end === 'a' ? 1 : -1) }); }
+  }
+}
+
+/** מוט תלייה: קצה על האגף הפנימי של פטת קיר, או מתחת לקורת הגג בחזית */
+function hangs(e: Info, near: Info[], put: (s: Site) => void): void {
+  for (const end of ['a', 'b'] as EndKey[]) {
+    const p = endPoint(e.m, end); let best: { q: Info; t: number; c: Vec3; d: number } | null = null;
+    for (const q of near) { if ((q.role !== 'girt' && q.role !== 'rafter') || Math.abs(dot(e.ex, q.ex)) > 0.97) continue; const r = nearest(p, q); if (r.d <= (q.role === 'rafter' ? 200 : 0) + secOf(q.m.profile).h / 2 + secOf(e.m.profile).b / 2 + secOf(q.m.profile).b / 2 && (!best || (q.role === 'girt') > (best.q.role === 'girt') || (q.role === best.q.role && r.d < best.d))) best = { q, t: r.t, c: r.c, d: r.d }; }
+    if (best) { e.n++; best.q.n++; put({ id: `${e.m.id}:${end}`, family: 'hang', sec: e.m, end, main: best.q.m, p: best.c, t: best.t, dir: scale(e.ex, end === 'a' ? 1 : -1) }); }
   }
 }

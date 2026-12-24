@@ -10,6 +10,8 @@ export interface ParamDef {
   label: string;
   kind: 'mm' | 'm' | 'int' | 'pct' | 'profile' | 'select' | 'bool' | 'spans';
   def: number | string | boolean | number[];
+  /** הערך בקובץ שנשמר לפני שהפרמטר נוסף. כך מבנה קיים אינו משתנה כשברירת המחדל מוסיפה חלקים */
+  old?: number | string | boolean;
   group: 'מידות' | 'שלד' | 'גג וקירות' | 'ייצוב' | 'תוספות';
   min?: number;
   max?: number;
@@ -39,13 +41,13 @@ export class Reader {
   private get p(): Params { return this.o.params; }
   private def(k: string) { const d = this.defs.find((x) => x.key === k); if (!d) throw new Error(`פרמטר לא מוגדר: ${k}`); return d; }
   num(k: string): number {
-    const d = this.def(k), v = this.p[k];
+    const d = this.def(k), v = this.p[k] ?? d.old;
     let n = typeof v === 'number' && Number.isFinite(v) ? v : (d.def as number);
     if (d.kind === 'int') n = Math.round(n);
     return Math.min(d.max ?? Infinity, Math.max(d.min ?? -Infinity, n));
   }
   str(k: string): string { const v = this.p[k]; return typeof v === 'string' && v ? v : (this.def(k).def as string); }
-  bool(k: string): boolean { const v = this.p[k]; return typeof v === 'boolean' ? v : (this.def(k).def as boolean); }
+  bool(k: string): boolean { const v = this.p[k] ?? this.def(k).old; return typeof v === 'boolean' ? v : (this.def(k).def as boolean); }
   spans(k: string): number[] {
     const d = this.def(k), v = this.p[k];
     const ok = Array.isArray(v) && v.length > 0 && v.every((x) => Number.isFinite(x) && x >= (d.min ?? 300) && x <= (d.max ?? 30000));

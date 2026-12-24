@@ -41,7 +41,7 @@ export function memberReports(members: Member[], joints: Map<string, JointState>
   /** כיוון של אלמנט שאינו נבדק כאן */ const F0 = (q: Member) => localFrame(q).ex;
   const pos = (q: Member, x: Vec3) => dot(sub(x, q.start), F.get(q.id)!.ex);
   for (const J of joints.values()) {
-    const s = J.site; if (!J.type || J.family === 'cross') continue; if (J.family === 'fly') { if (!J.error) (legs.get(s.sec.id) ?? legs.set(s.sec.id, []).get(s.sec.id)!).push(J); continue; }
+    const s = J.site; if (!J.type || J.family === 'cross' || J.family === 'hang') continue; if (J.family === 'fly') { if (!J.error) (legs.get(s.sec.id) ?? legs.set(s.sec.id, []).get(s.sec.id)!).push(J); continue; }
     if ((J.family === 'apex' || J.family === 'splice') && s.main && s.mainEnd) { next.set(`${s.sec.id}:${s.end}`, { id: s.main.id, end: s.mainEnd }); next.set(`${s.main.id}:${s.mainEnd}`, { id: s.sec.id, end: s.end }); continue; }
     if (byId.has(s.sec.id)) at.get(s.sec.id)!.push({ t: s.end === 'a' ? 0 : F.get(s.sec.id)!.length, other: s.main ?? null, fam: J.family, end: true });
     if (s.main && byId.has(s.main.id)) for (const o of [s.sec, s.sec2]) if (o) at.get(s.main.id)!.push({ t: pos(s.main, s.p), other: o, fam: J.family, end: false });
@@ -102,6 +102,11 @@ export function memberReports(members: Member[], joints: Map<string, JointState>
       for (const c of combos) for (const x of alongChain(C, c, read)) if (x.x > a - 1 && x.x < b + 1) { const N = braceForce(Math.max(0, -me.side * x.My) / (H.h - H.tf) + Math.max(0, -x.N) / 2, cos); if (N > top.N) top = { N, combo: c }; }
       const r = strut(top.N)!; put('hold', NAME.hold, 'EN 1993-1-1 6.3.5.2(3)B', r.util, top.combo, T(top.N, r));
       open.add('כוח התמיכה, 2.5% מכוח האגף, נכתב בתקן לפרק פלסטי ומוחל כאן בהשאלה'); open.add('קשיחות הפטה כנגד סיבוב לא נבדקה: פטה רכה נותנת תמיכה חלשה יותר'); open.add('האנליזה אינה כוללת החלקה בקדחים, ולכן הכוח שעובר מהפטה למוט הוא לצד הבטוח'); finish(); out.get(q.id)!.restraint = top; continue;
+    }
+    if (q.role === 'hang') {
+      const L = F.get(q.id)!.length, up = Math.abs(F.get(q.id)!.ex.z) > 0.9; if (!S.angle || !angleStrut(q.profile, fy, g, L, 1, 2)) { none(`${name}: לא זוויתן, או חתך מחלקה 4`); continue; }
+      for (const c of combos) { const st = read(q.id, c), N = Math.max(0, ...st.map((s) => -s.N)), t = Math.max(0, ...st.map((s) => s.N)); if (up) { const r = angleStrut(q.profile, fy, g, L, N, 2)!; put('fly', NAME.fly, 'EN 1993-1-1 BB.1.2(2), 6.3.3', r.util, c, () => `N=${(N / 1e3).toFixed(1)} kN, L=${(L / 1e3).toFixed(2)} m, χ=${r.X.toFixed(2)}`); } put('tie', NAME.tie, 'EN 1993-1-1 6.2.3', t / ((S.p.props.area * fy) / g.M0), c, () => `N=${(t / 1e3).toFixed(1)} kN`); }
+      open.add('החתך הנטו בקדח שייך לבדיקת המחבר'); if (!up) open.add('האלכסון נושא מתיחה בלבד: בלחיצה הוא מתרופף'); finish(); continue;
     }
     if (q.role === 'brace' && (S.angle || S.p.family === 'RD')) {
       const A = S.p.props.area; for (const c of combos) { const N = Math.max(0, ...read(q.id, c).map((s) => s.N)); put('tie', NAME.tie, 'EN 1993-1-1 6.2.3', N / ((A * fy) / g.M0), c, () => `N=${(N / 1e3).toFixed(1)} kN, A=${(A / 100).toFixed(1)} cm²`); }
