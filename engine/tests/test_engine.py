@@ -836,6 +836,42 @@ class Deflection(unittest.TestCase):
             self.assertLess(top[1] / top[0] - 1, .03, n)  # בעקירה סדר שני מקטין את ההיסט, עד 7%. רק הגדלה היא לצד המסוכן
 
 
+class Stays(unittest.TestCase):
+    """כוח האגף הלחוץ על הפטות והקשירה, EN 1993-1-1 5.3.3. ממצאי ביקורת F-03 ו-F-05"""
+
+    def loads(self, M):
+        cases, J, _, _ = LD.build(M)
+        W = solve.factored(cases, J['U1']['factors'])
+        return W, solve.stub_points(M, W)
+
+    def test_hand(self):
+        """קשירה קשיחה כמעט לגמרי: q = 8·N·e0/L², בלי δq. הסכום מתאפס, וכל נקודה מקבלת את האורך שלה"""
+        M = shed()
+        W, P = self.loads(M)
+        r = A.opensees(M, W, P, False, None)
+        F, _, bow = solve.flange_forces(M, lambda *a: dict(r, d={k: [0, 0, 0] for k in M['nodes']}), r, W, P, None, 1)
+        self.assertEqual(bow, 0)
+        np.testing.assert_allclose(sum(F.values()), 0, atol=1e-6)
+        s = next(s for s in M['stays'] if s['role'] == 'rafter' and s['id'].startswith('S1/F2'))
+        self.assertFalse(s['both'])
+        F2 = solve.member_forces(M, r, W)  # My חיובי: מתיחה בגב. הפטות על הגב, ולכן הן מחזיקות אותו כשהוא לחוץ
+        N = max(-m[6 * i + 4] * 1e6 / s['h'] - m[6 * i] * 1e3 / 2 for k in ('S1/F2.RL0', 'S1/F2.RR0') for x, m in [F2[k]] for i in range(len(x)) if i % 3 != 1)
+        q = 8 * N * math.sqrt(.75) * s['L'] / 500 / s['L']**2
+        got = sum(float(F[p['node']] @ np.array(s['dir'])) for p in s['pts'])
+        self.assertAlmostEqual(got / (q * s['L']), 1, delta=1e-4)
+
+    def test_missing_bracing(self):
+        """בלי אלכסוני גג אין מה שיחזיק את האגפים: הצירוף נכשל ואינו מוסר כוחות. לפני התיקון הוא עבר"""
+        M = shed()
+        roof = {e['id'] for e in M['elements'] if e['role'] == 'brace' and '/BRL' in e['id'] or '/BRR' in e['id']}
+        self.assertTrue(roof)
+        M['elements'] = [e for e in M['elements'] if e['id'] not in roof]
+        W, P = self.loads(M)
+        r = A.opensees(M, W, P, False, None)
+        with self.assertRaisesRegex(A.NoConvergence, '5.3.3'):
+            solve.flange_forces(M, A.opensees, r, W, P, None, 1)
+
+
 class Hang(unittest.TestCase):
     """מוטות תלייה לפטות קיר, מול חישוב ידני: המוט הוא סמך אמצעי, ולכן נושא 5/8 מהעומס של כל פטה"""
 
@@ -980,8 +1016,8 @@ class Run(unittest.TestCase):
         n = [0]
 
         def bad(*a):
-            n[0] += 1
-            if n[0] == 9:
+            n[0] += a[3] is False and a[4] is None  # הפתרון הראשון של כל צירוף הרס
+            if n[0] == 2 and a[4] is None:
                 raise A.NoConvergence('בדיקה')
             return A.opensees(*a)
         R = solve.run(self.calm(), main=bad)

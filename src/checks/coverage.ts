@@ -15,7 +15,7 @@ export interface CheckItem { id: CheckId; name: string; state: CheckState; why: 
 export const STATE_NAME: Record<CheckState, string> = { pass: 'הושלם', partial: 'חלקי', fail: 'נכשל', stale: 'לא עדכני', 'not-run': 'טרם נבדק', deferred: 'נדחה', unavailable: 'אין בתוכנה', na: 'לא חל' };
 
 /** בעיות חוזק ואנליזה. אינן מונעות טיוטה למתכנן, ומונעות ייצור. */
-const DESIGN = new Set(['STRENGTH', 'STALE_FORCES', 'FORCES_PARTIAL', 'SERVICE', 'MEMBER', 'THIN']);
+const DESIGN = new Set(['STRENGTH', 'STALE_FORCES', 'FORCES_PARTIAL', 'SERVICE', 'MEMBER', 'THIN', 'BRACING']);
 export const isDesign = (i: ValidationIssue) => DESIGN.has(i.code);
 const by = (x: number) => (x > 1e-5 ? `H/${Math.round(1 / x)}` : '0');
 
@@ -28,7 +28,8 @@ export function coverage(m: Model, env: Envelope): CheckItem[] {
   put('geometry', 'גאומטריה והתנגשויות', errs ? 'fail' : 'pass', ...(errs ? [`${errs} בעיות`] : []), `כל חלקי השלד והמחברים נבדקו זה מול זה. חדירה עד ${m.design.clash} מ"מ נחשבת סבולת. חיפוי ומזחלות אינם נכללים`);
   const ran: CheckState = f.state === 'none' ? 'not-run' : f.state === 'stale' || f.state === 'invalid' ? 'stale' : 'partial';
   put('analysis', 'אנליזה, סדר ראשון ושני', done ? 'pass' : ran, ...(done ? [`${f.rows} רשומות כוח, כולן התקבלו`, 'שני המנועים משתמשים באותו מודל, ולכן הנחות המודל עצמן לא אומתו'] : f.reasons));
-  put('stability', 'יציבות המבנה', ran, ...(done ? ['סדר שני ומצב הקריסה נבדקו בכל צירוף הרס. יציבות של אלמנט בודד נבדקת בנפרד, בחוזק ויציבות אלמנטים'] : []));
+  const slack = m.issues.filter((i) => i.code === 'BRACING');
+  put('stability', 'יציבות המבנה', slack.length ? 'fail' : ran, ...slack.map((i) => i.message), ...(done ? ['הכוח שהאגפים הלחוצים מפעילים על הפטות והקשירה נכלל, לפי EN 1993-1-1 5.3.3', 'סדר שני ומצב הקריסה נבדקו בכל צירוף הרס. יציבות של אלמנט בודד נבדקת בנפרד, בחוזק ויציבות אלמנטים'] : []));
   const cold = m.elems.filter((e) => sec(e.profile).cold).length, all = [...m.memberReports.values()], thin = all.filter((r) => sec(m.byId.get(r.id)!.profile).cold), ms = all.filter((r) => !thin.includes(r)), over = ms.filter((r) => r.status === 'fail').length, blind = ms.filter((r) => r.status === 'none'), broke = m.issues.some((i) => i.code === 'MEMBER');
   put('members', 'חוזק ויציבות אלמנטים', !(m.elems.length - cold) ? 'na' : broke ? 'fail' : !ms.length ? 'not-run' : 'partial', ...(ms.length ? [`${ms.length - over - blind.length} מתוך ${ms.length} עומדים במה שנבדק`] : f.state === 'none' ? [] : ['אין כוחות לאורך האלמנטים']), ...(over ? [`${over} לא עומדים`] : []), ...(blind.length ? [`${blind.length} בלי מסקנה: ${[...new Set(blind.flatMap((r) => r.open))].slice(0, 3).join('. ')}`] : []), ...(ms.length ? ['לפי EN 1993-1-1. לא נבדקו עיוות מלוכד, קריסה פיתולית של חתך פתוח והחלשת החתך בקדחים'] : []));
   if (cold) {
