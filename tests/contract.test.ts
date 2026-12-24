@@ -58,7 +58,9 @@ describe('תוצאות חסרות או זרות', () => {
 describe('רשימת הצירופים הנדרשת', () => {
   const { actions: base, factors: F } = resolve(newProject().basis), M = buildAnalysisModel(proj('shed'), derive(proj('shed'))).model;
   it('נקבעת מהעומסים ומהגג, וזהה לזו של המנוע (engine/tests/plans.json)', () => {
-    const list = [2, 4.99, 5, 5.71, 15, 30].flatMap((slope) => [{ wind: true, live: 0.5, snow: 0 }, { wind: true, live: 0, snow: 0 }, { wind: true, live: 0.5, snow: 0.4 }, { wind: true, live: 0, snow: 0.4 }, { wind: false, live: 0.5, snow: 0.4 }, { wind: false, live: 0, snow: 0 }].map((actions) => ({ slope, actions, combos: plan({ ...base, ...actions }, F, [{ ...M.shapes[0]!, slope }], []) })));
+    const list = [2, 4.99, 5, 5.71, 15, 30].flatMap((slope) => [{ wind: true, live: 0.5, snow: 0 }, { wind: true, live: 0, snow: 0 }, { wind: true, live: 0.5, snow: 0.4 }, { wind: true, live: 0, snow: 0.4 }, { wind: false, live: 0.5, snow: 0.4 }, { wind: false, live: 0, snow: 0 }].map((actions) => ({ slope, actions, roof: 'shed', combos: plan({ ...base, ...actions }, F, [{ ...M.shapes[0]!, slope }], []) })));
+    // גג פתוח: אותם צירופים, עם מצבי 7.3 והלחץ המקומי לפטות. המודלים עצמם נוצרים ב-openwind.test.ts
+    for (const roof of ['open', 'open-mono']) for (const slope of [2, 5.71, 30]) for (const actions of [{ wind: true, live: 0.5, snow: 0 }, { wind: true, live: 0.5, snow: 0.4 }]) list.push({ slope, actions, roof, combos: plan({ ...base, ...actions }, F, [{ ...(JSON.parse(readFileSync(`engine/tests/${roof}.json`, 'utf8')) as typeof M).shapes[0]!, slope }], []) });
     const f = 'engine/tests/plans.json'; if (process.env.UPDATE || !existsSync(f)) writeFileSync(f, JSON.stringify(list)); expect(JSON.parse(JSON.stringify(list))).toEqual(JSON.parse(readFileSync(f, 'utf8')));
   });
   it('בלי אזורי רוח אין רשימה', () => { expect(plan(base, F, [], [])).toBeNull(); expect(plan(base, F, M.shapes, ['x'])).toBeNull(); expect(plan({ ...base, wind: false }, F, [], [])).not.toBeNull(); });

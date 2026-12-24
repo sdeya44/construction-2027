@@ -175,6 +175,16 @@ else await step('אנליזה: הרצה, קליטה, התיישנות וסירו
   } finally { srv.removeAllListeners('exit'); srv.kill(); }
   await pg.goto(url); await pg.waitForTimeout(500);
 });
+if (py) await step('סככה פתוחה: חסר φ, קביעה והרצה', async () => {
+  const srv = spawn(py, ['engine/server.py', '--no-browser', '--port', '0'], { env: { ...process.env, PYTHONUNBUFFERED: '1', PYTHONUTF8: '1' } });
+  try {
+    const at = await new Promise((res, rej) => { let t = ''; srv.stdout.on('data', (d) => { t += d; const m = t.match(/http:\/\/127[^\s]+/); if (m) res(m[0]); }); setTimeout(() => rej(new Error('השירות לא עלה בזמן')), 60000); }), off = { on: false };
+    await pg.goto(at); await pg.waitForTimeout(600); await file('open.k27', { id: 'prj-open', meta: { name: 'סככה פתוחה' }, objects: [{ id: 'S1', gen: 'shed', name: 'סככה פתוחה', origin: { x: 0, y: 0, z: 0 }, rot: 0, params: { girts: false, gable: false } }], surfaces: { 'S1/wall.L': off, 'S1/wall.R': off, 'S1/wall.F': off, 'S1/wall.B': off } });
+    await tab('אנליזה'); await idle(); ok(await pg.locator('.alert.bad', { hasText: 'חסימה מתחת לגג פתוח' }).count() === 1, 'חסר φ, עם הסבר'); ok(await btn('הרצת אנליזה').isDisabled(), 'אין הרצה בלי φ'); await shot('open-missing');
+    await basis('רוח ושלג'); await shot('open-basis'); await pg.locator('.brow', { hasText: 'חסימה מתחת לגג פתוח' }).locator('.ctl input').fill('0'); await pg.keyboard.press('Enter'); await idle(); await btn('סגירה').click(); await idle(); ok(await pg.locator('.alert.bad').count() === 0, 'אפשר להריץ'); await btn('הרצת אנליזה').click(); await pg.getByText('101 צירופים הושלמו').waitFor({ timeout: 240000 }); await idle(); await shot('open-done'); await pg.locator('summary', { hasText: 'כל הצירופים' }).click(); await pg.getByText('לפטות בלבד').first().scrollIntoViewIfNeeded(); await shot('open-combos');
+  } finally { srv.kill(); }
+  await pg.goto(url); await pg.waitForTimeout(500);
+});
 await step('הגדרות, עזרה וערכה כהה', async () => { await btn('הגדרות').click(); await pg.getByLabel('שם המפעל').fill('מפעל לדוגמה'); await pg.keyboard.press('Enter'); await shot('settings'); await pg.getByLabel('ערכת צבעים').selectOption('dark'); await btn('סגירה').click(); await pg.waitForTimeout(400); await shot('dark'); await btn('?').click(); await pg.waitForTimeout(150); await shot('help'); await btn('סגירה').click(); });
 await step('טלפון: צפייה בלבד', async () => { const m = await browser.newContext({ ...devices['iPhone 13'] }), q = await m.newPage(); q.on('pageerror', (e) => errors.push(e.message)); await q.goto(url); await q.waitForTimeout(700); ok(await q.getByText('צפייה בפרויקט').count() === 1, 'מסך פתיחה'); ok(await q.locator('.panel').count() === 0, 'אין עריכה'); if (process.env.SHOTS) await q.screenshot({ path: join(process.env.SHOTS, 'phone.png') }); await m.close(); });
 await browser.close(); console.log(`${done} שלבים עברו`);

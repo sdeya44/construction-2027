@@ -34,13 +34,13 @@ function SurfacePanel({ c }: { c: CladSurface }) {
   return <>
     <header className="ph back"><button type="button" onClick={() => setUi({ surfaceId: null })}>כל המשטחים</button><h2>{c.s.name}</h2><p>{mtr(c.L)} על {mtr(c.H)} מ', {he(c.net / 1e6, 1)} מ"ר נטו</p></header>
     {issues.map((i) => <div className={`alert ${i.severity === 'error' ? 'bad' : ''}`} key={i.message}><b>{i.message}</b></div>)}
-    <Section title="חיפוי"><Check label="המשטח מחופה" value={c.on} onChange={(on) => A.patchSurface([id], { on })} />
+    <Section title="חיפוי"><Check label="המשטח מחופה" value={c.on} onChange={(on) => A.patchSurface([id], { on })} />{!c.on && c.s.kind === 'wall' && <p className="note">הקיר פתוח לרוח. כשיותר מקיר אחד פתוח, המבנה מחושב כגג פתוח.</p>}
       {c.on && <><Select label="מערכת" value={c.sys.key} options={SYSTEMS.map((x) => ({ v: x.key, label: x.name }))} onChange={(system) => A.patchSurface([id], { system })} /><Field label="צבע"><div className="sws">{CLAD_COLORS.map((x) => <button type="button" key={x.key} title={x.name} aria-label={x.name} aria-pressed={x.key === c.color} style={{ background: x.hex }} onClick={() => A.patchSurface([id], { color: x.key })} />)}</div></Field>
         {c.s.kind === 'roof' && <Check label="מזחלת בשפה הנמוכה" value={c.gutter} onChange={(gutter) => A.patchSurface([id], { gutter })} />}<p className="note">{c.sheets.length} לוחות ברוחב כיסוי {c.sys.cover} מ"מ.</p></>}
     </Section>
     {c.s.kind === 'wall' && c.on && <Section title={`פתחים (${c.openings.length})`}><div className="chips">{(Object.keys(KINDS) as Opening['kind'][]).map((k) => <Btn small key={k} onClick={() => addOp(k)}>+ {KINDS[k].label}</Btn>)}</div>
       {c.openings.map((o) => { const put = (k: 'x' | 'z' | 'w' | 'h', v: number | undefined) => v !== undefined && set(c.openings.map((q) => (q.id === o.id ? { ...q, [k]: v } : q)), `op-${o.id}-${k}`); return <div className="card" key={o.id}><header><b>{KINDS[o.kind].label}</b><button type="button" className="x" aria-label="מחיקת הפתח" onClick={() => set(c.openings.filter((q) => q.id !== o.id))}>✕</button></header><div className="grid2"><Num label="מהקצה" unit="מ׳" scale={1000} step={0.1} min={0} value={o.x} onChange={(v) => put('x', v)} /><Num label="סף" unit="מ׳" scale={1000} step={0.1} min={0} value={o.z} onChange={(v) => put('z', v)} /><Num label="רוחב" unit="מ׳" scale={1000} step={0.1} min={200} value={o.w} onChange={(v) => put('w', v)} /><Num label="גובה" unit="מ׳" scale={1000} step={0.1} min={200} value={o.h} onChange={(v) => put('h', v)} /></div></div>; })}
-      {c.openings.length > 0 && <p className="note">הפתח חותך את החיפוי ומוסיף פחי מסגרת. פטות ומשקופי פלדה סביב הפתח מוסיפים בציור חופשי.</p>}
+      {c.openings.length > 0 && <p className="note">הפתח חותך את החיפוי ומוסיף פחי מסגרת. פטות ומשקופי פלדה סביב הפתח מוסיפים בציור חופשי. ברוח, פתח חופשי תמיד פתוח. אם שער נחשב סגור בסערה קובעים בהגדרות הנדסיות, רוח ושלג.</p>}
     </Section>}
   </>;
 }

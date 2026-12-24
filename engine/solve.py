@@ -34,13 +34,16 @@ def factored(cases, f):
 
 
 def tension_only(engine, M, W, P, second, start):
-    """מערך פעיל: אלכסון לחוץ יוצא מהמודל, ואלכסון רפוי שמתארך חוזר. נעצר רק כשהמצב עקבי."""
+    """מערך פעיל: אלכסון לחוץ יוצא מהמודל, ואלכסון רפוי שמתארך חוזר. נעצר רק כשהמצב עקבי.
+    כשמצב חוזר על עצמו משנים בכל סבב רק את האלכסון הראשון ברשימה שאינו עקבי (הכלל של Murty, שבסדר ראשון מתכנס תמיד). תנאי העצירה אינו משתנה."""
     ties = {e['id']: e for e in M['elements'] if e['kind'] == 'tie'}
-    active, seen = set(start) if start is not None else set(ties), set()
-    for n in range(1, MAX_ROUNDS + 1):
+    active, seen, single = set(start) if start is not None else set(ties), set(), False
+    for n in range(1, 5 * MAX_ROUNDS + 1):
         key = frozenset(active)
         if key in seen:
-            raise adapters.NoConvergence('האלכסונים מתחלפים בין מצב רפוי למתוח ואין מצב עקבי')
+            if single:
+                raise adapters.NoConvergence('האלכסונים מתחלפים בין מצב רפוי למתוח ואין מצב עקבי')
+            single, seen = True, set()
         seen.add(key)
         r = engine(M, W, P, second, active)
         drop = {k for k in active if r['f'][k][6] < -1.0}
@@ -53,8 +56,11 @@ def tension_only(engine, M, W, P, second, start):
                 back.add(k)
         if not drop and not back:
             return r, active, n
+        if single:
+            one = {next(k for k in ties if k in drop or k in back)}
+            drop, back = drop & one, back & one
         active = (active - drop) | back
-    raise adapters.NoConvergence(f'אין מצב עקבי לאלכסונים אחרי {MAX_ROUNDS} סבבים')
+    raise adapters.NoConvergence(f'אין מצב עקבי לאלכסונים אחרי {n} סבבים')
 
 
 def imperfection(M, r, axis, sign):
@@ -152,6 +158,18 @@ def expand(combos):
     return jobs
 
 
+def part(M, role):
+    """האלמנטים מתפקיד אחד, על סמכים קבועים במקום שבו הם יושבים על השלד. לצירוף של לחץ מקומי: הוא תקף להם בלבד (EN 1991-1-4 7.3(5))."""
+    el = [e for e in M['elements'] if e['role'] == role]
+    mine, ids = {e[k] for e in el for k in 'ij'}, {e['member'] for e in el}
+    links = [l for l in M['links'] if l['i'] in mine or l['j'] in mine]
+    held = {l[k] for l in links for k in 'ij' if l[k] not in mine} | {e[k] for e in M['elements'] if e['role'] != role for k in 'ij' if e[k] in mine}
+    own = {s['node']: s['fix'] for s in M['supports'] if s['node'] in mine}
+    return {**M, 'elements': el, 'links': links, 'nodes': {k: v for k, v in M['nodes'].items() if k in mine | held}, 'columns': [], 'stubs': [s for s in M['stubs'] if s['member'] in ids],
+            'ends': [e for e in M['ends'] if e['member'] in ids], 'track': [k for k in M['track'] if k in ids],
+            'supports': [dict(node=k, joint='', fix=[1] * 6) for k in sorted(held)] + [dict(node=k, joint='', fix=f) for k, f in own.items() if k not in held]}
+
+
 def check_plan(M, jobs):
     """הצירופים נקבעו בתוכנה לפני החישוב. המנוע בנה אותם לבדו, וכל פער עוצר את ההרצה."""
     want = {c['id']: c for c in M.get('combos') or []}
@@ -163,7 +181,7 @@ def check_plan(M, jobs):
         raise LD.LoadError(f'רשימת הצירופים במודל שונה מזו של המנוע: {", ".join(d[:6])}')
     for n, c in got.items():
         a, b = want[n]['factors'], c['factors']
-        if want[n]['kind'] != c['kind'] or set(a) != set(b) or any(abs(a[k] - b[k]) > 1e-9 for k in a):
+        if want[n]['kind'] != c['kind'] or want[n].get('only') != c['only'] or set(a) != set(b) or any(abs(a[k] - b[k]) > 1e-9 for k in a):
             raise LD.LoadError(f'המקדמים של צירוף {n} שונים בין התוכנה למנוע')
 
 
@@ -171,17 +189,25 @@ def run(M, progress=lambda done, total: None, cancelled=lambda: False, main=adap
     check_model(M)
     cases, combos, facts, notes = LD.build(M)
     rows, ends, reasons, status, mem = [], [], [], 'ok', {}
-    height = {c['top']: c for c in M['columns']}
+    whole, parts = M, {}
     jobs = expand(combos)
     check_plan(M, jobs)
     for i, (name, c, d) in enumerate(jobs):
         if cancelled():
             raise InterruptedError
         progress(i, len(jobs))
-        row = dict(id=name, kind=c['kind'], text=c['text'] + (f'. סטיית עמודים {d[0]}{"+" if d[1] > 0 else "−"}' if d and c['kind'] == 'uls' else ''), ok=False, d=0.0, drift=0.0, slack=0, amp=0.0, residual=0.0, diff=None)
+        row = dict(id=name, kind=c['kind'], text=c['text'] + (f'. סטיית עמודים {d[0]}{"+" if d[1] > 0 else "−"}' if d and c['kind'] == 'uls' and not c['only'] else ''), ok=False, d=0.0, drift=0.0, slack=0, amp=0.0, residual=0.0, diff=None)
+        if c['only']:
+            row['only'] = c['only']
         rows.append(row)
         W = factored(cases, c['factors'])
+        M = whole
+        if c['only']:
+            M = parts[c['only']] = parts.get(c['only']) or part(whole, c['only'])
+            W = {e['id']: W[e['id']] for e in M['elements'] if e['id'] in W}
+        height = {q['top']: q for q in M['columns']}
         P = stub_points(M, W)
+        act = None
         try:
             uls = c['kind'] == 'uls'
             if uls:
@@ -191,9 +217,9 @@ def run(M, progress=lambda done, total: None, cancelled=lambda: False, main=adap
             r, act, _ = tension_only(main, M, W, P, True, act) if uls else (first, act, 1)
         except adapters.NoConvergence as x:
             row['why'] = str(x)
-            if row['why'] == 'המבנה אינו יציב':  # המנוע השני יודע לומר איזה אלמנט זז
+            if row['why'] == 'המבנה אינו יציב' or 'מתחלפים' in row['why']:  # המנוע השני יודע לומר איזה אלמנט זז או קורס
                 try:
-                    second(M, W, P, uls, None)
+                    second(M, W, P, uls, act)
                 except adapters.NoConvergence as y:
                     row['why'] = str(y)
             continue
@@ -220,6 +246,7 @@ def run(M, progress=lambda done, total: None, cancelled=lambda: False, main=adap
             ends += [dict(e, combo=name) for e in end_forces(M, r)]
             for k, (x, f) in member_forces(M, r, W).items():
                 mem.setdefault(k, dict(x=x, f={}))['f'][name] = f
+    M = whole
     progress(len(jobs), len(jobs))
     fail = [x for x in rows if not x['ok']]
     if fail:

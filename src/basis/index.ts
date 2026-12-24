@@ -15,6 +15,8 @@ export interface Design {
   actions: { dead: number; live: number; snow: number; wind: boolean; vb: number; terrain: '0' | 'I' | 'II' | 'III' | 'IV' };
   /** מה שנשלח למנוע עם העומסים */
   factors: { Gsup: number; Ginf: number; Q: number; psiW: number; psiS: number; cdir: number; cseason: number; rho: number; cpiP: number; cpiS: number; mu1: number; phi0: number; am: number };
+  /** רוח על מבנה פתוח או פתוח בחלקו. נשלח למנוע רק כשהוא נדרש. leak: חלק משטח הפאה */
+  open: { doors: 'undecided' | 'closed' | 'open'; leak: number; phi: number | null; cfr: number; cfm: number };
   gamma: Gamma; fck: number; /** חלק מחוזק החתך */ minor: number; clash: number; contact: number;
   limits: { drift: number | null; beam: number | null; purlin: number | null };
 }
@@ -41,6 +43,7 @@ export function resolve(b: DesignBasis): Design {
   d = {
     actions: { dead: n('dead'), live: n('live'), snow: valueOf(b, 'snowOn') === 'no' ? 0 : n('snow'), wind: valueOf(b, 'wind') as boolean, vb: n('vb'), terrain: valueOf(b, 'terrain') as Design['actions']['terrain'] },
     factors: { Gsup: n('Gsup'), Ginf: n('Ginf'), Q: n('Q'), psiW: n('psiW'), psiS: n('psiS'), cdir: n('cdir'), cseason: n('cseason'), rho: n('rho'), cpiP: n('cpiP'), cpiS: n('cpiS'), mu1: n('mu1'), phi0: 1 / n('phi0'), am: n('am') },
+    open: { doors: valueOf(b, 'doors') as Design['open']['doors'], leak: n('leak') / 100, phi: l('phi'), cfr: n('cfr'), cfm: n('cfm') },
     gamma: { M0: n('M0'), M1: n('M1'), M2: n('M2'), M5: n('M5'), c: n('c') }, fck: n('fck'), minor: n('minor') / 100, clash: n('clash'), contact: n('contact'),
     limits: { drift: l('driftLimit'), beam: l('beamLimit'), purlin: l('purlinLimit') },
   };
@@ -110,6 +113,7 @@ export function gaps(b: DesignBasis): Gap[] {
     if (i.fixed) continue;
     const v = valueOf(b, i.id), src = !!entryOf(b, i.id)?.source.trim();
     if (i.group === 'applies') { if (v === 'open') put(i.id, 'decide'); else if ((v === 'no' || v === false) && !src) put(i.id, 'reason'); else if (v === 'yes' && !COVERED.has(i.id)) put(i.id, 'uncovered'); continue; }
+    if (i.only) continue;
     if (v === null) { put(i.id, 'value'); continue; }
     if ((!wind && (i.id === 'vb' || i.id === 'terrain')) || (i.id === 'snow' && snow !== 'yes')) continue;
     if (i.id === 'snow' && v === 0) put(i.id, 'value'); else if (i.evidence === 'start' && !src && !isChanged(b, i)) put(i.id, 'site');
