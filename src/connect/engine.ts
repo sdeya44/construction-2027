@@ -28,11 +28,11 @@ import type { Site } from './site';
 
 const KIND: Record<Role, MemberKind> = {
   column: 'column', rafter: 'rafter', beam: 'beam', chord: 'beam', web: 'brace', brace: 'brace', purlin: 'purlin', girt: 'girt',
-  stringer: 'beam', tread: 'beam', post: 'column', rail: 'beam', crane: 'beam',
+  stringer: 'beam', tread: 'beam', post: 'column', rail: 'beam', crane: 'beam', fly: 'brace',
 };
 export const ROLE_NAME: Record<Role, string> = {
   column: 'עמוד', rafter: 'קורת גג', beam: 'קורה', chord: 'חגורה', web: 'אלכסון מסבך', brace: 'אלכסון קשירה', purlin: 'פטת גג', girt: 'פטת קיר',
-  stringer: 'לחי מדרגות', tread: 'מדרך', post: 'עמודון', rail: 'מאחז', crane: 'קורת עגורן',
+  stringer: 'לחי מדרגות', tread: 'מדרך', post: 'עמודון', rail: 'מאחז', crane: 'קורת עגורן', fly: 'מוט תמיכה לאגף',
 };
 
 export interface JointState {
@@ -412,7 +412,9 @@ function compute(p: Project, trustForces: boolean): Model {
   for (const [id, x] of sel) {
     const s = x.st; s.problems = probs.get(id) ?? [];
     if (x.st.type && x.built && !x.st.error) {
-      const cases = casesOf(p, s.site, x.st.type, s.choice, forcesValid);
+      const cases = casesOf(p, s.site, x.st.type, s.choice, forcesValid), hold = s.family === 'fly' ? memberChecks.get(s.site.sec.id)?.restraint : undefined;
+      // כוח התמיכה באגף נבדק לבדו, כפי שהסעיף דורש, ובשני הסימנים
+      if (hold?.N) cases.push({ name: `תמיכה באגף, ${hold.combo}`, loads: { T: hold.N / 1e3, C: hold.N / 1e3 }, neglected: [], lost: [] });
       if (cases.length) {
         try { s.report = checkCases(x.st.type, { site: s.site, p: new P(s.params), steel: p.settings.steel, grade: p.settings.boltGrade, fck: design().fck, b: x.built.b }, s.choice, cases); }
         catch (e) { s.report = null; s.problems = [...s.problems, `חוזק לא חושב: ${(e as Error).message}`]; }
@@ -436,6 +438,7 @@ function compute(p: Project, trustForces: boolean): Model {
   if (lostKeys.length && !trustForces) issues.push({ code: 'ORPHAN', severity: 'warning', message: lostKeys.length === 1 ? 'הגדרה אחת שייכת לאלמנט או לצומת שאינו במודל, ואינה בשימוש' : `${lostKeys.length} הגדרות שייכות לאלמנטים או לצמתים שאינם במודל, ואינן בשימוש`, detail: lostKeys.slice(0, 20).map((k) => k.name).join('\n'), fix: { kind: 'purge', label: 'ניקוי ההגדרות' } });
   if (!p.autoConnect && det.sites.length) issues.push({ code: 'NOCONN', severity: 'warning', message: `${det.sites.length} צמתים בלי מחברים`, fix: { kind: 'connect', label: 'חיבור כל הצמתים' } });
   for (const m of det.loose) if (raw.length > 1) issues.push({ code: 'LOOSE', severity: 'warning', elementId: m.id, message: `${m.label} ${m.profile} לא נוגע באף אלמנט` });
+  for (const m of raw) if (m.role === 'fly' && !det.loose.includes(m) && !(sites.has(`${m.id}:a`) && sites.has(`${m.id}:b`))) issues.push({ code: 'LOOSE', severity: 'warning', elementId: m.id, message: `${m.label} ${m.profile} מחובר רק בקצה אחד, ולכן אינו תומך באגף` });
   for (const t of det.through) issues.push({ code: 'THROUGH', severity: 'warning', elementId: t.a.id, relatedIds: [t.b.id], message: `${t.a.label} ו${t.b.label} מצטלבים באמצע`, fix: { kind: 'split', label: 'פיצול בנקודת המפגש', elementId: t.b.id, at: Math.round(t.tb) } });
   const maxL = Math.max(...p.settings.stockLengths, p.settings.stockLength);
   const parts = buildParts(st.members);

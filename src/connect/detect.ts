@@ -54,6 +54,7 @@ export function detect(members: Member[]): Detected {
   for (const e of infos) {
     const near = nb.get(e)!;
     if (SEAT[e.role]) { seats(e, near, put); continue; }
+    if (e.role === 'fly') { flies(e, near, put); continue; }
 
     for (const end of ['a', 'b'] as EndKey[]) {
       const p = endPoint(e.m, end), other = endPoint(e.m, end === 'a' ? 'b' : 'a'), dir = norm(sub(other, p));
@@ -65,7 +66,7 @@ export function detect(members: Member[]): Detected {
       }
       let best: { q: Info; t: number; c: Vec3; par: boolean; inner: boolean; w: number } | null = null;
       for (const q of near) {
-        if (SEAT[q.role] || q.role === 'brace' || q.role === 'tread') continue;
+        if (SEAT[q.role] || q.role === 'brace' || q.role === 'tread' || q.role === 'fly') continue;
         if (q.role === 'web' && e.role !== 'web') continue;
         if (q.role === 'web') continue;
         if ((q.role === 'rail' || q.role === 'post') && e.role !== 'rail' && e.role !== 'post') continue;
@@ -150,5 +151,21 @@ function seats(e: Info, near: Info[], put: (s: Site) => void): void {
     const own = ids[0] === e.m.id;
     if (!own) continue;
     put({ id: `${ids[0]}@${q.m.id}`, family: 'seat', sec: e.m, end: c.s < e.L / 2 ? 'a' : 'b', main: q.m, p: c.q, t: c.t, dir: norm(sub(c.p, c.q)), ...(mate ? { sec2: mate.m } : {}) });
+  }
+}
+
+/** מוט תמיכה לאגף: קצה אחד על גוף הפטה, והשני ליד האגף הפנימי של הקורה או העמוד */
+function flies(e: Info, near: Info[], put: (s: Site) => void): void {
+  const u = localFrame(e.m).u;
+  for (const end of ['a', 'b'] as EndKey[]) {
+    const p = endPoint(e.m, end); let best: { q: Info; t: number; c: Vec3; d: number } | null = null;
+    for (const q of near) {
+      if (!SEAT[q.role] && q.role !== 'rafter' && q.role !== 'column' && q.role !== 'beam') continue;
+      // הרגל המחוברת ניצבת לציר הנושא. כך עמוד חזית שנגמר מתחת לקורה אינו נבחר במקומה
+      if (!SEAT[q.role] && Math.abs(dot(u, q.ex)) < 0.9) continue;
+      const r = nearest(p, q), g = sub(p, r.c); if (r.d > (r.d > 1e-6 ? halfExtent(q.m, norm(g)) : 0) + 40 || Math.abs(dot(e.ex, q.ex)) > 0.9) continue;
+      if (!best || r.d < best.d) best = { q, t: r.t, c: r.c, d: r.d };
+    }
+    if (best) { e.n++; best.q.n++; put({ id: `${e.m.id}:${end}`, family: 'fly', sec: e.m, end, main: best.q.m, p: best.c, t: best.t, dir: scale(e.ex, end === 'a' ? 1 : -1) }); }
   }
 }

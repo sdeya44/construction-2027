@@ -47,7 +47,7 @@ export function toCase(site: Site, t: ConnType, name: string, ends: EndForces[],
     return { name, loads: l, neglected, lost };
   }
   const f = view(site.sec).f, on = X ? add(add(scale(site.dir, sum('N')), scale(f.v, sum('Vz'))), scale(f.u, sum('Vy'))) : null, N = z(on ? dot(on, X!) : sum('N')); if (N > 0) l.T = N; else l.C = -N;
-  if (site.family === 'brace' || site.family === 'web') {
+  if (site.family === 'brace' || site.family === 'web' || site.family === 'fly') {
     minor('גזירה באלכסון', Math.hypot(Vy, Vz), small(N), 'kN'); minor('מומנט באלכסון', sum('My'), (design().minor * D.Wply * fy) / 1e6, 'kNm');
     return { name, loads: l, neglected, lost };
   }
@@ -66,7 +66,7 @@ export function toCase(site: Site, t: ConnType, name: string, ends: EndForces[],
 const rigidType = (t: ConnType, s: Site) => !t.pinned && ['beamColumn', 'beamBeam', 'apex', 'splice'].includes(s.family) && t.key !== 'custom' && (typeof t.carries === 'function' ? t.carries(s) : t.carries ?? '').includes('M');
 /** התנהגות הצומת לפי סוג המחבר. null = הסוג אינו קובע, והמשתמש צריך להצהיר. */
 export function typeFixity(t: ConnType, s: Site): 'rigid' | 'pinned' | null {
-  if (['base', 'cap', 'seat', 'brace', 'web', 'cross'].includes(s.family) || t.pinned) return t.key === 'custom' && s.family !== 'cross' ? null : 'pinned';
+  if (['base', 'cap', 'seat', 'brace', 'web', 'cross', 'fly'].includes(s.family) || t.pinned) return t.key === 'custom' && s.family !== 'cross' ? null : 'pinned';
   return rigidType(t, s) ? 'rigid' : null;
 }
 

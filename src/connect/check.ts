@@ -15,7 +15,7 @@ export function handEdited(c: ConnChoice | null): boolean {
  * פרט שהמשתמש שינה נבדק מהגאומטריה שהוצבה בפועל, כי החישוב הפרמטרי אינו רואה את השינוי.
  */
 export function checkJoint(t: ConnType, c: CheckCtx, ch: ConnChoice | null): StrengthReport {
-  const edited = handEdited(ch), noPlaced = c.site.family === 'base' || c.site.family === 'cross';
+  const edited = handEdited(ch), noPlaced = c.site.family === 'base' || c.site.family === 'cross' || c.site.family === 'fly';
   if (t.check && (!edited || noPlaced)) {
     const r = runCheck(t, c), open = [...r.open];
     if (ch?.comps?.some((q) => q.k === 'stiff')) open.push('הצלעות שנוספו ידנית: תרומתן אינה מחושבת');
