@@ -154,6 +154,12 @@ await step('מסגרת בהתחלה, מומנט הפוך ומקדמי תקן', a
 });
 /** הסככה החלשה שעליה נבנו הבדיקות של כשל. ברירת המחדל של התוכנה עומדת */
 const weak = () => file('weak.k27', { id: 'prj-weak', meta: { name: 'סככה חלשה' }, objects: [{ id: 'S1', gen: 'shed', name: 'סככה', origin: { x: 0, y: 0, z: 0 }, rot: 0, params: { span: 18000, bays: [6000, 6000, 6000, 6000], column: 'HEA240', rafter: 'IPE330', purlin: 'Z200x80x20x2', girt: 'C150x50x20x2', post: 'IPE240', flyP: 'L50x5', fly: 0, hang: false, girtTop: false } }] });
+await step('בסיס עמוד: עיגון בבטון, מידות יסוד וחיזוק', async () => {
+  await btn('חדש').click(); await idle(); await pg.locator('.gens button').first().click(); await idle(); await tab('מחברים'); await idle(); await btn('בסיס עמוד', false).click(); await pg.waitForTimeout(200); await pg.locator('.list button').first().click(); await idle(); await pg.waitForTimeout(500); await shot('anchor-base');
+  await part('חוזק'); for (const [l, v] of [['לחיצה C', '0'], ['גזירה V', '55'], ['עקירה T', '80']]) { await pg.getByLabel(l).fill(v); await pg.keyboard.press('Enter'); await idle(); } ok(await pg.getByText('בטון: עקירת חרוט').count() > 0, 'חרוט'); ok(await pg.getByText('מידות היסוד לא נמסרו').count() > 0, 'חוסר מוצג'); await pg.getByText('בטון: עקירת חרוט').first().scrollIntoViewIfNeeded(); await shot('anchor-rows');
+  await part('פרט'); for (const [l, v] of [[/^יסוד: אורך/, '1000'], [/^יסוד: רוחב/, '800'], [/^יסוד: גובה/, '700']]) { const f = pg.getByRole('textbox', { name: l }); await f.scrollIntoViewIfNeeded(); await f.fill(v); await pg.keyboard.press('Enter'); await idle(); } await shot('anchor-dims');
+  await part('חוזק'); ok(await pg.locator('.verdict.fail').count() === 1, 'שפת הבטון נכשלת'); await pg.getByText('בטון: שבירת השפה').first().scrollIntoViewIfNeeded(); await shot('anchor-edge');
+});
 await step('מוטות תלייה לפטות הקיר: מודל, מחבר ואוזן', async () => {
   await btn('חדש').click(); await idle(); await pg.locator('.gens button').first().click(); await idle(); await pg.locator('.panel').getByText('ייצוב', { exact: true }).click(); await pg.getByText('מוטות תלייה לפטות הקיר').scrollIntoViewIfNeeded(); await shot('hang-param');
   await tab('בדיקה'); await idle(); ok(await pg.getByText('חוסם ייצור').count() === 0, 'ברירת המחדל בלי בעיות גאומטריה'); await tab('מודל'); await pg.locator('.bar.view button', { hasText: 'צד' }).click(); await pg.waitForTimeout(400); await shot('hang-side'); await pg.locator('.bar.view button', { hasText: 'חזית' }).click(); await pg.waitForTimeout(400); await shot('hang-gable');

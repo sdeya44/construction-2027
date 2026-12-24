@@ -344,6 +344,7 @@ export interface BoltInfo {
   grip: Mm;
   length: Mm;
   location: 'site' | 'shop';
+  /** פלטת הראש של עוגן יצוק */ head?: { dh: Mm; t: Mm };
   holesIn: string[];
   slots?: Record<string, Mm>;
   rod?: boolean;
