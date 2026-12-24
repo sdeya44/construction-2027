@@ -39,7 +39,7 @@ const applies = (id: string, label: string): Item => ({ id, group: 'applies', la
 const gM = (id: string, label: string, value: number, ref: string, evidence: Evidence): Item => ({ id, group: 'resistance', label, unit: '', value, min: 1, max: 3, step: 0.05, ref, evidence, affects: 'joints', strict: true });
 const comb = (id: string, label: string, value: number, min: number, max: number, ref: string): Item => ({ id, group: 'combos', label, unit: '', value, min, max, step: 0.05, ref, evidence: 'library', affects: 'analysis', strict: true });
 /** EN 1993-1-1 7.2 משאיר את הגבולות לנספח הלאומי וללקוח */
-export const LIMIT_SOURCE = 'ערכי ההתחלה מהנספח הצרפתי ל-EN 1993-1-1, לצירוף אופייני, כפי שהוא מצוטט במדריך Steel Buildings in Europe חלק 4, נספח A. הנספח עצמו לא נקרא, והנספח של ת״י 1225 לא היה זמין. המתכנן קובע את הגבול מול הלקוח ויצרן החיפוי';
+export const LIMIT_SOURCE = 'ערכי ההתחלה מהנספח הצרפתי ל-EN 1993-1-1, לצירוף אופייני, כפי שהוא מצוטט במדריך Steel Buildings in Europe חלק 4, נספח A. לגג תחת עומס משתנה בלבד המדריך מביא L/250. הנספח עצמו לא נקרא, והנספח של ת״י 1225 לא היה זמין. המתכנן קובע את הגבול מול הלקוח ויצרן החיפוי';
 const limit = (id: string, label: string, unit: string, value: number, row: string, hint: string): Item => ({ id, group: 'service', label, unit, value, min: 50, max: 2000, step: 10, ref: `הנספח הצרפתי, ${row}. ${LIMIT_SOURCE}`, evidence: 'start', affects: 'service', hint });
 
 export const ITEMS = [
