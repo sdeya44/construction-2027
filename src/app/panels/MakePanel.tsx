@@ -1,0 +1,48 @@
+import { useMemo, useState } from 'react';
+import { allTables, blockers, KIND_NAME, nesting, productionZip, sheetSet, type PackParts, type SheetKind } from '../../drawing/set';
+import { commitNumbering } from '../../fab/marks';
+import { toXlsx, type Table } from '../../fab/export';
+import type { NestSheet } from '../../fab/nesting';
+import { cutPlans } from '../../fab/bom';
+import { nestSheetDxf } from '../../fab/nesting';
+import { download } from '../files';
+import { commit, fabrication, get, goto, setUi, toast, useStore } from '../store';
+import { Btn, Check, Section, Seg } from '../ui/kit';
+import { he } from '../ui/text';
+
+type Tab = 'pack' | 'lists' | 'nest';
+export function MakePanel() {
+  const [tab, setTab] = useState<Tab>('pack'), m = useStore((s) => s.m), has = m.elems.length > 0;
+  return <><header className="ph"><h2>ייצור</h2><p>שרטוטים, קובצי חיתוך ורשימות, ישירות מהמודל.</p></header>
+    {!has ? <p className="note">אין עדיין מודל להפיק ממנו.</p> : <><Seg<Tab> label="תוצרים" value={tab} options={[{ v: 'pack', label: 'חבילה' }, { v: 'lists', label: 'רשימות' }, { v: 'nest', label: 'חיתוך' }]} onChange={setTab} />{tab === 'pack' ? <Pack /> : tab === 'lists' ? <Lists /> : <Nest />}</>}</>;
+}
+const PACK: [keyof PackParts, string, string][] = [['drawings', 'שרטוטים', 'PDF של הרכבה, מכלולים, חלקים ומחברים'], ['plates', 'פלטות ללייזר', 'DXF ביחס 1:1 לכל סימון'], ['profiles', 'פרופילים', 'DXF של כל פאה עם הקדחים והחיתוכים'], ['nest', 'סידור על לוחות', 'DXF לכל לוח גלם'], ['gutters', 'מזחלות', 'פריסה וקווי כיפוף'], ['lists', 'רשימות באקסל', 'חומר, ברגים, ריתוך וחיתוך מוטות'], ['ifc', 'מודל IFC', 'להעברה לתוכנות אחרות']];
+function Pack() {
+  const p = useStore((s) => s.p), m = useStore((s) => s.m), env = useStore((s) => s.env), busy = useStore((s) => s.busy), [want, setWant] = useState<PackParts>({ drawings: true, plates: true, profiles: true, nest: true, gutters: true, lists: true, ifc: false }), [step, setStep] = useState(''), bad = blockers(m).length + env.issues.filter((i) => i.severity === 'error').length;
+  const fab = useMemo(fabrication, [m, p]), refs = useMemo(() => sheetSet(p, m, fab), [m, p]), count = (k: SheetKind) => refs.filter((r) => r.kind === k).length, prov = fab.parts.some((x) => x.provisional);
+  const run = async () => { setStep('מתחיל'); try { const z = await productionZip(p, m, fab, env, want, setStep); download(`${p.meta.name} - ייצור מהדורה ${p.revision.current}.zip`, z, 'application/zip'); toast('חבילת הייצור ירדה'); } catch (e) { toast(`ההפקה נכשלה: ${(e as Error).message}`, true); } setStep(''); };
+  return <>
+    <Section title="שרטוטים"><div className="tiles">{(Object.keys(KIND_NAME) as SheetKind[]).map((k) => { const n = count(k); return <button type="button" key={k} disabled={!n} onClick={() => setUi({ dialog: 'sheets', sheetId: refs.find((r) => r.kind === k)?.id ?? null })}><b>{n}</b>{KIND_NAME[k]}</button>; })}</div></Section>
+    <Section title="חבילת ייצור">
+      {bad > 0 && <div className="alert bad"><b>{bad} בעיות חוסמות הוצאה לייצור</b><p>שרטוטים ורשימות זמינים לצפייה כטיוטה.</p><Btn small onClick={() => goto('check')}>לבעיות</Btn></div>}
+      {PACK.filter(([k]) => k !== 'gutters' || env.gutters.length).map(([k, l, h]) => <Check key={k} label={l} hint={h} value={want[k]} onChange={(v) => setWant({ ...want, [k]: v })} />)}
+      <Btn kind="main" disabled={bad > 0 || busy || !Object.values(want).some(Boolean)} busy={!!step} onClick={run}>{step ? `${step}…` : 'הורדת חבילת ZIP'}</Btn>
+      <p className="note">כל הקבצים מסומנים "טרום-תכן – לאשר מול מהנדס". בודקים קובץ DXF ראשון בתוכנת המכונה לפני חיתוך סדרה.</p>
+    </Section>
+    <Section title="מספור ומהדורה"><p className="note">{prov ? 'הסימונים זמניים ועשויים להשתנות עם המודל. קיבוע שומר אותם גם אחרי שינויים.' : 'הסימונים מקובעים. חלק שהשתנה מקבל סימון חדש.'}</p><div className="row2"><Btn on={!prov} onClick={() => { const q = get(), f = fabrication(); commit((x) => ({ ...x, marks: commitNumbering(q.p, f) })); toast('המספור קובע', false, true); }}>קיבוע מספור</Btn><Btn onClick={() => { const next = String.fromCharCode(p.revision.current.charCodeAt(0) + 1); commit((x) => ({ ...x, revision: { ...x.revision, current: next, log: [...x.revision.log, { rev: next, date: new Date().toLocaleDateString('he-IL').replace(/\./g, '.'), note: 'עדכון', status: 'draft' }] } })); toast(`מהדורה ${next}`, false, true); }} disabled={p.revision.current >= 'Z'}>מהדורה חדשה ({p.revision.current})</Btn></div></Section>
+  </>;
+}
+function Lists() {
+  const p = useStore((s) => s.p), m = useStore((s) => s.m), env = useStore((s) => s.env), ts = useMemo(() => allTables(p, m, fabrication(), env).filter((t) => t.rows.length), [p, m, env]);
+  return <><Btn kind="main" onClick={() => download(`${p.meta.name} - רשימות.xlsx`, toXlsx(ts, p.meta.name), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}>הורדה לאקסל</Btn>{ts.map((t, i) => <Section key={t.name} title={`${t.name} (${t.rows.length})`} open={i === 0}><TableView t={t} /></Section>)}</>;
+}
+const TableView = ({ t }: { t: Table }) => <div className="scroll"><table><thead><tr>{t.headers.map((h) => <th key={h}>{h}</th>)}</tr></thead><tbody>{t.rows.slice(0, 200).map((r, i) => <tr key={i}>{r.map((c, k) => <td key={k}><bdi>{typeof c === 'number' ? he(c, 2) : c}</bdi></td>)}</tr>)}</tbody></table>{t.rows.length > 200 && <p className="note">מוצגות 200 שורות. הקובץ כולל את כולן.</p>}</div>;
+function Nest() {
+  const p = useStore((s) => s.p), m = useStore((s) => s.m), [r, setR] = useState<{ m: unknown; p: unknown; n: ReturnType<typeof nesting> } | null>(null), [run, setRun] = useState(false), bars = useMemo(() => cutPlans(fabrication(), p), [p, m]), fresh = r && r.m === m && r.p === p ? r.n : null;
+  const go = () => { setRun(true); setTimeout(() => { const n = nesting(p, m, fabrication()); setR({ m, p, n }); setRun(false); }, 30); };
+  return <>
+    <Section title="פלטות על לוחות">{!fresh ? <Btn kind="main" busy={run} onClick={go}>{run ? 'מסדר…' : `סידור על לוחות ${p.settings.sheetW}×${p.settings.sheetH}`}</Btn> : <><p className="note">{fresh.sheets.length} לוחות, ניצול ממוצע {Math.round((fresh.sheets.reduce((a, s) => a + s.util, 0) / (fresh.sheets.length || 1)) * 100)}%.{fresh.unplaced.length ? ` ${fresh.unplaced.length} סימונים לא הונחו: ${fresh.unplaced.map((u) => `${u.mark} (${u.reason})`).join(', ')}` : ''}</p>{fresh.sheets.map((s) => <NestSvg key={s.id} s={s} margin={fresh.opts.margin} name={p.meta.name} />)}</>}</Section>
+    <Section title="חיתוך מוטות">{bars.map((b) => <div className="bars" key={b.profile + b.material}><h4><bdi>{b.profile}</bdi><small>{b.bars.length} מוטות, ניצול {Math.round(b.utilization * (b.utilization <= 1 ? 100 : 1))}%</small></h4>{b.tooLong.length > 0 && <p className="bad-t">{b.tooLong.map((t) => t.mark).join(', ')} ארוכים ממוט הגלם</p>}{b.bars.slice(0, 12).map((q, i) => <div className="barr" key={i} dir="ltr" title={`${q.stock} מ"מ, שארית ${Math.round(q.waste)}`}>{q.cuts.map((c, k) => <i key={k} style={{ width: `${(c.length / q.stock) * 100}%` }}><span>{c.mark}</span></i>)}</div>)}{b.bars.length > 12 && <p className="note">ועוד {b.bars.length - 12} מוטות. הפירוט המלא באקסל.</p>}</div>)}</Section>
+  </>;
+}
+const NestSvg = ({ s, margin, name }: { s: NestSheet; margin: number; name: string }) => <figure className="nest"><svg viewBox={`0 0 ${s.w} ${s.h}`} role="img" aria-label={`לוח ${s.id}`}><rect width={s.w} height={s.h} />{s.items.map((it, i) => <g key={i}><polygon points={it.poly.map((q) => `${q.x},${s.h - q.y}`).join(' ')} />{it.holes.map((h, k) => <circle key={k} cx={h.x} cy={s.h - h.y} r={h.d / 2} />)}<title>{it.mark}</title></g>)}</svg><figcaption>לוח {s.id}: {s.material}, {s.t} מ"מ, {Math.round(s.util * 100)}%<button type="button" className="lnk" onClick={() => download(`${name} לוח ${s.id}.dxf`, nestSheetDxf(s, margin), 'application/dxf')}>DXF</button></figcaption></figure>;

@@ -1,0 +1,128 @@
+import { strengthen } from '../connect/engine';
+import { FAMILY_NAME } from '../connect/registry';
+import { uid } from '../core/ids';
+import { add, dist, norm, scale, sub, type Vec3 } from '../core/vec';
+import type { ConnChoice, ConnParams, Elem, Family, IssueFix, PlateEdit, Project, Role, Steel, StructObj, SurfaceSetting } from '../model/types';
+import { buildStructure, defaultParams, generatorOf } from '../structures';
+import { commit, get, openJoint, select, setUi, toast } from './store';
+
+/*
+ * כל הפעולות על הפרויקט. החלוניות קוראות לפעולות האלה בלבד.
+ */
+const rid = (id: string) => id.replace(/~\d+$/, '');
+
+// ───────── מבנים ─────────
+export function addStructure(gen: string) {
+  const g = generatorOf(gen), p = get().p, id = uid('s'), n = p.objects.filter((o) => o.gen === gen).length;
+  // מבנה נוסף נכנס ליד הקיימים ולא עליהם
+  const x = p.objects.reduce((m, o) => { const b = buildStructure(o, p.settings.stockLength).elems; return Math.max(m, ...b.flatMap((e) => [e.a.x, e.b.x])); }, p.objects.length ? -Infinity : -6000);
+  const o: StructObj = { id, gen, name: n ? `${g.name} ${n + 1}` : g.name, origin: { x: Math.ceil((x + 6000) / 1000) * 1000, y: 0, z: 0 }, rot: 0, params: defaultParams(g) };
+  commit((q) => ({ ...q, objects: [...q.objects, o] })); setUi({ dialog: null, ws: 'model', sel: [], objId: id, view: { k: '3d' }, solo: null });
+}
+export const patchObj = (id: string, f: Partial<StructObj>, key = '') => commit((p) => ({ ...p, objects: p.objects.map((o) => (o.id === id ? { ...o, ...f } : o)) }), key);
+export const setParam = (id: string, k: string, v: number | string | boolean | number[]) => commit((p) => ({ ...p, objects: p.objects.map((o) => (o.id === id ? { ...o, params: { ...o.params, [k]: v } } : o)) }), `prm-${id}-${k}`);
+export function duplicateObj(id: string) {
+  const p = get().p, o = p.objects.find((x) => x.id === id); if (!o) return; const el = buildStructure(o, p.settings.stockLength).elems.flatMap((e) => [e.a.x, e.b.x]), w = Math.max(...el) - Math.min(...el), n: StructObj = { ...o, id: uid('s'), name: `${o.name} (עותק)`, origin: { ...o.origin, x: Math.ceil((o.origin.x + w + 3000) / 500) * 500 } };
+  commit((q) => ({ ...q, objects: [...q.objects, n] })); select([], n.id);
+}
+const dropKeys = <T,>(r: Record<string, T>, bad: (k: string) => boolean): Record<string, T> => Object.fromEntries(Object.entries(r).filter(([k]) => !bad(k)));
+export function deleteObj(id: string) {
+  const p = get().p, o = p.objects.find((x) => x.id === id); if (!o) return; const ids = new Set(buildStructure(o, p.settings.stockLength).elems.map((e) => e.id));
+  commit((q) => ({ ...q, objects: q.objects.filter((x) => x.id !== id), overrides: dropKeys(q.overrides, (k) => ids.has(k)), splices: dropKeys(q.splices, (k) => ids.has(k)) })); select([]); toast(`${o.name} נמחק`, false, true);
+}
+/** פירוק מבנה לאלמנטים חופשיים. המזהים נשמרים, ולכן גם המחברים שנבחרו. */
+export function explodeObj(id: string) {
+  const p = get().p, o = p.objects.find((x) => x.id === id); if (!o) return;
+  const el = buildStructure(o, p.settings.stockLength).elems.filter((e) => !p.overrides[e.id]?.hidden).map((e): Elem => { const v = p.overrides[e.id], { objId: _, ...r } = e; return { ...r, ...(v?.profile ? { profile: v.profile } : {}), ...(v?.material ? { material: v.material } : {}), ...(v?.roll !== undefined ? { roll: (e.roll ?? 0) + v.roll } : {}) }; }), ids = new Set(el.map((e) => e.id));
+  commit((q) => ({ ...q, objects: q.objects.filter((x) => x.id !== id), elements: [...q.elements, ...el], overrides: dropKeys(q.overrides, (k) => ids.has(k)) })); select([]); toast('המבנה פורק לאלמנטים חופשיים. משטחי החיפוי שלו הוסרו.', false, true);
+}
+
+// ───────── אלמנטים ─────────
+/** אלמנט מתוך מבנה הופך לחופשי: המקור מוסתר והעותק מקבל את מקומו באותו מזהה עם סיומת */
+function own(p: Project, ids: string[]): { p: Project; ids: string[] } {
+  const all = new Map(get().m.elems.map((e) => [rid(e.id), e])), free = new Set(p.elements.map((e) => e.id)), add2: Elem[] = [], hide: Project['overrides'] = {}, out: string[] = [];
+  for (const id of [...new Set(ids.map(rid))]) {
+    if (free.has(id)) { out.push(id); continue; }
+    const o = p.objects.flatMap((x) => buildStructure(x, p.settings.stockLength).elems).find((e) => e.id === id), src = o ?? all.get(id); if (!src) continue;
+    const v = p.overrides[id], { objId: _, ...r } = src, n = `${id}'`;
+    add2.push({ ...r, id: n, ...(v?.profile ? { profile: v.profile } : {}), ...(v?.material ? { material: v.material } : {}), ...(v?.roll !== undefined ? { roll: (src.roll ?? 0) + v.roll } : {}) }); hide[id] = { ...v, hidden: true }; out.push(n);
+  }
+  const re = (r: string) => add2.reduce((s, e) => { const old = e.id.slice(0, -1); return s.replace(`${old}~`, `${e.id}~`).replace(`${old}:`, `${e.id}:`).replace(`${old}@`, `${e.id}@`); }, r);
+  return { p: add2.length ? { ...p, elements: [...p.elements, ...add2], overrides: { ...p.overrides, ...hide }, joints: Object.fromEntries(Object.entries(p.joints).map(([k, x]) => [re(k), x])), loads: Object.fromEntries(Object.entries(p.loads).map(([k, x]) => [re(k), x])), splices: Object.fromEntries(Object.entries(p.splices).map(([k, x]) => [hide[k] ? `${k}'` : k, x])) } : p, ids: out };
+}
+export function addElement(role: Role, profile: string, a: Vec3, b: Vec3): string | null {
+  if (dist(a, b) < 50) return null; const id = uid('e'), d = norm(sub(b, a));
+  const e: Elem = { id, role, profile, a, b, ...(Math.abs(d.z) > 0.98 ? { up: { x: 1, y: 0, z: 0 } } : {}) };
+  commit((p) => ({ ...p, elements: [...p.elements, e] })); return id;
+}
+export function editElements(ids: string[], v: { profile?: string; material?: Steel; roll?: number }, key = '') {
+  const set = new Set(ids.map(rid));
+  commit((p) => {
+    const free = new Set(p.elements.map((e) => e.id)), o = { ...p.overrides };
+    for (const id of set) if (!free.has(id)) o[id] = { ...o[id], ...v };
+    return { ...p, elements: p.elements.map((e) => (set.has(e.id) ? { ...e, ...v } : e)), overrides: o };
+  }, key);
+}
+export function resetElements(ids: string[]) { const s = new Set(ids.map(rid)); commit((p) => ({ ...p, overrides: dropKeys(p.overrides, (k) => s.has(k)), splices: dropKeys(p.splices, (k) => s.has(k)) })); }
+export function deleteElements(ids: string[]) {
+  const s = new Set(ids.map(rid)); if (!s.size) return;
+  commit((p) => { const free = new Set(p.elements.map((e) => e.id)), o = { ...p.overrides }; for (const id of s) if (!free.has(id)) o[id] = { ...o[id], hidden: true }; return { ...p, elements: p.elements.filter((e) => !s.has(e.id)), overrides: o }; });
+  select([]); toast(s.size === 1 ? 'האלמנט נמחק' : `${s.size} אלמנטים נמחקו`, false, true);
+}
+export const hiddenCount = (p: Project, objId: string) => { const o = p.objects.find((x) => x.id === objId); return o ? buildStructure(o, p.settings.stockLength).elems.filter((e) => p.overrides[e.id]?.hidden && !p.elements.some((f) => f.id === `${e.id}'`)).length : 0; };
+export function unhide(objId: string) { commit((p) => { const o = p.objects.find((x) => x.id === objId)!, ids = new Set(buildStructure(o, p.settings.stockLength).elems.map((e) => e.id)); return { ...p, overrides: Object.fromEntries(Object.entries(p.overrides).map(([k, v]) => { if (!ids.has(k) || p.elements.some((f) => f.id === `${k}'`)) return [k, v]; const { hidden: _, ...r } = v; return [k, r]; })) }; }); }
+/** העתקה או הזזה. n עותקים במרווח קבוע. */
+export function moveElements(ids: string[], d: Vec3, copy: boolean, n = 1) {
+  if (!ids.length || Math.hypot(d.x, d.y, d.z) < 1) return; let sel: string[] = [];
+  commit((p0) => {
+    if (copy) {
+      const src = get().m.elems.filter((e) => ids.includes(e.id)), out = Array.from({ length: n }, (_, k) => src.map((e): Elem => { const { objId: _o, ...r } = e, t = scale(d, k + 1); return { ...r, id: uid('e'), a: add(e.a, t), b: add(e.b, t) }; })).flat(); sel = out.map((e) => e.id); return { ...p0, elements: [...p0.elements, ...out] };
+    }
+    const o = own(p0, ids); sel = o.ids; const s = new Set(o.ids); return { ...o.p, elements: o.p.elements.map((e) => (s.has(e.id) ? { ...e, a: add(e.a, d), b: add(e.b, d) } : e)) };
+  });
+  select(sel); toast(copy ? `נוצרו ${sel.length} עותקים` : 'הוזז', false, true);
+}
+export function moveEnd(id: string, end: 'a' | 'b', v: Vec3) { let s: string[] = []; commit((p0) => { const o = own(p0, [id]); s = o.ids; return { ...o.p, elements: o.p.elements.map((e) => (e.id === s[0] ? { ...e, [end]: v } : e)) }; }, `end-${id}-${end}`); select(s); }
+export function splitElement(id: string, at: number) {
+  const e = get().m.elems.find((x) => x.id === id); if (!e) return; const L = dist(e.a, e.b); if (at < 100 || at > L - 100) { toast('נקודת הפיצול קרובה מדי לקצה', true); return; }
+  let s: string[] = [];
+  commit((p0) => { const o = own(p0, [id]), base = o.p.elements.find((x) => x.id === o.ids[0])!, m = add(e.a, scale(norm(sub(e.b, e.a)), at)), n: Elem = { ...base, id: uid('e'), a: m, b: e.b }; s = [base.id, n.id]; return { ...o.p, elements: [...o.p.elements.map((x) => (x.id === base.id ? { ...x, a: e.a, b: m } : x)), n] }; }); select(s);
+}
+export const setSplices = (id: string, at: number[]) => commit((p) => ({ ...p, splices: at.length ? { ...p.splices, [rid(id)]: at } : dropKeys(p.splices, (k) => k === rid(id)) }));
+
+// ───────── מחברים ─────────
+export const setJoint = (ids: string[], c: ConnChoice | null, key = '') => commit((p) => { const j = { ...p.joints }; for (const id of ids) if (c) j[id] = c; else delete j[id]; return { ...p, joints: j }; }, key);
+export const setLoads = (id: string, k: 'V' | 'T' | 'C' | 'M', v: number | undefined) => commit((p) => { const l = { ...p.loads[id] }; if (v === undefined) delete l[k]; else l[k] = v; const loads = { ...p.loads }; if (Object.keys(l).length) loads[id] = l; else delete loads[id]; return { ...p, loads }; }, `load-${id}-${k}`);
+export const copyLoads = (from: string, to: string[]) => commit((p) => { const l = p.loads[from], loads = { ...p.loads }; if (l) for (const id of to) loads[id] = l; return { ...p, loads }; });
+/** הבחירה הנוכחית בצומת, כולל ערכי ברירת מחדל שהמשתמש שינה בלבד */
+const current = (id: string): ConnChoice | null => { const { p, m } = get(), j = m.joints.get(id); return p.joints[id] ?? (j?.type ? { type: j.type.key, params: j.tuned ? { ...j.tuned } : {} } : null); };
+export function setJointParam(id: string, k: string, v: ConnParams[string] | undefined) { const c = current(id); if (!c) return; const params = { ...c.params }; if (v === undefined) delete params[k]; else params[k] = v; setJoint([id], { ...c, params }, `jp-${id}-${k}`); }
+export function setPlateEdit(id: string, key: string, e: PlateEdit) { const c = current(id); if (!c) return; const edits = { ...c.edits }; if (e.addW || e.addH || e.chamfer || e.holes?.length) edits[key] = e; else delete edits[key]; const { edits: _, ...r } = c; setJoint([id], Object.keys(edits).length ? { ...r, edits } : r, `pe-${id}-${key}`); }
+/** צמתים מאותה משפחה עם אותם פרופילים */
+export function similar(id: string): string[] { const { m } = get(), j = m.joints.get(id); if (!j) return []; const k = (x: typeof j) => `${x.family}|${x.site.sec.profile}|${x.site.main?.profile ?? ''}|${x.site.sec.role}|${x.site.main?.role ?? ''}`; return [...m.joints.values()].filter((x) => x.id !== id && k(x) === k(j)).map((x) => x.id); }
+export function applySimilar(id: string) { const c = current(id), s = similar(id); if (!c) return; setJoint(s, c); toast(`הוחל על עוד ${s.length} צמתים`, false, true); }
+export function setRule(f: Family, c: ConnChoice | null) { commit((p) => { const r = { ...p.rules }; if (c) r[f] = c; else delete r[f]; return { ...p, rules: r }; }); }
+export function applyRule(id: string) { const j = get().m.joints.get(id), c = current(id); if (!j || !c) return; const { edits: _, ...r } = c; setRule(j.family, r); toast(`נקבע ככלל לכל הצמתים מסוג ${FAMILY_NAME[j.family]}. צומת שלא מתאים לו נשאר בבחירה אוטומטית.`, false, true); }
+export function saveLibrary(id: string, name: string) { const j = get().m.joints.get(id), c = current(id); if (!j?.type || !c) return; commit((p) => ({ ...p, library: [...p.library, { ...c, params: { ...j.params, ...c.params }, id: uid('lib'), name, family: j.family }] })); toast(`${name} נשמר בספרייה`); }
+export const deleteLibrary = (id: string) => commit((p) => ({ ...p, library: p.library.filter((x) => x.id !== id) }));
+export function autoStrengthen(id: string) {
+  setUi({ toast: { text: 'מחפש פרט שעומד בכוחות…' } });
+  setTimeout(() => {
+    const was = get().m.joints.get(id)?.type?.name, r = strengthen(get().p, id);
+    if (!r) { toast('לא נמצא חיזוק שעובר את כל הבדיקות. כדאי להחליף פרופיל או סוג מחבר.', true); return; }
+    setJoint([id], r.choice); const now = r.choice.type; toast(`נמצא פרט שעובר את מה שנבדק, ניצול ${(r.report.maxUtil * 100).toFixed(0)}%${get().m.joints.get(id)?.type?.key !== now && was ? '. סוג המחבר הוחלף.' : ''}`, false, true);
+  }, 30);
+}
+
+// ───────── מעטפת ─────────
+export const patchSurface = (ids: string[], s: SurfaceSetting, key = '') => commit((p) => { const o = { ...p.surfaces }; for (const id of ids) o[id] = { ...o[id], ...s }; return { ...p, surfaces: o }; }, key);
+
+// ───────── תיקון בלחיצה ─────────
+export function applyFix(f: IssueFix) {
+  if (f.kind === 'connect') { commit((p) => ({ ...p, autoConnect: true })); return; }
+  if (f.kind === 'splice') { setSplices(f.elementId, f.at); return; }
+  if (f.kind === 'split') { splitElement(f.elementId, f.at); return; }
+  if (f.type === 'auto') { setJoint(f.jointIds, null); return; }
+  if (f.type) { setJoint(f.jointIds, { type: f.type, ...(f.params ? { params: f.params } : {}) }); return; }
+  const id = f.jointIds[0]; if (id) { openJoint(id); autoStrengthen(id); }
+}

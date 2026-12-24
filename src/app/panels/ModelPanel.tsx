@@ -1,0 +1,128 @@
+import { useMemo, useState } from 'react';
+import { ROLE_NAME } from '../../connect/engine';
+import { dist } from '../../core/vec';
+import type { Role, Steel, StructObj } from '../../model/types';
+import { getProfile, massPerMeter, tryProfile } from '../../profiles/library';
+import { buildStructure, defaultParams, generatorOf, type ParamDef } from '../../structures';
+import * as A from '../actions';
+import { commit, get, openJoint, select, setUi, useStore, viewApi, type Tool } from '../store';
+import { Btn, Check, Field, Num, ProfilePick, Section, Seg, Select, Status, Text } from '../ui/kit';
+import { fmt, he, mtr, parseSpans, showSpans } from '../ui/text';
+
+export function ModelPanel() {
+  const ui = useStore((s) => s.ui), p = useStore((s) => s.p);
+  if (ui.tool?.k === 'draw') return <DrawPanel t={ui.tool} />;
+  const o = p.objects.find((x) => x.id === ui.objId);
+  if (o) return <ObjPanel o={o} key={o.id} />;
+  if (ui.sel.length) return <ElemPanel ids={ui.sel} />;
+  return <Overview />;
+}
+
+function Overview() {
+  const p = useStore((s) => s.p), m = useStore((s) => s.m), mass = useMemo(() => m.members.reduce((a, x) => { const q = tryProfile(x.profile); return q && x.kind !== 'bolt' && x.kind !== 'anchor' ? a + (massPerMeter(q, 7850) * dist(x.start, x.end)) / 1000 : a; }, 0), [m]);
+  return <>
+    <header className="ph"><h2>המודל</h2><p>{m.elems.length ? `${he(m.elems.length)} אלמנטים, ${he(m.joints.size)} צמתים, כ-${he(mass / 1000, 1)} טון` : 'עדיין ריק'}</p></header>
+    <div className="row2"><Btn kind="main" onClick={() => setUi({ dialog: 'gallery' })}>הוספת מבנה</Btn><Btn onClick={() => startDraw('beam')}>ציור חופשי</Btn></div>
+    {p.objects.length > 0 && <Section title="מבנים בפרויקט"><ul className="list">{p.objects.map((o) => <li key={o.id}><button type="button" onClick={() => { select([], o.id); viewApi.zoom?.(); }}><b>{o.name}</b><small>{generatorOf(o.gen).name}</small></button></li>)}</ul></Section>}
+    {p.elements.length > 0 && <Section title={`אלמנטים חופשיים (${p.elements.length})`} open={p.elements.length < 12}><ul className="list">{p.elements.slice(0, 60).map((e) => <li key={e.id}><button type="button" onClick={() => { select([e.id]); viewApi.zoom?.(); }}><b dir="ltr">{e.profile}</b><small>{ROLE_NAME[e.role]}, {mtr(dist(e.a, e.b))} מ'</small></button></li>)}</ul>{p.elements.length > 60 && <p className="note">מוצגים 60 הראשונים.</p>}</Section>}
+    <GridSection />
+  </>;
+}
+function GridSection() {
+  const p = useStore((s) => s.p), cum = (a: number[]) => a.reduce<number[]>((o, x) => [...o, o[o.length - 1]! + x], [0]), spans = (l: { pos: number }[]) => l.slice(1).map((a, i) => a.pos - l[i]!.pos);
+  const set = (k: 'x' | 'y', a: number[] | null) => commit((q) => ({ ...q, grid: { ...q.grid, [k]: a ? cum(a).map((pos) => ({ label: '', pos })) : [] } }));
+  return <Section title="צירים ומפלסים לציור חופשי" open={!p.objects.length}>
+    <Spans label="מרווחי צירים A, B, C" value={spans(p.grid.x)} onChange={(a) => set('x', a)} optional /><Spans label="מרווחי צירים 1, 2, 3" value={spans(p.grid.y)} onChange={(a) => set('y', a)} optional />
+    <Spans label="גובה מפלסים" value={p.grid.levels.map((l) => l.z)} onChange={(a) => commit((q) => ({ ...q, grid: { ...q.grid, levels: (a ?? []).map((z) => ({ label: '', z })) } }))} optional abs />
+    <p className="note">במטרים, עם רווח ביניהם. 3x6 פירושו שלושה מרווחים של 6 מ'. הצירים של המבנים נוספים לבד.</p>
+  </Section>;
+}
+function Spans({ label, value, onChange, optional, hint, abs, changed, onReset }: { label: string; value: number[]; onChange: (a: number[] | null) => void; optional?: boolean; hint?: string; abs?: boolean; changed?: boolean; onReset?: () => void }) {
+  const show = abs ? value.map((v) => fmt(v / 1000)).join(' ') : showSpans(value), [t, setT] = useState<string | null>(null), [bad, setBad] = useState(false);
+  const put = () => { if (t === null) return; const a = parseSpans(t); if (!t.trim() && optional) { onChange(null); setT(null); return; } if (!a) { setBad(true); setTimeout(() => { setBad(false); setT(null); }, 1800); return; } if (t !== show) onChange(a); setT(null); };
+  return <Field label={label} {...(hint ? { hint } : {})} {...(changed ? { changed } : {})} {...(onReset ? { onReset } : {})}><span className={`num wide ${bad ? 'bad' : ''}`}><input aria-label={label} dir="ltr" value={t ?? show} placeholder={optional ? '3x6 5' : ''} onChange={(e) => setT(e.target.value)} onBlur={put} onKeyDown={(e) => { if (e.key === 'Enter') put(); }} /><em>מ׳</em>{bad && <b>לדוגמה: 3x6 5</b>}</span></Field>;
+}
+
+// ───────── מבנה פרמטרי ─────────
+export function ParamField({ d, v, onChange, changed, onReset }: { d: ParamDef; v: number | string | boolean | number[]; onChange: (v: number | string | boolean | number[]) => void; changed?: boolean; onReset?: () => void }) {
+  const c = { ...(d.hint ? { hint: d.hint } : {}), ...(changed ? { changed } : {}), ...(onReset ? { onReset } : {}) };
+  if (d.kind === 'bool') return <Check label={d.label} value={!!v} onChange={onChange} {...(d.hint ? { hint: d.hint } : {})} />;
+  if (d.kind === 'select') return <Select label={d.label} value={String(v)} options={d.options!} onChange={onChange} {...c} />;
+  if (d.kind === 'profile') return <ProfilePick label={d.label} value={String(v)} onChange={onChange} {...(d.families ? { families: d.families } : {})} {...c} />;
+  if (d.kind === 'spans') return <Spans label={d.label} value={v as number[]} onChange={(a) => a && onChange(a)} {...c} />;
+  const sc = d.kind === 'm' ? 1000 : 1;
+  return <Num label={d.label} value={v as number} onChange={(x) => x !== undefined && onChange(x)} unit={{ m: "מ׳", mm: 'מ״מ', pct: '%', int: '' }[d.kind]} scale={sc} step={d.kind === 'm' ? 0.5 : d.kind === 'mm' ? 10 : 1} {...(d.min !== undefined ? { min: d.min } : {})} {...(d.max !== undefined ? { max: d.max } : {})} {...c} />;
+}
+function ObjPanel({ o }: { o: StructObj }) {
+  const g = generatorOf(o.gen), def = defaultParams(g), P = { ...def, ...o.params }, groups = [...new Set(g.params.map((d) => d.group))], p = useStore((s) => s.p), hid = A.hiddenCount(p, o.id), kids = useMemo(() => buildStructure(o, p.settings.stockLength).elems.length, [o]);
+  return <>
+    <header className="ph back"><button type="button" onClick={() => select([])}>המודל</button><h2>{o.name}</h2><p>{g.desc}</p></header>
+    {groups.map((k, i) => { const ds = g.params.filter((d) => d.group === k && (!d.when || d.when(P))); return ds.length ? <Section key={k} title={k} open={i < 2}>{ds.map((d) => { const v = P[d.key]!, ch = JSON.stringify(v) !== JSON.stringify(d.def); return <ParamField key={d.key} d={d} v={v} changed={ch} onReset={() => A.setParam(o.id, d.key, d.def)} onChange={(x) => A.setParam(o.id, d.key, x)} />; })}</Section> : null; })}
+    <Section title="שם ומיקום" open={false}>
+      <Text label="שם המבנה" value={o.name} onChange={(name) => A.patchObj(o.id, { name: name || g.name })} />
+      {(['x', 'y', 'z'] as const).map((k) => <Num key={k} label={`ראשית ${k.toUpperCase()}`} unit="מ׳" scale={1000} step={0.5} value={o.origin[k]} onChange={(v) => v !== undefined && A.patchObj(o.id, { origin: { ...o.origin, [k]: v } }, `org-${o.id}-${k}`)} />)}
+      <Num label="סיבוב" unit="°" step={15} min={-360} max={360} value={o.rot} onChange={(v) => v !== undefined && A.patchObj(o.id, { rot: v }, `rot-${o.id}`)} />
+      <Btn onClick={() => setUi({ tool: { k: 'move', copy: false } })}>הזזה בשתי נקודות</Btn>
+    </Section>
+    <Section title="פעולות" open={false}>
+      <div className="row2"><Btn onClick={() => A.duplicateObj(o.id)}>שכפול</Btn><Btn onClick={() => A.explodeObj(o.id)} title="המבנה הופך לאלמנטים שאפשר לערוך אחד אחד">פירוק לאלמנטים</Btn></div>
+      {hid > 0 && <Btn onClick={() => A.unhide(o.id)}>החזרת {hid} אלמנטים שנמחקו</Btn>}<Btn kind="danger" onClick={() => A.deleteObj(o.id)}>מחיקת המבנה</Btn>
+      <p className="note">{kids} אלמנטים. אפשר ללחוץ על אלמנט בודד ולשנות לו פרופיל, גם בלי לפרק את המבנה.</p>
+    </Section>
+  </>;
+}
+
+// ───────── אלמנטים נבחרים ─────────
+const same = <T,>(a: T[]): T | undefined => (a.every((x) => x === a[0]) ? a[0] : undefined);
+function ElemPanel({ ids }: { ids: string[] }) {
+  const m = useStore((s) => s.m), p = useStore((s) => s.p), es = m.elems.filter((e) => ids.includes(e.id)), one = es.length === 1 ? es[0]! : null, [d, setD] = useState({ x: 0, y: 0, z: 0 }), [n, setN] = useState(1), [at, setAt] = useState<number | undefined>();
+  if (!es.length) return <Overview />;
+  const pr = same(es.map((e) => e.profile)), mat = same(es.map((e) => e.material ?? p.settings.steel)), L = es.reduce((a, e) => a + dist(e.a, e.b), 0), kg = es.reduce((a, e) => { const q = tryProfile(e.profile); return a + (q ? (massPerMeter(q, 7850) * dist(e.a, e.b)) / 1000 : 0); }, 0);
+  const objs = new Set(es.map((e) => e.objId)), obj = objs.size === 1 ? p.objects.find((o) => o.id === es[0]!.objId) : undefined, over = es.some((e) => p.overrides[e.id.replace(/~\d+$/, '')]);
+  const like = (f: (e: typeof es[number]) => string) => { const k = new Set(es.map(f)); select(m.elems.filter((e) => k.has(f(e))).map((e) => e.id)); };
+  const js = one ? [...m.joints.values()].filter((j) => j.site.sec.id === one.id || j.site.main?.id === one.id || j.site.sec2?.id === one.id) : [];
+  return <>
+    <header className="ph back"><button type="button" onClick={() => select([])}>המודל</button><h2>{one ? `${ROLE_NAME[one.role]} ${one.profile}` : `${es.length} אלמנטים`}</h2><p>{one ? `${mtr(L)} מ', ${he(kg, 1)} ק"ג` : `סה"כ ${mtr(L)} מ', ${he(kg)} ק"ג`}{obj && <>, חלק מ<button type="button" className="lnk" onClick={() => select([], obj.id)}>{obj.name}</button></>}</p></header>
+    <Section title="חתך וחומר">
+      <ProfilePick label="פרופיל" value={pr ?? ''} onChange={(v) => A.editElements(ids, { profile: v })} />
+      <Select<Steel | ''> label="פלדה" value={mat ?? ''} options={[...(mat ? [] : [{ v: '' as const, label: 'שונים' }]), { v: 'S235', label: 'S235' }, { v: 'S275', label: 'S275' }, { v: 'S355', label: 'S355' }]} onChange={(v) => v && A.editElements(ids, { material: v })} />
+      <Field label="סיבוב החתך"><div className="row-s">{[0, 90, 180, 270].map((r) => { const cur = one ? (one.objId ? p.overrides[one.id]?.roll ?? 0 : one.roll ?? 0) : null; return <Btn small key={r} on={cur === r} onClick={() => A.editElements(ids, { roll: r })}>{r}°</Btn>; })}</div></Field>
+      {over && <Btn kind="ghost" onClick={() => A.resetElements(ids)}>חזרה להגדרת המבנה</Btn>}
+    </Section>
+    <Section title="בחירת דומים"><div className="chips"><Btn small onClick={() => like((e) => e.profile)}>אותו פרופיל</Btn><Btn small onClick={() => like((e) => e.role)}>אותו תפקיד</Btn><Btn small onClick={() => like((e) => `${e.role}|${e.profile}|${Math.round(dist(e.a, e.b))}`)}>זהים לגמרי</Btn><Btn small onClick={() => setUi({ solo: ids })}>הצגה לבד</Btn><Btn small onClick={() => viewApi.zoom?.()}>התמקדות</Btn></div></Section>
+    <Section title="הזזה והעתקה">
+      <div className="row2"><Btn onClick={() => setUi({ tool: { k: 'move', copy: false } })}>הזזה בין נקודות</Btn><Btn onClick={() => setUi({ tool: { k: 'move', copy: true } })}>העתקה בין נקודות</Btn></div>
+      <div className="xyz">{(['x', 'y', 'z'] as const).map((k) => <Num key={k} label={k.toUpperCase()} unit="מ׳" scale={1000} step={0.5} value={d[k]} onChange={(v) => setD({ ...d, [k]: v ?? 0 })} />)}</div>
+      <Num label="מספר עותקים" unit="" min={1} max={200} value={n} onChange={(v) => setN(Math.round(v ?? 1))} />
+      <div className="row2"><Btn disabled={!(d.x || d.y || d.z)} onClick={() => A.moveElements(ids, d, false)}>הזזה</Btn><Btn disabled={!(d.x || d.y || d.z)} onClick={() => A.moveElements(ids, d, true, n)}>העתקה</Btn></div>
+    </Section>
+    {one && <Section title="קצוות ופיצול" open={!one.objId}>
+      {(['a', 'b'] as const).map((e) => <div className="xyz" key={e}><h4>{e === 'a' ? 'התחלה' : 'סוף'}</h4>{(['x', 'y', 'z'] as const).map((k) => <Num key={k} label={k.toUpperCase()} unit="מ׳" scale={1000} step={0.1} value={one[e][k]} onChange={(v) => v !== undefined && A.moveEnd(one.id, e, { ...one[e], [k]: v })} />)}</div>)}
+      <Num label="מרחק מההתחלה" unit="מ׳" scale={1000} step={0.5} optional value={at} min={100} max={Math.max(100, L - 100)} onChange={setAt} />
+      <div className="row2"><Btn disabled={at === undefined} onClick={() => at !== undefined && A.splitElement(one.id, at)} title="שני אלמנטים נפרדים">פיצול</Btn><Btn disabled={at === undefined} onClick={() => at !== undefined && A.setSplices(one.id, [...(p.splices[one.id.replace(/~\d+$/, '')] ?? []), at].sort((x, y) => x - y))} title="האלמנט נשאר אחד ומקבל מחבר המשך">חיבור המשך</Btn></div>
+      {one.objId && <p className="note">שינוי מיקום של אלמנט ממבנה הופך אותו לאלמנט חופשי. שאר המבנה ממשיך להתעדכן.</p>}
+    </Section>}
+    {js.length > 0 && <Section title={`מחברים (${js.length})`} open={js.length < 9}><ul className="list">{js.map((j) => <li key={j.id}><button type="button" onClick={() => openJoint(j.id)}><Status s={j.problems.length || j.report?.status === 'fail' ? 'bad' : j.report?.status === 'partial' ? 'ok' : 'none'} /><b>{j.type?.name ?? 'ללא מחבר'}</b><small dir="ltr">{j.site.main?.id === one?.id ? j.site.sec.profile : j.site.main?.profile ?? ''}</small></button></li>)}</ul></Section>}
+    <Btn kind="danger" onClick={() => A.deleteElements(ids)}>מחיקה</Btn>
+  </>;
+}
+
+// ───────── ציור ─────────
+const DRAW: Record<string, { profile: string; vertical?: boolean }> = { beam: { profile: 'IPE200' }, column: { profile: 'HEA200', vertical: true }, rafter: { profile: 'IPE240' }, brace: { profile: 'SHS80x5' }, purlin: { profile: 'Z200x80x20x2' }, girt: { profile: 'Z200x80x20x2' }, chord: { profile: 'SHS100x5' }, web: { profile: 'SHS60x4' }, post: { profile: 'CHS42.4x3', vertical: true }, rail: { profile: 'CHS42.4x3' } };
+const lastDraw: Record<string, string> = {};
+export function startDraw(role: Role) { const d = DRAW[role] ?? DRAW.beam!, lv = Math.max(0, ...get().p.grid.levels.map((l) => l.z)); setUi({ ws: 'model', sel: [], objId: null, jointId: null, tool: { k: 'draw', role, profile: lastDraw[role] ?? d.profile, vertical: !!d.vertical, height: role === 'post' ? 1100 : lv || 4000 } }); }
+function DrawPanel({ t }: { t: Extract<Tool, { k: 'draw' }> }) {
+  const m = useStore((s) => s.m), ui = useStore((s) => s.ui), lv = [...new Set([0, ...m.elems.flatMap((e) => (e.role === 'column' ? [Math.round(e.a.z), Math.round(e.b.z)] : [])), ...get().p.grid.levels.map((l) => l.z)])].sort((a, b) => a - b).slice(0, 14), set = (x: Partial<typeof t>) => setUi({ tool: { ...t, ...x } });
+  return <>
+    <header className="ph"><h2>ציור חופשי</h2><p>האלמנטים מתחברים לבד במקום שבו הם נפגשים.</p></header>
+    <Section title="מה מציירים">
+      <Select<Role> label="תפקיד" value={t.role} options={(Object.keys(DRAW) as Role[]).map((r) => ({ v: r, label: ROLE_NAME[r] }))} onChange={startDraw} hint="קובע איזה מחבר ייבחר" />
+      <ProfilePick label="פרופיל" value={t.profile} onChange={(v) => { lastDraw[t.role] = v; set({ profile: v }); }} />
+      <Field label="שיטה"><Seg label="שיטת ציור" value={t.vertical ? 'v' : 'l'} options={[{ v: 'l', label: 'בין שתי נקודות' }, { v: 'v', label: 'אנכי בלחיצה' }]} onChange={(v) => set({ vertical: v === 'v' })} /></Field>
+      {t.vertical && <Num label="גובה" unit="מ׳" scale={1000} step={0.5} min={100} max={60000} value={t.height} onChange={(v) => v && set({ height: v })} />}
+    </Section>
+    <Section title="מפלס העבודה"><Num label="גובה המישור" unit="מ׳" scale={1000} step={0.5} value={ui.level} onChange={(v) => setUi({ level: v ?? 0 })} /><div className="chips">{lv.map((z) => <Btn small key={z} on={ui.level === z} onClick={() => setUi({ level: z })}>{mtr(z)}</Btn>)}</div></Section>
+    <Btn kind="main" onClick={() => setUi({ tool: null })}>סיום ציור</Btn>
+    <p className="note">משקל {getProfile(t.profile).family ? he(massPerMeter(getProfile(t.profile), 7850), 1) : ''} ק"ג למטר. ההצמדה תופסת קצוות, אמצעים, מפגשי צירים ונקודות לאורך אלמנט.</p>
+  </>;
+}
