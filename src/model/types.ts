@@ -164,12 +164,17 @@ export interface EndForces {
 export interface ForceSet {
   engine: string; version: string; at: string; modelKey: string; joints: Record<string, EndForces[]>;
   /** כוחות פנימיים לאורך האלמנט. x: מרחק מתחילתו, f: שישה ערכים לכל תחנה בכל צירוף [N, Vy, Vz, Mx, My, Mz], kN ו-kNm. My חיובי: מתיחה בגב החתך */ members?: Record<string, { x: number[]; f: Record<string, number[]> }>;
+  /** שקיעה מרבית בכל מפתח, מצירופי השירות. חסר בתוצאות מגרסה קודמת */ defl?: Record<string, Sag>;
   /** חתימת העומסים. חסר בקובץ כוחות חיצוני. */ loadsKey?: string;
   /** חתימת כל נתוני החישוב. חסר בקובץ חיצוני ובתוצאות מגרסה קודמת. */ inputKey?: string;
   report?: AnalysisReport;
 }
+/** [מ"מ, צירוף, מרחק מתחילת המפתח] */
+export type SagValue = [number, string, number];
+/** v: הרכיב האנכי, שלילי מטה. r: השקול בניצב למפתח. vv, vr: אותו דבר מהעומס המשתנה בלבד */
+export interface Sag { role: string; members: string[]; L: number; tip: 'a' | 'b' | null; v: SagValue; r: SagValue; vv: SagValue; vr: SagValue; /** עמוד: ההיסט האופקי של הראש יחסית לבסיס */ top?: SagValue }
 export interface ComboReport {
-  id: string; kind: 'uls' | 'sls'; text: string; ok: boolean; why?: string;
+  id: string; kind: 'uls' | 'sls'; text: string; ok: boolean; why?: string; /** לחץ מקומי: התוצאה תקפה לאלמנטים מהתפקיד הזה בלבד */ only?: 'purlin';
   /** תזוזה מרבית, מ"מ */ d: number;
   /** היסט ראש עמוד חלקי גובהו */ drift: number;
   /** אלכסונים רפויים */ slack: number;

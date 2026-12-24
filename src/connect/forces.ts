@@ -3,7 +3,7 @@ import { design } from '../checks/code';
 import { hash53 } from '../core/hash';
 import { add, dot, len, scale, sub } from '../core/vec';
 import type { StrengthReport, StrengthRow } from '../checks/report';
-import type { AnalysisReport, ConnChoice, Elem, EndForces, Fixity, ForceSet, JointLoads, Project, SideForce, Steel } from '../model/types';
+import type { AnalysisReport, ConnChoice, Elem, EndForces, Fixity, ForceSet, JointLoads, Project, Sag, SagValue, SideForce, Steel } from '../model/types';
 import { steel as steelOf } from '../checks/ec3';
 import { sec as secOf } from '../profiles/sec';
 import { designProps } from '../profiles/design';
@@ -131,14 +131,14 @@ export function readReport(o: { report?: unknown }): AnalysisReport | null {
   const n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
   return {
     status: r.status!, check: String(r.check ?? ''), facts: list(r.facts), notes: list(r.notes), reasons: list(r.reasons),
-    combos: r.combos.map((c) => ({ id: String(c.id), kind: c.kind === 'sls' ? 'sls' : 'uls', text: String(c.text ?? ''), ok: c.ok === true, ...(c.why ? { why: String(c.why) } : {}), d: n(c.d), drift: n(c.drift), slack: n(c.slack), amp: n(c.amp), residual: n(c.residual), diff: c.diff ? { N: n(c.diff.N), M: n(c.diff.M), d: n(c.diff.d) } : null })),
+    combos: r.combos.map((c) => ({ id: String(c.id), kind: c.kind === 'sls' ? 'sls' : 'uls', text: String(c.text ?? ''), ok: c.ok === true, ...(c.why ? { why: String(c.why) } : {}), ...(c.only === 'purlin' ? { only: c.only } : {}), d: n(c.d), drift: n(c.drift), slack: n(c.slack), amp: n(c.amp), residual: n(c.residual), diff: c.diff ? { N: n(c.diff.N), M: n(c.diff.M), d: n(c.diff.d) } : null })),
   };
 }
 
 const NUM = ['N', 'Vy', 'Vz', 'Mx', 'My', 'Mz'] as const;
 /** קריאת קובץ כוחות. כל שישה הרכיבים חייבים להופיע: רכיב חסר אינו אפס. */
 export function parseForces(text: string): Omit<ForceSet, 'at'> {
-  let o: { format?: string; engine?: { name?: string; version?: string }; modelKey?: string; loadsKey?: unknown; inputKey?: unknown; report?: unknown; units?: { force?: string; moment?: string }; ends?: unknown; members?: unknown };
+  let o: { format?: string; engine?: { name?: string; version?: string }; modelKey?: string; loadsKey?: unknown; inputKey?: unknown; report?: unknown; units?: { force?: string; moment?: string }; ends?: unknown; members?: unknown; defl?: unknown };
   try { o = JSON.parse(text) as typeof o; } catch { throw new Error('הקובץ אינו JSON תקין'); }
   if (o?.format !== 'k27-forces/1') throw new Error('הקובץ אינו קובץ כוחות של התוכנה (k27-forces/1)');
   if (o.units?.force !== 'kN' || o.units.moment !== 'kNm') throw new Error('היחידות בקובץ חייבות להיות kN ו-kNm');
@@ -160,7 +160,13 @@ export function parseForces(text: string): Omit<ForceSet, 'at'> {
     if (!num(x) || x.length < 2 || !f || typeof f !== 'object' || Object.values(f).some((a) => !num(a) || a.length !== 6 * x.length)) throw new Error(`הכוחות לאורך האלמנט ${k} פגומים`);
     members[k] = { x, f: f as Record<string, number[]> };
   }
-  const combos = new Set(Object.values(joints).flat().map((e) => e.combo));
-  for (const [j, l] of Object.entries(joints)) for (const m of new Set(l.map((e) => e.member))) if (l.filter((e) => e.member === m).length !== combos.size) throw new Error(`בצומת ${j} חסרים צירופים לאלמנט ${m}`);
-  return { engine: o.engine?.name ?? 'לא צוין', version: o.engine?.version ?? '', modelKey: o.modelKey, joints, ...(o.members !== undefined ? { members } : {}), ...(typeof o.loadsKey === 'string' ? { loadsKey: o.loadsKey } : {}), ...(typeof o.inputKey === 'string' ? { inputKey: o.inputKey } : {}), ...(report ? { report } : {}) };
+  const defl: Record<string, Sag> = {}, val = (q: unknown): q is SagValue => Array.isArray(q) && q.length === 3 && Number.isFinite(q[0]) && typeof q[1] === 'string' && Number.isFinite(q[2]);
+  if (o.defl !== undefined) for (const [k, s] of Object.entries((o.defl ?? {}) as Record<string, Partial<Sag> | null>)) {
+    if (!s || typeof s.role !== 'string' || !Array.isArray(s.members) || !s.members.every((q) => typeof q === 'string') || !(Number(s.L) > 0) || !val(s.v) || !val(s.r) || !val(s.vv) || !val(s.vr) || (s.top !== undefined && !val(s.top))) throw new Error(`נתוני השקיעה של ${k} פגומים`);
+    defl[k] = { role: s.role, members: s.members, L: Number(s.L), tip: s.tip === 'a' || s.tip === 'b' ? s.tip : null, v: s.v, r: s.r, vv: s.vv, vr: s.vr, ...(s.top ? { top: s.top } : {}) };
+  }
+  // צירוף של לחץ מקומי נמסר רק לאלמנטים שהוא תקף להם: או כולם, או אף אחד. מי צריך לקבל אותם נבדק מול המודל ב-matchForces
+  const combos = new Set(Object.values(joints).flat().map((e) => e.combo)), local = new Set(report?.combos.filter((c) => c.only && combos.has(c.id)).map((c) => c.id));
+  for (const [j, l] of Object.entries(joints)) for (const m of new Set(l.map((e) => e.member))) if (((n: number) => n !== combos.size && (n !== combos.size - local.size || l.some((e) => e.member === m && local.has(e.combo))))(l.filter((e) => e.member === m).length)) throw new Error(`בצומת ${j} חסרים צירופים לאלמנט ${m}`);
+  return { engine: o.engine?.name ?? 'לא צוין', version: o.engine?.version ?? '', modelKey: o.modelKey, joints, ...(o.members !== undefined ? { members } : {}), ...(o.defl !== undefined ? { defl } : {}), ...(typeof o.loadsKey === 'string' ? { loadsKey: o.loadsKey } : {}), ...(typeof o.inputKey === 'string' ? { inputKey: o.inputKey } : {}), ...(report ? { report } : {}) };
 }

@@ -34,13 +34,16 @@ def factored(cases, f):
 
 
 def tension_only(engine, M, W, P, second, start):
-    """מערך פעיל: אלכסון לחוץ יוצא מהמודל, ואלכסון רפוי שמתארך חוזר. נעצר רק כשהמצב עקבי."""
+    """מערך פעיל: אלכסון לחוץ יוצא מהמודל, ואלכסון רפוי שמתארך חוזר. נעצר רק כשהמצב עקבי.
+    כשמצב חוזר על עצמו משנים בכל סבב רק את האלכסון הראשון ברשימה שאינו עקבי (הכלל של Murty, שבסדר ראשון מתכנס תמיד). תנאי העצירה אינו משתנה."""
     ties = {e['id']: e for e in M['elements'] if e['kind'] == 'tie'}
-    active, seen = set(start) if start is not None else set(ties), set()
-    for n in range(1, MAX_ROUNDS + 1):
+    active, seen, single = set(start) if start is not None else set(ties), set(), False
+    for n in range(1, 5 * MAX_ROUNDS + 1):
         key = frozenset(active)
         if key in seen:
-            raise adapters.NoConvergence('האלכסונים מתחלפים בין מצב רפוי למתוח ואין מצב עקבי')
+            if single:
+                raise adapters.NoConvergence('האלכסונים מתחלפים בין מצב רפוי למתוח ואין מצב עקבי')
+            single, seen = True, set()
         seen.add(key)
         r = engine(M, W, P, second, active)
         drop = {k for k in active if r['f'][k][6] < -1.0}
@@ -53,8 +56,11 @@ def tension_only(engine, M, W, P, second, start):
                 back.add(k)
         if not drop and not back:
             return r, active, n
+        if single:
+            one = {next(k for k in ties if k in drop or k in back)}
+            drop, back = drop & one, back & one
         active = (active - drop) | back
-    raise adapters.NoConvergence(f'אין מצב עקבי לאלכסונים אחרי {MAX_ROUNDS} סבבים')
+    raise adapters.NoConvergence(f'אין מצב עקבי לאלכסונים אחרי {n} סבבים')
 
 
 def imperfection(M, r, axis, sign):
@@ -132,6 +138,53 @@ def member_forces(M, r, W):
     return out
 
 
+STATIONS = 25
+
+
+def shape(M, r, W):
+    """{רכיב: (מיקום, תזוזה)} ב-25 נקודות לאורך כל רכיב שנדרשת לו שקיעה. מ"מ.
+    בין הצמתים: הפתרון המדויק של EI·y'' לפי מומנטי הקצה והעומס הקווי. לכן הוא נכון גם ברכיב יחיד בין שתי תמיכות, עם פרק או רתום. בלי עיוות גזירה, כמו במנוע."""
+    want, out, t = {q['id'] for s in M['spans'] for q in s['els']}, {}, np.linspace(0, 1, STATIONS)
+    for e in M['elements']:
+        if e['id'] not in want:
+            continue
+        (L, x, u, v), s, f, w = adapters.axes(M, e), M['sections'][e['profile']], r['f'][e['id']], np.asarray(W.get(e['id'], np.zeros(3)), float)
+
+        def bend(a, b, p):  # y'' = a(1-t) + bt + p·t(1-t), ואפס בשני הקצוות
+            return L**2 * (a * ((1 - t)**3 - (1 - t)) / 6 + b * (t**3 - t) / 6 + p * (t**3 / 6 - t**4 / 12 - t / 12))
+        yv = -bend(-f[4], f[10], float(w @ v) * L**2 / 2) / (adapters.E * s['Iy'])
+        yu = bend(-f[5], f[11], -float(w @ u) * L**2 / 2) / (adapters.E * s['Iz'])
+        a, d, g = np.array(M['nodes'][e['i']], float), np.array(r['d'][e['i']], float), np.array(r['d'][e['j']], float)
+        out[e['id']] = a + np.outer(t, x * L), d + np.outer(t, g - d) + np.outer(yv, v) + np.outer(yu, u)
+    return out
+
+
+def sag(M, S, base=None):
+    """השקיעה המרבית בכל מפתח, יחסית לקו שבין התמיכות. בקצה חופשי: יחסית לתמיכה, כולל הסיבוב שלה.
+    v: הרכיב האנכי, שלילי מטה. r: השקול בניצב למפתח. כל אחד עם המרחק מתחילת המפתח. top: ההיסט האופקי בין קצות עמוד. base: התזוזות של העומס הקבוע, להחסרה"""
+    out = {}
+    for s in M['spans']:
+        P, D = [], []
+        for q in s['els']:
+            p, d = S[q['id']]
+            d = d - base[q['id']][1] if base else d
+            P.append(p[::q['dir']])
+            D.append(d[::q['dir']])
+        P, D = np.vstack(P), np.vstack(D)
+        ax = P[-1] - P[0]
+        L = float(np.linalg.norm(ax))
+        ax /= L
+        at = (P - P[0]) @ ax
+        k = np.zeros(len(at)) if s['tip'] == 'b' else np.ones(len(at)) if s['tip'] == 'a' else at / L
+        R = D - np.outer(1 - k, D[0]) - np.outer(k, D[-1])
+        r = np.linalg.norm(R - np.outer(R @ ax, ax), axis=1)
+        i, j = int(np.abs(R[:, 2]).argmax()), int(r.argmax())
+        out[s['id']] = dict(v=(float(R[i, 2]), float(at[i])), r=(float(r[j]), float(at[j])))
+        if s.get('role') == 'column' and abs(ax[2]) > .9 and not base:
+            out[s['id']]['top'] = float(np.linalg.norm((D[-1] - D[0])[:2])), L
+    return out
+
+
 def check_model(M):
     if M.get('format') != 'k27-model/5' or M.get('units') != {'length': 'mm', 'force': 'N'}:
         raise LD.LoadError('המודל אינו בפורמט k27-model/5')
@@ -152,6 +205,21 @@ def expand(combos):
     return jobs
 
 
+def part(M, role):
+    """האלמנטים מתפקיד אחד, על סמכים קבועים במקום שבו הם יושבים על השלד. לצירוף של לחץ מקומי: הוא תקף להם בלבד (EN 1991-1-4 7.3(5))."""
+    on = {e[k] for e in M['elements'] if e['role'] == role for k in 'ij'}
+    # מוט תמיכה שנשען על הפטה פועל איתה. הסמך הקבוע הוא בקצה השני שלו, על השלד
+    el = [e for e in M['elements'] if e['role'] == role or (e['role'] == 'fly' and (e['i'] in on or e['j'] in on))]
+    own_el = {e['id'] for e in el}
+    mine, ids = {e[k] for e in el for k in 'ij'}, {e['member'] for e in el}
+    links = [l for l in M['links'] if l['i'] in mine or l['j'] in mine]
+    held = {l[k] for l in links for k in 'ij' if l[k] not in mine} | {e[k] for e in M['elements'] if e['id'] not in own_el for k in 'ij' if e[k] in mine}
+    own = {s['node']: s['fix'] for s in M['supports'] if s['node'] in mine}
+    return {**M, 'elements': el, 'links': links, 'nodes': {k: v for k, v in M['nodes'].items() if k in mine | held}, 'columns': [], 'stubs': [s for s in M['stubs'] if s['member'] in ids],
+            'spans': [s for s in M['spans'] if set(s['members']) <= ids], 'ends': [e for e in M['ends'] if e['member'] in ids], 'track': [k for k in M['track'] if k in ids],
+            'supports': [dict(node=k, joint='', fix=[1] * 6) for k in sorted(held)] + [dict(node=k, joint='', fix=f) for k, f in own.items() if k not in held]}
+
+
 def check_plan(M, jobs):
     """הצירופים נקבעו בתוכנה לפני החישוב. המנוע בנה אותם לבדו, וכל פער עוצר את ההרצה."""
     want = {c['id']: c for c in M.get('combos') or []}
@@ -163,25 +231,33 @@ def check_plan(M, jobs):
         raise LD.LoadError(f'רשימת הצירופים במודל שונה מזו של המנוע: {", ".join(d[:6])}')
     for n, c in got.items():
         a, b = want[n]['factors'], c['factors']
-        if want[n]['kind'] != c['kind'] or set(a) != set(b) or any(abs(a[k] - b[k]) > 1e-9 for k in a):
+        if want[n]['kind'] != c['kind'] or want[n].get('only') != c['only'] or set(a) != set(b) or any(abs(a[k] - b[k]) > 1e-9 for k in a):
             raise LD.LoadError(f'המקדמים של צירוף {n} שונים בין התוכנה למנוע')
 
 
 def run(M, progress=lambda done, total: None, cancelled=lambda: False, main=adapters.opensees, second=adapters.pynite):
     check_model(M)
     cases, combos, facts, notes = LD.build(M)
-    rows, ends, reasons, status, mem = [], [], [], 'ok', {}
-    height = {c['top']: c for c in M['columns']}
+    rows, ends, reasons, status, mem, defl = [], [], [], 'ok', {}, {}
+    whole, parts = M, {}
     jobs = expand(combos)
     check_plan(M, jobs)
     for i, (name, c, d) in enumerate(jobs):
         if cancelled():
             raise InterruptedError
         progress(i, len(jobs))
-        row = dict(id=name, kind=c['kind'], text=c['text'] + (f'. סטיית עמודים {d[0]}{"+" if d[1] > 0 else "−"}' if d and c['kind'] == 'uls' else ''), ok=False, d=0.0, drift=0.0, slack=0, amp=0.0, residual=0.0, diff=None)
+        row = dict(id=name, kind=c['kind'], text=c['text'] + (f'. סטיית עמודים {d[0]}{"+" if d[1] > 0 else "−"}' if d and c['kind'] == 'uls' and not c['only'] else ''), ok=False, d=0.0, drift=0.0, slack=0, amp=0.0, residual=0.0, diff=None)
+        if c['only']:
+            row['only'] = c['only']
         rows.append(row)
         W = factored(cases, c['factors'])
+        M = whole
+        if c['only']:
+            M = parts[c['only']] = parts.get(c['only']) or part(whole, c['only'])
+            W = {e['id']: W[e['id']] for e in M['elements'] if e['id'] in W}
+        height = {q['top']: q for q in M['columns']}
         P = stub_points(M, W)
+        act = None
         try:
             uls = c['kind'] == 'uls'
             if uls:
@@ -191,9 +267,9 @@ def run(M, progress=lambda done, total: None, cancelled=lambda: False, main=adap
             r, act, _ = tension_only(main, M, W, P, True, act) if uls else (first, act, 1)
         except adapters.NoConvergence as x:
             row['why'] = str(x)
-            if row['why'] == 'המבנה אינו יציב':  # המנוע השני יודע לומר איזה אלמנט זז
+            if row['why'] == 'המבנה אינו יציב' or 'מתחלפים' in row['why']:  # המנוע השני יודע לומר איזה אלמנט זז או קורס
                 try:
-                    second(M, W, P, uls, None)
+                    second(M, W, P, uls, act)
                 except adapters.NoConvergence as y:
                     row['why'] = str(y)
             continue
@@ -206,6 +282,17 @@ def run(M, progress=lambda done, total: None, cancelled=lambda: False, main=adap
         if row['residual'] > RESIDUAL:
             row.update(ok=False, why=f'אין שיווי משקל: שארית {row["residual"]:.2f} kN')
             continue
+        if not uls:
+            # השקיעה מהעומס המשתנה לבדו: ההפרש מהעומס הקבוע, עם אותם אלכסונים פעילים
+            Wg = {k: w for k, w in factored(cases, {'G': c['factors']['G']}).items() if not c['only'] or k in W}
+            S = shape(M, r, W)
+            G = shape(M, main(M, Wg, stub_points(M, Wg), False, act), Wg)
+            for tag, o in (('', sag(M, S)), ('v', sag(M, S, G))):
+                for k, q in o.items():
+                    for n, (x, at) in q.items():
+                        old = defl.setdefault(k, {}).get(tag + n)
+                        if old is None or abs(x) > abs(old[0]):
+                            defl[k][tag + n] = [round(x, 2), name, round(at)]
         if uls:
             try:
                 b = second(M, W, P, True, act)
@@ -220,12 +307,14 @@ def run(M, progress=lambda done, total: None, cancelled=lambda: False, main=adap
             ends += [dict(e, combo=name) for e in end_forces(M, r)]
             for k, (x, f) in member_forces(M, r, W).items():
                 mem.setdefault(k, dict(x=x, f={}))['f'][name] = f
+    M = whole
     progress(len(jobs), len(jobs))
     fail = [x for x in rows if not x['ok']]
     if fail:
         status = 'mismatch' if status == 'mismatch' and all((x.get('why') or '').startswith('פער') for x in fail) else 'failed'
         reasons.append(f'{len(fail)} מתוך {len(rows)} צירופים לא הושלמו. אין מסירה של כוחות חלקיים')
     v = adapters.versions()
+    notes.append('שקיעות והיסטים: צירוף אופייני עם עומס משתנה אחד, בסדר ראשון ובלי עיוות גזירה, בקשיחות החתך המלא')
     notes += ['אנליזה אלסטית. עיוות מלוכד בחתך פתוח וקשיחות סיבובית של מחברים לא נכללו', 'פיתול מסדר שני (N·Ip/A) לא נכלל. בסככת ברירת המחדל השפעתו נמדדה: עד 0.2 kN, 0.2 kNm ו-1.5 מ"מ', 'קשיחות העיוות של החתך לא נכללה, ולכן עומס הקריסה בפיתול מחמיר. קריסה צידית-פיתולית מוכרעת בבדיקת האלמנט, שעדיין אינה בתוכנה', f'סטיית עמודים: φ=1/{LD.num(1 / M["factors"]["phi0"]).removesuffix(".0")}·αh, αm={LD.num(M["factors"]["am"]).removesuffix(".0")}. סטיות מקומיות נכללות בבדיקת האלמנט, לא כאן']
     return dict(format='k27-forces/1', units=dict(force='kN', moment='kNm'), engine=dict(name='OpenSees', version=v['OpenSees']), modelKey=M['modelKey'], loadsKey=M['loadsKey'], inputKey=M['inputKey'],
-                ends=ends if status == 'ok' else [], members=mem if status == 'ok' else {}, report=dict(status=status, check=f'PyNite {v["PyNite"]}', combos=rows, facts=facts, notes=notes, reasons=reasons))
+                ends=ends if status == 'ok' else [], members=mem if status == 'ok' else {}, defl={s['id']: dict({k: s[k] for k in ('role', 'members', 'L', 'tip')}, **defl[s['id']]) for s in M['spans'] if s['id'] in defl} if status == 'ok' else {}, report=dict(status=status, check=f'PyNite {v["PyNite"]}', combos=rows, facts=facts, notes=notes, reasons=reasons))

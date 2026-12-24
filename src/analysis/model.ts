@@ -9,6 +9,8 @@ import { designProps } from '../profiles/design';
 import { sec } from '../profiles/sec';
 import { Reader } from '../structures/kit';
 import { inputKey, plan, type Combo } from './contract';
+import { spansOf, type Span } from './spans';
+import { enclosure, type FreeWall, type Openings } from './openings';
 import { generatorOf, type Surface } from '../structures';
 
 /*
@@ -35,16 +37,19 @@ export interface AnalysisModel {
   /** איפה קוראים את הכוחות של כל מחבר. element ריק: האלמנט רציף מעל הסמך, והכוח נקרא מהקשר. */
   ends: { joint: string; member: string; element?: string; at: 'i' | 'j'; link?: string }[];
   /** האלמנטים שלאורכם נדרשים כוחות פנימיים, לתכן האלמנט */ track: string[];
+  /** המפתחים שבהם נמדדת שקיעה בצירופי השירות */ spans: Span[];
   /** זיז קצר מעבר לסמך: העומס שלו עובר לצומת */
   stubs: { member: string; node: string; length: number }[];
   /** רצועת העמסה לכל רכיב. n: ניצב החוצה. loc: מערכת המבנה, לחלוקה לאזורי רוח. */
   areas: { surface: string; side: string; kind: 'roof' | 'wall'; element: string; object: string; n: Axis; width: number; from: Axis; to: Axis }[];
   /** צורות שיש להן אזורי רוח בתקן */
-  shapes: { object: string; shape: 'gable'; span: number; length: number; ridge: number; eave: number; slope: number; ax: Axis; ay: Axis }[];
+  shapes: { object: string; shape: 'gable'; span: number; length: number; ridge: number; eave: number; slope: number; ax: Axis; ay: Axis; /** פתחים שקובעים את הלחץ הפנימי, 7.2.9 */ open?: Openings; /** גג פתוח, 7.3 */ canopy?: Canopy }[];
   noWind: string[];
   /** ax, ay: צירי המבנה שהעמוד שייך לו. סטיית העמודים פועלת בכיווני המבנה ולא בצירי העולם. */
   columns: { member: string; top: string; bottom: string; height: number; ax: Axis; ay: Axis }[];
 }
+/** plan: תחום הגג במערכת המבנה, x0 y0 x1 y1. bare: רכיבי שלד חשופים, גובה ורוחב החתך */
+export interface Canopy { kind: 'duo' | 'mono'; plan: [number, number, number, number]; phi: number; cfr: number; cfm: number; walls: FreeWall[]; bare: { element: string; h: number; b: number }[] }
 export interface Built { model: AnalysisModel; problems: string[]; notes: string[] }
 
 const v3 = (q: Vec3): Axis => [q.x, q.y, q.z];
@@ -91,7 +96,7 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
   let nn = 0; const nodes = new Map<string, Vec3>(), cuts = new Map<string, { t: number; node: string }[]>(mem.map((q) => [q.id, []]));
   const alias = new Map<string, string>(), find = (n: string): string => (alias.has(n) ? find(alias.get(n)!) : n);
   const nodeAt = (q: Member, t: number): string => { const l = cuts.get(q.id)!, h = l.find((c) => Math.abs(c.t - t) < 1); if (h) return h.node; const id = `N${++nn}`; nodes.set(id, at(q, t)); l.push({ t, node: id }); return id; };
-  const links: AnalysisModel['links'] = [], supports: AnalysisModel['supports'] = [], ends: (AnalysisModel['ends'][number] & { end?: 'a' | 'b' })[] = [], stubs: AnalysisModel['stubs'] = [], rel = new Set<string>(), trim = new Map(mem.map((q) => [q.id, [0, L(q)] as [number, number]]));
+  const links: AnalysisModel['links'] = [], supports: AnalysisModel['supports'] = [], ends: (AnalysisModel['ends'][number] & { end?: 'a' | 'b' })[] = [], stubs: AnalysisModel['stubs'] = [], rel = new Set<string>(), held = new Map<string, number[]>(), hold = (q: Member, t: number) => { (held.get(q.id) ?? held.set(q.id, []).get(q.id)!).push(t); }, trim = new Map(mem.map((q) => [q.id, [0, L(q)] as [number, number]]));
   const undecided: string[] = [], semi: string[] = [], propped = new Set<string>();
 
   for (const J of [...m.joints.values()].sort((a, b) => Number(a.family === 'fly') - Number(b.family === 'fly'))) {
@@ -114,6 +119,7 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
     for (const q of [s.sec, s.sec2]) {
       if (!q) continue;
       const [ts, tm] = near(q, s.main!), fl = L(q), end = ts < fl / 2 ? 'a' as const : 'b' as const, over = end === 'a' ? ts : fl - ts, mid = over > STUB, a = nodeAt(s.main!, tm), b = nodeAt(q, ts), gap = len(sub(nodes.get(a)!, nodes.get(b)!));
+      if (J.family !== 'apex' && J.family !== 'splice') { if (q.role === 'column') hold(s.main!, tm); else hold(q, ts); }
       if (!mid) { const tr = trim.get(q.id)!; if (end === 'a') tr[0] = ts; else tr[1] = ts; if (over > 1) stubs.push({ member: q.id, node: b, length: over }); if (pinned) rel.add(`${q.id}:${end}`); }
       // שתי יחידות פטה שנפגשות מעל אותו סמך: צומת אחד. צמתים נפרדים באותה נקודה היו מתחברים בחלק מהמנועים ובאחרים לא.
       const twin = links.find((l) => l.i === a && len(sub(nodes.get(l.j)!, nodes.get(b)!)) < 1); let link: string | undefined;
@@ -146,16 +152,22 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
   const of = new Map<string, AnalysisModel['elements']>(); for (const e of elements) (of.get(e.member) ?? of.set(e.member, []).get(e.member)!).push(e);
 
   // רצועות העמסה
-  const dirs = new Map<string, { ax: Axis; ay: Axis }>(), areas: AnalysisModel['areas'] = [], shapes: AnalysisModel['shapes'] = [], noWind: string[] = [];
+  const D = resolve(p.basis), open: (AnalysisModel['shapes'][number] & { canopy: Canopy })[] = [], dirs = new Map<string, { ax: Axis; ay: Axis }>(), areas: AnalysisModel['areas'] = [], shapes: AnalysisModel['shapes'] = [], noWind: string[] = [];
+  const wind = (o: Project['objects'][number], all: Surface[], loc: (q: Vec3) => Axis, ax: Axis, ay: Axis) => {
+    const no = (why = '') => { noWind.push(why ? `${o.name} (${why})` : o.name); }, E = enclosure(all, (id) => p.surfaces[id] ?? {}, D.open, loc), cano = o.gen === 'canopy', R = new Reader(o, generatorOf(o.gen).params);
+    if (o.gen !== 'shed' && !cano) return no(); if (E.kind === 'none') return no(E.why);
+    const mono = cano || R.str('roof') === 'mono', n = cano ? 1 : R.num('nspan'), S = cano ? R.num('front') + R.num('back') : R.num('span') * (mono ? n : 1), sl = R.num('slope') / 100, slope = (Math.atan(sl) * 180) / Math.PI, h = R.num('height') - (cano ? R.num('back') * sl : 0);
+    const base = { object: o.id, shape: 'gable' as const, span: S, length: R.spans('bays').reduce((a, b) => a + b, 0), eave: h, ridge: h + (mono ? S : S / 2) * sl, slope, ax, ay };
+    if (E.kind === 'closed') { if (mono || n !== 1) return no(); shapes.push({ ...base, ...(E.open ? { open: E.open } : {}) }); if (E.note) notes.push(`${o.name}: ${E.note}`); return; }
+    if (!mono && n !== 1) return no('גג פתוח בכמה מפתחים אינו נתמך'); if (slope > 30) return no('גג פתוח בשיפוע מעל 30°: אין מקדמים בתקן'); if (D.open.phi === null) return no('חסר ערך: חסימה מתחת לגג פתוח, φ. קובעים אותו בהגדרות הנדסיות, רוח ושלג');
+    const q = all.filter((s) => s.kind === 'roof').flatMap((s) => s.q.map(loc)), x = q.map((v) => v[0]), y = q.map((v) => v[1]);
+    open.push({ ...base, canopy: { kind: mono ? 'mono' : 'duo', plan: [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)], phi: D.open.phi, cfr: D.open.cfr, cfm: D.open.cfm, walls: E.walls, bare: [] } });
+  };
   for (const o of p.objects) {
-    const all = m.surfaces.filter((s) => s.objId === o.id && s.kind !== 'floor'), mine = all.filter((s) => p.surfaces[s.id]?.on ?? true), open = all.length - mine.length, r = (o.rot * Math.PI) / 180, X = { x: Math.cos(r), y: Math.sin(r), z: 0 }, Y = { x: -Math.sin(r), y: Math.cos(r), z: 0 }, loc = (q: Vec3): Axis => { const d = sub(q, o.origin); return [dot(d, X), dot(d, Y), d.z]; };
+    const all = m.surfaces.filter((s) => s.objId === o.id && s.kind !== 'floor'), mine = all.filter((s) => p.surfaces[s.id]?.on ?? true), r = (o.rot * Math.PI) / 180, X = { x: Math.cos(r), y: Math.sin(r), z: 0 }, Y = { x: -Math.sin(r), y: Math.cos(r), z: 0 }, loc = (q: Vec3): Axis => { const d = sub(q, o.origin); return [dot(d, X), dot(d, Y), d.z]; };
     dirs.set(o.id, { ax: v3(X), ay: v3(Y) });
     if (m.surfaces.some((s) => s.objId === o.id && s.kind === 'floor')) problems.push(`${o.name}: עומס על רצפות עדיין אינו מחושב`);
-    if (o.gen === 'shed') {
-      const R = new Reader(o, generatorOf('shed').params), S = R.num('span'), h = R.num('height'), sl = R.num('slope') / 100;
-      if (R.str('roof') === 'gable' && R.num('nspan') === 1 && !open) shapes.push({ object: o.id, shape: 'gable', span: S, length: R.spans('bays').reduce((a, b) => a + b, 0), eave: h, ridge: h + (S / 2) * sl, slope: (Math.atan(sl) * 180) / Math.PI, ax: v3(X), ay: v3(Y) });
-    }
-    if (!shapes.some((s) => s.object === o.id) && all.length) noWind.push(open ? `${o.name} (חלק מהמשטחים בלי חיפוי, ומקדמי הלחץ של מבנה סגור אינם מתאימים)` : o.name);
+    if (all.length) wind(o, all, loc, v3(X), v3(Y));
     for (const s of mine) {
       const P = s.q, up = ((w: Vec3) => scale(w, 1 / Math.max(1e-9, len(w))))(sub({ x: 0, y: 0, z: 1 }, scale(s.n, s.n.z))), co = (a: Vec3) => dot(sub(a, P[0]!), up), lo = Math.min(...P.map(co)), hi = Math.max(...P.map(co)), role = s.kind === 'roof' ? 'purlin' : 'girt';
       const on = mem.filter((q) => q.role === role && q.objId === o.id && [q.start, q.end].every((e) => Math.abs(dot(sub(e, P[0]!), s.n)) < 260) && co(q.start) > lo - 5 && co(q.start) < hi + 5), lines = [...new Set(on.map((q) => Math.round(co(q.start) / 5) * 5))].sort((a, b) => a - b);
@@ -173,16 +185,19 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
       }
     }
   }
+  // שלד חשוף: כל מה שאינו נושא חיפוי בעצמו. פטות הגג צמודות לחיפוי ואינן נספרות
+  const clad = new Set(areas.map((a) => a.element)), objOf = new Map(mem.map((q) => [q.id, q.objId]));
+  for (const s of open) { for (const e of elements) if (objOf.get(e.member) === s.object && e.role !== 'purlin' && !clad.has(e.id)) { const c = sec(e.profile); s.canopy.bare.push({ element: e.id, h: c.h, b: c.b }); } shapes.push(s); }
   if (!areas.length) problems.push('אין במודל משטח שנושא עומס, ולכן האנליזה הייתה כוללת משקל עצמי בלבד');
   else { const bare = p.objects.filter((o) => !areas.some((a) => a.object === o.id)).map((o) => o.name); if (bare.length || p.elements.length) notes.push(`משקל עצמי בלבד, בלי עומס שימושי: ${[...bare, ...(p.elements.length ? ['אלמנטים חופשיים'] : [])].join(', ')}`); }
   const columns = mem.filter((q) => q.role === 'column' && Math.abs(F.get(q.id)!.ex.z) > 0.9 && supports.some((s) => cuts.get(q.id)!.some((c) => find(c.node) === find(s.node)))).map((q) => { const l = of.get(q.id)!, a = nodes.get(l[0]!.i)!, b = nodes.get(l[l.length - 1]!.j)!, flip = a.z > b.z; return { member: q.id, top: find(flip ? l[0]!.i : l[l.length - 1]!.j), bottom: find(flip ? l[l.length - 1]!.j : l[0]!.i), height: Math.abs(a.z - b.z), ...(dirs.get(q.objId ?? '') ?? { ax: [1, 0, 0] as Axis, ay: [0, 1, 0] as Axis }) }; });
   const used = new Set([...elements, ...links].flatMap((e) => [find(e.i), find(e.j)]));
-  const D = resolve(p.basis), M: Omit<AnalysisModel, 'inputKey'> = {
+  const M: Omit<AnalysisModel, 'inputKey'> = {
     format: 'k27-model/5', units: { length: 'mm', force: 'N' }, modelKey: m.analysisKey, loadsKey: loadsKey(p), combos: plan(D.actions, D.factors, shapes, noWind), actions: D.actions, factors: D.factors,
     nodes: Object.fromEntries([...nodes].filter(([k]) => used.has(k)).map(([k, q]) => [k, v3(q)])), sections,
     elements: elements.map((e) => ({ ...e, i: find(e.i), j: find(e.j) })), links: links.map((l) => ({ ...l, i: find(l.i), j: find(l.j) })), supports: supports.map((s) => ({ ...s, node: find(s.node) })),
     ends: ends.map(({ end, ...e }) => { if (e.link) return e; const l = of.get(e.member)!; return { ...e, element: (end === 'a' ? l[0]! : l[l.length - 1]!).id }; }),
-    track: mem.map((q) => q.id), stubs: stubs.map((s) => ({ ...s, node: find(s.node) })), areas, shapes, noWind, columns,
+    track: mem.map((q) => q.id), spans: spansOf(mem, m.joints.values(), of, held, at), stubs: stubs.map((s) => ({ ...s, node: find(s.node) })), areas, shapes, noWind, columns,
   };
   return {
     model: { ...M, inputKey: inputKey(M) }, problems: [...new Set(problems)], notes: [...new Set(notes)],
@@ -192,7 +207,7 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
 /** בנייה שאינה נכשלת: תקלה בתרגום נרשמת כבעיה, והמודל אינו מוכן להרצה */
 export function tryBuild(p: Project, m: Source): Built {
   try { return buildAnalysisModel(p, m); } catch (e) {
-    const M = { format: 'k27-model/5', modelKey: m.analysisKey, loadsKey: loadsKey(p), inputKey: '', combos: null, ends: [], track: [], shapes: [], noWind: [] } as unknown as AnalysisModel;
+    const M = { format: 'k27-model/5', modelKey: m.analysisKey, loadsKey: loadsKey(p), inputKey: '', combos: null, ends: [], track: [], spans: [], shapes: [], noWind: [] } as unknown as AnalysisModel;
     return { model: M, problems: [`המודל החישובי לא נבנה: ${(e as Error).message}`], notes: [] };
   }
 }

@@ -9,6 +9,7 @@ import * as A from '../actions';
 import { keepChecks } from '../checks';
 import { jointDot, ownerOf } from '../../checks/centre';
 import { activeChecks, commit, focusIssue, get, issueKey, openJoint, select, setUi, toast, useStore, viewApi, type Tool } from '../store';
+import { Deflection } from './Deflection';
 import { Btn, Check, Field, Num, ProfilePick, Section, Seg, Select, Status, Text } from '../ui/kit';
 import { fmt, he, mtr, parseSpans, pct, showSpans } from '../ui/text';
 
@@ -113,6 +114,7 @@ function ElemPanel({ ids }: { ids: string[] }) {
       {over && <Btn kind="ghost" onClick={() => A.resetElements(ids)}>חזרה להגדרת המבנה</Btn>}
     </Section>
     {one && <Strength e={one} />}
+    {one && <Deflection id={one.id} />}
     <Section title="בחירת דומים"><div className="chips"><Btn small onClick={() => like((e) => e.profile)}>אותו פרופיל</Btn><Btn small onClick={() => like((e) => e.role)}>אותו תפקיד</Btn><Btn small onClick={() => like((e) => `${e.role}|${e.profile}|${Math.round(dist(e.a, e.b))}`)}>זהים לגמרי</Btn><Btn small onClick={() => setUi({ solo: ids })}>הצגה לבד</Btn><Btn small onClick={() => viewApi.zoom?.()}>התמקדות</Btn></div></Section>
     <Section title="הזזה והעתקה">
       <div className="row2"><Btn onClick={() => setUi({ tool: { k: 'move', copy: false } })}>הזזה בין נקודות</Btn><Btn onClick={() => setUi({ tool: { k: 'move', copy: true } })}>העתקה בין נקודות</Btn></div>

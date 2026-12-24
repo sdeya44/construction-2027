@@ -1,5 +1,6 @@
 import { itemOf, type Gap, type GapKind } from '../basis';
 import { sec } from '../profiles/sec';
+import { exceeded, KINDS, LIMIT_ID, over as past, PART_NAME, perL, ratio, SAG_NAME, sagOf, sideways, worst } from './service';
 import type { Model } from '../connect/engine';
 import type { Envelope } from '../envelope';
 import type { ValidationIssue } from '../model/types';
@@ -36,7 +37,13 @@ export function coverage(m: Model, env: Envelope): CheckItem[] {
   }
   const js = [...m.joints.values()].filter((j) => j.type), cross = js.filter((j) => j.family === 'cross').length, l = js.filter((j) => j.family !== 'cross'), n = (s: string | null) => l.filter((j) => (j.report?.status ?? null) === s).length, bad = n('fail'), ok = n('partial'), open = n('none'), no = n(null);
   put('connections', 'מחברים', !l.length ? m.sites.size ? 'not-run' : 'na' : bad ? 'fail' : no === l.length ? 'not-run' : 'partial', ...(ok ? [`${ok} מתוך ${l.length} עומדים במה שנבדק`] : []), ...(bad ? [`${bad} לא עומדים`] : []), ...(open ? [`${open} בלי מסקנה`] : []), ...(no ? [`${no} בלי כוחות תכן`] : []), ...(cross ? [`${cross} הצטלבויות של אלכסונים אינן מחוברות במודל, ולכן אין בהן כוח לבדיקה`] : []));
-  const dr = m.drift; const lim = m.design.limits.drift; put('deflection', 'שקיעות והיסטים', done && dr !== null && lim && dr > 1 / lim ? 'fail' : ran, ...(done && dr !== null ? [`היסט מרבי של ראש עמוד ${by(dr)}. ${lim ? `הגבול שנקבע: H/${lim}` : 'לא הוגדר גבול מותר'}`, 'שקיעות של קורות ופטות לא נבדקו'] : []));
+  const dr = m.drift, L = m.design.limits, w = worst(m), sag = f.sag, lost = !m.defl || !sag ? null : sag.lost, bads = exceeded(m).length, side = sideways(m).length, full = Object.values(m.defl ?? {}).some((s) => { const e = m.byId.get(s.members[0]!); return e && sec(e.profile).cold; });
+  const seen = KINDS.flatMap((k) => { const s = w[k]; if (!s) return []; const [x, c] = sagOf(s, L.part); return [`${SAG_NAME[k]}: ${perL(ratio(s, L.part))}, ${Math.abs(x).toFixed(0)} מ"מ (${c}). הגבול: L/${L[k]}`]; });
+  const start = g('site').filter((x) => x.id === LIMIT_ID.drift || KINDS.some((k) => w[k] && x.id === LIMIT_ID[k]));
+  // בדיקה שעומדת בכל הגבולות נשארת חלקית: יש תמיד מה שלא נבדק
+  const rest = [...(lost === null ? ['השקיעות לא נמדדו בהרצה הזו. הרצה חוזרת של האנליזה תמדוד אותן'] : lost ? [`חסרה שקיעה ב-${lost} מתוך ${sag!.of} מפתחים`] : []), ...(start.length ? [`גבולות שהם ערכי התחלה ועוד לא אושרו לפרויקט: ${name(start)}`] : []), ...(side ? [`ב-${side} קורות השקול עם התזוזה האופקית עובר את L/${L.beam}. הגבול חל על האנכי בלבד, ולאופקי לא נקבע גבול`] : []),
+    ...(full ? ['פטות דקות דופן חושבו לפי החתך המלא, בלי חתך יעיל (EN 1993-1-3 7.1) ובלי מכפלת האינרציה של Z'] : []), ...(m.design.actions.snow && m.design.actions.wind ? ['שלג יחד עם רוח לא נבדק במצב שירות'] : [])];
+  put('deflection', 'שקיעות והיסטים', done && dr !== null && (past(dr, L.drift) || bads) ? 'fail' : ran, ...(done && dr !== null ? [`היסט מרבי של ראש עמוד: ${by(dr)}. הגבול: H/${L.drift}`, ...seen, ...(bads ? [`${bads} אלמנטים חורגים מגבול השקיעה`] : []), ...rest, `${PART_NAME[L.part]}, צירוף אופייני, סדר ראשון. לא נבדקו גמישות המחברים והיסודות, הפרש היסט בין מסגרות סמוכות ורעידות`] : []));
   const long = m.issues.filter((i) => i.code === 'LENGTH').length; put('fabrication', 'התאמה לייצור', 'partial', ...(long ? [`${long} אלמנטים ארוכים ממוט הגלם`] : []), 'לא נבדקו גישה להידוק ולריתוך, וקובצי החיתוך מול מכונה');
   return out;
 }

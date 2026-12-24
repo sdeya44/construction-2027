@@ -20,6 +20,7 @@ export interface Item {
   min?: number; max?: number; step?: number; options?: { v: string; label: string }[];
   /** שינוי בלי מקור עוצר שחרור */ strict?: true;
   /** מוצג ואינו ניתן לשינוי: סף שמגן על התוצאה */ fixed?: true;
+  /** נדרש רק במבנים מסוימים, ולכן ערך חסר אינו פער כללי. כשהוא נדרש החישוב נעצר ומבקש אותו */ only?: string;
   hint?: string;
 }
 export const GROUPS: { id: GroupId; name: string }[] = [
@@ -32,13 +33,16 @@ export const STANDARDS = [
 ];
 const YES = [{ v: 'open', label: 'לא הוחלט' }, { v: 'yes', label: 'חל' }, { v: 'no', label: 'לא חל' }];
 const TERRAIN = [{ v: '0', label: '0: ים או חוף פתוח' }, { v: 'I', label: 'I: שטח מישורי חשוף' }, { v: 'II', label: 'II: שטח פתוח, מכשולים בודדים' }, { v: 'III', label: 'III: פרברים, יער, כפר' }, { v: 'IV', label: 'IV: עירוני צפוף' }];
+const DOORS = [{ v: 'undecided', label: 'לא הוחלט' }, { v: 'closed', label: 'סגורים' }, { v: 'open', label: 'עלולים להיות פתוחים' }];
 const site = (id: string, label: string, value: number, unit: string, max: number, step: number, ref: string): Item => ({ id, group: 'actions', label, unit, value, ref, evidence: 'start', affects: 'analysis', min: 0, max, step });
 const applies = (id: string, label: string): Item => ({ id, group: 'applies', label, unit: '', value: 'open', options: YES, ref: 'החלטת המתכנן', evidence: 'start', affects: 'none' });
 const gM = (id: string, label: string, value: number, ref: string, evidence: Evidence): Item => ({ id, group: 'resistance', label, unit: '', value, min: 1, max: 3, step: 0.05, ref, evidence, affects: 'joints', strict: true });
 const comb = (id: string, label: string, value: number, min: number, max: number, ref: string): Item => ({ id, group: 'combos', label, unit: '', value, min, max, step: 0.05, ref, evidence: 'library', affects: 'analysis', strict: true });
-const limit = (id: string, label: string, unit: string): Item => ({ id, group: 'service', label, unit, value: null, min: 50, max: 2000, step: 10, ref: 'EN 1993-1-1 7.2: הגבולות נקבעים בנספח הלאומי ומול הלקוח', evidence: 'start', affects: 'service' });
 const clad = (id: string, label: string, unit: string, max: number, step: number, ref: string, hint: string): Item => ({ id, group: 'thin', label, unit, value: null, min: 0, max, step, ref, hint, evidence: 'start', affects: 'thin', strict: true });
 const CS = 'EN 1993-1-3 10.1.1(6). מיצרן החיפוי, לפי ההברגה בפועל', CC = 'EN 1993-1-3 10.1.5.2. מיצרן החיפוי, מחישוב או מניסוי', HS = 'S, החלק ששייך לפטה אחת', HC = 'CD, מומנט למטר פטה ולרדיאן';
+/** EN 1993-1-1 7.2 משאיר את הגבולות לנספח הלאומי וללקוח */
+export const LIMIT_SOURCE = 'ערכי ההתחלה מהנספח הצרפתי ל-EN 1993-1-1, לצירוף אופייני, כפי שהוא מצוטט במדריך Steel Buildings in Europe חלק 4, נספח A. לגג תחת עומס משתנה בלבד המדריך מביא L/250. הנספח עצמו לא נקרא, והנספח של ת״י 1225 לא היה זמין. המתכנן קובע את הגבול מול הלקוח ויצרן החיפוי';
+const limit = (id: string, label: string, unit: string, value: number, row: string, hint: string): Item => ({ id, group: 'service', label, unit, value, min: 50, max: 2000, step: 10, ref: `הנספח הצרפתי, ${row}. ${LIMIT_SOURCE}`, evidence: 'start', affects: 'service', hint });
 
 export const ITEMS = [
   { id: 'wind', group: 'applies', label: 'רוח', unit: '', value: true, ref: 'EN 1991-1-4', evidence: 'start', affects: 'analysis', hint: 'אזורי לחץ לפי EN 1991-1-4, כל הכיוונים' },
@@ -53,8 +57,13 @@ export const ITEMS = [
   { id: 'cdir', group: 'wind', label: 'מקדם כיוון', unit: '', value: 1, min: 0.5, max: 1.2, step: 0.05, ref: 'EN 1991-1-4 4.2(2)P, ערך מומלץ', evidence: 'library', affects: 'analysis', strict: true },
   { id: 'cseason', group: 'wind', label: 'מקדם עונה', unit: '', value: 1, min: 0.5, max: 1.2, step: 0.05, ref: 'EN 1991-1-4 4.2(2)P, ערך מומלץ', evidence: 'memory', affects: 'analysis', strict: true },
   { id: 'rho', group: 'wind', label: 'צפיפות האוויר', unit: 'kg/m³', value: 1.25, min: 0.9, max: 1.4, step: 0.01, ref: 'EN 1991-1-4 4.5(1), ערך מומלץ', evidence: 'library', affects: 'analysis', strict: true },
-  { id: 'cpiP', group: 'wind', label: 'לחץ פנימי, הגבוה', unit: 'cpi', value: 0.2, min: -0.9, max: 0.9, step: 0.05, ref: 'EN 1991-1-4 7.2.9(6), הערה 2', evidence: 'memory', affects: 'analysis', strict: true, hint: 'כשיש פתח דומיננטי הערכים נקבעים לפי 7.2.9(5)' },
-  { id: 'cpiS', group: 'wind', label: 'לחץ פנימי, הנמוך', unit: 'cpi', value: -0.3, min: -0.9, max: 0.9, step: 0.05, ref: 'EN 1991-1-4 7.2.9(6), הערה 2', evidence: 'memory', affects: 'analysis', strict: true },
+  { id: 'cpiP', group: 'wind', label: 'לחץ פנימי, הגבוה', unit: 'cpi', value: 0.2, min: -0.9, max: 0.9, step: 0.05, ref: 'EN 1991-1-4 7.2.9(6), הערה 2', evidence: 'read', affects: 'analysis', strict: true, hint: 'פתחים שבמודל נבדקים בנוסף, לפי 7.2.9(5)' },
+  { id: 'cpiS', group: 'wind', label: 'לחץ פנימי, הנמוך', unit: 'cpi', value: -0.3, min: -0.9, max: 0.9, step: 0.05, ref: 'EN 1991-1-4 7.2.9(6), הערה 2', evidence: 'read', affects: 'analysis', strict: true },
+  { id: 'doors', group: 'wind', label: 'שערים, דלתות וחלונות בסערה', unit: '', value: 'undecided', options: DOORS, ref: 'EN 1991-1-4 7.2.9(3). החלטת המתכנן', evidence: 'start', affects: 'analysis', only: 'נדרש כשיש שער או חלון', hint: 'סגורים: המצב הפתוח הוא מצב תאונתי שהתוכנה אינה מחשבת' },
+  { id: 'leak', group: 'wind', label: 'חדירות הרקע של המעטפת', unit: '%', value: 0.01, min: 0, max: 1, step: 0.01, ref: 'EN 1991-1-4 7.2.9(2): בדרך כלל 0.01% עד 0.1%. נלקח הקצה המחמיר', evidence: 'read', affects: 'analysis', strict: true, only: 'בשימוש כשיש פתחים' },
+  { id: 'phi', group: 'wind', label: 'חסימה מתחת לגג פתוח, φ', unit: '', value: null, min: 0, max: 1, step: 0.1, ref: 'EN 1991-1-4 7.3(2). החלטת המתכנן לפי השימוש', evidence: 'start', affects: 'analysis', only: 'נדרש רק בגג פתוח', hint: '0: ריק. 1: חסום בסחורה עד השפה' },
+  { id: 'cfr', group: 'wind', label: 'מקדם חיכוך, גג פתוח', unit: '', value: 0.04, min: 0, max: 0.1, step: 0.01, ref: 'EN 1991-1-4 טבלה 7.10: צלעות וגלים 0.04, מחוספס 0.02, חלק 0.01', evidence: 'read', affects: 'analysis', strict: true, only: 'בשימוש רק בגג פתוח' },
+  { id: 'cfm', group: 'wind', label: 'מקדם כוח על שלד חשוף', unit: '', value: 2, min: 0, max: 3, step: 0.1, ref: 'EN 1991-1-4 7.7(1), הערה 1. בלי הפחתה לקצה חופשי', evidence: 'read', affects: 'analysis', strict: true, only: 'בשימוש רק בגג פתוח' },
   { id: 'mu1', group: 'wind', label: 'מקדם צורה לשלג μ1', unit: '', value: 0.8, min: 0, max: 2, step: 0.05, ref: 'EN 1991-1-3 5.3, גג עד 30°', evidence: 'library', affects: 'analysis', strict: true },
 
   comb('Gsup', 'γG, קבוע מכביד', 1.35, 1, 2, 'EN 1990 טבלה A1.2(B), ערך מומלץ'), comb('Ginf', 'γG, קבוע מקל', 1, 0, 1, 'EN 1990 טבלה A1.2(B), ערך מומלץ'), comb('Q', 'γQ, עומס משתנה', 1.5, 1, 2, 'EN 1990 טבלה A1.2(B), ערך מומלץ'),
@@ -64,7 +73,9 @@ export const ITEMS = [
   gM('M5', 'γM5, צינורות', 1, 'EN 1993-1-8 טבלה 2.1, ערך מומלץ', 'read'), gM('c', 'γc, בטון', 1.5, 'EN 1992-1-1 2.4.2.4, ערך מומלץ', 'library'),
   { id: 'fck', group: 'resistance', label: 'חוזק בטון לבסיסים', unit: 'MPa', value: 25, min: 12, max: 90, step: 5, ref: 'ערך התחלה. לפי תכנון היסודות', evidence: 'start', affects: 'joints' },
 
-  limit('driftLimit', 'היסט ראש עמוד', 'H /'), limit('beamLimit', 'שקיעת קורה', 'L /'), limit('purlinLimit', 'שקיעת פטה', 'L /'),
+  limit('driftLimit', 'היסט ראש עמוד', 'H /', 150, 'מסגרת בלי עגורן', 'יחסית לבסיס. קבוע ומשתנה יחד'), limit('beamLimit', 'שקיעת קורה', 'L /', 200, 'גגות', 'קורות וקורות גג. הרכיב האנכי, בין התמיכות'),
+  limit('purlinLimit', 'שקיעת פטת גג', 'L /', 200, 'גגות', 'השקול בשני הצירים. יצרן החיפוי עשוי לדרוש גבול אחר'), limit('girtLimit', 'שקיעת פטת קיר', 'L /', 150, 'פטה שנושאת חיפוי מתכת', 'השקול בשני הצירים'), limit('postLimit', 'כיפוף עמוד', 'L /', 150, 'עמוד שנושא חיפוי מתכת', 'גם עמוד חזית. יחסית לקו שבין הבסיס לראש'),
+  { id: 'sagPart', group: 'service', label: 'גבול השקיעה חל על', unit: '', value: 'total', options: [{ v: 'total', label: 'קבוע ומשתנה יחד' }, { v: 'variable', label: 'עומס משתנה בלבד' }], ref: 'EN 1990 A1.4.3: כל גבול נקבע יחד עם העומס שהוא חל עליו', evidence: 'software', affects: 'service' },
 
   clad('roofS', 'גג: קשיחות גזירה של החיפוי', 'kN', 1e6, 100, CS, HS), clad('roofC', 'גג: קשיחות סיבוב של החיפוי', 'Nm/m', 1e5, 50, CC, HC), clad('wallS', 'קיר: קשיחות גזירה של החיפוי', 'kN', 1e6, 100, CS, HS), clad('wallC', 'קיר: קשיחות סיבוב של החיפוי', 'Nm/m', 1e5, 50, CC, HC),
   { id: 'screw', group: 'thin', label: 'מקום הבורג על האגף', unit: 'מרוחב האגף', value: 0.5, min: 0.1, max: 0.9, step: 0.05, ref: 'הנחת תוכנה: הבורג באמצע האגף', hint: 'מרחק מהגוף', evidence: 'software', affects: 'thin', strict: true },

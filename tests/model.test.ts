@@ -28,8 +28,8 @@ describe('עומס הקיר מגיע כולו לשלד', () => {
 
 describe('מבנה פתוח ומבנה בלי עומס', () => {
   const nw = (p: Project) => ({ ...p, basis: withValues(p.basis, { wind: false }) });
-  it('קיר שהחיפוי שלו כבוי: אין רוח של מבנה סגור, ואין משקל חיפוי. בלי רוח יש אנליזה', () => {
-    const p = off(shed(), 'F'), a = analysisInput(p, derive(p)); expect(a.model!.shapes).toEqual([]); expect(a.problems.join()).toMatch(/אין עדיין חישוב רוח ל: סככה.*בלי חיפוי/); const q = nw(p), b = analysisInput(q, derive(q)); expect(b.problems).toEqual([]); expect(b.model!.areas.some((x) => x.side === 'F')).toBe(false);
+  it('קיר שהחיפוי שלו כבוי: הלחץ הפנימי לפי הפתח, ואין משקל חיפוי. כל הקירות כבויים: גג פתוח, ובלי φ אין רוח. בלי רוח יש אנליזה', () => {
+    const p = off(shed(), 'F'), a = analysisInput(p, derive(p)); expect(a.problems).toEqual([]); expect(a.model!.shapes[0]!.open!.list.map((o) => o.side)).toEqual(['F']); const w = off(shed(), 'L', 'R', 'F', 'B'); expect(analysisInput(w, derive(w)).problems.join()).toMatch(/אין עדיין חישוב רוח ל: סככה.*φ/); const q = nw(p), b = analysisInput(q, derive(q)); expect(b.problems).toEqual([]); expect(b.model!.areas.some((x) => x.side === 'F')).toBe(false);
   });
   it('סככה פתוחה, בלי פטות קיר ובלי חזיתות', () => { const p = nw(shed({ girts: false, gable: false })); expect(analysisInput(p, derive(p)).problems.join()).toMatch(/יש חיפוי ואין פטות.*מעטפת/); const q = off(p, 'L', 'R', 'F', 'B'); expect(analysisInput(q, derive(q)).problems).toEqual([]); });
   it('מבנה שאין בו משטח נושא עומס אינו מוצג כמחושב', () => { for (const g of ['stair', 'rack']) { const p = nw(proj(g)); expect(build(p).problems.join(), g).toContain('משקל עצמי בלבד'); } });
