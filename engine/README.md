@@ -6,7 +6,9 @@
 
 ## הפעלה
 
-דרוש Python 3.12 ומעלה, וקובץ התוכנה: `npm run build:single`.
+דרוש Python 3.12, וקובץ התוכנה: `npm run build:single`.
+
+ב-Windows דרושה בדיוק גרסה 3.12, 64 סיביות: גרסת Windows של OpenSees (`openseespywin` 3.8.0.0) מקושרת ל-`python312.dll`. בגרסה חדשה יותר ההתקנה מסתיימת בלי שגיאה והמנוע אינו נטען. `start.bat` בודק את הגרסה ואת הטעינה. ב-Linux נבדק עם 3.13.
 
 - Windows: לחיצה כפולה על `start.bat`
 - Linux ו-Mac: `./start.sh`
