@@ -238,6 +238,52 @@ class Validation(unittest.TestCase):
             if c == 'Q':  # 18.3 על 24.3 מ': כולל בליטות
                 self.assertAlmostEqual(-down / 1e3, 226.5975, delta=.01)
 
+    def test_member_forces(self):
+        """כוחות לאורך האלמנט: אמצע קורה פשוטה wL²/8 עם מתיחה למטה, ורציפות עם הקצוות"""
+        M = model({'a': [0, 0, 0], 'b': [6000, 0, 0]}, [('1', 'B', 'a', 'b', [0, 0, 1], 'My,Mz', 'My,Mz', 'frame')], [('a', [1] * 6), ('b', [0, 1, 1, 1, 1, 1])])
+        M['elements'][0].update(x0=0, x1=6000, member='B1')
+        M['track'] = ['B1']
+        W = {'1': np.array([0, 3., -10.])}
+        x, f = solve.member_forces(M, A.opensees(M, W, {'b': np.array([-5e3, 0, 0])}, False, None), W)['B1']
+        self.assertEqual(x, [0, 3000, 6000])
+        N, Vy, Vz, Mx, My, Mz = f[6:12]
+        self.assertAlmostEqual(N, -5, 3)
+        self.assertAlmostEqual(My, -45, 2)  # גב האלמנט לחוץ
+        self.assertAlmostEqual(abs(Mz), 13.5, 2)
+        self.assertAlmostEqual(abs(f[2]), 30, 2)
+        S = shed()
+        r = A.opensees(S, LD.build(S)[0]['Q'], {}, False, None)
+        F = solve.member_forces(S, r, LD.build(S)[0]['Q'])
+        self.assertEqual(set(F), set(S['track']))
+        x, f = F['S1/F2.RL0']
+        for i in range(2, len(x) - 1, 3):  # סוף רכיב ותחילת הבא: המומנט משתנה רק באקסצנטריות של הפטה
+            self.assertEqual(x[i], x[i + 1])
+            self.assertLess(abs(f[6 * i + 4] - f[6 * i + 10]), .5)
+
+    def test_classes(self):
+        """סיווג חתכי I בתוכנה (classes.json) מול הסיווג של eurocodepy, עם אותו כוח צירי"""
+        import eurocodepy
+        from eurocodepy.ec3 import classification as cl
+        with open(os.path.join(os.path.dirname(eurocodepy.__file__), 'data', 'i_profiles_euro.json'), encoding='utf-8') as f:
+            T = {r['Section']: r for r in json.load(f)}
+        with open(os.path.join(HERE, 'classes.json'), encoding='utf-8') as f:
+            rows = json.load(f)
+        n = 0
+        for name, fy, k, got in rows:
+            r = T.get(name)
+            if not r:
+                continue
+            h, b, tw, tf, rr, area = (r[q] * 10 for q in ('h', 'b', 'tw', 'tf', 'r', 'A'))
+            area *= 10
+            N, c, eps = k * area * fy, h - 2 * tf - 2 * rr, cl.epsilon(fy)
+            a = min(1, .5 + N / (2 * tw * fy) / c)
+            psi = min(1, 2 * N / (area * fy) - 1)
+            web = cl.classify_internal_part(c / tw, eps, psi, a)
+            fl = cl.classify_outstand_part((b - tw - 2 * rr) / 2 / tf, eps)
+            n += 1
+            self.assertEqual(got, max(int(web), int(fl)), (name, fy, k))
+        self.assertGreater(n, 500)
+
     def test_canopy(self):
         """גגון: סכום מומנטי הבסיס הוא העומס כפול המרחק מקו העמודים. עם כל החיבורים פרקיים זה מנגנון, וההודעה אומרת מה זז"""
         with open(os.path.join(HERE, 'canopy.json'), encoding='utf-8') as f:
@@ -511,7 +557,7 @@ class Service(unittest.TestCase):
                     break
                 threading.Event().wait(.05)
             self.assertEqual(j['state'], 'error')
-            self.assertIn('k27-model/4', j['error'])
+            self.assertIn('k27-model/5', j['error'])
         finally:
             s.shutdown()
             s.server_close()

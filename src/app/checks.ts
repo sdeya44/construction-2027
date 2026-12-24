@@ -31,7 +31,8 @@ export function deferCheck(id: CheckId, why: string) { try { annotate((p) => ({ 
 export const undeferCheck = (id: CheckId) => annotate((p) => ({ ...p, checks: undefer(p.checks, id) }));
 
 /** תיקון מתוך רשימת הבעיות: הבדיקות שהיו בתוקף מתעדכנות אחריו, כדי שהרשימה לא תיעלם אחרי כל תיקון */
-export function fixAndCheck(f: IssueFix) {
-  const ids = [...activeChecks(get())], p0 = get().p; applyFix(f); if (!ids.length) return;
+export const fixAndCheck = (f: IssueFix) => keepChecks(() => applyFix(f));
+export function keepChecks(edit: () => void) {
+  const ids = [...activeChecks(get())], p0 = get().p; edit(); if (!ids.length) return;
   const go = () => { const s = get(); if (s.p === p0 || s.busy) return; stop(); clearTimeout(t); if (!s.failed) setTimeout(() => { if (!get().busy && !get().failed) mark(ids); }); }, stop = subscribe(go), t = setTimeout(stop, 60000); go();
 }

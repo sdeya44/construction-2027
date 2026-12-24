@@ -138,7 +138,7 @@ export function readReport(o: { report?: unknown }): AnalysisReport | null {
 const NUM = ['N', 'Vy', 'Vz', 'Mx', 'My', 'Mz'] as const;
 /** קריאת קובץ כוחות. כל שישה הרכיבים חייבים להופיע: רכיב חסר אינו אפס. */
 export function parseForces(text: string): Omit<ForceSet, 'at'> {
-  let o: { format?: string; engine?: { name?: string; version?: string }; modelKey?: string; loadsKey?: unknown; inputKey?: unknown; report?: unknown; units?: { force?: string; moment?: string }; ends?: unknown };
+  let o: { format?: string; engine?: { name?: string; version?: string }; modelKey?: string; loadsKey?: unknown; inputKey?: unknown; report?: unknown; units?: { force?: string; moment?: string }; ends?: unknown; members?: unknown };
   try { o = JSON.parse(text) as typeof o; } catch { throw new Error('הקובץ אינו JSON תקין'); }
   if (o?.format !== 'k27-forces/1') throw new Error('הקובץ אינו קובץ כוחות של התוכנה (k27-forces/1)');
   if (o.units?.force !== 'kN' || o.units.moment !== 'kNm') throw new Error('היחידות בקובץ חייבות להיות kN ו-kNm');
@@ -154,7 +154,13 @@ export function parseForces(text: string): Omit<ForceSet, 'at'> {
     const id = JSON.stringify([x.joint, x.member, x.combo]); if (seen.has(id)) throw new Error(`${at}: אותו קצה מופיע פעמיים באותו צירוף`); seen.add(id);
     (joints[x.joint] ??= []).push({ member: x.member, combo: x.combo, ...(Object.fromEntries(NUM.map((k) => [k, x[k]])) as Pick<EndForces, (typeof NUM)[number]>) });
   }
+  const members: NonNullable<ForceSet['members']> = {};
+  if (o.members !== undefined) for (const [k, v] of Object.entries((o.members ?? {}) as Record<string, { x?: unknown; f?: unknown }>)) {
+    const x = v?.x, f = v?.f, num = (a: unknown): a is number[] => Array.isArray(a) && a.every((q) => typeof q === 'number' && Number.isFinite(q));
+    if (!num(x) || x.length < 2 || !f || typeof f !== 'object' || Object.values(f).some((a) => !num(a) || a.length !== 6 * x.length)) throw new Error(`הכוחות לאורך האלמנט ${k} פגומים`);
+    members[k] = { x, f: f as Record<string, number[]> };
+  }
   const combos = new Set(Object.values(joints).flat().map((e) => e.combo));
   for (const [j, l] of Object.entries(joints)) for (const m of new Set(l.map((e) => e.member))) if (l.filter((e) => e.member === m).length !== combos.size) throw new Error(`בצומת ${j} חסרים צירופים לאלמנט ${m}`);
-  return { engine: o.engine?.name ?? 'לא צוין', version: o.engine?.version ?? '', modelKey: o.modelKey, joints, ...(typeof o.loadsKey === 'string' ? { loadsKey: o.loadsKey } : {}), ...(typeof o.inputKey === 'string' ? { inputKey: o.inputKey } : {}), ...(report ? { report } : {}) };
+  return { engine: o.engine?.name ?? 'לא צוין', version: o.engine?.version ?? '', modelKey: o.modelKey, joints, ...(o.members !== undefined ? { members } : {}), ...(typeof o.loadsKey === 'string' ? { loadsKey: o.loadsKey } : {}), ...(typeof o.inputKey === 'string' ? { inputKey: o.inputKey } : {}), ...(report ? { report } : {}) };
 }

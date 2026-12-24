@@ -29,6 +29,7 @@ export interface Elem {
   roll?: number;
   mirror?: boolean;
   material?: Steel;
+  buckling?: BucklingInput;
   /** מזהה המבנה שיצר את האלמנט; ריק = אלמנט חופשי */
   objId?: string;
 }
@@ -53,10 +54,13 @@ export interface StructObj {
 export interface AxisIds { ids: string[]; next: number; /** קווים שנעלמו והמקום שבו היו, כדי שחזרה לאותו מרווח תחזיר אותם */ gone?: [string, number][] }
 
 /** שינוי שהמשתמש עשה לאלמנט שנוצר במחולל, בלי לפרק את המבנה */
+/** אורכי קריסה שקבע המתכנן, מ"מ. חסר: לפי התמיכות שבמודל. why: ההצדקה */
+export interface BucklingInput { y?: Mm; z?: Mm; lt?: Mm; why: string }
 export interface ElemOverride {
   profile?: string;
   material?: Steel;
   roll?: number;
+  buckling?: BucklingInput;
   hidden?: boolean;
 }
 
@@ -158,6 +162,7 @@ export interface EndForces {
 /** תוצאות אנליזה שנקלטו לפרויקט, עם חתימת המודל שממנו חושבו */
 export interface ForceSet {
   engine: string; version: string; at: string; modelKey: string; joints: Record<string, EndForces[]>;
+  /** כוחות פנימיים לאורך האלמנט. x: מרחק מתחילתו, f: שישה ערכים לכל תחנה בכל צירוף [N, Vy, Vz, Mx, My, Mz], kN ו-kNm. My חיובי: מתיחה בגב החתך */ members?: Record<string, { x: number[]; f: Record<string, number[]> }>;
   /** חתימת העומסים. חסר בקובץ כוחות חיצוני. */ loadsKey?: string;
   /** חתימת כל נתוני החישוב. חסר בקובץ חיצוני ובתוצאות מגרסה קודמת. */ inputKey?: string;
   report?: AnalysisReport;

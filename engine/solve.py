@@ -112,9 +112,29 @@ def end_forces(M, r):
     return out
 
 
+def member_forces(M, r, W):
+    """כוחות פנימיים לאורך האלמנטים שהתוכנה ביקשה (M['track']), בתחילת, באמצע ובסוף כל רכיב.
+    N מתיחה חיובית. My חיובי: מתיחה בצד +v (גב החתך). Mz חיובי: מתיחה בצד −u. kN, kNm."""
+    want, out = set(M['track']), {}
+    for e in M['elements']:
+        if e['member'] not in want:
+            continue
+        f, (L, x, u, v) = r['f'].get(e['id'], [0.0] * 12), adapters.axes(M, e)
+        a = [-f[0], -f[1], -f[2], -f[3], -f[4], -f[5]]
+        b = [f[6], f[7], f[8], f[9], f[10], f[11]]
+        w = np.asarray(W.get(e['id'], np.zeros(3)), float) if e['kind'] == 'frame' else np.zeros(3)
+        c = [(p + q) / 2 for p, q in zip(a, b)]
+        c[4] += float(w @ v) * L**2 / 8
+        c[5] -= float(w @ u) * L**2 / 8
+        o = out.setdefault(e['member'], ([], []))
+        o[0].extend(round(t, 1) for t in (e['x0'], (e['x0'] + e['x1']) / 2, e['x1']))
+        o[1].extend(round(float(q) / (1e6 if k > 2 else 1e3), 3) for s in (a, c, b) for k, q in enumerate(s))
+    return out
+
+
 def check_model(M):
-    if M.get('format') != 'k27-model/4' or M.get('units') != {'length': 'mm', 'force': 'N'}:
-        raise LD.LoadError('המודל אינו בפורמט k27-model/4')
+    if M.get('format') != 'k27-model/5' or M.get('units') != {'length': 'mm', 'force': 'N'}:
+        raise LD.LoadError('המודל אינו בפורמט k27-model/5')
     for e in [*M['elements'], *M['links']]:
         e.pop('_ax', None)
     x = adapters.crossing_nodes(M)
@@ -150,7 +170,7 @@ def check_plan(M, jobs):
 def run(M, progress=lambda done, total: None, cancelled=lambda: False, main=adapters.opensees, second=adapters.pynite):
     check_model(M)
     cases, combos, facts, notes = LD.build(M)
-    rows, ends, reasons, status = [], [], [], 'ok'
+    rows, ends, reasons, status, mem = [], [], [], 'ok', {}
     height = {c['top']: c for c in M['columns']}
     jobs = expand(combos)
     check_plan(M, jobs)
@@ -198,6 +218,8 @@ def run(M, progress=lambda done, total: None, cancelled=lambda: False, main=adap
                 row.update(ok=False, why='פער בין המנועים מעל הסף: ' + ', '.join({'N': 'כוח', 'M': 'מומנט', 'd': 'תזוזה'}[k] for k in bad))
                 continue
             ends += [dict(e, combo=name) for e in end_forces(M, r)]
+            for k, (x, f) in member_forces(M, r, W).items():
+                mem.setdefault(k, dict(x=x, f={}))['f'][name] = f
     progress(len(jobs), len(jobs))
     fail = [x for x in rows if not x['ok']]
     if fail:
@@ -206,4 +228,4 @@ def run(M, progress=lambda done, total: None, cancelled=lambda: False, main=adap
     v = adapters.versions()
     notes += ['אנליזה אלסטית. עיוות מלוכד בחתך פתוח וקשיחות סיבובית של מחברים לא נכללו', 'פיתול מסדר שני (N·Ip/A) לא נכלל. בסככת ברירת המחדל השפעתו נמדדה: עד 0.2 kN, 0.2 kNm ו-1.5 מ"מ', 'קשיחות העיוות של החתך לא נכללה, ולכן עומס הקריסה בפיתול מחמיר. קריסה צידית-פיתולית מוכרעת בבדיקת האלמנט, שעדיין אינה בתוכנה', f'סטיית עמודים: φ=1/{LD.num(1 / M["factors"]["phi0"]).removesuffix(".0")}·αh, αm={LD.num(M["factors"]["am"]).removesuffix(".0")}. סטיות מקומיות נכללות בבדיקת האלמנט, לא כאן']
     return dict(format='k27-forces/1', units=dict(force='kN', moment='kNm'), engine=dict(name='OpenSees', version=v['OpenSees']), modelKey=M['modelKey'], loadsKey=M['loadsKey'], inputKey=M['inputKey'],
-                ends=ends if status == 'ok' else [], report=dict(status=status, check=f'PyNite {v["PyNite"]}', combos=rows, facts=facts, notes=notes, reasons=reasons))
+                ends=ends if status == 'ok' else [], members=mem if status == 'ok' else {}, report=dict(status=status, check=f'PyNite {v["PyNite"]}', combos=rows, facts=facts, notes=notes, reasons=reasons))
