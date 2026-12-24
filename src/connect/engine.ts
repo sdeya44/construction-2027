@@ -3,6 +3,7 @@ import type { StrengthReport } from '../checks/report';
 import { stamp } from '../core/source';
 import { auditContacts } from '../geometry/audit';
 import { aabb, clash } from '../geometry/clash';
+import { kernelReady, slotKey } from '../geometry/kernel';
 import { localFrame } from '../geometry/frame';
 import { buildParts } from '../geometry/parts';
 import { memberSolid, registerSlots } from '../geometry/solid';
@@ -205,14 +206,14 @@ function finalize(m: Member, a: EndCuts, z: EndCuts): Member {
   }, 40);
 }
 
-const clashCache = new WeakMap<Member, WeakMap<Member, number>>();
-function depth(a: Member, b: Member): number {
+const clashCache = new WeakMap<Member, WeakMap<Member, { key: string; d: number }>>();
+function depth(a: Member, b: Member, fit?: { wall: number }): number {
   let m = clashCache.get(a);
   if (!m) clashCache.set(a, (m = new WeakMap()));
-  let d = m.get(b);
+  const key = `${fit?.wall ?? ''}${slotKey(a)}|${slotKey(b)}`, old = m.get(b); if (old?.key === key) return old.d;
   // בדיקה שלא הושלמה מוחזרת כ-NaN וחוסמת. היא אינה "אין התנגשות".
-  if (d === undefined) { try { d = clash(a, b)?.depth ?? 0; if (!Number.isFinite(d)) d = NaN; } catch { d = NaN; } m.set(b, d); }
-  return d;
+  let d: number; try { d = clash(a, b, fit)?.depth ?? 0; if (!Number.isFinite(d)) d = NaN; } catch { d = NaN; }
+  m.set(b, { key, d }); return d;
 }
 
 interface Stage { members: Member[]; byId: Map<string, Member>; conns: Connection[] }
@@ -279,18 +280,18 @@ const boxOf = (m: Member) => { let b = boxCache.get(m); if (!b) boxCache.set(m, 
 
 interface Hit { a: Member; b: Member; depth: number }
 function clashes(st: Stage, failed: (a: Member, b: Member) => void): Hit[] {
-  const skip = new Set<string>(), key = (a: string, b: string) => (a < b ? `${a}¦${b}` : `${b}¦${a}`), out: Hit[] = [];
+  const skip = new Set<string>(), fits = new Map<string, { wall: number }>(), key = (a: string, b: string) => (a < b ? `${a}¦${b}` : `${b}¦${a}`), out: Hit[] = [];
   for (const c of st.conns) {
-    // בורג וחלקים שהוא עובר בהם; לשון בתוך חריץ; צינור שיושב על צינור עגול
+    // בורג וחלקים שהוא עובר בהם: הקדח נבדק בנפרד. צינור שיושב על צינור עגול: נבדק מול עובי הדופן
     for (const b of c.bolts) for (const h of b.holesIn) skip.add(key(`${b.id}.S`, h));
-    for (const s of c.slots ?? []) for (const p of c.parts) skip.add(key(s.memberId, p));
-    for (const w of c.welds) { const m = st.byId.get(w.between[0]), n = st.byId.get(w.between[1]); if (m?.role && n?.role && (secOf(m.profile).round || secOf(n.profile).round)) skip.add(key(m.id, n.id)); }
+    for (const w of c.welds) { const m = st.byId.get(w.between[0]), n = st.byId.get(w.between[1]); if (m?.role && n?.role && (secOf(m.profile).round || secOf(n.profile).round)) fits.set(key(m.id, n.id), { wall: Math.min(secOf(m.profile).tw, secOf(n.profile).tw) }); }
   }
+  if (!kernelReady()) return out;
   for (const [a, b] of pairs(st.members)) {
     if (a.connId && a.connId === b.connId && (a.kind === 'bolt' || a.kind === 'anchor') && (b.kind === 'bolt' || b.kind === 'anchor') && a.id.slice(0, a.id.lastIndexOf('.')) === b.id.slice(0, b.id.lastIndexOf('.'))) continue;
     if (skip.has(key(a.id, b.id))) continue;
-    const d = depth(a, b);
-    if (Number.isNaN(d)) failed(a, b); else if (d > 0.8) out.push({ a, b, depth: d });
+    const d = depth(a, b, fits.get(key(a.id, b.id)));
+    if (Number.isNaN(d)) failed(a, b); else if (d > 0) out.push({ a, b, depth: d });
   }
   return out;
 }
@@ -410,6 +411,7 @@ function compute(p: Project, trustForces: boolean): Model {
     if (s.type?.pinned && s.fixity && s.fixity !== 'pinned') issues.push({ code: 'FIXITY', severity: 'warning', jointId: id, elementId: s.site.sec.id, message: `${nm}: הוצהר ${s.fixity === 'rigid' ? 'קשיח' : 'חצי-קשיח'}, אבל המחבר הוא פרקי` });
     if (s.problems.length) issues.push({ code: s.error ? 'JOINT' : 'GEOMETRY', severity: 'error', jointId: id, elementId: s.site.sec.id, message: `${nm}: ${s.problems[0]}`, ...(s.problems.length > 1 ? { detail: s.problems.slice(1).join('\n') } : {}), ...(s.from === 'joint' ? { fix: { kind: 'joint', label: 'החזרה לבחירה אוטומטית', jointIds: [id], type: 'auto' } as IssueFix } : {}) });
   }
+  if (!kernelReady() && raw.length) issues.push({ code: 'CHECK_FAILED', severity: 'error', message: 'בדיקת ההתנגשויות לא פועלת: ספריית הגופים לא נטענה. יש לטעון את התוכנה מחדש' });
   issues.push(...unchecked.values());
   const seen = new Set<string>();
   for (const { a, b, len } of doubled(raw)) { seen.add([a.id, b.id].sort().join()); issues.push({ code: 'OVERLAP', severity: 'error', elementId: a.id, relatedIds: [b.id], message: `${partName(a)} ו${partName(b)} חופפים על אותו ציר לאורך ${(len / 1000).toFixed(2)} מ'` }); }

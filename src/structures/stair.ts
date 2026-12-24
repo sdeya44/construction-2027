@@ -23,6 +23,8 @@ export const stair: Generator = {
     // קו אף השלחים מתחיל בשלח הראשון
     const z = (x: number) => r + x * tan - drop, x0 = -(r - drop) / tan, xE = run + 20;
     const zH = Hh - 5, hb = 'UPN200';
+    // העמוד עומד מחוץ ללחי, גם כשהוא רחב. קורת הראש עוברת אותו כדי לשבת עליו.
+    const ps = sec(p.str('post')), off = Math.max(150, Math.ceil(Math.max(ps.h, ps.b) / 2 + s.b / 2 + 10)), over = off + 150;
     for (const [i, y] of [[0, -ty], [1, ty]] as const) {
       // גב הפרופיל פונה לשלחים
       b.el(`S${i}`, 'stringer', st, v3(x0, y, 0), v3(xE, y, z(xE)), undefined, i === 0);
@@ -30,9 +32,9 @@ export const stair: Generator = {
         const t = (x: number) => v3(x, y, z(x));
         railing(b, `R${i}`, t(Math.max(0, x0 + 300)), t(xE - 250), 900 + drop);
       }
-      if (p.bool('posts')) b.el(`C${i}`, 'column', p.str('post'), v3(xE, y * 1.0 + Math.sign(y) * 150, 0), v3(xE, y + Math.sign(y) * 150, zH - sec(hb).h / 2));
+      if (p.bool('posts')) b.el(`C${i}`, 'column', p.str('post'), v3(xE, y + Math.sign(y) * off, 0), v3(xE, y + Math.sign(y) * off, zH - sec(hb).h / 2));
     }
-    b.el('H', 'beam', hb, v3(xE, -ty - 250, zH - sec(hb).h / 2), v3(xE, ty + 250, zH - sec(hb).h / 2));
+    b.el('H', 'beam', hb, v3(xE, -ty - over, zH - sec(hb).h / 2), v3(xE, ty + over, zH - sec(hb).h / 2));
     for (let i = 0; i < n - 1; i++) {
       const t = p.num('tread'), x = i * g + g / 2, zz = (i + 1) * r - t / 2;
       b.el(`T${i}`, 'tread', `PL${g}x${t}`, v3(x, -ty, zz), v3(x, ty, zz));

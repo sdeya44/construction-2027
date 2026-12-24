@@ -125,6 +125,10 @@ await step('שתי קורות על אותו ציר: כל שש ההורדות ח�
   await part('חיתוך'); await btn('סידור על לוחות', false).click(); await pg.waitForSelector('.nest'); ok(await pg.locator('.nest button').first().isDisabled(), 'DXF של לוח'); await shot('double-nest');
   await part('חבילה'); await btn('הרכבה', false).click(); await pg.waitForSelector('.sheet-p svg'); for (const l of ['DXF', 'PDF']) ok(await btn(l).isDisabled(), l); ok(await pg.locator('.sheet-t .btn.main').isDisabled(), 'PDF של סוג'); await shot('double-sheet'); await btn('סגירה').click();
 });
+await step('התנגשות: אלכסון שעובר דרך גוף קורה, בין נקודות הדגימה הישנות', async () => {
+  await file('clash.k27', { id: 'prj-clash', meta: { name: 'התנגשות' }, elements: [beam('B', 'IPE300', 0), { id: 'X', role: 'brace', profile: 'CHS42.4x3', a: { x: 6300, y: -3000, z: 3000 }, b: { x: 6300, y: 3000, z: 3000 } }] });
+  await tab('בדיקה'); ok(await pg.getByText('עובר דרך').count() > 0 && await pg.getByText('גאומטריה והתנגשויות: נכשל').count() === 1, 'ההתנגשות מוצגת'); await shot('clash'); await tab('ייצור'); ok(await btn('הורדת חבילת ZIP').isDisabled() && await btn('הורדת טיוטה').isDisabled(), 'חוסמת ייצור וטיוטה');
+});
 await step('שש ההורדות במודל תקין', async () => {
   await btn('חדש').click(); await idle(); await pg.locator('.gens button').first().click(); await idle(); await tab('ייצור'); await sign(); const got = [];
   await part('רשימות'); got.push((await grab(() => btn('הורדה לאקסל').click())).name); await part('חיתוך'); await btn('סידור על לוחות', false).click(); await pg.waitForSelector('.nest', { timeout: 60000 }); got.push((await grab(() => pg.locator('.nest button').first().click())).name);

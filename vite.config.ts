@@ -1,7 +1,8 @@
 import { readdirSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import react from '@vitejs/plugin-react';
-import { defineConfig, type Plugin } from 'vite';
+import type { Plugin } from 'vite';
+import { defineConfig } from 'vitest/config';
 
 const single = process.env.SINGLE === '1';
 
@@ -33,6 +34,7 @@ self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request
 });
 
 export default defineConfig({
+  test: { setupFiles: ['tests/setup.ts'] },
   base: './',
   plugins: [react(), ...(single ? [inline()] : [offline()])],
   define: { 'import.meta.env.VITE_SINGLE': JSON.stringify(single ? '1' : '') },

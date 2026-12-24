@@ -129,14 +129,16 @@ describe('זהות קבועה', () => {
 });
 
 describe('קובץ מגרסה 1', () => {
+  // שינוי גאומטרי מכוון אחרי גרסה 1: קורת הראש במדרגות הוארכה כדי לשבת על העמודים, ונוצרו שני חיבורים שהיו חסרים. המזהים לא השתנו.
+  const longer = new Set(['S1/H']), added = new Set(['S1/C0:b', 'S1/C1:b']), stairs = (g: string, l: Set<string>, id: string) => g === 'stair' && l.has(id);
   it('כל הגדרה עוברת לאותו אלמנט ולאותו צומת, בכל המחוללים', () => {
     for (const g of GENERATORS) {
       const was = (v1 as unknown as Record<string, { elems: [string, string][]; joints: [string, string][] }>)[g.key]!, js = was.joints;
       const old = { app: 'construction-2027', schemaVersion: 1, id: 'x', meta: { name: 'x' }, objects: [obj(g.key)], overrides: Object.fromEntries(was.elems.map(([id, at]) => [id, { at }])), loads: Object.fromEntries(js.map(([id, at]) => [id, { at }])), joints: {}, splices: {} };
       const p = parseProject(JSON.stringify(old)), now = buildStructure(p.objects[0]!).elems, ov = p.overrides as unknown as Record<string, { at: string }>, ld = p.loads as unknown as Record<string, { at: string }>;
-      expect(Object.keys(ov)).toHaveLength(now.length); for (const e of now) expect(ov[e.id]?.at, `${g.key} ${e.id}`).toBe(place(e));
-      const m = derive({ ...p, overrides: {}, loads: {} }); expect(Object.keys(ld)).toHaveLength(m.joints.size);
-      for (const j of m.joints.values()) expect(ld[j.id]?.at, `${g.key} ${j.id}`).toBe(`${j.family}|${[j.site.p.x, j.site.p.y, j.site.p.z].map((x) => r(x) + 0).join(',')}|${j.site.end}`);
+      expect(Object.keys(ov)).toHaveLength(now.length); for (const e of now) { expect(ov[e.id], `${g.key} ${e.id}`).toBeTruthy(); if (!stairs(g.key, longer, e.id)) expect(ov[e.id]!.at, `${g.key} ${e.id}`).toBe(place(e)); }
+      const m = derive({ ...p, overrides: {}, loads: {} }); const js2 = [...m.joints.values()].filter((j) => !stairs(g.key, added, j.id)); expect(Object.keys(ld)).toHaveLength(js2.length);
+      for (const j of js2) expect(ld[j.id]?.at, `${g.key} ${j.id}`).toBe(`${j.family}|${[j.site.p.x, j.site.p.y, j.site.p.z].map((x) => r(x) + 0).join(',')}|${j.site.end}`);
       expect(wasConverted(p)).toBe(true);
     }
   });

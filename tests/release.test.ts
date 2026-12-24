@@ -99,7 +99,7 @@ describe('טיוטה, אישור מהדורה וייצור', () => {
     expect(Object.keys(z).sort()).toEqual(['05-lists/lists.xlsx', '07-model/model.ifc', 'README.txt']); expect(txt).toContain('טיוטה - לא לייצור'); expect(txt).toContain('חוזק ויציבות אלמנטים: אין בתוכנה'); expect(sheetSet(get().p, get().m, fabrication())[0]!.make().title.status).toBe('טיוטה');
   });
   it('אישור אחד לכל המהדורה, ומה שלא הושלם נרשם בו', async () => {
-    await ok(); const a = get().p.approval!; expect(a.open.map((o) => `${o.id}:${o.state}`)).toEqual(['geometry:partial', 'analysis:not-run', 'stability:not-run', 'members:unavailable', 'connections:not-run', 'deflection:not-run', 'fabrication:partial']);
+    await ok(); const a = get().p.approval!; expect(a.open.map((o) => `${o.id}:${o.state}`)).toEqual(['analysis:not-run', 'stability:not-run', 'members:unavailable', 'connections:not-run', 'deflection:not-run', 'fabrication:partial']);
     const r = currentRelease('production'); expect(sheetSet(get().p, get().m, fabrication())[0]!.make().title).toMatchObject({ status: 'לייצור', approvedBy: 'מתכנן' });
     expect(strFromU8(unzipSync(await productionZip(r, { drawings: false, plates: false, profiles: false, nest: false, gutters: false, lists: false, ifc: false }))['README.txt']!)).toContain('אושר לייצור: מתכנן');
     const back = parseProject(JSON.stringify(get().p)); expect(approvalOf(back)).toEqual(a); load(back); expect(releaseRefusals(get(), 'production')).toEqual([]);
