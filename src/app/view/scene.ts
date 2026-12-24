@@ -6,6 +6,8 @@ import { CLAD_COLORS, gutterSection, type Envelope } from '../../envelope';
 import { memberSolid } from '../../geometry/solid';
 import { effectiveGrid } from '../../model/grid';
 import type { Grid, Member, Project } from '../../model/types';
+import { jointDot } from '../../checks/centre';
+import { activeChecks, get } from '../store';
 import type { Show, Ui, ViewKind } from '../store';
 
 /** צבעי התצוגה, לפי ערכת הנושא */
@@ -151,10 +153,11 @@ export class Scene3 {
     return o;
   }
   private markers(m: Model, ui: Ui) {
+    const on = activeChecks(get());
     const pos: number[] = [], col: number[] = [];
     for (const j of m.joints.values()) {
       if (ui.family && j.family !== ui.family) continue;
-      const s = j.problems.length || j.report?.status === 'fail' ? 'bad' : j.from === 'none' || !j.type ? 'none' : j.report?.status === 'partial' ? 'ok' : 'warn'; if (ui.ws === 'check' && s !== 'bad') continue;
+      const s = jointDot(j, on); if (ui.ws === 'check' && s !== 'bad') continue;
       const c = new THREE.Color(s === 'warn' ? '#ffffff' : this.pal[s]); pos.push(j.site.p.x, j.site.p.y, j.site.p.z); col.push(c.r, c.g, c.b); this.jointPts.push({ id: j.id, p: V(j.site.p) });
     }
     if (!pos.length) return;

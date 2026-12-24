@@ -1,9 +1,8 @@
 import { useEffect, useMemo } from 'react';
-import { buildAnalysisModel, type Built } from '../../analysis/model';
 import { gaps, itemOf, resolve } from '../../basis';
 import type { AnalysisReport, ComboReport } from '../../model/types';
 import * as A from '../actions';
-import { cancelRun, probe, runAnalysis, take, useRun } from '../analysis';
+import { analysisInput, cancelRun, probe, runAnalysis, take, useRun } from '../analysis';
 import { download, pickFile } from '../files';
 import { exportName } from '../name';
 import { goto, setUi, shownInput, useStore } from '../store';
@@ -13,8 +12,7 @@ import { Btn, Section } from '../ui/kit';
 export function AnalysisPanel() {
   const p = useStore(shownInput), m = useStore((s) => s.m), busy = useStore((s) => s.busy), failed = useStore((s) => s.failed), run = useRun(), a = resolve(p.basis).actions, open = gaps(p.basis).filter((g) => ['actions', 'applies'].includes(itemOf(g.id)!.group)).length;
   useEffect(() => { void probe(); }, []);
-  const b = useMemo((): Built | { problems: string[]; notes: string[]; model: null } => { try { return buildAnalysisModel(p, m); } catch (e) { return { model: null, problems: [(e as Error).message], notes: [] }; } }, [p, m]);
-  const windOut = a.wind && !!b.model && (b.model.noWind.length > 0 || !b.model.shapes.length), problems = [...b.problems, ...(windOut ? ['למבנה הזה אין עדיין חישוב רוח. אפשר לסמן בהגדרות ההנדסיות שרוח לא נכללת, ולקבל אנליזה בלעדיה'] : [])], can = !!b.model && !problems.length && !busy && !failed, on = run.state === 'running', report = run.report ?? (m.forcesValid ? p.forces?.report ?? null : null);
+  const b = useMemo(() => analysisInput(p, m), [p, m]), { problems } = b, can = !!b.model && !problems.length && !busy && !failed, on = run.state === 'running', report = run.report ?? (m.forcesValid ? p.forces?.report ?? null : null);
   if (!m.elems.length) return <><Head /><p className="note">אין עדיין מודל לחישוב.</p></>;
   return <><Head />
     <Section title="עומסים">

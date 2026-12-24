@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { jointName } from '../../connect/engine';
 import { addElement, moveElements, patchObj } from '../actions';
 import { dist, norm, scale, sub, add, v3, type Vec3 } from '../../core/vec';
-import { get, goto, openJoint, select, setUi, useStore, viewApi, type State } from '../store';
+import { activeChecks, get, goto, openJoint, select, setUi, useStore, viewApi, type State } from '../store';
 import { fmt, evalNumber, mtr } from '../ui/text';
 import { Scene3, type Palette, type Snap } from './scene';
 
@@ -27,7 +27,7 @@ export function Viewport({ readOnly }: { readOnly: boolean }) {
     const S = sc.current; if (!S) return; S.update(p, m, env, ui);
     // התאמה למסך כשנכנס מבנה ראשון, או כשהמבט משתנה
     const k = `${p.id}|${m.members.length ? 1 : 0}|${JSON.stringify(ui.view)}`; if (k !== lastFit.current) { const was = lastFit.current.split('|')[2]; lastFit.current = k; S.setView(ui.view, !ui.jointId || was !== JSON.stringify(ui.view)); if (ui.view.k === '3d' && !ui.jointId && was !== JSON.stringify(ui.view)) S.look('iso'); }
-  }, [m, env, ui.ws, ui.sel, ui.objId, ui.surfaceId, ui.jointId, ui.partId, ui.xray, ui.family, ui.show, ui.solo, ui.view, ui.level, !!ui.tool]);
+  }, [m, env, p.checks, ui.ws, ui.sel, ui.objId, ui.surfaceId, ui.jointId, ui.partId, ui.xray, ui.family, ui.show, ui.solo, ui.view, ui.level, !!ui.tool]);
   const wasJoint = useRef<string | null>(null);
   useEffect(() => { const S = sc.current; if (!S) return; if (ui.jointId) S.focusJoint(ui.jointId); else if (wasJoint.current) S.look('iso'); wasJoint.current = ui.jointId; }, [ui.jointId]);
   useEffect(() => { sc.current?.setLift(document.querySelector<HTMLElement>('.ped')?.offsetHeight ?? 0); }, [ui.partId, ui.jointId, m]);
@@ -92,5 +92,5 @@ export function Viewport({ readOnly }: { readOnly: boolean }) {
     {s.busy && <div className="busy" role="status">מחשב…</div>}
   </div>;
 }
-const title = (s: State, id: string) => { const j = s.m.joints.get(id); return j ? `${jointName(j) || 'ללא מחבר'}: ${j.site.sec.profile}${j.site.main ? ` אל ${j.site.main.profile}` : ''}${j.problems[0] ? ` | ${j.problems[0]}` : ''}` : ''; };
+const title = (s: State, id: string) => { const j = s.m.joints.get(id); return j ? `${jointName(j) || 'ללא מחבר'}: ${j.site.sec.profile}${j.site.main ? ` אל ${j.site.main.profile}` : ''}${j.problems[0] && (j.error || activeChecks(s).has('geometry')) ? ` | ${j.problems[0]}` : ''}` : ''; };
 const hint = (s: State, n: number) => { const t = s.ui.tool!; return t.k === 'draw' ? (t.vertical ? 'לחצו על נקודת הבסיס של העמוד' : n ? 'לחצו על הקצה השני, או הקלידו אורך במטרים ו-Enter' : 'לחצו על נקודת ההתחלה') : t.k === 'move' ? (n ? 'לחצו לאן להזיז' : 'לחצו על נקודת אחיזה') : t.k === 'place' ? 'לחצו על המקום החדש של ראשית המבנה' : n === 2 ? 'לחצו למדידה חדשה' : n ? 'לחצו על הנקודה השנייה' : 'לחצו על הנקודה הראשונה'; };

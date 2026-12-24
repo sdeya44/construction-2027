@@ -1,4 +1,5 @@
 import type { DesignBasis } from '../basis';
+import type { CheckId, CheckState } from '../checks/coverage';
 import type { Mm } from '../core/units';
 import type { Plane, Vec3 } from '../core/vec';
 
@@ -239,6 +240,11 @@ export interface RevisionState { current: string; locked: boolean; log: Revision
 export interface GridAxis { label: string; pos: Mm }
 export interface Grid { x: GridAxis[]; y: GridAxis[]; levels: { label: string; z: Mm }[] }
 
+/** הפעלה של בדיקה. key: חתימת מה שנבדק, state: התוצאה באותו רגע */
+export interface CheckRun { key: string; at: string; state: CheckState }
+export interface Deferral { why: string; by: string; at: string }
+export interface Checks { runs: Partial<Record<CheckId, CheckRun>>; defer: Partial<Record<CheckId, Deferral>> }
+
 export interface Project {
   schemaVersion: 2;
   app: 'construction-2027';
@@ -272,6 +278,7 @@ export interface Project {
   revision: RevisionState;
   dismissed: string[];
   approval: Approval | null;
+  /** אילו בדיקות הופעלו ואילו נדחו. אינו חלק מתוכן המוצר, ולכן אינו מבטל אישור */ checks: Checks;
 }
 
 // ───────────────────────── המודל הנגזר ─────────────────────────

@@ -1,7 +1,9 @@
 import { useSyncExternalStore } from 'react';
-import type { AnalysisModel } from '../analysis/model';
+import { buildAnalysisModel, type AnalysisModel } from '../analysis/model';
+import { resolve } from '../basis';
+import type { Model } from '../connect/engine';
 import { readReport } from '../connect/forces';
-import type { AnalysisReport } from '../model/types';
+import type { AnalysisReport, Project } from '../model/types';
 import { importForces } from './actions';
 import { toast } from './store';
 
@@ -22,23 +24,33 @@ async function call(path: string, body?: unknown): Promise<Response> {
   if (!r.ok) throw new Error(await r.json().then((x: { error?: string }) => x.error, () => undefined) ?? `שירות האנליזה החזיר שגיאה ${r.status}`);
   return r;
 }
+/** המודל לחישוב, ומה מונע את ההרצה */
+export function analysisInput(p: Project, m: Model): { model: AnalysisModel | null; problems: string[]; notes: string[] } {
+  try {
+    const b = buildAnalysisModel(p, m), noWind = resolve(p.basis).actions.wind && (b.model.noWind.length > 0 || !b.model.shapes.length);
+    return { ...b, problems: [...b.problems, ...(noWind ? ['למבנה הזה אין עדיין חישוב רוח. אפשר לסמן בהגדרות ההנדסיות שרוח לא נכללת, ולקבל אנליזה בלעדיה'] : [])] };
+  } catch (e) { return { model: null, problems: [(e as Error).message], notes: [] }; }
+}
+/** האם השירות פועל עכשיו */
+export const service = async (): Promise<boolean> => { await probe(); return !!R.service && R.service !== 'checking'; };
 export async function probe() {
   if (!location.protocol.startsWith('http')) { set({ service: null }); return; }
   try { const x = await (await call('/api/health')).json() as { service?: string; versions?: Versions }; set({ service: x.service === 'k27-analysis/1' && x.versions ? x.versions : null }); } catch { set({ service: null }); }
 }
-export async function runAnalysis(model: AnalysisModel) {
-  if (R.state === 'running') return; set({ state: 'running', done: 0, total: 0, error: '', report: null });
+/** מחזיר הסבר אם ההרצה לא נקלטה במלואה */
+export async function runAnalysis(model: AnalysisModel): Promise<string> {
+  if (R.state === 'running') return 'אנליזה אחרת כבר רצה'; set({ state: 'running', done: 0, total: 0, error: '', report: null });
   try {
     const { id } = await (await call('/api/run', model)).json() as { id: number };
     for (;;) {
       await wait(400); const j = await (await call('/api/job')).json() as { id: number; state: string; done: number; total: number; error: string };
       if (j.id !== id) throw new Error('הרצה אחרת החליפה את ההרצה הזו'); set({ done: j.done, total: j.total });
-      if (j.state === 'error') throw new Error(j.error); if (j.state === 'cancelled') { set({ state: 'idle' }); toast('האנליזה הופסקה'); return; }
+      if (j.state === 'error') throw new Error(j.error); if (j.state === 'cancelled') { set({ state: 'idle' }); toast('האנליזה הופסקה'); return 'האנליזה הופסקה'; }
       if (j.state === 'done') break;
     }
     take(await (await call('/api/result')).text());
   } catch (e) { set({ error: (e as Error).message }); }
-  set({ state: 'idle' });
+  set({ state: 'idle' }); return R.error;
 }
 export const cancelRun = () => void call('/api/cancel', {}).catch((e: Error) => set({ error: e.message }));
 /** תוצאה מהשירות או מקובץ. הרצה שלא הושלמה מוצגת, ואינה נקלטת. */

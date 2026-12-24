@@ -3,7 +3,8 @@ import { cross, dot, norm, sub, type Vec3 } from '../core/vec';
 import type { Model } from '../connect/engine';
 import { stamp } from '../core/source';
 import { approvalOf } from '../approval';
-import { coverage, STATE_NAME } from '../checks/coverage';
+import { statuses } from '../checks/centre';
+import { STATE_NAME } from '../checks/coverage';
 import { assertRelease, type Release } from '../release';
 import { FAMILY_NAME } from '../connect/registry';
 import { gutterFiles, plateDxf, plateFile, profileFiles, toBytes } from '../fab/cutfiles';
@@ -223,7 +224,7 @@ export async function productionZip(r: Release, want: PackParts, step: (s: strin
     for (const x of refs.filter((q) => q.kind === 'erection')) files[`06-drawings/${x.number}.dxf`] = strToU8(sheetToDxf(r, x.make()));
   }
   if (want.ifc) files['07-model/model.ifc'] = strToU8(projectToIfc(r));
-  files['README.txt'] = strToU8(`${p.meta.name}, מהדורה ${p.revision.current}\r\n${r.kind === 'draft' || !ok ? 'טיוטה - לא לייצור. טרום-תכן, לאשר מול מהנדס' : `אושר לייצור: ${ok.by}${ok.license ? `, רישיון ${ok.license}` : ''}, אסמכתא: ${ok.ref}, ${ok.at.slice(0, 10)}`}\r\nמצב הבדיקות בתוכנה:\r\n${coverage(d, e).map((c) => `- ${c.name}: ${STATE_NAME[c.state]}${c.why.length ? `. ${c.why.join('. ')}` : ''}`).join('\r\n')}\r\nיחידות: מ"מ, 1:1\r\nשכבות DXF: CUT חיתוך, HOLE קדחים, THIN כיפוף או קו עזר (לא לחיתוך), MARK סימון\r\nשם קובץ פלטה: סימון_פלדה_עובי_כמות\r\n`);
+  files['README.txt'] = strToU8(`${p.meta.name}, מהדורה ${p.revision.current}\r\n${r.kind === 'draft' || !ok ? 'טיוטה - לא לייצור. טרום-תכן, לאשר מול מהנדס' : `אושר לייצור: ${ok.by}${ok.license ? `, רישיון ${ok.license}` : ''}, אסמכתא: ${ok.ref}, ${ok.at.slice(0, 10)}`}\r\nמצב הבדיקות בתוכנה:\r\n${statuses(p, d, e).map((c) => `- ${c.name}: ${STATE_NAME[c.state]}${c.why.length ? `. ${c.why.join('. ')}` : ''}`).join('\r\n')}\r\nיחידות: מ"מ, 1:1\r\nשכבות DXF: CUT חיתוך, HOLE קדחים, THIN כיפוף או קו עזר (לא לחיתוך), MARK סימון\r\nשם קובץ פלטה: סימון_פלדה_עובי_כמות\r\n`);
   step('אריזה'); await wait();
   // עריכה בזמן ההפקה: החבילה לא נמסרת
   assertRelease(r);

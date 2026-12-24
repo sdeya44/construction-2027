@@ -1,6 +1,6 @@
 import { setValue, valueOf, type Value } from '../basis';
 import { makeApproval } from '../approval';
-import { coverage } from '../checks/coverage';
+import { record, statuses } from '../checks/centre';
 import { strengthen } from '../connect/design';
 import type { ForcesStatus } from '../analysis/contract';
 import { derive, orphans, statusOf } from '../connect/engine';
@@ -140,7 +140,8 @@ export function importForces(text: string): ForcesStatus {
 /** אישור המתכנן לכל המהדורה. אפשרי רק כשאין בעיה חוסמת, ונשמר איתו מה שהתוכנה לא השלימה. */
 export function approve(who: { by: string; license: string; ref: string }) {
   const s = get(), why = releaseRefusals(s, 'production').filter((r) => r.code !== 'NOT_APPROVED'); if (s.busy || why.length) throw new Error(why[0]?.message ?? 'המודל עדיין מחושב');
-  const a = makeApproval(s.p, who, coverage(s.m, s.env)); commit((p) => ({ ...p, approval: a }));
+  // הגאומטריה נבדקה עכשיו בשער השחרור, ולכן נרשמת כבדיקה שהופעלה
+  const q = { ...s.p, checks: record(s.p, s.m, s.env, ['geometry'], new Date().toISOString()) }, a = makeApproval(q, who, statuses(q, s.m, s.env)); commit(() => ({ ...q, approval: a }));
 }
 export const revokeApproval = () => commit((p) => ({ ...p, approval: null }));
 export const clearForces = () => commit((p) => ({ ...p, forces: null }));
