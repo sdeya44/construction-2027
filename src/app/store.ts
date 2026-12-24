@@ -9,7 +9,7 @@ import type { Family, Project, Role, ValidationIssue } from '../model/types';
 import { refusals, type Refusal } from '../release';
 import { autosave } from './files';
 
-export type Workspace = 'model' | 'joints' | 'envelope' | 'check' | 'make';
+export type Workspace = 'model' | 'joints' | 'analysis' | 'envelope' | 'check' | 'make';
 export type ViewKind = { k: '3d' } | { k: 'plan'; z: number } | { k: 'x'; at: number } | { k: 'y'; at: number };
 export type Tool =
   | { k: 'draw'; role: Role; profile: string; vertical: boolean; height: number }

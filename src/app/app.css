@@ -114,3 +114,5 @@ body:has(.ped) .toast { inset-block-end: auto; inset-block-start: 112px; }
 .phone .top { grid-template-columns: 1fr auto; } .phone { grid-template-rows: 48px 1fr auto; } .pf { display: flex; gap: 8px; padding: 8px 12px; align-items: center; background: var(--panel); border-block-start: 1px solid var(--line); } .pf span { flex: 1; color: var(--mut); font-size: 14px; } .phone .vp-info { display: none; } .phone .start > div { padding: 24px; } .phone .start .btn { margin-block-start: 4px; } .brand > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 760px) { .sheets { grid-template-columns: 1fr; grid-template-rows: 32vh 1fr; } .sheets nav { border-inline-end: 0; border-block-end: 1px solid var(--line); } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.run { display: grid; gap: 8px; justify-items: start; } .run progress { inline-size: 100%; block-size: 8px; accent-color: var(--accent); }
+.dots { font-size: 14px; color: var(--mut); padding-inline-start: 16px; list-style: disc; display: grid; gap: 4px; } .dots b { color: var(--ink); }

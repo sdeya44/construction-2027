@@ -1,5 +1,5 @@
 import { uid } from '../core/ids';
-import type { CodeData, MarkRegistry, Project, Settings } from './types';
+import type { ActionInput, CodeData, MarkRegistry, Project, Settings } from './types';
 
 /** גרסת מבנה הקובץ. העברה מגרסאות קודמות: migrate.ts */
 export const SCHEMA = 2 as const;
@@ -7,6 +7,9 @@ export const SCHEMA = 2 as const;
 export const recommendedCode = (): CodeData => ({ edition: 'EN 1993-1-8:2005', annex: '', gamma: { M0: 1, M1: 1, M2: 1.25, M5: 1, c: 1.5 } });
 
 export const emptyMarks = (): MarkRegistry => ({ parts: {}, assemblies: {}, counters: {}, lastByPart: {}, history: [] });
+
+/** ערכי התחלה לניסוי בלבד. המשתמש קובע לפי ת"י 412 ו-414 לאתר. */
+export const defaultActions = (): ActionInput => ({ source: '', dead: 0.12, live: 0.5, snow: 0, wind: true, vb: 30, terrain: 'II' });
 
 export const defaultSettings = (): Settings => ({
   steel: 'S275', boltGrade: '8.8',
@@ -24,7 +27,7 @@ export function newProject(name = 'פרויקט חדש'): Project {
     settings: defaultSettings(),
     grid: { x: [], y: [], levels: [] },
     objects: [], elements: [], overrides: {},
-    autoConnect: true, rules: {}, joints: {}, loads: {}, forces: null, fixity: {}, library: [], surfaces: {}, splices: {},
+    autoConnect: true, rules: {}, joints: {}, loads: {}, forces: null, actions: defaultActions(), fixity: {}, library: [], surfaces: {}, splices: {},
     marks: emptyMarks(),
     revision: { current: 'A', locked: false, log: [] },
     dismissed: [],

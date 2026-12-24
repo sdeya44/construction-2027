@@ -1,6 +1,6 @@
 import { add, dot, len, scale, sub } from '../core/vec';
 import type { StrengthReport, StrengthRow } from '../checks/report';
-import type { ConnChoice, Elem, EndForces, Fixity, ForceSet, JointLoads, Project, SideForce, Steel } from '../model/types';
+import type { AnalysisReport, ConnChoice, Elem, EndForces, Fixity, ForceSet, JointLoads, Project, SideForce, Steel } from '../model/types';
 import { steel as steelOf } from '../checks/ec3';
 import { sec as secOf } from '../profiles/sec';
 import { designProps } from '../profiles/design';
@@ -118,14 +118,35 @@ export function modelKey(elems: Elem[], fix: Map<string, Fixity | null>, steel: 
   return `m2-${(4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)}`;
 }
 
+/** חתימת העומסים. המקור הוא טקסט לתיעוד ואינו משנה תוצאה. */
+export function loadsKey(p: Pick<Project, 'actions'>): string {
+  const a = p.actions, s = JSON.stringify([a.dead, a.live, a.snow, a.wind, a.wind ? [a.vb, a.terrain] : 0]);
+  let h = 5381, k = 52711; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h = (Math.imul(h, 33) ^ c) >>> 0; k = (Math.imul(k, 33) ^ c) >>> 0; }
+  return `a1-${h.toString(36)}${k.toString(36)}`;
+}
+
+const list = (x: unknown): string[] => (Array.isArray(x) ? x.filter((q): q is string => typeof q === 'string') : []);
+/** דוח ההרצה מתוך הקובץ, גם כשההרצה לא הושלמה. null: קובץ חיצוני בלי דוח. */
+export function readReport(o: { report?: unknown }): AnalysisReport | null {
+  const r = o.report as Partial<AnalysisReport> | undefined; if (r === undefined) return null;
+  if (!r || !['ok', 'failed', 'mismatch'].includes(r.status!) || !Array.isArray(r.combos)) throw new Error('דוח האנליזה בקובץ אינו תקין');
+  const n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
+  return {
+    status: r.status!, check: String(r.check ?? ''), facts: list(r.facts), notes: list(r.notes), reasons: list(r.reasons),
+    combos: r.combos.map((c) => ({ id: String(c.id), kind: c.kind === 'sls' ? 'sls' : 'uls', text: String(c.text ?? ''), ok: c.ok === true, ...(c.why ? { why: String(c.why) } : {}), d: n(c.d), drift: n(c.drift), slack: n(c.slack), amp: n(c.amp), residual: n(c.residual), diff: c.diff ? { N: n(c.diff.N), M: n(c.diff.M), d: n(c.diff.d) } : null })),
+  };
+}
+
 const NUM = ['N', 'Vy', 'Vz', 'Mx', 'My', 'Mz'] as const;
 /** קריאת קובץ כוחות. כל שישה הרכיבים חייבים להופיע: רכיב חסר אינו אפס. */
 export function parseForces(text: string): Omit<ForceSet, 'at'> {
-  let o: { format?: string; engine?: { name?: string; version?: string }; modelKey?: string; units?: { force?: string; moment?: string }; ends?: unknown };
+  let o: { format?: string; engine?: { name?: string; version?: string }; modelKey?: string; loadsKey?: unknown; report?: unknown; units?: { force?: string; moment?: string }; ends?: unknown };
   try { o = JSON.parse(text) as typeof o; } catch { throw new Error('הקובץ אינו JSON תקין'); }
   if (o?.format !== 'k27-forces/1') throw new Error('הקובץ אינו קובץ כוחות של התוכנה (k27-forces/1)');
   if (o.units?.force !== 'kN' || o.units.moment !== 'kNm') throw new Error('היחידות בקובץ חייבות להיות kN ו-kNm');
   if (typeof o.modelKey !== 'string' || !o.modelKey) throw new Error('חסרה בקובץ חתימת המודל');
+  const report = readReport(o);
+  if (report && (report.status !== 'ok' || report.combos.some((c) => !c.ok))) throw new Error(`האנליזה לא הושלמה: ${report.reasons.join('. ') || 'יש צירופים שנכשלו'}`);
   if (!Array.isArray(o.ends) || !o.ends.length) throw new Error('אין כוחות בקובץ');
   const joints: Record<string, EndForces[]> = {}, seen = new Set<string>();
   for (const [i, x] of (o.ends as Record<string, unknown>[]).entries()) {
@@ -137,5 +158,5 @@ export function parseForces(text: string): Omit<ForceSet, 'at'> {
   }
   const combos = new Set(Object.values(joints).flat().map((e) => e.combo));
   for (const [j, l] of Object.entries(joints)) for (const m of new Set(l.map((e) => e.member))) if (l.filter((e) => e.member === m).length !== combos.size) throw new Error(`בצומת ${j} חסרים צירופים לאלמנט ${m}`);
-  return { engine: o.engine?.name ?? 'לא צוין', version: o.engine?.version ?? '', modelKey: o.modelKey, joints };
+  return { engine: o.engine?.name ?? 'לא צוין', version: o.engine?.version ?? '', modelKey: o.modelKey, joints, ...(typeof o.loadsKey === 'string' ? { loadsKey: o.loadsKey } : {}), ...(report ? { report } : {}) };
 }

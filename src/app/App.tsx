@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { exportName } from './name';
 import * as A from './actions';
 import { backups, download, forgetFile, openProject, wasConverted, parseProject, restore, saveProject, EXT, type Backup } from './files';
+import { AnalysisPanel } from './panels/AnalysisPanel';
 import { CheckPanel } from './panels/CheckPanel';
 import { applyTheme, Gallery, GenGrid, HelpDialog, SettingsDialog, SheetsDialog } from './panels/Dialogs';
 import { EnvelopePanel } from './panels/EnvelopePanel';
@@ -16,7 +17,7 @@ import { Btn } from './ui/kit';
 import { mtr } from './ui/text';
 import { Viewport } from './view/Viewport';
 
-const TABS: [Workspace, string][] = [['model', 'מודל'], ['joints', 'מחברים'], ['envelope', 'מעטפת'], ['check', 'בדיקה'], ['make', 'ייצור']];
+const TABS: [Workspace, string][] = [['model', 'מודל'], ['joints', 'מחברים'], ['analysis', 'אנליזה'], ['envelope', 'מעטפת'], ['check', 'בדיקה'], ['make', 'ייצור']];
 const save = async (as = false) => { (document.activeElement as HTMLElement | null)?.blur(); try { const n = await saveProject(get().p, as); if (n) { saved(n); toast(`נשמר: ${n}`); } } catch (e) { toast(`השמירה נכשלה: ${(e as Error).message}`, true); } };
 const guard = () => !get().dirty || !get().m.elems.length || window.confirm('יש שינויים שלא נשמרו לקובץ. להמשיך בלי לשמור?');
 const open = async () => { if (!guard()) return; try { const r = await openProject(); if (r) { load(r.p, r.name); toast(wasConverted(r.p) ? `נפתח והומר לגרסה הנוכחית: ${r.name}. השמירה תבקש שם, כדי שהמקור יישאר` : `נפתח: ${r.name}`); } } catch (e) { toast((e as Error).message, true); } };
@@ -55,7 +56,7 @@ export function App() {
       <div className="acts"><Btn kind="ghost" onClick={undo} disabled={!s.canUndo} title="ביטול (Ctrl+Z)">ביטול</Btn><Btn kind="ghost" onClick={redo} disabled={!s.canRedo} title="חזרה (Ctrl+Y)">חזרה</Btn><i /><Btn kind="ghost" onClick={fresh}>חדש</Btn><Btn kind="ghost" onClick={open} title="Ctrl+O">פתיחה</Btn><Btn onClick={() => save()} title="Ctrl+S">שמירה</Btn><i /><Btn kind="ghost" onClick={() => setUi({ dialog: 'settings' })}>הגדרות</Btn><Btn kind="ghost" onClick={() => setUi({ dialog: 'help' })} title="קיצורים ועזרה">?</Btn></div>
     </header>
     <main className={panel ? '' : 'wide'}>
-      {panel && <aside className="panel" aria-label="הגדרות">{ui.ws === 'model' ? <ModelPanel /> : ui.ws === 'joints' ? <JointPanel /> : ui.ws === 'envelope' ? <EnvelopePanel /> : ui.ws === 'check' ? <CheckPanel /> : <MakePanel />}</aside>}
+      {panel && <aside className="panel" aria-label="הגדרות">{ui.ws === 'model' ? <ModelPanel /> : ui.ws === 'joints' ? <JointPanel /> : ui.ws === 'analysis' ? <AnalysisPanel /> : ui.ws === 'envelope' ? <EnvelopePanel /> : ui.ws === 'check' ? <CheckPanel /> : <MakePanel />}</aside>}
       <div className="stage"><Viewport readOnly={false} /><button type="button" className="fold" onClick={() => setPanel(!panel)} aria-label={panel ? 'הסתרת החלונית' : 'הצגת החלונית'} title={panel ? 'הסתרת החלונית' : 'הצגת החלונית'}><i className={panel ? 'chev r' : 'chev'} /></button>
         <ViewBar /><Tools /><PlateEditor />
         <Stale />

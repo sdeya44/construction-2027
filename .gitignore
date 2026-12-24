@@ -3,3 +3,6 @@ dist
 dist-single
 test-results
 *.log
+.venv
+__pycache__
+.pytest_cache

@@ -3,7 +3,8 @@ import { derive, orphans } from '../connect/engine';
 import { FAMILY_NAME } from '../connect/registry';
 import { uid } from '../core/ids';
 import { add, dist, norm, scale, sub, type Vec3 } from '../core/vec';
-import type { ConnChoice, ConnParams, BoltEdit, Elem, Family, Fixity, IssueFix, JointComp, LibraryItem, PlateEdit, Project, Role, Steel, StructObj, SurfaceSetting } from '../model/types';
+import { loadsKey, parseForces } from '../connect/forces';
+import type { ActionInput, ConnChoice, ConnParams, BoltEdit, Elem, Family, Fixity, IssueFix, JointComp, LibraryItem, PlateEdit, Project, Role, Steel, StructObj, SurfaceSetting } from '../model/types';
 import { buildStructure, defaultParams, generatorOf } from '../structures';
 import { addFirst, axisIds, dropFirst, reconcile } from '../structures/axes';
 import { Reader } from '../structures/kit';
@@ -110,6 +111,15 @@ export const setSplices = (id: string, at: number[]) => commit((p) => ({ ...p, s
 // ───────── מחברים ─────────
 export const setJoint = (ids: string[], c: ConnChoice | null, key = '') => commit((p) => { const j = { ...p.joints }; for (const id of ids) if (c) j[id] = c; else delete j[id]; return { ...p, joints: j }; }, key);
 export const setLoads = (id: string, k: 'V' | 'T' | 'C' | 'M' | 'Mr', v: number | undefined) => commit((p) => { const l = { ...p.loads[id] }; if (v === undefined) delete l[k]; else l[k] = v; const loads = { ...p.loads }; if (Object.keys(l).length) loads[id] = l; else delete loads[id]; return { ...p, loads }; }, `load-${id}-${k}`);
+export const setAction = <K extends keyof ActionInput>(k: K, v: ActionInput[K]) => commit((p) => ({ ...p, actions: { ...p.actions, [k]: v } }), `act-${k}`);
+/** קליטת תוצאות אנליזה. נדחה כל מה שלא שייך למודל ולעומסים המוצגים עכשיו. */
+export function importForces(text: string) {
+  const s = get(), f = parseForces(text); if (s.busy || s.failed) throw new Error('המודל עדיין מחושב. יש לנסות שוב בעוד רגע');
+  if (f.modelKey !== s.m.analysisKey) throw new Error('הכוחות חושבו למודל אחר. יש להריץ את האנליזה על המודל הנוכחי');
+  if (f.loadsKey !== undefined && f.loadsKey !== loadsKey(s.p)) throw new Error('הכוחות חושבו לעומסים אחרים. יש להריץ את האנליזה שוב');
+  const extra = Object.keys(f.joints).filter((id) => !s.m.joints.has(id)).length; if (extra) throw new Error(`הקובץ כולל ${extra} צמתים שאינם במודל`);
+  commit((p) => ({ ...p, forces: { ...f, at: new Date().toISOString() } }));
+}
 export const clearForces = () => commit((p) => ({ ...p, forces: null }));
 export const setFixity = (id: string, v: Fixity | null) => commit((p) => ({ ...p, fixity: v === null ? dropKeys(p.fixity, (k) => k === id) : { ...p.fixity, [id]: v } }), `fix-${id}`);
 export const copyLoads = (from: string, to: string[]) => commit((p) => { const l = p.loads[from], loads = { ...p.loads }; if (l) for (const id of to) loads[id] = l; return { ...p, loads }; });
