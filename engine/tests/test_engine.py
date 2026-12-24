@@ -210,6 +210,8 @@ class Run(unittest.TestCase):
         self.assertEqual([R[k] for k in ('modelKey', 'loadsKey', 'inputKey')], [M[k] for k in ('modelKey', 'loadsKey', 'inputKey')])
         self.assertEqual([c['id'] for c in R['report']['combos']], [c['id'] for c in M['combos']])
         self.assertEqual({(e['joint'], e['member'], e['combo']) for e in R['ends']}, {(e['joint'], e['member'], c) for e in M['ends'] for c in uls})
+        # רוח לאורך: עמודי החזית נשענים על הקשירה. לפני התיקון ההיסט היה 1/28.5
+        self.assertLess(max(c['drift'] for c in R['report']['combos'] if c['kind'] == 'sls' and 'רוח Y' in c['text']), 1 / 300)
         g = [e for e in R['ends'] if e['combo'] == 'U1X+' and e['member'].startswith('S1/F2.R')]
         self.assertTrue(all(e['N'] < 0 for e in g))
 
