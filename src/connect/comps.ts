@@ -88,6 +88,13 @@ export function allVars(s: Site, params: ConnParams, c: ConnChoice | undefined):
   return { v, err };
 }
 
+/** המשתנים כפי שרכיב רואה אותם, כולל מידות הפלטות, להצגת הערך ליד הנוסחה */
+export function compVars(s: Site, params: ConnParams, c: ConnChoice | undefined): Vars {
+  const { v } = allVars(s, params, c);
+  for (const q of c?.comps ?? []) if (q.k === 'plate') for (const k of ['w', 'h', 't'] as const) try { v[`${q.id}.${k}`] = evalExpr(q[k], v); } catch { /* הנוסחה עצמה מדווחת ליד הרכיב */ }
+  return v;
+}
+
 function outline(c: CompPlate, V: (x: Val, n: string) => number): Pt[] {
   const w = V(c.w, 'רוחב'), h = c.shape === 'round' ? w : V(c.h, 'גובה'), k = c.snip === undefined ? 0 : V(c.snip, 'קיטום'), st = c.mode === 'stand';
   if (!(w >= 10 && h >= 10)) throw new Error(`מידות ${Math.round(w)}×${Math.round(h)} קטנות מדי`);

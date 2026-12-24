@@ -106,6 +106,8 @@ export interface JointVar { name: string; label: string; expr: Val }
 /** בחירת מחבר: סוג + פרמטרים ששונו + עריכות פלטה */
 export interface ConnChoice {
   type: string;
+  /** שם הפרט, כשנבנה מתבנית או מהספרייה */
+  label?: string;
   params?: ConnParams;
   edits?: Record<string, PlateEdit>;
   bolts?: Record<string, BoltEdit>;

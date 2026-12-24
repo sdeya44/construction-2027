@@ -17,7 +17,7 @@ const iBeam = (s: Site): string | null => { const j = faceJoint(s); if (!j.s.s.i
 const flange = (s: Site): string | null => { const j = faceJoint(s); return j.m.s.isI && j.face.kind === 'flange' ? null : 'מתאים לאגף של עמוד I או H'; };
 const V = (name: string, label: string, expr: number | string): JointVar => ({ name, label, expr });
 
-export const TEMPLATES: Template[] = [
+const RAW: Template[] = [
   {
     key: 'doubleFin', name: 'פלטות גוף כפולות', desc: 'שתי פלטות משני צדי הגוף. הברגים בגזירה כפולה, בלי אקסצנטריות לרוחב.', families: ['beamColumn', 'beamBeam'],
     fits: (s) => iBeam(s) ?? (faceJoint(s).s.s.h < 140 ? 'הגוף נמוך מדי לשני ברגים' : null),
@@ -30,11 +30,11 @@ export const TEMPLATES: Template[] = [
   {
     key: 'flangePlates', name: 'פלטות אגף ופלטת גוף', desc: 'חיבור מומנט: פלטה לכל אגף ופלטה לגוף, מרותכות לעמוד במפעל ומוברגות לקורה באתר.', families: ['beamColumn'],
     fits: (s) => iBeam(s) ?? flange(s) ?? (faceJoint(s).s.s.b < 100 ? 'אגף הקורה צר מדי לשני טורי ברגים' : null),
-    make: (s) => ({ type: 'custom', params: { gap: 15, d: Math.min(bolt(s), faceJoint(s).s.s.b < 130 ? 12 : faceJoint(s).s.s.b < 165 ? 16 : 20) }, vars: [V('e', 'מרחק בורג מהקצה', 'r5(1.5*d0)'), V('p', 'מרווח בין שורות', 'r5(3*d0)'), V('nf', 'שורות ברגים בכל אגף', 3), V('g', 'מרחק בין טורי הברגים באגף', 'min(b-2.5*d0,max(tw+2*r+2.2*d,0.55*b))'), V('nw', 'שורות ברגים בגוף', 'max(1,min(4,floor((h-2*tf-2*r-2*e)/p)+1))'), V('t', 'עובי פלטות האגף', 'max(10,r5(tf*1.2))')],
+    make: (s) => ({ type: 'custom', params: { gap: 15, d: Math.min(bolt(s), faceJoint(s).s.s.b < 130 ? 12 : faceJoint(s).s.s.b < 165 ? 16 : 20) }, vars: [V('e', 'מרחק בורג מהקצה', 'r5(1.5*d0)'), V('p', 'מרווח בין שורות', 'r5(3*d0)'), V('nf', 'שורות ברגים בכל אגף', 3), V('g', 'מרחק בין טורי הברגים באגף', 'min(b-2.5*d0,max(tw+2*r+2.2*d,0.55*b))'), V('nw', 'שורות ברגים בגוף', 'max(1,min(4,floor((h-2*tf-2*r-2*e)/p)+1))'), V('t', 'עובי פלטות האגף', 'max(10,r5(tf*1.2))'), V('tg', 'עובי פלטת הגוף', 8)],
       comps: [
         { id: 'P1', name: 'פלטת אגף עליון', k: 'plate', on: 'main.near', mode: 'stand', shape: 'rect', x: 'h/2+t/2', y: 0, w: 'b', h: 'gap+2*e+(nf-1)*p', t: 't', rot: 90, a: 'ceil(0.6*t)' },
         { id: 'P2', name: 'פלטת אגף תחתון', k: 'plate', on: 'main.near', mode: 'stand', shape: 'rect', x: '-h/2-t/2', y: 0, w: 'b', h: 'gap+2*e+(nf-1)*p', t: 't', rot: 90, a: 'ceil(0.6*t)' },
-        { id: 'P3', name: 'פלטת גוף', k: 'plate', on: 'main.near', mode: 'stand', shape: 'rect', x: 0, y: 'tw/2+4', w: '(nw-1)*p+2*e', h: 'gap+2*e', t: 8, rot: 0, a: 4 },
+        { id: 'P3', name: 'פלטת גוף', k: 'plate', on: 'main.near', mode: 'stand', shape: 'rect', x: 0, y: 'tw/2+tg/2', w: '(nw-1)*p+2*e', h: 'gap+2*e', t: 'tg', rot: 0, a: 'max(3,ceil(0.5*tg))' },
         { id: 'B1', name: 'ברגים באגפים', k: 'bolts', on: 'sec.top', both: true, x: 'gap+e+(nf-1)*p/2', y: 0, nx: 'nf', ny: 2, px: 'p', py: 'g', d: 'd', loc: 'site' },
         { id: 'B2', name: 'ברגים בגוף', k: 'bolts', on: 'P3+', x: 0, y: 'gap+e', nx: 'nw', ny: 1, px: 'p', py: 0, d: 'd', loc: 'site' },
         { id: 'S1', name: 'צלע מול אגף עליון', k: 'stiff', on: 'main', x: 'h/2+t/2', t: 'max(8,t-2)', a: 4, sides: 'both' }, { id: 'S2', name: 'צלע מול אגף תחתון', k: 'stiff', on: 'main', x: '-h/2-t/2', t: 'max(8,t-2)', a: 4, sides: 'both' },
@@ -53,12 +53,12 @@ export const TEMPLATES: Template[] = [
   {
     key: 'seatBracket', name: 'כיסא מחוזק', desc: 'הקורה מונחת על מדף עם צלע ומוברגת אליו. נוח להרכבה ולכוחות גזירה גדולים.', families: ['beamColumn'],
     fits: (s) => iBeam(s) ?? (faceJoint(s).face.kind === 'web' ? 'מתאים לאגף או לדופן של הנושא' : null),
-    make: (s) => ({ type: 'custom', params: { gap: 10, d: bolt(s) }, vars: [V('L', 'בליטת המדף', 'r5(max(100,gap+4*d0))'), V('t', 'עובי המדף', 'max(10,r5(0.6*d))'), V('H', 'גובה הצלע', 'r5(1.4*L)'), V('g', 'מרחק בין הברגים', 'min(min(mb-10,b)-2.6*d0,max(tw+2*r+2.2*d,0.55*b))')],
+    make: (s) => ({ type: 'custom', params: { gap: 10, d: bolt(s) }, vars: [V('tg', 'עובי פלטת הייצוב', 6), V('L', 'בליטת המדף', 'r5(max(100,gap+4*d0))'), V('t', 'עובי המדף', 'max(10,r5(0.6*d))'), V('H', 'גובה הצלע', 'r5(1.4*L)'), V('g', 'מרחק בין הברגים', 'min(min(mb-10,b)-2.6*d0,max(tw+2*r+2.2*d,0.55*b))')],
       comps: [
         { id: 'P1', name: 'מדף', k: 'plate', on: 'main.near', mode: 'stand', shape: 'rect', x: '-h/2-t/2', y: 0, w: 'min(mb-10,b)', h: 'L', t: 't', rot: 90, a: 'max(4,ceil(0.5*t))' },
         { id: 'P2', name: 'צלע המדף', k: 'plate', on: 'main.near', mode: 'stand', shape: 'rib', x: '-h/2-t-H/2', y: 0, w: 'H', h: 'L-10', t: 'max(8,r5(tw))', rot: 180, snip: 12, a: 5 },
         { id: 'B1', name: 'ברגים למדף', k: 'bolts', on: 'sec.bot', x: 'L-1.6*d0', y: 0, nx: 1, ny: 2, px: 0, py: 'g', d: 'd', loc: 'site' },
-        { id: 'P3', name: 'פלטת ייצוב לגוף', k: 'plate', on: 'main.near', mode: 'stand', shape: 'rect', x: 'h/2-tf-r-1.8*d0', y: 'tw/2+3', w: '3*d0', h: 'gap+3.2*d0', t: 6, rot: 0, a: 3 },
+        { id: 'P3', name: 'פלטת ייצוב לגוף', k: 'plate', on: 'main.near', mode: 'stand', shape: 'rect', x: 'h/2-tf-r-1.8*d0', y: 'tw/2+tg/2', w: '3*d0', h: 'gap+3.2*d0', t: 'tg', rot: 0, a: 'max(3,ceil(0.5*tg))' },
         { id: 'B2', name: 'בורג ייצוב', k: 'bolts', on: 'P3+', x: 0, y: 'gap+1.6*d0', nx: 1, ny: 1, px: 0, py: 0, d: 'd', loc: 'site' },
       ] }),
   },
@@ -72,3 +72,5 @@ export const TEMPLATES: Template[] = [
     },
   },
 ];
+/** השם נשמר עם הבחירה, כדי שיופיע ברשימות ובשרטוט */
+export const TEMPLATES: Template[] = RAW.map((t) => ({ ...t, make: (s) => ({ ...t.make(s), label: t.name }) }));

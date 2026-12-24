@@ -21,7 +21,9 @@ const ok = (c, t) => { if (!c) throw new Error(`נכשל: ${t}`); }, shot = asyn
 const idle = async () => { await pg.waitForTimeout(150); await pg.waitForFunction(() => !document.querySelector('.busy')); }, btn = (n, exact = true) => pg.getByRole('button', { name: n, exact }).first(), tab = (n) => pg.locator('.top nav button', { hasText: n }).click();
 const count = async () => Number((await pg.locator('.ph p').first().innerText()).replace(/,/g, '').match(/^(\d+) אלמנטים/)?.[1] ?? 0);
 const grab = async (f) => { const [d] = await Promise.all([pg.waitForEvent('download', { timeout: 90000 }), f()]); const p = join(tmp, d.suggestedFilename());  await d.saveAs(p); return { name: d.suggestedFilename(), data: readFileSync(p) }; };
-let done = 0; const step = async (n, f) => { try { await f(); ok(!errors.length, errors.join(' | ')); done++; console.log(`✓ ${n}`); } catch (e) { await shot('fail'); console.log(`✕ ${n}\n  ${e.message.split('\n').slice(0, 4).join('\n  ')}`); process.exitCode = 1; errors.length = 0; } };
+const part = async (n) => { await pg.locator('.panel .seg').first().getByText(n, { exact: true }).click(); await pg.waitForTimeout(60); };
+const only = process.env.ONLY?.split(',');
+let done = 0; const step = async (n, f) => { if (only && !only.some((o) => n.includes(o))) return; try { await f(); ok(!errors.length, errors.join(' | ')); done++; console.log(`✓ ${n}`); } catch (e) { await shot('fail'); console.log(`✕ ${n}\n  ${e.message.split('\n').slice(0, 4).join('\n  ')}`); process.exitCode = 1; errors.length = 0; } };
 
 await pg.goto(url); await pg.waitForSelector('.start');
 await step('ציור חופשי: עמודים וקורה על צירים', async () => {
@@ -51,11 +53,21 @@ await step('בחירה במודל, שינוי פרופיל והעתקה', async 
 });
 await step('סטודיו: החלפת סוג, כוחות, חיזוק והחלה', async () => {
   await tab('מחברים'); await idle(); await btn('קורה לעמוד', false).click(); await pg.locator('.list button').first().click(); await pg.waitForTimeout(400); await shot('studio');
-  await pg.getByLabel('גזירה V').fill('120'); await pg.keyboard.press('Enter'); await idle(); await pg.getByLabel('מומנט M').fill('260'); await pg.keyboard.press('Enter'); await idle();
+  await part('חוזק'); await pg.getByLabel('גזירה V').fill('120'); await pg.keyboard.press('Enter'); await idle(); await pg.getByLabel('מומנט M').fill('260'); await pg.keyboard.press('Enter'); await idle();
   ok(await pg.locator('.verdict.fail').count() === 1, 'כשל צפוי'); await shot('fail-joint'); await btn('חיזוק אוטומטי').click(); await pg.waitForSelector('.verdict.partial', { timeout: 60000 }); await idle(); await shot('strong');
-  await pg.locator('.panel button', { hasText: 'הצמתים הזהים' }).first().click(); await idle(); ok(await pg.locator('.alert.bad').count() === 0, 'בלי בעיות');
+  await part('החלה'); await pg.locator('.panel button', { hasText: 'הצמתים הזהים' }).first().click(); await idle(); ok(await pg.locator('.alert.bad').count() === 0, 'בלי בעיות');
 });
-await step('עריכת פלטה: קדח בלחיצה', async () => { await btn('עריכת פלטות').click(); await pg.locator('.plate').click({ position: { x: 150, y: 60 } }); await idle(); ok(await pg.getByText('קדח 1').count() > 0, 'קדח'); await shot('plate'); await btn('ביטול').click(); await idle(); });
+const cur = () => pg.locator('.ped svg circle.on').getAttribute('cx').then(Number), dragBy = async (l, dx, dy) => { const b = await l.boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2; await pg.mouse.move(x, y); await pg.mouse.down(); await pg.mouse.move(x + dx / 2, y + dy / 2, { steps: 4 }); await pg.mouse.move(x + dx, y + dy, { steps: 4 }); await pg.mouse.up(); await idle(); };
+await step('עורך פלטה: גרירת בורג ופינה, קדח וביטול', async () => {
+  await part('פרט'); await pg.locator('.plates button').first().click(); await pg.waitForSelector('.ped svg'); const bolt = pg.locator('.ped circle.mv').first(); await bolt.click(); await idle(); const x = await cur(); await shot('plate0');
+  await dragBy(pg.locator('.ped circle.on'), 14, 0); const x1 = await cur(); ok(x1 > x, `הבורג זז: ${x} ל-${x1}`); await pg.keyboard.press('ArrowLeft'); await idle(); ok(await cur() < x1, 'חץ מזיז');
+  await dragBy(pg.locator('.ped rect.mv').first(), -14, 0); ok(await pg.locator('.ped rect.on').count() === 1, 'פינה'); await btn('הוספת קדח').click(); await idle(); ok(await pg.getByText('קדח 1', { exact: true }).count() === 1, 'קדח'); ok(await pg.locator('.plates em').count() > 0, 'סומנה כנערכה'); await shot('plate');
+  await btn('איפוס הפלטה').click(); await idle(); ok(await pg.locator('.plates em').count() === 0, 'איפוס'); await pg.locator('.ped .x').click();
+});
+await step('בחירת חלק בתלת-ממד ומבטים', async () => {
+  for (const v of ['חזית', 'מלמעלה', 'לאורך האלמנט', 'איזומטרי']) { await btn(v).click(); await pg.waitForTimeout(150); } await btn('אלמנטים שקופים').click(); await pg.waitForTimeout(300);
+  const b = await pg.locator('.vp').boundingBox(); let hit = false; for (let i = 0; i < 80 && !hit; i++) { await pg.mouse.click(b.x + b.width * (0.4 + 0.02 * (i % 10)), b.y + b.height * (0.35 + 0.035 * Math.floor(i / 10))); await pg.waitForTimeout(40); hit = await pg.locator('.ped').count() > 0; } ok(hit, 'לחיצה על פלטה פותחת עורך'); await shot('pick'); await pg.locator('.ped .x').click(); await btn('אלמנטים שקופים').click();
+});
 await step('מעטפת: שער בקיר', async () => { await tab('מעטפת'); await idle(); await pg.locator('.list button', { hasText: 'קיר ימין' }).click(); await btn('שער או דלת', false).click(); await idle(); await shot('door'); ok(await pg.getByText('פתחים (1)').count() === 1, 'פתח'); });
 await step('בדיקה: אין חסימות', async () => { await tab('בדיקה'); await idle(); const t = await pg.locator('.ph h2').innerText(); ok(!/חוסמות ייצור/.test(t) || /אין/.test(t), t); await shot('check'); });
 await step('חבילת ייצור ZIP', async () => {
@@ -69,6 +81,24 @@ await step('שמירה, רענון ופתיחה', async () => {
   await pg.waitForTimeout(700); await pg.reload(); await pg.waitForFunction(() => document.querySelector('.list')); ok(await count() > 100, 'שוחזר אחרי רענון');
   await btn('חדש').click(); await idle(); const [c] = await Promise.all([pg.waitForEvent('filechooser'), btn('פתיחה').click()]); await c.setFiles(join(tmp, f.name)); await idle(); await pg.waitForTimeout(500); ok(await count() > 100, 'נפתח');
   const [c2] = await Promise.all([pg.waitForEvent('filechooser'), btn('פתיחה').click()]); await c2.setFiles({ name: 'x.k27', mimeType: 'application/json', buffer: Buffer.from('{"a":1}') }); await pg.waitForSelector('.toast.bad.on'); ok((await pg.locator('.toast').innerText()).includes('אינו קובץ של התוכנה'), 'קובץ זר נדחה');
+});
+await step('בניין: צומת קורה ישרה לעמוד', async () => {
+  await btn('חדש').click(); await idle(); await pg.locator('.gens button').nth(1).click(); await idle(); await tab('מחברים'); await idle(); await btn('קורה לעמוד', false).click(); await pg.locator('.list button').first().click(); await pg.waitForTimeout(300); await part('חוזק'); await pg.getByLabel('גזירה V').fill('60'); await pg.keyboard.press('Enter'); await idle();
+});
+await step('השוואת חלופות ובחירה', async () => {
+  await part('השוואה'); await pg.waitForFunction(() => document.querySelectorAll('.alts li').length > 2 && !document.querySelector('.panel [role=status]'), undefined, { timeout: 90000 }); await shot('compare');
+  const n = await pg.locator('.alts li').count(); ok(n > 2, `${n} חלופות`); await pg.locator('.alts li:not(.cur) .btn').first().click(); await idle(); ok(await pg.locator('.alert.bad').count() === 0, 'החלופה תקינה'); await btn('ביטול').click(); await idle();
+});
+await step('פרט מורכב: תבנית, רכיב, נוסחה וספרייה', async () => {
+  await part('פרט'); await pg.locator('.types button', { hasText: 'פלטות אגף ופלטת גוף' }).first().click(); await idle(); await shot('template'); ok(await pg.locator('.alert.bad', { hasText: 'הפרט אינו תקין' }).count() === 0, 'התבנית תקינה');
+  await part('רכיבים'); const n = await pg.locator('.list li').count(); ok(n > 1, 'רכיבי התבנית'); await btn('+ צלע').click(); await idle(); ok(await pg.locator('.list li').count() === n + 1, 'צלע נוספה'); await shot('comps');
+  const f = pg.getByLabel('אורך הבסיס'); await f.fill('h/2+('); ok(await pg.locator('.fx.bad').count() === 1, 'נוסחה שגויה מסומנת'); await f.fill('60+20'); await pg.keyboard.press('Enter'); await idle(); ok((await pg.locator('.fx', { has: f }).innerText()).includes('80'), 'ערך הנוסחה');
+  await part('החלה'); await btn('שמירה בספרייה').click(); await pg.getByLabel('שם המחבר בספרייה').fill('פלטות אגפים עם צלע'); await pg.keyboard.press('Enter'); await idle(); await shot('apply');
+  const lib = await pg.evaluate(() => JSON.parse(localStorage.getItem('k27-library'))); ok(lib.length === 1 && lib[0].comps.length === n + 1, 'נשמר במחשב'); await btn('שרטוט הצומת').click(); await pg.waitForSelector('.sheet-p svg'); await shot('joint-sheet'); await btn('סגירה').click();
+  await part('פרט'); await btn('חזרה לאוטומטי').click(); await idle(); await pg.getByLabel('מהספרייה').selectOption({ label: 'פלטות אגפים עם צלע' }); await idle(); await part('רכיבים'); ok(await pg.locator('.list li').count() === n + 1, 'הוחל מהספרייה'); await part('פרט'); await btn('חזרה לאוטומטי').click(); await idle();
+});
+await step('פרט חופשי מאפס', async () => {
+  await pg.locator('.types button', { hasText: 'פרט חופשי' }).click(); await idle(); await part('רכיבים'); await btn('+ פלטה').click(); await idle(); await btn('+ ברגים').click(); await idle(); await shot('custom'); ok(await pg.locator('.list li').count() === 2, 'שני רכיבים'); await part('פרט'); await btn('חזרה לאוטומטי').click(); await idle();
 });
 await step('כל המחוללים נטענים בלי חסימות', async () => { for (let i = 0; i < 9; i++) { await btn('חדש').click(); await idle(); await pg.locator('.gens button').nth(i).click(); await idle(); await pg.waitForTimeout(250); await shot(`gen${i}`); const t = await pg.locator('.top nav .badge').count(); ok(t === 0, `מחולל ${i}: ${t} בעיות`); } });
 await step('הגדרות, עזרה וערכה כהה', async () => { await btn('הגדרות').click(); await pg.getByLabel('שם המפעל').fill('מפעל לדוגמה'); await pg.keyboard.press('Enter'); await shot('settings'); await pg.getByLabel('ערכת צבעים').selectOption('dark'); await btn('סגירה').click(); await pg.waitForTimeout(400); await shot('dark'); await btn('?').click(); await pg.waitForTimeout(150); await shot('help'); await btn('סגירה').click(); });

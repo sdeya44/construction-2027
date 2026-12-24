@@ -45,6 +45,8 @@ export interface JointState {
   error?: string;
   problems: string[];
 }
+/** שם הפרט כפי שהוא מופיע ברשימות ובשרטוטים */
+export const jointName = (j: Pick<JointState, 'type' | 'choice'>): string => (j.type ? j.choice?.label ?? j.type.name : '');
 export interface Model extends DerivedModel {
   elems: Elem[];
   surfaces: Surface[];
@@ -207,7 +209,7 @@ function assemble(raw: Member[], sel: Map<string, { st: JointState; built: Built
     for (const c of b.reaches) { const m = byRaw.get(c.memberId)!, f = localFrame(m), t = dot(sub(c.point, m.start), f.ex), e = of(c.memberId, c.end); e.reach = e.reach === undefined ? t : c.end === 'a' ? Math.min(e.reach, t) : Math.max(e.reach, t); }
     for (const c of b.copes) of(c.memberId, c.end).cope = c.cope;
     if (b.parts.length || b.welds.length || b.bolts.length) conns.push({
-      id: st.id, type: st.family, label: st.type?.name ?? '', members: [st.site.sec.id, ...(st.site.main ? [st.site.main.id] : []), ...(st.site.sec2 ? [st.site.sec2.id] : [])],
+      id: st.id, type: st.family, label: jointName(st), members: [st.site.sec.id, ...(st.site.main ? [st.site.main.id] : []), ...(st.site.sec2 ? [st.site.sec2.id] : [])],
       parts: b.parts.map((m) => m.id), bolts: b.bolts, welds: b.welds, ...(b.slots.length ? { slots: b.slots } : {}), ...(b.holes.length ? { holes: b.holes } : {}),
     });
   }
@@ -336,8 +338,8 @@ export function derive(p: Project): Model {
         catch (e) { s.report = null; s.problems = [...s.problems, `חוזק לא חושב: ${(e as Error).message}`]; }
       }
     }
-    const nm = `${FAMILY_NAME[s.family]}${s.type ? `, ${s.type.name}` : ''}`;
-    if (s.report?.status === 'fail') issues.push({ code: 'STRENGTH', severity: 'error', jointId: id, elementId: s.site.sec.id, message: Number.isFinite(s.report.maxUtil) ? `${nm}: ניצול ${(s.report.maxUtil * 100).toFixed(0)}% (${s.report.governing})` : `${nm}: ${s.report.governing}`, fix: { kind: 'joint', label: 'חיזוק אוטומטי', jointIds: [id] } });
+    const nm = `${FAMILY_NAME[s.family]}${s.type ? `, ${jointName(s)}` : ''}`;
+    if (s.report?.status === 'fail') issues.push({ code: 'STRENGTH', severity: 'error', jointId: id, elementId: s.site.sec.id, message: Number.isFinite(s.report.maxUtil) ? `${nm}: ניצול ${s.report.maxUtil > 9.99 ? 'מעל 1000' : (s.report.maxUtil * 100).toFixed(0)}% (${s.report.governing})` : `${nm}: ${s.report.governing}`, fix: { kind: 'joint', label: 'חיזוק אוטומטי', jointIds: [id] } });
     if (s.report?.uncovered) issues.push({ code: 'UNCOVERED', severity: 'warning', jointId: id, elementId: s.site.sec.id, message: `${nm}: ${s.report.uncovered.join(', ')} לא נבדק במחבר הזה, ולכן אין מסקנת חוזק` });
     if (s.problems.length) issues.push({ code: s.error ? 'JOINT' : 'GEOMETRY', severity: 'error', jointId: id, elementId: s.site.sec.id, message: `${nm}: ${s.problems[0]}`, ...(s.problems.length > 1 ? { detail: s.problems.slice(1).join('\n') } : {}), ...(s.from === 'joint' ? { fix: { kind: 'joint', label: 'החזרה לבחירה אוטומטית', jointIds: [id], type: 'auto' } as IssueFix } : {}) });
   }

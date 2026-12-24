@@ -23,6 +23,10 @@ export interface Ui {
   objId: string | null;
   jointId: string | null;
   surfaceId: string | null;
+  /** החלק שנבחר בתוך הצומת: פלטה, זוויתן או בורג */
+  partId: string | null;
+  /** האלמנטים שקופים, כדי לראות את המחבר */
+  xray: boolean;
   family: Family | null;
   tool: Tool | null;
   level: number;
@@ -36,7 +40,7 @@ export interface Ui {
 }
 export interface State { p: Project; m: Model; env: Envelope; busy: boolean; canUndo: boolean; canRedo: boolean; dirty: boolean; ui: Ui; fileName: string | null }
 
-const ui0: Ui = { ws: 'model', sel: [], objId: null, jointId: null, surfaceId: null, family: null, tool: null, level: 0, view: { k: '3d' }, show: { bolts: true, plates: true, clad: false, edges: true, grid: true }, solo: null, dialog: null, sheetId: null, toast: null };
+const ui0: Ui = { ws: 'model', sel: [], objId: null, jointId: null, surfaceId: null, partId: null, xray: false, family: null, tool: null, level: 0, view: { k: '3d' }, show: { bolts: true, plates: true, clad: false, edges: true, grid: true }, solo: null, dialog: null, sheetId: null, toast: null };
 const calc = (p: Project) => { const m = derive(p); return { m, env: buildEnvelope(p, m.surfaces) }; };
 
 const first = newProject();
@@ -77,8 +81,8 @@ export function setUi(u: Partial<Ui>) { emit({ ui: { ...S.ui, ...u } }); }
 let tt: ReturnType<typeof setTimeout> | undefined;
 export function toast(text: string, bad = false, undoable = false) { clearTimeout(tt); setUi({ toast: { text, bad, undo: undoable } }); tt = setTimeout(() => setUi({ toast: null }), bad ? 8000 : 4500); }
 
-export function goto(ws: Workspace) { const u = S.ui; setUi({ ws, tool: null, jointId: null, surfaceId: null, solo: null, family: null, ...(ws === 'model' ? {} : { sel: [], objId: null }), show: { ...u.show, clad: ws === 'envelope' ? true : ws === u.ws ? u.show.clad : false }, ...(ws === 'envelope' ? { view: { k: '3d' } as ViewKind } : {}) }); }
-export const openJoint = (id: string) => setUi({ ws: 'joints', jointId: id, sel: [], objId: null, tool: null, solo: null, view: { k: '3d' } });
+export function goto(ws: Workspace) { const u = S.ui; setUi({ ws, tool: null, jointId: null, partId: null, surfaceId: null, solo: null, family: null, ...(ws === 'model' ? {} : { sel: [], objId: null }), show: { ...u.show, clad: ws === 'envelope' ? true : ws === u.ws ? u.show.clad : false }, ...(ws === 'envelope' ? { view: { k: '3d' } as ViewKind } : {}) }); }
+export const openJoint = (id: string) => setUi({ ws: 'joints', jointId: id, partId: null, sel: [], objId: null, tool: null, solo: null, view: { k: '3d' } });
 export const select = (sel: string[], objId: string | null = null) => setUi({ sel, objId });
 export function focusIssue(i: ValidationIssue) {
   if (i.jointId && S.m.joints.has(i.jointId)) openJoint(i.jointId);
@@ -94,4 +98,4 @@ export const allIssues = (s: State): ValidationIssue[] => { const r = { error: 0
 export const issueKey = (i: ValidationIssue) => `${i.code}|${i.jointId ?? i.elementId ?? i.surfaceId ?? ''}|${i.message}`;
 
 /** גישה לתצוגה מתוך החלוניות */
-export const viewApi: { fit?: () => void; zoom?: () => void; look?: (d: 'iso' | 'front' | 'side' | 'top') => void; shot?: () => string; screen?: (p: Vec3) => { x: number; y: number } } = {};
+export const viewApi: { fit?: () => void; zoom?: () => void; look?: (d: 'iso' | 'front' | 'side' | 'top') => void; shot?: () => string; joint?: (d: 'iso' | 'front' | 'end' | 'top') => void; screen?: (p: Vec3) => { x: number; y: number } } = {};

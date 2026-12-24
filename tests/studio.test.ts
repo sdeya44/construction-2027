@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parseLibrary } from '../src/app/library';
 import { placedCheck } from '../src/checks/placed';
 import { runCheck, P } from '../src/connect/conntype';
 import { aroundJoint, candidatesFor, evaluate, strengthen } from '../src/connect/design';
@@ -81,4 +82,10 @@ describe('תכן והשוואת חלופות', () => {
     expect(derive(q).joints.get(ID)!.report!.status).toBe('fail');
     expect(r?.choice.type).toBe('custom'); expect(r!.report.maxUtil).toBeLessThanOrEqual(1);
   });
+});
+
+describe('ספריית מחברים', () => {
+  const file = (items: unknown[]) => JSON.stringify({ app: 'construction-2027', kind: 'library', version: 1, items });
+  it('פריט תקין נטען, פריט פגום נדחה', () => { const j = joint(bc(), { type: 'fin' }), t = TEMPLATES[0]!.make(j.site), r = parseLibrary(file([{ ...t, id: 'a', name: 'x', family: 'beamColumn' }, { id: 'b', name: 'y', type: 'nope', family: 'beamColumn' }, null])); expect([r.ok.map((x) => x.id), r.bad]).toEqual([['a'], 2]); });
+  it('קובץ זר נדחה', () => { expect(() => parseLibrary('{"a":1}')).toThrow(); expect(() => parseLibrary('x')).toThrow(); });
 });

@@ -43,8 +43,14 @@ function growth(t: ConnType, base: ConnParams, loads: JointLoads): ConnParams[] 
   }
   return steps;
 }
-const times = (v: Val, k: number): Val => (k === 1 || v === 0 || v === '0' ? v : typeof v === 'number' ? Math.ceil(v * k) : `ceil((${v})*${k})`);
-const thicker = (c: JointComp, k: number): JointComp => (c.k === 'plate' || c.k === 'stiff' ? { ...c, t: times(c.t, k), a: times(c.a, k) } : c);
+const times = (v: Val, k: number): Val => (v === 0 || v === '0' ? v : typeof v === 'number' ? Math.ceil(v * k) : `ceil((${v})*${k})`);
+/** מעבה פרט מרכיבים. עובי שמוגדר כפרמטר גדל בפרמטר עצמו, כדי שגם המיקומים שתלויים בו יזוזו. */
+function thicker(c: ConnChoice, k: number): Partial<ConnChoice> {
+  if (k === 1 || !c.comps) return {};
+  const names = new Set((c.vars ?? []).map((v) => v.name)), uses = (v: Val) => typeof v === 'string' && (v.match(/[A-Za-z_]\w*/g) ?? []).some((n) => names.has(n)), grow = new Set(c.comps.flatMap((q) => (q.k === 'plate' || q.k === 'stiff') && typeof q.t === 'string' && names.has(q.t) ? [q.t] : []));
+  const val = (v: Val) => (uses(v) ? v : times(v, k));
+  return { comps: c.comps.map((q): JointComp => (q.k === 'plate' || q.k === 'stiff' ? { ...q, t: val(q.t), a: val(q.a) } : q)), ...(c.vars ? { vars: c.vars.map((v) => (grow.has(v.name) ? { ...v, expr: times(v.expr, k) } : v)) } : {}) };
+}
 export interface Sized { choice: ConnChoice; report: StrengthReport; state: JointState }
 
 /** מתאים בחירה אחת לכוחות, או null אם לא נמצא פרט שעובר גם חוזק וגם גאומטריה */
@@ -58,7 +64,7 @@ function sizeChoice(p: Project, j0: JointState, t: ConnType, choice: ConnChoice,
       if (d > d0 && typeof params.e === 'number') params.e = Math.max(params.e, Math.ceil((1.5 * holeD(d)) / 5) * 5);
       if (d > d0 && typeof params.p === 'number') params.p = Math.max(params.p, Math.ceil((3 * holeD(d)) / 5) * 5);
       if (invalidParam(t, params)) continue;
-      const r = tryIt({ ...choice, type: t.key, params, ...(choice.comps ? { comps: choice.comps.map((c) => thicker(c, k)) } : {}) }); if (r) return r;
+      const r = tryIt({ ...choice, type: t.key, params, ...thicker(choice, k) }); if (r) return r;
     }
     return null;
   }
@@ -108,11 +114,11 @@ export function candidatesFor(p: Project, j: JointState, library: LibraryItem[])
   return [
     ...typesFor(j.family).filter((t) => t.key !== 'custom' && !t.fits(s)).map((t) => ({ key: t.key, name: t.name, kind: 'type' as const, choice: t.key === j.type?.key && j.choice ? j.choice : { type: t.key } })),
     ...TEMPLATES.filter((t) => t.families.includes(j.family) && !t.fits(s)).map((t) => ({ key: `tpl:${t.key}`, name: t.name, kind: 'template' as const, choice: t.make(s) })),
-    ...[...p.library, ...library.filter((x) => !p.library.some((q) => q.id === x.id))].filter((x) => x.family === j.family).map(({ id, name, family: _, ...c }) => ({ key: `lib:${id}`, name, kind: 'library' as const, choice: c })),
+    ...[...p.library, ...library.filter((x) => !p.library.some((q) => q.id === x.id))].filter((x) => x.family === j.family).map(({ id, name, family: _, ...c }) => ({ key: `lib:${id}`, name, kind: 'library' as const, choice: { ...c, label: name } })),
   ];
 }
 export function evaluate(local: Project, j: JointState, c: ReturnType<typeof candidatesFor>[number]): Alternative {
-  const id = j.id, l = local.loads[id], loaded = !!l && Object.values(l).some((v) => !!v), t = connType(c.choice.type), current = c.kind === 'type' && j.type?.key === c.key;
+  const id = j.id, l = local.loads[id], loaded = !!l && Object.values(l).some((v) => !!v), t = connType(c.choice.type), current = c.kind === 'type' ? j.type?.key === c.key && !j.choice?.label : !!j.choice?.label && j.choice.label === c.name;
   const pack = (state: Alternative['state'], x: JointState | null, choice: ConnChoice, note: string): Alternative => ({ ...c, choice, state, note, current, util: x?.report && Number.isFinite(x.report.maxUtil) && x.report.status !== 'none' ? x.report.maxUtil : null, ...(x ? quantities(x) : { bolts: 0, sizes: '', plateKg: 0, weldM: 0, parts: 0 }) });
   if (!t) return pack('fail', null, c.choice, 'סוג המחבר אינו קיים');
   const build = () => derive({ ...local, joints: { ...local.joints, [id]: c.choice } }).joints.get(id) ?? null;
