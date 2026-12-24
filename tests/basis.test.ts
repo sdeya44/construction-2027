@@ -35,7 +35,11 @@ describe('הערכים מגיעים לחישוב רק מבסיס התכן', () =
     }
   });
   const p = proj('shed'), m = derive(p), key = (b: typeof p.basis) => buildAnalysisModel({ ...p, basis: b }, m).model.inputKey, k0 = key(p.basis), base = withValues(p.basis, { snow: 0.4 }), k1 = key(base);
-  it.each(ITEMS.filter((i) => !i.fixed).map((i) => [i.id, i] as const))('%s: השינוי מגיע לחישוב, ופוסל רק את מה שתלוי בו', (id, i) => {
+  it.each(ITEMS.filter((i) => i.only).map((i) => [i.id, i] as const))('%s: מגיע רק למבנה פתוח או עם פתחים, ואינו פוסל אנליזה של מבנה סגור', (id, i) => {
+    const off = Object.fromEntries(['L', 'R', 'F', 'B'].map((k) => [`S1/wall.${k}`, { on: false }])), hole = (kind: 'door' | 'opening') => ({ 'S1/wall.F': { openings: [{ id: 'a', kind, x: 1000, z: 0, w: 4000, h: 4000 }] } }), q = { ...p, surfaces: id === 'doors' ? hole('door') : id === 'leak' ? hole('opening') : off }, mq = derive(q), at = (b: typeof p.basis) => buildAnalysisModel({ ...q, basis: b }, mq).model.inputKey;
+    const b0 = withValues(base, { phi: 0.2 }), b = withValues(b0, { [id]: id === 'doors' ? 'open' : id === 'phi' ? 1 : other(i) }); expect(at(b)).not.toBe(at(b0)); expect(key(b)).toBe(k1); expect(i.ref).toContain('EN 1991-1-4'); expect(gaps(b0).map((g) => g.id)).not.toContain(id);
+  });
+  it.each(ITEMS.filter((i) => !i.fixed && !i.only).map((i) => [i.id, i] as const))('%s: השינוי מגיע לחישוב, ופוסל רק את מה שתלוי בו', (id, i) => {
     const b = withValues(base, { [id]: id === 'snow' ? 0.6 : other(i) }), D = resolve(b), D0 = resolve(base);
     if (i.affects !== 'none') expect(D).not.toEqual(D0); expect(key(b) !== k1).toBe(i.affects === 'analysis' || id === 'snowOn' && valueOf(b, id) === 'no');
     if (i.affects === 'joints') expect([D.gamma, D.fck, D.minor]).not.toEqual([D0.gamma, D0.fck, D0.minor]); if (i.affects === 'geometry') expect([D.clash, D.contact]).not.toEqual([D0.clash, D0.contact]);

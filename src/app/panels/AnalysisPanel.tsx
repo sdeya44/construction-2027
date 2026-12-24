@@ -12,13 +12,14 @@ import { Btn, Section } from '../ui/kit';
 export function AnalysisPanel() {
   const p = useStore(shownInput), m = useStore((s) => s.m), busy = useStore((s) => s.busy), failed = useStore((s) => s.failed), run = useRun(), a = resolve(p.basis).actions, open = gaps(p.basis).filter((g) => ['actions', 'applies'].includes(itemOf(g.id)!.group)).length;
   useEffect(() => { void probe(); }, []);
-  const b = useMemo(() => analysisInput(p, m), [p, m]), { problems } = b, can = !!b.model && !problems.length && !busy && !failed, on = run.state === 'running', report = run.report ?? (m.forcesValid ? p.forces?.report ?? null : null);
+  const b = useMemo(() => analysisInput(p, m), [p, m]), { problems } = b, shapes = b.model?.shapes ?? [], can = !!b.model && !problems.length && !busy && !failed, on = run.state === 'running', report = run.report ?? (m.forcesValid ? p.forces?.report ?? null : null);
   if (!m.elems.length) return <><Head /><p className="note">אין עדיין מודל לחישוב.</p></>;
   return <><Head />
     <Section title="עומסים">
       <table><tbody>
         <tr><td>חיפוי ותוספות קבועות</td><td><b dir="ltr">{a.dead} kN/m²</b></td></tr><tr><td>שימושי בגג</td><td><b dir="ltr">{a.live} kN/m²</b></td></tr><tr><td>שלג על הקרקע</td><td>{a.snow ? <b dir="ltr">{a.snow} kN/m²</b> : 'לא נכלל'}</td></tr>
         <tr><td>רוח</td><td>{a.wind ? <><b dir="ltr">{a.vb} m/s</b>, שטח {a.terrain}</> : 'לא נכללה'}</td></tr>
+        {a.wind && shapes.map((s) => (s.canopy || s.open) && <tr key={s.object}><td>{p.objects.find((o) => o.id === s.object)?.name}</td><td>{s.canopy ? <>גג פתוח, חסימה <b dir="ltr">φ={s.canopy.phi}</b>{s.canopy.walls.length > 0 && `, ${s.canopy.walls.length} קירות מחופים`}</> : <>סגור עם פתחים, <b dir="ltr">{Math.round(s.open!.list.reduce((x, o) => x + o.area, 0) / 1e6)} m²</b></>}</td></tr>)}
       </tbody></table>
       {open > 0 && <p className="note">{open === 1 ? 'ערך אחד עדיין לא נקבע' : `${open} ערכים עדיין לא נקבעו`} לאתר. האנליזה רצה עם ערכי ההתחלה.</p>}
       <Btn small onClick={() => setUi({ dialog: 'basis' })}>שינוי בהגדרות ההנדסיות</Btn>
@@ -57,7 +58,7 @@ function Results({ r, engine, partial }: { r: AnalysisReport; engine: string; pa
       {am && <tr><td>הגברת סדר שני מרבית, בתזוזה<br /><small>{am.id}: {am.text}</small></td><td><b dir="ltr">{am.amp.toFixed(2)}</b></td></tr>}
       <tr><td>פער מרבי בין המנועים</td><td style={{ whiteSpace: 'nowrap' }}><span dir="ltr">{mx('N').toFixed(2)} kN<br />{mx('M').toFixed(2)} kNm<br />{mx('d').toFixed(1)} mm</span></td></tr>
     </tbody></table>}
-    <details><summary>כל הצירופים</summary><div className="scroll"><table><thead><tr><th>צירוף</th><th>תזוזה, מ״מ</th><th>היסט</th><th>הרכב</th></tr></thead><tbody>{r.combos.map((c) => <tr key={c.id} className={c.ok ? '' : 'bad'}><td><b dir="ltr">{c.id}</b></td><td>{c.ok ? c.d.toFixed(0) : 'נכשל'}</td><td dir="ltr">{c.ok ? by(c.drift) : ''}</td><td>{c.text}</td></tr>)}</tbody></table></div></details>
+    <details><summary>כל הצירופים</summary><div className="scroll"><table><thead><tr><th>צירוף</th><th>תזוזה, מ״מ</th><th>היסט</th><th>הרכב</th></tr></thead><tbody>{r.combos.map((c) => <tr key={c.id} className={c.ok ? '' : 'bad'}><td><b dir="ltr">{c.id}</b></td><td>{c.ok ? c.d.toFixed(0) : 'נכשל'}</td><td dir="ltr">{c.ok && !c.only ? by(c.drift) : ''}</td><td>{c.text}</td></tr>)}</tbody></table></div></details>
     <details><summary>עומסים והנחות</summary><ul className="dots">{[...r.facts, ...r.notes].map((x) => <li key={x}>{x}</li>)}</ul></details>
   </Section>;
 }

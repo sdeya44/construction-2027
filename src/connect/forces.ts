@@ -131,7 +131,7 @@ export function readReport(o: { report?: unknown }): AnalysisReport | null {
   const n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
   return {
     status: r.status!, check: String(r.check ?? ''), facts: list(r.facts), notes: list(r.notes), reasons: list(r.reasons),
-    combos: r.combos.map((c) => ({ id: String(c.id), kind: c.kind === 'sls' ? 'sls' : 'uls', text: String(c.text ?? ''), ok: c.ok === true, ...(c.why ? { why: String(c.why) } : {}), d: n(c.d), drift: n(c.drift), slack: n(c.slack), amp: n(c.amp), residual: n(c.residual), diff: c.diff ? { N: n(c.diff.N), M: n(c.diff.M), d: n(c.diff.d) } : null })),
+    combos: r.combos.map((c) => ({ id: String(c.id), kind: c.kind === 'sls' ? 'sls' : 'uls', text: String(c.text ?? ''), ok: c.ok === true, ...(c.why ? { why: String(c.why) } : {}), ...(c.only === 'purlin' ? { only: c.only } : {}), d: n(c.d), drift: n(c.drift), slack: n(c.slack), amp: n(c.amp), residual: n(c.residual), diff: c.diff ? { N: n(c.diff.N), M: n(c.diff.M), d: n(c.diff.d) } : null })),
   };
 }
 
@@ -160,7 +160,8 @@ export function parseForces(text: string): Omit<ForceSet, 'at'> {
     if (!num(x) || x.length < 2 || !f || typeof f !== 'object' || Object.values(f).some((a) => !num(a) || a.length !== 6 * x.length)) throw new Error(`הכוחות לאורך האלמנט ${k} פגומים`);
     members[k] = { x, f: f as Record<string, number[]> };
   }
-  const combos = new Set(Object.values(joints).flat().map((e) => e.combo));
-  for (const [j, l] of Object.entries(joints)) for (const m of new Set(l.map((e) => e.member))) if (l.filter((e) => e.member === m).length !== combos.size) throw new Error(`בצומת ${j} חסרים צירופים לאלמנט ${m}`);
+  // צירוף של לחץ מקומי נמסר רק לאלמנטים שהוא תקף להם: או כולם, או אף אחד. מי צריך לקבל אותם נבדק מול המודל ב-matchForces
+  const combos = new Set(Object.values(joints).flat().map((e) => e.combo)), local = new Set(report?.combos.filter((c) => c.only && combos.has(c.id)).map((c) => c.id));
+  for (const [j, l] of Object.entries(joints)) for (const m of new Set(l.map((e) => e.member))) if (((n: number) => n !== combos.size && (n !== combos.size - local.size || l.some((e) => e.member === m && local.has(e.combo))))(l.filter((e) => e.member === m).length)) throw new Error(`בצומת ${j} חסרים צירופים לאלמנט ${m}`);
   return { engine: o.engine?.name ?? 'לא צוין', version: o.engine?.version ?? '', modelKey: o.modelKey, joints, ...(o.members !== undefined ? { members } : {}), ...(typeof o.loadsKey === 'string' ? { loadsKey: o.loadsKey } : {}), ...(typeof o.inputKey === 'string' ? { inputKey: o.inputKey } : {}), ...(report ? { report } : {}) };
 }

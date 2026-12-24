@@ -168,7 +168,7 @@ export interface ForceSet {
   report?: AnalysisReport;
 }
 export interface ComboReport {
-  id: string; kind: 'uls' | 'sls'; text: string; ok: boolean; why?: string;
+  id: string; kind: 'uls' | 'sls'; text: string; ok: boolean; why?: string; /** לחץ מקומי: התוצאה תקפה לאלמנטים מהתפקיד הזה בלבד */ only?: 'purlin';
   /** תזוזה מרבית, מ"מ */ d: number;
   /** היסט ראש עמוד חלקי גובהו */ drift: number;
   /** אלכסונים רפויים */ slack: number;

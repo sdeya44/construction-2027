@@ -14,6 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..'))
 import adapters as A  # noqa: E402
 import loads as LD  # noqa: E402
+import openwind as OW  # noqa: E402
 import solve  # noqa: E402
 
 E = A.E
@@ -399,6 +400,217 @@ class Validation(unittest.TestCase):
         self.assertGreater(n, 250)
 
 
+def saved(name):
+    with open(os.path.join(HERE, f'{name}.json'), encoding='utf-8') as f:
+        return json.load(f)
+
+
+class OpenWind(unittest.TestCase):
+    """מבנה פתוח, EN 1991-1-4 7.2.9 עד 7.7. מול דוגמאות שפורסמו וחישוב ידני, ולא מול התוכנה עצמה"""
+
+    @staticmethod
+    def pressure(M):
+        g, a = M['factors'], M['actions']
+        return LD.peak_pressure(a['vb'] * g['cdir'] * g['cseason'], a['terrain'], max(s['ridge'] for s in M['shapes']) / 1e3, g['rho'])
+
+    @staticmethod
+    def total(M, W, pick=lambda e: True):
+        for e in M['elements']:
+            e.pop('_ax', None)
+        L = {e['id']: A.axes(M, e)[0] for e in M['elements']}
+        return sum((np.asarray(w) * L[e] for e, w in W.items() if pick(e)), np.zeros(3)) / 1e3
+
+    def test_published_carport(self):
+        """structville.com, Design of Cantilever Steel Carport: 7.59°, φ=0, qp=1.621, A=27.239 m². cf, cp,net והכוח הכולל"""
+        c = OW.coef('mono', 7.59, 0)
+        for z, up, down in (('cf', .452, -.804), ('A', 1.007, -1.307), ('B', 2.255, -1.855), ('C', 1.455, -1.955)):
+            self.assertAlmostEqual(c[z][0], up, 3, z)
+            self.assertAlmostEqual(c[z][1], down, 3, z)
+        for k, F in ((0, 19.95), (1, -35.49)):
+            self.assertAlmostEqual(c['cf'][k] * 1.621 * 27.239, F, delta=.03)
+
+    def test_published_verification(self):
+        """eurocodeapplied.com, מסמך האימות עמ' 10: לחץ שיא וכוח ליחידת שטח בגג חד-שיפועי, φ=0 ו-φ=1"""
+        for terrain, h, al, phi, qp, down, up in (('II', 5, 10, 0, .461, .230, -.415), ('III', 3, 5, 1, .306, .122, -.428)):
+            q, c = LD.peak_pressure(20, terrain, h, 1.194), OW.coef('mono', al, phi)['cf']
+            self.assertAlmostEqual(q, qp, delta=.001)
+            self.assertAlmostEqual(q * c[0], down, delta=.001)
+            self.assertAlmostEqual(q * c[1], up, delta=.001)
+
+    def test_published_trough(self):
+        """dlubal.com KB 001542: גג עם גיא, 5-°, φ=0: cf 0.3+ ו-0.5-"""
+        q = OW.T['duo']
+        self.assertEqual(q['cf'][q['alpha'].index(-5)][:2], [.3, -.5])
+
+    def test_table_rules(self):
+        """φ ביניים ליניארי. מעלה לא קטן מ-φ=0. בין 5- ל-5 מעטפת. מחוץ לטבלה סירוב"""
+        self.assertAlmostEqual(OW.coef('duo', 10, .5)['cf'][1], -1.0)
+        self.assertAlmostEqual(OW.coef('mono', 30, 1)['A'][1], -3.0)
+        for z, v in OW.coef('duo', 1.5, 0).items():
+            for r in ('duo', -5), ('duo', 5), ('mono', 0):
+                if z in OW.T[r[0]]:
+                    w = OW.coef(*r, 0)[z]
+                    self.assertGreaterEqual(v[0], w[0] - 1e-9)
+                    self.assertLessEqual(v[1], w[1] + 1e-9)
+        for k, a in (('duo', 31), ('duo', -21), ('mono', 31), ('mono', -1)):
+            with self.assertRaises(ValueError):
+                OW.coef(k, a, 0)
+
+    def test_even(self):
+        """עומס אחיד שקול: זהה כשהלחץ אחיד, ולא קטן מהמומנט ומהתגובה המדויקים כשרק קצה הקורה עמוס יותר"""
+        self.assertAlmostEqual(OW.even([-1.4] * 20), -1.4)
+        n, a = 20, 8  # 1.8 על 0.4 מהמפתח ו-0.7 על השאר, L=1
+        w, L1 = OW.even([1.8] * a + [.7] * (n - a)), a / n
+        R = .7 / 2 + 1.1 * L1 * (1 - L1 / 2)
+        x = np.linspace(0, 1, 2001)
+        M = R * x - .7 * x**2 / 2 - 1.1 * np.where(x < L1, x**2 / 2, L1 * (x - L1 / 2))
+        self.assertGreaterEqual(w, max(2 * R, 8 * M.max()) - 2e-3)
+        self.assertLess(w / max(2 * R, 8 * M.max()), 1.01)
+
+    def test_open_forces(self):
+        """סככה פתוחה: סכום הכוחות על הגג, על צד אחד ובחיכוך, מול שטח × cf × לחץ השיא"""
+        M = saved('open')
+        s, C, q = M['shapes'][0], LD.build(M)[0], self.pressure(M)
+        x0, y0, x1, y1 = s['canopy']['plan']
+        self.assertAlmostEqual(q, 0.625 * 900 * (.19 * math.log(6.9 / .05))**2 * (1 + 7 / math.log(6.9 / .05)) / 1e3, delta=1e-4)
+        t = (s['slope'] - 5) / 5
+        cf, area, roof = (.3 + .1 * t, -.6 - .1 * t), (x1 - x0) * (y1 - y0) / 1e6, {a['element'] for a in M['areas']}
+        on = lambda e: e in roof  # noqa: E731
+        for i, (sides, up) in enumerate(OW.DUO):
+            F = self.total(M, C[f'WY+{i + 1}n'], on)
+            # בגג סימטרי הרכיב האופקי מתבטל רק כששני הצדדים עמוסים
+            self.assertLess(abs(-F[2] / (cf[up] * q * area * (1 if sides == 'LR' else .5)) - 1), .035, (sides, up))
+            self.assertLess(abs(F[1] / (2 * .04 * q * area / math.cos(math.radians(s['slope']))) - 1), .035)
+            if sides != 'LR':
+                self.assertAlmostEqual(F[0] / F[2], math.tan(math.radians(s['slope'])) * (-1 if sides == 'L' else 1), delta=.002)
+        # שלד חשוף, רוח לאורך: קורות הגג נראות בגובה החתך שלהן, 330 מ"מ, חמש מסגרות
+        raf = {e['id'] for e in M['elements'] if e['role'] == 'rafter'}
+        L = sum(A.axes(M, e)[0] for e in M['elements'] if e['id'] in raf) / 1e3
+        self.assertAlmostEqual(self.total(M, C['WY+1n'], lambda e: e in raf)[1], 2 * q * .33 * L, delta=.01)
+        col = {e['id'] for e in M['elements'] if e['role'] == 'column'}
+        L = sum(A.axes(M, e)[0] for e in M['elements'] if e['id'] in col) / 1e3
+        for c, k, b in (('WX+1n', 0, .24), ('WY-1n'.replace('-', '−'), 1, -.23)):  # HEA240: אגף 240, גובה 230
+            self.assertAlmostEqual(abs(self.total(M, C[c], lambda e: e in col)[k]), 2 * q * {.24: .24, -.23: .23}[b] * L, delta=.6)
+
+    def test_mono_centre(self):
+        """איור 7.16: שקול הכוח ברבע הרוחב מהשפה שמול הרוח"""
+        M = saved('open-mono')
+        s, C = M['shapes'][0], LD.build(M)[0]
+        x0, _, x1, _ = s['canopy']['plan']
+        self.total(M, {})
+        L = {e['id']: A.axes(M, e)[0] for e in M['elements']}
+        mid = {a['element']: (a['from'][0] + a['to'][0]) / 2 for a in M['areas']}
+        n = np.array(M['areas'][0]['n'])
+        for c, at in (('WX+1n', .25), ('WX+2n', .25), ('WX−1n', .75), ('WX−2n', .75), ('WY+1n', .5)):
+            F = {e: float(np.asarray(C[c][e]) @ n) * L[e] for e in mid}
+            self.assertAlmostEqual((sum(f * mid[e] for e, f in F.items()) / sum(F.values()) - x0) / (x1 - x0), at, delta=.012)
+
+    def test_local(self):
+        """cp,net נמסר לפטות בלבד, והפטה מחושבת על סמכים קבועים: מומנט בפטה מול אזור B ואזור A בחישוב ידני"""
+        M = saved('open')
+        cases, combos, _, _ = LD.build(M)
+        self.assertEqual({c['only'] for n, c in combos.items() if any(k.endswith('c') for k in c['factors'])}, {'purlin'})
+        a = max((a for a in M['areas'] if .2 < (a['from'][0] - M['shapes'][0]['canopy']['plan'][0]) / 18.5e3 < .35 and 1e4 < a['from'][1] < 1.3e4), key=lambda a: a['width'])
+        q, t = self.pressure(M), (M['shapes'][0]['slope'] - 5) / 5
+        w = float(np.asarray(cases['WY+2c'][a['element']]) @ np.array(a['n']))
+        self.assertAlmostEqual(w, (.6 + .1 * t) * q * 1e-3 * a['width'], delta=1e-6)  # אזור A, מעלה
+        P = solve.part(M, 'purlin')
+        self.assertEqual({e['role'] for e in P['elements']}, {'purlin'})
+        r = A.opensees(P, {a['element']: np.array(a['n']) * w}, {}, False, None)
+        e = next(e for e in P['elements'] if e['id'] == a['element'])
+        L = A.axes(P, e)[0]
+        self.assertAlmostEqual(r['f'][e['id']][2] + r['f'][e['id']][8], -w * L, delta=1)
+
+    def test_walls(self):
+        """7.4: קיר 24.6 על 6.2 מ' בין שתי חזיתות פתוחות. אזורים, הסתרה של הקיר שמאחור, ו-φ=1 לרוחב"""
+        M = saved('open-gables')
+        s, C, q = M['shapes'][0], LD.build(M)[0], self.pressure(M)
+        w = {**next(x for x in s['canopy']['walls'] if x['side'] == 'L')}
+        w.update({'from': w['from'][1], 'to': w['to'][1]})
+        l, h = abs(w['to'] - w['from']), w['h']
+        k = (l / h - 3) / 2
+        A_, B_, C_ = 2.3 + .6 * k, 1.4 + .4 * k, 1.2 + .2 * k
+        y = lambda f: min(w['from'], w['to']) + f * h  # noqa: E731
+        for f, v in ((.1, A_), (.5, B_), (1.5, B_), (l / h / 2, B_ if l / h < 4 else C_), (l / h - .1, A_)):
+            self.assertAlmostEqual(OW.wall_cp(w, y(f), (0, 0)), v, places=6)
+            self.assertAlmostEqual(OW.wall_cp(w, y(f), (0, 0), .3), v * (.3 if 1 < f < l / h - 1 else 1), places=6)
+        # הקיר מוגדר מ-from בקצה הרחוק. פינה סגורה בקצה הקרוב: שורת "with return corners"; בקצה הרחוק: אין לה השפעה כאן
+        self.assertGreater(w['from'], w['to'])
+        self.assertAlmostEqual(OW.wall_cp(w, y(.1), (0, 1e5)), 2.1, places=6)
+        self.assertAlmostEqual(OW.wall_cp(w, y(.1), (0, h / 2)), (A_ + 2.1) / 2, places=6)
+        self.assertAlmostEqual(OW.wall_cp(w, y(.1), (1e5, 0)), A_, places=6)
+        self.assertEqual((OW.shelter(w, (3 * h, h)), OW.shelter(w, (10 * h, h)), OW.shelter(w, (3 * h, h - 50))), (.3, .65, 1.0))
+        cp, L = (2 * .3 * A_ + 2 * .7 * B_ + (l / h - 2) * B_, 2 * .3 * A_ + 2 * .7 * B_ + .3 * (l / h - 2) * B_), {}
+        for i, side in enumerate('LR'):
+            e = {a['element'] for a in M['areas'] if a['side'] == side}
+            z0 = min(a['from'][2] for a in M['areas'] if a['side'] == side)
+            L[side] = self.total(M, C['WX+1n'], lambda x: x in e)[0]
+            # פחות חצי הרצועה התחתונה, ועד 3.5% בגלל דגימה לאורך כל פטה
+            self.assertLess(abs(L[side] / (cp[i] * h / 1e3 * q * (h - z0 / 2) / 1e3) - 1), .035, side)
+        self.assertAlmostEqual(OW.coef('duo', 5, 1)['cf'][1], -1.3)
+
+    def test_internal(self):
+        """7.2.9(5) בחישוב ידני: יחס 2 נותן 0.75, 2.5 נותן 0.825, 3 ומעלה 0.90. ממוצע לפי שטח. בלי פאה שולטת: איור 7.13 וגם ערכי ברירת המחדל"""
+        base = (.2, -.3)
+        o = lambda side, a, c, door=False: dict(side=side, area=a, c=c, door=door)  # noqa: E731
+        go = lambda l, leak=0.0, hd=.25: OW.internal(dict(open=dict(leak=leak, faces=dict(L=100, R=100, F=100, B=100, roof=200), list=l)), lambda x: x['c'], hd, base)  # noqa: E731
+        self.assertEqual(OW.internal({}, None, 1, base), base)
+        self.assertEqual(go([o('L', 10, .7)]), (.63, .63))
+        for a, k in ((5, .75), (4, .825), (10 / 3, .9), (1, .9)):
+            self.assertAlmostEqual(go([o('L', 10, .7), o('R', a, -.3)])[0], k * .7, 9)
+        self.assertAlmostEqual(go([o('L', 3, .8), o('L', 1, -.4)])[0], .9 * .5, 9)
+        self.assertAlmostEqual(go([o('L', 2, .8)], .002)[0], .75 * .8, 9)  # חדירות 0.2% מ-500: 1.0
+        np.testing.assert_allclose(go([o('L', 2, .8), o('R', 2, -.5), o('F', 2, -.5)]), (.2, -.3))
+        self.assertAlmostEqual(go([o('L', 2, .8), o('R', 1.9, .8), o('F', 1.9, -.5)])[0], .35, 9)
+        self.assertAlmostEqual(go([o('L', 2, -.8), o('R', 1.9, -.8), o('F', 1.9, -.5)], hd=1)[1], -.5, 9)
+        self.assertEqual(go([o('L', 10, .7, True)]), (.63, -.3))  # שער: פתוח או סגור
+        self.assertEqual(go([o('L', 10, -.5, True)]), (.2, -.45))
+
+    def test_gate(self):
+        """שער 16 מ"ר בחזית הסככה: בכל כיוון רוח הלחץ הפנימי הוא 0.9 מהלחץ מולו"""
+        M, B = saved('gate'), shed()
+        C, D, q = LD.build(M)[0], LD.build(B)[0], self.pressure(M)
+        from eurocodepy.ec1.wind import coefficients as co
+        s = M['shapes'][0]
+        hd = s['ridge'] / s['length']
+        a = next(a for a in M['areas'] if a['kind'] == 'roof')
+        for c, was, now in (('WY+1p', .2, .9 * co.wall_cpe(hd)['D'][0]), ('WY+1s', -.3, -.3), ('WY−1s', -.3, .9 * co.wall_cpe(hd)['E'][0]), ('WY−1p', .2, .2)):
+            d = (np.asarray(C[c][a['element']]) - np.asarray(D[c][a['element']])) @ np.array(a['n'])
+            self.assertAlmostEqual(d / (q * 1e-3 * a['width']), min(now, was) - was if c[-1] == 's' else max(now, was) - was, delta=.004, msg=c)
+
+    def test_refusals(self):
+        def bad(name, f):
+            M = saved(name)
+            f(M['shapes'][0])
+            with self.assertRaises(LD.LoadError):
+                LD.build(M)
+        for k, v in (('phi', None), ('phi', 1.2), ('cfr', None), ('cfm', 'x')):
+            bad('open', lambda s: s['canopy'].update({k: v}))
+        bad('open', lambda s: s.update(slope=31))
+        bad('gate', lambda s: s['open']['list'].extend(dict(o, side=x, area=60e6, door=False) for o in s['open']['list'][:1] for x in 'LR'))
+        bad('gate', lambda s: s['open'].update(leak=.5))
+
+    def test_mixed(self):
+        """סככה סגורה וסככה פתוחה באותו פרויקט: הרוח נושבת על שתיהן בכל מצב, ורשימת הצירופים היא של התוכנה"""
+        M = saved('mixed')
+        C, J, _, _ = LD.build(M)
+        solve.check_plan(M, solve.expand(J))
+        own = {o: {a['element'] for a in M['areas'] if a['object'] == o} for o in ('S1', 'S2')}
+        for c in C:
+            if c[0] == 'W':
+                for o, e in own.items():
+                    self.assertTrue(any(np.abs(C[c][x]).max() > 0 for x in e if x in C[c]), (c, o))
+
+    def test_run(self):
+        """סככה פתוחה, ריצה מלאה: כל הצירופים, וכל הקצוות שנדרשים ורק הם"""
+        M = saved('open')
+        R = solve.run(M)
+        self.assertEqual(R['report']['status'], 'ok', R['report']['reasons'])
+        role, only = {e['member']: e['role'] for e in M['elements']}, {c['id']: c.get('only') for c in M['combos'] if c['kind'] == 'uls'}
+        self.assertEqual({(e['joint'], e['member'], e['combo']) for e in R['ends']}, {(e['joint'], e['member'], c) for e in M['ends'] for c, o in only.items() if o in (None, role[e['member']])})
+        self.assertTrue(all(c['residual'] < .01 for c in R['report']['combos']))
+
+
 class Run(unittest.TestCase):
     def calm(self):
         M = shed()
@@ -428,8 +640,8 @@ class Run(unittest.TestCase):
             plans = json.load(f)
         self.assertGreater(len(plans), 20)
         for q in plans:
-            with self.subTest(**q['actions'], slope=q['slope']):
-                M = shed()
+            with self.subTest(**q['actions'], slope=q['slope'], roof=q['roof']):
+                M = saved(q['roof'])
                 M['actions'].update(q['actions'])
                 M['shapes'][0]['slope'] = q['slope']
                 M['combos'] = q['combos']
