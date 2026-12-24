@@ -1,6 +1,6 @@
 import { v3 } from '../core/vec';
 import { sec } from '../profiles/sec';
-import { cum, divide, railing, type Builder, type Generator, type ParamDef, type Reader } from './kit';
+import { between, cum, divide, railing, type Builder, type Generator, type ParamDef, type Reader } from './kit';
 
 const I = ['IPE', 'HEA', 'HEB', 'HEM', 'INP'] as const, H = ['RHS', 'SHS', 'CHS'] as const;
 
@@ -11,16 +11,18 @@ function skeleton(b: Builder, o: { xs: number[]; ys: number[]; zs: number[]; xk:
     // עמוד ארוך מחומר הגלם מפוצל 600 מ"מ מעל מפלס
     const cuts = [0];
     zs.slice(0, -1).forEach((z, k) => { const next = zs[k + 1]! + 600; if (Math.min(next, top) - cuts[cuts.length - 1]! > b.stock) cuts.push(z + 600); });
-    cuts.push(top);
-    cuts.slice(1).forEach((z, k) => b.el(`C${xk[i]!}.${yk[j]!}.${k}`, 'column', o.column, v3(x, y, cuts[k]!), v3(x, y, z)));
+    cuts.push(top); const ck = b.ids(`C${xk[i]!}.${yk[j]!}`, between(cuts), 'none');
+    cuts.slice(1).forEach((z, k) => b.el(`C${xk[i]!}.${yk[j]!}.${ck[k]!}`, 'column', o.column, v3(x, y, cuts[k]!), v3(x, y, z)));
   }
   zs.forEach((z, k) => {
     ys.forEach((y, j) => xs.slice(1).forEach((x, i) => b.el(`X${zk[k]!}.${yk[j]!}.${xk[i]!}`, 'beam', o.beamX, v3(xs[i]!, y, z - hx / 2), v3(x, y, z - hx / 2))));
     xs.forEach((x, i) => ys.slice(1).forEach((y, j) => b.el(`Y${zk[k]!}.${xk[i]!}.${yk[j]!}`, 'beam', o.beamY, v3(x, ys[j]!, z - hy / 2), v3(x, y, z - hy / 2))));
     if (o.joist && o.joistStep) {
       const h = sec(o.joist).h;
-      xs.slice(1).forEach((x, i) => divide(xs[i]!, x, o.joistStep!).slice(1, -1).forEach((q, m) => ys.slice(1).forEach((y, j) =>
-        b.el(`J${zk[k]!}.${xk[i]!}.${m}.${yk[j]!}`, 'beam', o.joist!, v3(q, ys[j]!, z - h / 2), v3(q, y, z - h / 2)))));
+      xs.slice(1).forEach((x, i) => {
+        const qs = divide(xs[i]!, x, o.joistStep!).slice(1, -1), jk = b.ids(`J${zk[k]!}.${xk[i]!}`, qs.map((q) => q - xs[i]!), 'none');
+        qs.forEach((q, m) => ys.slice(1).forEach((y, j) => b.el(`J${zk[k]!}.${xk[i]!}.${jk[m]!}.${yk[j]!}`, 'beam', o.joist!, v3(q, ys[j]!, z - h / 2), v3(q, y, z - h / 2))));
+      });
       b.surface(`floor.${k}`, 'floor', `משטח מפלס ${(z / 1000).toFixed(2)}`, [v3(xs[0]!, ys[0]!, z), v3(xs[xs.length - 1]!, ys[0]!, z), v3(xs[xs.length - 1]!, ys[ys.length - 1]!, z), v3(xs[0]!, ys[ys.length - 1]!, z)], v3(0, 0, 1));
     }
     if (o.brace) {
@@ -98,8 +100,8 @@ export const tower: Generator = {
     for (let i = 0; i < 4; i++) {
       const cuts = [0];
       zs.slice(1).forEach((z, k) => { const n = zs[k + 2]; if (n && n + 500 - cuts[cuts.length - 1]! > b.stock) cuts.push(z + 500); });
-      cuts.push(H0);
-      cuts.slice(1).forEach((z, k) => b.el(`L${i}.${k}`, 'column', p.str('column'), leg(i, cuts[k]!), leg(i, z), v3(0, 1, 0)));
+      cuts.push(H0); const ck = b.ids(`L${i}`, between(cuts), 'none');
+      cuts.slice(1).forEach((z, k) => b.el(`L${i}.${ck[k]!}`, 'column', p.str('column'), leg(i, cuts[k]!), leg(i, z), v3(0, 1, 0)));
       zs.slice(1).forEach((z, k) => b.el(`H${i}.${lk[k]!}`, 'beam', p.str('beam'), leg(i, z), leg(i + 1, z)));
       zs.slice(1).forEach((z, k) => {
         const lo = zs[k]! + (k ? 260 : 320), hi = z - 260;

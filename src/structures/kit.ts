@@ -2,7 +2,7 @@ import { add, cross, lerp, norm, scale, sub, v3, type Vec3 } from '../core/vec';
 import type { Family } from '../profiles/library';
 import { sec } from '../profiles/sec';
 import type { Elem, Role, StructObj } from '../model/types';
-import { axisIds } from './axes';
+import { axisIds, firstLines, lineIds, reconcileLines, type Anchor, type Lines } from './axes';
 
 /** הגדרת פרמטר של מחולל. כל הערכים נשמרים במ"מ; 'm' מוצג למשתמש במטרים. */
 export interface ParamDef {
@@ -64,15 +64,30 @@ export const divide = (a: number, b: number, step: number): number[] => {
   return Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
 };
 
+/** אמצעי הקטעים בחלוקה שווה, לזהות של קטע */
+export const mids = (a: number, b: number, n: number): number[] => Array.from({ length: n }, (_, i) => a + ((b - a) * (i + 0.5)) / n);
+/** אמצעי הקטעים בין נקודות חיתוך */
+export const between = (cuts: number[]): number[] => cuts.slice(1).map((x, i) => (x + cuts[i]!) / 2);
+
 /** בונה אלמנטים במערכת המקומית של המבנה וממיר לעולם */
 export class Builder {
   readonly elems: Elem[] = [];
   readonly surfaces: Surface[] = [];
   readonly grid = { x: [] as number[], y: [] as number[], z: [] as number[] };
   private c: number; private s: number;
-  constructor(private obj: StructObj, readonly stock: number, private legacy = false) {
+  /** זהות הקווים בכל קבוצה, לפי סדר הבנייה */ readonly lines = new Map<string, Lines>();
+  /** prev: הקווים לפני השינוי. קיים רק בזמן התאמת זהויות. */
+  constructor(private obj: StructObj, readonly stock: number, private legacy = false, private prev?: Map<string, Lines>) {
     const a = (obj.rot * Math.PI) / 180;
     this.c = Math.cos(a); this.s = Math.sin(a);
+  }
+  /**
+   * מזהה לכל קו בקבוצה שמספר הקווים בה נגזר ממרווח. pos: המקום לאורך הכיוון שבו הם מסודרים.
+   * אין להשתמש במספר סידורי של קו כזה בתוך מזהה.
+   */
+  ids(key: string, pos: number[], anchor: Anchor, base = 0): string[] {
+    if (this.legacy) return firstLines(pos, base).ids;
+    const old = this.obj.axes?.[`~${key}`], was = this.prev?.get(key) ?? (this.prev && old && !old.ids.length ? { ...old, pos: [] } : undefined), l = was ? reconcileLines(was, pos, anchor) : lineIds(this.prev ? {} : this.obj, key, pos, base); this.lines.set(key, l); return l.ids;
   }
   private W(p: Vec3): Vec3 { const d = this.D(p); return add(this.obj.origin, d); }
   private D(p: Vec3): Vec3 { return v3(p.x * this.c - p.y * this.s, p.x * this.s + p.y * this.c, p.z); }
@@ -87,15 +102,16 @@ export class Builder {
   line(key: string, role: Role, profile: string, pts: Vec3[], up?: Vec3, over = 0, at?: string[]): void {
     const ds = pts.map((q) => Math.hypot(...Object.values(sub(q, pts[0]!)) as [number, number, number]));
     const dir = norm(sub(pts[pts.length - 1]!, pts[0]!));
-    let i = 0, n = 1;
+    let i = 0; const units: { i: number; a: Vec3; b: Vec3 }[] = [];
     while (i < pts.length - 1) {
       let j = i + 1;
       while (j < pts.length - 1 && ds[j + 1]! - ds[i]! <= this.stock - 2 * over) j++;
       const a = i === 0 ? add(pts[0]!, scale(dir, -over)) : pts[i]!;
       const b = j === pts.length - 1 ? add(pts[j]!, scale(dir, over)) : pts[j]!;
-      this.el(`${key}.${at && !this.legacy ? at[i]! : n}`, role, profile, a, b, up); n++;
-      i = j;
+      units.push({ i, a, b }); i = j;
     }
+    const own = at && !this.legacy ? null : this.ids(`${key}:u`, units.map((u) => ds[u.i]!), 'none', 1);
+    units.forEach((u, k) => this.el(`${key}.${own ? own[k]! : at![u.i]!}`, role, profile, u.a, u.b, up));
   }
 
   /** זוג אלכסונים מוצלבים משני צדי מישור אחד, כך שפלטות הקשר של שניהם באותו מישור ואין התנגשות */
@@ -127,14 +143,16 @@ export class Builder {
 export function railing(b: Builder, key: string, a: Vec3, c: Vec3, height: number, clear: { at: number[]; r: number } = { at: [], r: 0 }, profile = 'CHS42.4x3'): void {
   const L = Math.hypot(c.x - a.x, c.y - a.y, c.z - a.z), units = Math.max(1, Math.ceil(L / 6000));
   const at = (x: number, dz: number) => add(lerp(a, c, x / L), v3(0, 0, dz));
+  const uk = b.ids(`${key}:U`, Array.from({ length: units }, (_, u) => ((u + 0.5) * L) / units), 'none');
   for (let u = 0; u < units; u++) {
     const x0 = (u * L) / units + (u ? 20 : 60), x1 = ((u + 1) * L) / units - (u < units - 1 ? 20 : 60), n = Math.max(1, Math.ceil((x1 - x0 - 160) / 1500));
     const ps = Array.from({ length: n + 1 }, (_, i) => x0 + 80 + ((x1 - x0 - 160) * i) / n).map((x, i) => {
       const k = clear.at.find((q) => Math.abs(q - x) < clear.r);
       return k === undefined ? x : i === 0 || (i < n && x >= k) ? k + clear.r : k - clear.r;
     });
-    ps.forEach((x, i) => b.el(`${key}.U${u}.P${i}`, 'post', profile, at(x, 0), at(x, height)));
-    b.el(`${key}.U${u}.H`, 'rail', profile, at(x0, height), at(x1, height));
-    ps.slice(1).forEach((x, i) => b.el(`${key}.U${u}.M${i}`, 'rail', 'CHS33.7x3', at(ps[i]!, height / 2), at(x, height / 2)));
+    const K = `${key}.U${uk[u]!}`, pk = b.ids(`${K}:P`, ps, 'both'), mk = b.ids(`${K}:M`, ps.slice(1).map((x, i) => (x + ps[i]!) / 2), 'none');
+    ps.forEach((x, i) => b.el(`${K}.P${pk[i]!}`, 'post', profile, at(x, 0), at(x, height)));
+    b.el(`${K}.H`, 'rail', profile, at(x0, height), at(x1, height));
+    ps.slice(1).forEach((x, i) => b.el(`${K}.M${mk[i]!}`, 'rail', 'CHS33.7x3', at(ps[i]!, height / 2), at(x, height / 2)));
   }
 }

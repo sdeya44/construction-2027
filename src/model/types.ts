@@ -43,11 +43,12 @@ export interface StructObj {
   /**
    * זהות קבועה לכל ציר בפרמטר של מרווחים (מסגרות, קומות): מסגרת שומרת על מזהה האלמנטים שלה גם כשמוסיפים או מוחקים מסגרת לפניה.
    * חסר = הצירים מזוהים לפי הסדר, 0 עד n.
+   * מפתח שמתחיל ב-~ הוא קבוצת קווים שמספרם נגזר ממרווח.
    */
   axes?: Record<string, AxisIds>;
 }
 /** next: המספר הבא. מספר של ציר שנמחק אינו חוזר לשימוש. */
-export interface AxisIds { ids: string[]; next: number }
+export interface AxisIds { ids: string[]; next: number; /** קווים שנעלמו והמקום שבו היו, כדי שחזרה לאותו מרווח תחזיר אותם */ gone?: [string, number][] }
 
 /** שינוי שהמשתמש עשה לאלמנט שנוצר במחולל, בלי לפרק את המבנה */
 export interface ElemOverride {
