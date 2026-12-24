@@ -18,6 +18,8 @@ RIGID = dict(A=1e5, Iy=1e9, Iz=1e9, It=1e9)
 
 
 MAX_ITER = 40
+# מ"מ. רעש העיגול בסככה עם חלוקה עדינה הוא כ-0.001, וסף הפער בין המנועים 2
+STEP = 5e-3
 ROLE = dict(column='עמוד', rafter='קורת גג', beam='קורה', brace='אלכסון', purlin='פטת גג', girt='פטת קיר')
 
 
@@ -153,7 +155,26 @@ def _cell(L, s):
     return _CELL[key]
 
 
-def _weakest(M, K, free, n):
+SPLIT = 4
+
+
+def _condensed(L, s, t, w):
+    """רכיב לחוץ בסדר שני: ארבעה חלקים שהצמתים הפנימיים שלהם מצומצמים בתוך הרכיב.
+    רכיב קובי אחד מעריך את עומס הקריסה בין שני פרקים ב-22% יותר מדי. ארבעה חלקים: 0.05%."""
+    ke, kg, fer = _cell(L / SPLIT, s)
+    k, f, n = ke + kg * t, fer @ w, 6 * (SPLIT + 1)
+    K, F = np.zeros((n, n)), np.zeros(n)
+    for i in range(SPLIT):
+        d = slice(6 * i, 6 * i + 12)
+        K[d, d] += k
+        F[d] += f
+    a, b = np.r_[0:6, n - 6:n], np.arange(6, n - 6)
+    I = K[np.ix_(b, b)]
+    h = np.linalg.solve(I, np.column_stack([K[np.ix_(b, a)], F[b]]))
+    return K[np.ix_(a, a)] - K[np.ix_(a, b)] @ h[:, :12], F[a] - K[np.ix_(a, b)] @ h[:, 12], np.linalg.eigvalsh(I)[0] > 0
+
+
+def _weakest(M, K, free, n, moves=False):
     """איזה אלמנט זז הכי הרבה בצורת הקריסה הנמוכה, כדי שהמשתמש יידע מה לחזק"""
     from scipy.sparse.linalg import eigsh
     for shift in (-1.0, -1e2, -1e4, -1e6):
@@ -161,7 +182,7 @@ def _weakest(M, K, free, n):
             w, v = eigsh(K, k=2, sigma=shift, which='LM')
         except Exception:  # הצורה היא מידע נוסף בלבד. הכשל עצמו כבר ידוע
             continue
-        if min(w) <= 0:
+        if moves or min(w) <= 0:
             break
     else:
         return ''
@@ -170,7 +191,7 @@ def _weakest(M, K, free, n):
     move = np.linalg.norm(z.reshape(-1, 6)[:, :3], axis=1)
     at = {k: move[i // 6] for k, i in n.items()}
     e = max(M['elements'], key=lambda q: at[q['i']] + at[q['j']])
-    return f": {ROLE.get(e.get('role'), 'רכיב')} {e['profile']} ({e['member']}) קורס ראשון"
+    return f": {ROLE.get(e.get('role'), 'רכיב')} {e['profile']} ({e['member']}) {'חופשי לזוז' if moves else 'קורס ראשון'}"
 
 
 def pynite(M, loads, points, second, active):
@@ -185,7 +206,9 @@ def pynite(M, loads, points, second, active):
         ke, kg, fer = _cell(L, s)
         R = np.array([x, v, -u])  # צירי PyNite: y כיוון הגובה, z = x × y
         rel = [k for k, c in ((4, 'Mz'), (5, 'My')) if truss or c in e['relI']] + [k + 6 for k, c in ((4, 'Mz'), (5, 'My')) if truss or c in e['relJ']]
-        B.append((e['id'], L, np.kron(np.eye(4), R), ke, kg, fer @ (R @ line[e['id']]) if e['id'] in line else np.zeros(12), rel, np.r_[n[e['i']]:n[e['i']] + 6, n[e['j']]:n[e['j']] + 6]))
+        w = R @ line[e['id']] if e['id'] in line else np.zeros(3)
+        # מתחת ל-2% מעומס אוילר אין הבדל בין רכיב אחד לארבעה
+        B.append((e['id'], (L, s, w, .02 * np.pi**2 * E * min(s['Iy'], s['Iz']) / L**2), np.kron(np.eye(4), R), ke, kg, fer @ w, rel, np.r_[n[e['i']]:n[e['i']] + 6, n[e['j']]:n[e['j']] + 6]))
     size = 6 * len(n)
     F = np.zeros(size)
     for k, p in node.items():
@@ -201,9 +224,13 @@ def pynite(M, loads, points, second, active):
     N, D = np.zeros(len(B)), None
     role, prof = {e['id']: e.get('role') for e in M['elements']}, {e['id']: e['profile'].split('~')[0] for e in M['elements']}
     for _ in range(MAX_ITER):
-        parts_, rhs, V = [], F.copy(), []
-        for (_, _, T, ke, kg, f0, rel, dof), t in zip(B, N):
-            k, f = ke + kg * t if second else ke, f0
+        parts_, rhs, V, low = [], F.copy(), [], []
+        for (i, geo, T, ke, kg, f0, rel, dof), t in zip(B, N):
+            k, f, sound = ke + kg * t if second else ke, f0, True
+            if second and t < -geo[3]:
+                k, f, sound = _condensed(*geo[:2], t, geo[2])
+            if second and t < 0 and not (sound and (not rel or np.linalg.eigvalsh(k[np.ix_(rel, rel)])[0] > 0)):
+                low.append((i, t))
             if rel:  # שחרור: עיבוי של הקשיחות הכוללת, כולל החלק הגאומטרי
                 h = np.linalg.solve(k[np.ix_(rel, rel)], np.column_stack([k[rel], f[rel]]))
                 f = f - k[:, rel] @ h[:, 12]
@@ -216,17 +243,16 @@ def pynite(M, loads, points, second, active):
             lu = splu(K[free][:, free], permc_spec='MMD_AT_PLUS_A', diag_pivot_thresh=0.0, options=dict(SymmetricMode=True))
             z = lu.solve(rhs[free])
         except RuntimeError as x:
-            raise NoConvergence('PyNite: המבנה אינו יציב') from x
+            raise NoConvergence('המבנה אינו יציב' + _weakest(M, K[free][:, free], free, n, True)) from x
         last, D = D, np.zeros(size)
         D[free] = z
         if not np.isfinite(z).all() or np.abs(D).max() > 5000:
-            raise NoConvergence('PyNite: המבנה אינו יציב')
+            raise NoConvergence('המבנה אינו יציב' + _weakest(M, K[free][:, free], free, n, True))
         f = [k @ (T @ D[dof]) + f0 for (_, _, T, *_, dof), (k, f0) in zip(B, V)]
-        if not second or (last is not None and np.abs(D - last).max() < 1e-4):
+        if not second or (last is not None and np.abs(D - last).max() < STEP):
             # מעל עומס הקריסה למשוואות יש פתרון, אבל המטריצה אינה חיובית והפתרון חסר משמעות
-            for (i, *_, ke, kg, _, rel, _), t in zip(B, N):
-                if rel and t < 0 and np.linalg.eigvalsh((ke + kg * t)[np.ix_(rel, rel)])[0] <= 0:
-                    raise NoConvergence(f'{ROLE.get(role[i], "רכיב")} {prof[i]} ({i}) נלחץ ב-{-t / 1e3:.1f} kN, מעל כוח הקריסה שלו')
+            for i, t in low:
+                raise NoConvergence(f'{ROLE.get(role[i], "רכיב")} {prof[i]} ({i}) נלחץ ב-{-t / 1e3:.1f} kN, מעל כוח הקריסה שלו')
             if not np.array_equal(lu.perm_r, lu.perm_c) or lu.U.diagonal().min() <= 0:
                 raise NoConvergence('העומס גבוה מעומס הקריסה של המבנה' + _weakest(M, K[free][:, free], free, n))
             break

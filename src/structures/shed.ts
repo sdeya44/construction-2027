@@ -16,7 +16,7 @@ export const shed: Generator = {
     { key: 'slope', label: 'שיפוע', kind: 'pct', def: 10, min: 2, max: 60, group: 'מידות' },
     { key: 'column', label: 'עמוד', kind: 'profile', def: 'HEA240', families: [...I, ...H], group: 'שלד' },
     { key: 'rafter', label: 'קורת גג', kind: 'profile', def: 'IPE330', families: [...I, ...H], group: 'שלד' },
-    { key: 'eave', label: 'קורת קשר בראש העמודים', kind: 'profile', def: 'IPE160', families: [...I, ...H], group: 'שלד' },
+    { key: 'eave', label: 'קורת קשר בראש העמודים', kind: 'profile', def: 'HEA140', families: [...I, ...H], group: 'שלד' },
     { key: 'purlin', label: 'פטת גג', kind: 'profile', def: 'Z200x80x20x2', families: ['Z', 'C', 'IPE', 'RHS'], group: 'גג וקירות' },
     { key: 'purlinStep', label: 'מרווח פטות גג', kind: 'm', def: 1500, min: 400, max: 3000, group: 'גג וקירות' },
     { key: 'girts', label: 'פטות קיר', kind: 'bool', def: true, group: 'גג וקירות' },
