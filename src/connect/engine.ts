@@ -7,14 +7,16 @@ import { localFrame } from '../geometry/frame';
 import { buildParts } from '../geometry/parts';
 import { memberSolid, registerSlots } from '../geometry/solid';
 import { effectiveGrid } from '../model/grid';
-import type { ConnChoice, ConnParams, Connection, CopeEnd, DerivedModel, Elem, Family, Fixity, IssueFix, Member, MemberKind, Project, Role, Saddle, ValidationIssue } from '../model/types';
+import type { ConnChoice, ConnParams, Connection, CopeEnd, DerivedModel, Elem, Family, Fixity, ForceSet, IssueFix, Member, MemberKind, Project, Role, Saddle, ValidationIssue } from '../model/types';
 import { tryProfile } from '../profiles/library';
 import { clearWeb, sec as secOf } from '../profiles/sec';
 import { buildStructure, type Surface } from '../structures';
 import { BOLT_SIZES, JointBuilder, type PlateRef } from './builder';
 import { allVars, buildComps } from './comps';
 import { codeProblem, withCode } from '../checks/code';
-import { casesOf, checkCases, loadsKey, modelKey, typeFixity } from './forces';
+import { matchForces, type ForcesStatus } from '../analysis/contract';
+import { tryBuild, type Source } from '../analysis/model';
+import { casesOf, checkCases, modelKey, typeFixity } from './forces';
 import { faceJoint, P, type ConnType } from './conntype';
 import { nearEnd } from './types/endplates';
 import { detect } from './detect';
@@ -52,11 +54,17 @@ export interface JointState {
 }
 /** שם הפרט כפי שהוא מופיע ברשימות ובשרטוטים */
 export const jointName = (j: Pick<JointState, 'type' | 'choice'>): string => (j.type ? j.choice?.label ?? j.type.name : '');
+/** מצב קבוצת כוחות מול המודל והעומסים הנוכחיים */
+export function statusOf(p: Project, f: Omit<ForceSet, 'at'>, m: Source): ForcesStatus {
+  const at = new Map([...m.joints].filter(([, j]) => j.family !== 'cross').map(([id, j]) => [id, [j.site.sec.id, ...(j.site.sec2 ? [j.site.sec2.id] : [])]]));
+  return matchForces(f, tryBuild(p, m), at);
+}
 export interface Model extends DerivedModel {
   /** חתימת כל מה שהאנליזה תלויה בו */
   analysisKey: string;
   /** יש כוחות מאנליזה והם שייכים למודל הזה */
-  forcesValid: boolean;
+  /** מצב הכוחות מול הקלט הנוכחי */ forces: ForcesStatus;
+  /** הכוחות שייכים לקלט הזה ומשמשים בבדיקות. אינו אומר שהם מלאים. */ forcesValid: boolean;
   elems: Elem[];
   surfaces: Surface[];
   sites: Map<string, Site>;
@@ -377,13 +385,12 @@ function compute(p: Project, trustForces: boolean): Model {
   // ───── התנהגות הצמתים וכוחות האנליזה ─────
   const fix = new Map<string, Fixity | null>();
   for (const [id, { st: s }] of sel) if (s.type) { s.fixity = p.fixity[id] ?? typeFixity(s.type, s.site); fix.set(id, s.fixity); }
-  const analysisKey = modelKey(elems, fix, p.settings.steel), forcesValid = !!p.forces && (trustForces || (p.forces.modelKey === analysisKey && (p.forces.loadsKey === undefined || p.forces.loadsKey === loadsKey(p))));
-  if (p.forces && !forcesValid) issues.push({ code: 'STALE_FORCES', severity: 'error', message: p.forces.modelKey === analysisKey ? 'העומסים השתנו אחרי האנליזה, והכוחות שלה אינם בשימוש. יש להריץ את האנליזה מחדש או למחוק אותם' : 'כוחות האנליזה חושבו למודל אחר ואינם בשימוש. יש להריץ את האנליזה מחדש או למחוק אותם', fix: { kind: 'forces', label: 'מחיקת כוחות האנליזה' } });
-  if (forcesValid) {
-    const miss = [...sel].filter(([id, x]) => x.st.type && x.st.family !== 'cross' && !p.forces!.joints[id]?.length).length, extra = Object.keys(p.forces!.joints).filter((id) => !sel.has(id)).length;
-    if (extra && !trustForces) issues.push({ code: 'FORCES_EXTRA', severity: 'error', message: `כוחות האנליזה כוללים ${extra} צמתים שאינם במודל` });
-    if (miss && !trustForces) issues.push({ code: 'FORCES_MISSING', severity: 'warning', message: `${miss} מחברים לא קיבלו כוחות מהאנליזה` });
-  }
+  const analysisKey = modelKey(elems, fix, p.settings.steel), surfaces = stamp(p.objects.flatMap((o) => buildStructure(o, p.settings.stockLength).surfaces), p);
+  // trustForces: חישוב מקומי של צומת אחד, מתוך מודל שהכוחות שלו כבר אומתו
+  const forces: ForcesStatus = !p.forces || trustForces ? { state: p.forces ? 'partial' : 'none', reasons: [], rows: 0, need: null } : statusOf(p, p.forces, { members: st.members, joints: new Map([...sel].map(([k, x]) => [k, x.st])), surfaces, analysisKey });
+  const forcesValid = forces.state === 'partial' || forces.state === 'complete', redo = 'יש להריץ את האנליזה מחדש או למחוק את הכוחות';
+  if (!trustForces && (forces.state === 'stale' || forces.state === 'invalid')) issues.push({ code: 'STALE_FORCES', severity: 'error', message: `${forces.state === 'stale' ? 'המודל או העומסים השתנו אחרי האנליזה. ' : ''}${forces.reasons.join('. ')}, ולכן אינם בשימוש. ${redo}`, fix: { kind: 'forces', label: 'מחיקת כוחות האנליזה' } });
+  if (!trustForces && forces.state === 'partial') issues.push({ code: 'FORCES_PARTIAL', severity: 'error', message: 'תוצאות האנליזה חלקיות. הן משמשות לטיוטה בלבד', detail: forces.reasons.join('\n'), fix: { kind: 'forces', label: 'מחיקת כוחות האנליזה' } });
   const badCode = codeProblem(p.settings.code); if (badCode) issues.push({ code: 'CODE', severity: 'error', message: badCode });
 
   // ───── בעיות ─────
@@ -422,9 +429,8 @@ function compute(p: Project, trustForces: boolean): Model {
   const g = effectiveGrid(p);
   const rank = { error: 0, warning: 1, info: 2 };
   issues.sort((a, b) => rank[a.severity] - rank[b.severity]);
-  const surfaces = stamp(p.objects.flatMap((o) => buildStructure(o, p.settings.stockLength).surfaces), p);
   return stamp({
     grid: [...g.x.map((a) => ({ dir: 'X' as const, ...a })), ...g.y.map((a) => ({ dir: 'Y' as const, ...a }))], elems, surfaces, members: st.members, byId: st.byId, parts, connections: st.conns, connById: new Map(st.conns.map((c) => [c.id, c])),
-    issues, analysisKey, forcesValid, sites, joints: new Map([...sel].map(([k, x]) => [k, x.st])),
+    issues, analysisKey, forces, forcesValid, sites, joints: new Map([...sel].map(([k, x]) => [k, x.st])),
   }, p);
 }

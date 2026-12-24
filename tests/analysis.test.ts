@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildAnalysisModel } from '../src/analysis/model';
 import * as A from '../src/app/actions';
@@ -6,18 +6,16 @@ import { get, load } from '../src/app/store';
 import { derive } from '../src/connect/engine';
 import { loadsKey, parseForces } from '../src/connect/forces';
 import { parseProject } from '../src/app/files';
-import { newProject } from '../src/model/defaults';
 import type { Project } from '../src/model/types';
-import { defaultParams, generatorOf } from '../src/structures';
+import { proj, resultsFor } from './results';
 
-const proj = (gen: string, f: Partial<Project> = {}, rot = 0): Project => { const g = generatorOf(gen); return { ...newProject(), objects: [{ id: 'S1', gen, name: g.name, origin: { x: 0, y: 0, z: 0 }, rot, params: defaultParams(g) }], ...f }; };
 const build = (p: Project) => { const m = derive(p); return { ...buildAnalysisModel(p, m), m }; };
 const idle = async () => { while (get().busy) await new Promise((r) => setTimeout(r, 5)); };
 
 describe('מודל חישובי', () => {
   const b = build(proj('shed')), M = b.model;
-  it('זהה למודל שמנועי האנליזה נבדקים עליו. אחרי שינוי מכוון מעדכנים את engine/tests/shed.json', () => {
-    expect(b.problems).toEqual([]); expect(JSON.parse(JSON.stringify(M))).toEqual(JSON.parse(readFileSync('engine/tests/shed.json', 'utf8')));
+  it('זהה למודל שמנועי האנליזה נבדקים עליו. אחרי שינוי מכוון: UPDATE=1', () => {
+    expect(b.problems).toEqual([]); if (process.env.UPDATE) writeFileSync('engine/tests/shed.json', JSON.stringify(M)); expect(JSON.parse(JSON.stringify(M))).toEqual(JSON.parse(readFileSync('engine/tests/shed.json', 'utf8')));
   });
   it('לכל מחבר נקראים כוחות, וכל ההפניות קיימות', () => {
     const N = new Set(Object.keys(M.nodes)), E = new Set([...M.elements, ...M.links].map((e) => e.id)); for (const e of [...M.elements, ...M.links]) expect(N.has(e.i) && N.has(e.j)).toBe(true);
@@ -34,8 +32,8 @@ describe('מודל חישובי', () => {
   });
 });
 
-const forcesFor = (p: Project, extra: object = {}) => { const m = derive(p); return { format: 'k27-forces/1', units: { force: 'kN', moment: 'kNm' }, engine: { name: 'OpenSees', version: '3' }, modelKey: m.analysisKey, loadsKey: loadsKey(p), ends: [...m.joints.values()].filter((j) => j.family !== 'cross').map((j) => ({ joint: j.id, member: j.site.sec.id, combo: 'U1', N: 1, Vy: 0, Vz: 1, Mx: 0, My: 0, Mz: 0 })), ...extra }; };
-const report = (status: string, ok = true) => ({ status, check: 'PyNite', reasons: ['סיבה'], facts: [], notes: [], combos: [{ id: 'U1', kind: 'uls', text: '', ok }] });
+const report = (status: string, ok = true) => { const r = resultsFor(proj('shed')).report!; return { ...r, status, reasons: ['סיבה'], combos: r.combos.map((c, i) => ({ ...c, ok: i ? c.ok : ok })) }; };
+const forcesFor = (p: Project, extra: object = {}) => ({ ...resultsFor(p), ...extra });
 describe('קליטת כוחות', () => {
   const p = proj('shed');
   it('מקור העומסים אינו משנה חתימה, וערך כן', () => {

@@ -1,0 +1,18 @@
+import { buildAnalysisModel, type AnalysisModel } from '../src/analysis/model';
+import { derive } from '../src/connect/engine';
+import { newProject } from '../src/model/defaults';
+import type { Project } from '../src/model/types';
+import { defaultParams, generatorOf } from '../src/structures';
+
+export const proj = (gen: string, f: Partial<Project> = {}, rot = 0): Project => { const g = generatorOf(gen); return { ...newProject(), objects: [{ id: 'S1', gen, name: g.name, origin: { x: 0, y: 0, z: 0 }, rot, params: defaultParams(g) }], ...f }; };
+export type Row = { joint: string; member: string; combo: string; N: number; Vy: number; Vz: number; Mx: number; My: number; Mz: number };
+/** קובץ תוצאות מלא למודל, במבנה שהמנוע מחזיר. הכוחות קטנים ואינם תוצאה של חישוב. */
+export function resultsOf(M: AnalysisModel) {
+  const cs = M.combos!;
+  return {
+    format: 'k27-forces/1', units: { force: 'kN', moment: 'kNm' }, engine: { name: 'OpenSees', version: '3' }, modelKey: M.modelKey, loadsKey: M.loadsKey as string | undefined, inputKey: M.inputKey as string | undefined,
+    ends: cs.filter((c) => c.kind === 'uls').flatMap((c) => M.ends.map((e): Row => ({ joint: e.joint, member: e.member, combo: c.id, N: 1, Vy: 0, Vz: 1, Mx: 0, My: 0, Mz: 0 }))),
+    report: { status: 'ok', check: 'PyNite', reasons: [] as string[], facts: [], notes: [], combos: cs.map((c) => ({ id: c.id, kind: c.kind, text: '', ok: true, d: 1, drift: 0.001 })) } as { status: string; check: string; reasons: string[]; facts: never[]; notes: never[]; combos: { id: string; kind: string; text: string; ok: boolean }[] } | undefined,
+  };
+}
+export const resultsFor = (p: Project) => resultsOf(buildAnalysisModel(p, derive(p)).model);

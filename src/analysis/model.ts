@@ -1,5 +1,5 @@
 import { add, dot, len, scale, sub, type Vec3 } from '../core/vec';
-import type { Model } from '../connect/engine';
+import type { JointState } from '../connect/engine';
 import { loadsKey } from '../connect/forces';
 import { FAMILY_NAME } from '../connect/registry';
 import { localFrame } from '../geometry/frame';
@@ -7,7 +7,8 @@ import type { ActionInput, Member, Project } from '../model/types';
 import { designProps } from '../profiles/design';
 import { sec } from '../profiles/sec';
 import { Reader } from '../structures/kit';
-import { generatorOf } from '../structures';
+import { inputKey, plan, type Combo } from './contract';
+import { generatorOf, type Surface } from '../structures';
 
 /*
  * מודל חישובי ניטרלי. נגזר מהמודל הפיזי בכל הרצה ואינו נשמר, ולכן אינו יכול להתיישן.
@@ -15,10 +16,12 @@ import { generatorOf } from '../structures';
  */
 export type Axis = [number, number, number];
 export interface AnalysisModel {
-  format: 'k27-model/2';
+  format: 'k27-model/3';
   units: { length: 'mm'; force: 'N' };
   modelKey: string;
   loadsKey: string;
+  /** חתימת כל נתוני החישוב. חוזרת עם התוצאות. */ inputKey: string;
+  /** הצירופים שחייבים להתקבל. null: אי אפשר לקבוע. */ combos: Combo[] | null;
   actions: ActionInput;
   nodes: Record<string, Axis>;
   /** Ag: השטח למשקל, כשהשטח לקשיחות הוקטן */ sections: Record<string, { A: number; Iy: number; Iz: number; It: number; Ag?: number }>;
@@ -44,7 +47,9 @@ const v3 = (q: Vec3): Axis => [q.x, q.y, q.z];
 /** זיז ארוך יותר אינו "קצר", ולא מוזנח המומנט שלו */
 const STUB = 400;
 
-export function buildAnalysisModel(p: Project, m: Model): Built {
+/** מה שנדרש מהמודל הפיזי */
+export interface Source { members: Member[]; joints: Map<string, JointState>; surfaces: Surface[]; analysisKey: string }
+export function buildAnalysisModel(p: Project, m: Source): Built {
   const problems: string[] = [], notes: string[] = [], mem = m.members.filter((x) => x.role && ['column', 'rafter', 'beam', 'brace', 'purlin', 'girt'].includes(x.kind)), F = new Map(mem.map((q) => [q.id, localFrame(q)] as const));
   const L = (q: Member) => F.get(q.id)!.length, at = (q: Member, t: number) => add(q.start, scale(F.get(q.id)!.ex, t));
   /** הנקודות הקרובות בין שני צירים */
@@ -128,14 +133,22 @@ export function buildAnalysisModel(p: Project, m: Model): Built {
   }
   const columns = mem.filter((q) => q.role === 'column' && Math.abs(F.get(q.id)!.ex.z) > 0.9 && supports.some((s) => cuts.get(q.id)!.some((c) => find(c.node) === find(s.node)))).map((q) => { const l = of.get(q.id)!, a = nodes.get(l[0]!.i)!, b = nodes.get(l[l.length - 1]!.j)!, flip = a.z > b.z; return { member: q.id, top: find(flip ? l[0]!.i : l[l.length - 1]!.j), bottom: find(flip ? l[l.length - 1]!.j : l[0]!.i), height: Math.abs(a.z - b.z) }; });
   const used = new Set([...elements, ...links].flatMap((e) => [find(e.i), find(e.j)]));
-  return {
-    model: {
-      format: 'k27-model/2', units: { length: 'mm', force: 'N' }, modelKey: m.analysisKey, loadsKey: loadsKey(p), actions: p.actions,
-      nodes: Object.fromEntries([...nodes].filter(([k]) => used.has(k)).map(([k, q]) => [k, v3(q)])), sections,
-      elements: elements.map((e) => ({ ...e, i: find(e.i), j: find(e.j) })), links: links.map((l) => ({ ...l, i: find(l.i), j: find(l.j) })), supports: supports.map((s) => ({ ...s, node: find(s.node) })),
-      ends: ends.map(({ end, ...e }) => { if (e.link) return e; const l = of.get(e.member)!; return { ...e, element: (end === 'a' ? l[0]! : l[l.length - 1]!).id }; }),
-      stubs: stubs.map((s) => ({ ...s, node: find(s.node) })), areas, shapes, noWind, columns,
-    },
-    problems: [...new Set(problems)], notes: [...new Set(notes)],
+  const M: Omit<AnalysisModel, 'inputKey'> = {
+    format: 'k27-model/3', units: { length: 'mm', force: 'N' }, modelKey: m.analysisKey, loadsKey: loadsKey(p), combos: plan(p.actions, shapes, noWind), actions: p.actions,
+    nodes: Object.fromEntries([...nodes].filter(([k]) => used.has(k)).map(([k, q]) => [k, v3(q)])), sections,
+    elements: elements.map((e) => ({ ...e, i: find(e.i), j: find(e.j) })), links: links.map((l) => ({ ...l, i: find(l.i), j: find(l.j) })), supports: supports.map((s) => ({ ...s, node: find(s.node) })),
+    ends: ends.map(({ end, ...e }) => { if (e.link) return e; const l = of.get(e.member)!; return { ...e, element: (end === 'a' ? l[0]! : l[l.length - 1]!).id }; }),
+    stubs: stubs.map((s) => ({ ...s, node: find(s.node) })), areas, shapes, noWind, columns,
   };
+  return {
+    model: { ...M, inputKey: inputKey(M) }, problems: [...new Set(problems)], notes: [...new Set(notes)],
+  };
+}
+
+/** בנייה שאינה נכשלת: תקלה בתרגום נרשמת כבעיה, והמודל אינו מוכן להרצה */
+export function tryBuild(p: Project, m: Source): Built {
+  try { return buildAnalysisModel(p, m); } catch (e) {
+    const M = { format: 'k27-model/3', modelKey: m.analysisKey, loadsKey: loadsKey(p), inputKey: '', combos: null, ends: [], shapes: [], noWind: [] } as unknown as AnalysisModel;
+    return { model: M, problems: [`המודל החישובי לא נבנה: ${(e as Error).message}`], notes: [] };
+  }
 }

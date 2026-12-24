@@ -153,6 +153,7 @@ else await step('אנליזה: הרצה, קליטה, התיישנות וסירו
     const out = { format: 'k27-forces/1', units: { force: 'kN', moment: 'kNm' }, engine: { name: 'x', version: '1' }, modelKey: forces.modelKey, loadsKey: forces.loadsKey, ends: Object.entries(j).flatMap(([joint, l]) => l.map((e) => ({ joint, ...e }))) };
     await put(out); ok(await pg.getByText('הכוחות חושבו לעומסים אחרים').count() === 1, 'עומסים אחרים נדחים');
     await put({ ...out, ends: [], report: { ...forces.report, status: 'mismatch', reasons: ['בדיקה'], combos: [{ ...forces.report.combos[0], ok: false, why: 'פער' }] } }); ok(await pg.getByText('פער בין שני המנועים').count() === 1, 'הרצה כושלת מוצגת ואינה נקלטת'); await shot('analysis-bad');
+    await btn('ביטול').click(); await idle(); const one = Object.keys(j)[0]; await put({ ...out, inputKey: forces.inputKey, report: forces.report, ends: out.ends.filter((e) => e.joint === one) }); ok(await pg.locator('.alert b', { hasText: 'תוצאה חלקית, לטיוטה בלבד' }).count() === 1, `קובץ חלקי מסומן כטיוטה: ${await pg.locator('.alert').allInnerTexts()}`); await shot('analysis-partial'); await tab('ייצור'); ok(await btn('הורדת חבילת ZIP').isDisabled(), 'תוצאה חלקית חוסמת ייצור'); await tab('אנליזה');
     await btn('ביטול').click(); await idle(); s = await save(); ok(s.actions.vb === 30 && !!s.forces, 'ביטול מחזיר את העומסים'); await tab('בדיקה'); ok(await pg.getByText('העומסים השתנו אחרי האנליזה').count() === 0, 'הכוחות תקפים שוב');
   } finally { srv.removeAllListeners('exit'); srv.kill(); }
   await pg.goto(url); await pg.waitForTimeout(500);

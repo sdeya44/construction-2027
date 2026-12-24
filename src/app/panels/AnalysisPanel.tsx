@@ -35,9 +35,10 @@ export function AnalysisPanel() {
       {run.error && <div className="alert bad" role="alert"><b>הכוחות לא נקלטו</b><p>{run.error}</p></div>}
       <div className="chips"><Btn small disabled={!can} onClick={() => b.model && download(`${exportName(p.meta.name)} - מודל חישובי.json`, JSON.stringify(b.model), 'application/json')}>הורדת המודל</Btn><Btn small disabled={on || busy} onClick={async () => { const f = await pickFile('.json,application/json'); if (f) take(await f.text()); }}>קליטת קובץ כוחות</Btn>{p.forces && <Btn small kind="ghost" onClick={A.clearForces}>מחיקת הכוחות</Btn>}</div>
     </Section>
-    {p.forces && !m.forcesValid && !run.report && <div className="alert bad"><b>המודל או העומסים השתנו</b><p>הכוחות מההרצה הקודמת אינם בשימוש.</p></div>}
+    {p.forces && !m.forcesValid && !run.report && <div className="alert bad"><b>{m.forces.state === 'invalid' ? 'הכוחות אינם מתאימים למודל' : 'המודל או העומסים השתנו'}</b><p>הכוחות מההרצה הקודמת אינם בשימוש.{m.forces.state === 'invalid' && ` ${m.forces.reasons.join('. ')}`}</p></div>}
+    {m.forces.state === 'partial' && !run.report && <div className="alert"><b>תוצאה חלקית, לטיוטה בלבד</b><ul className="dots">{m.forces.reasons.map((x) => <li key={x}>{x}</li>)}</ul><p>הרצה מחדש של האנליזה משלימה את החסר.</p></div>}
     {m.forcesValid && p.forces && !run.report && <Joints />}
-    {report && <Results r={report} engine={run.report ? '' : `${p.forces!.engine} ${p.forces!.version}`} />}
+    {report && <Results r={report} partial={!run.report && m.forces.state !== 'complete'} engine={run.report ? '' : `${p.forces!.engine} ${p.forces!.version}`} />}
     {b.notes.length > 0 && <Section title="הנחות במודל" open={false}><ul className="dots">{b.notes.map((x) => <li key={x}>{x}</li>)}</ul></Section>}
   </>;
 }
@@ -49,10 +50,10 @@ function Joints() {
 }
 
 const by = (x: number) => (x > 1e-5 ? `H/${Math.round(1 / x)}` : '0');
-function Results({ r, engine }: { r: AnalysisReport; engine: string }) {
+function Results({ r, engine, partial }: { r: AnalysisReport; engine: string; partial: boolean }) {
   const bad = r.combos.filter((c) => !c.ok), sls = r.combos.filter((c) => c.kind === 'sls' && c.ok), top = <K extends 'drift' | 'amp'>(l: ComboReport[], k: K) => l.reduce<ComboReport | null>((a, c) => (!a || c[k] > a[k] ? c : a), null), dr = top(sls, 'drift'), am = top(r.combos.filter((c) => c.kind === 'uls' && c.ok), 'amp'), df = r.combos.flatMap((c) => (c.diff ? [c.diff] : [])), mx = (k: 'N' | 'M' | 'd') => Math.max(0, ...df.map((d) => d[k]));
   return <Section title="תוצאות">
-    <div className={`verdict ${r.status === 'ok' ? 'partial' : 'fail'}`}><b>{r.status === 'ok' ? `${r.combos.length} צירופים הושלמו` : r.status === 'mismatch' ? 'פער בין שני המנועים' : 'האנליזה לא הושלמה'}</b><span>{r.status === 'ok' ? `${engine}, בהשוואה ל-${r.check}` : r.reasons.join('. ')}</span></div>
+    <div className={`verdict ${r.status === 'ok' ? 'partial' : 'fail'}`}><b>{r.status === 'ok' ? partial ? 'תוצאה חלקית' : `${r.combos.length} צירופים הושלמו, וכל הקצוות התקבלו` : r.status === 'mismatch' ? 'פער בין שני המנועים' : 'האנליזה לא הושלמה'}</b><span>{r.status === 'ok' ? `${engine}, בהשוואה ל-${r.check}` : r.reasons.join('. ')}</span></div>
     {bad.length > 0 && <ul className="dots">{bad.slice(0, 12).map((c) => <li key={c.id}><b>{c.id}</b> {c.text}: {c.why}</li>)}{bad.length > 12 && <li>ועוד {bad.length - 12}</li>}</ul>}
     {r.status === 'ok' && <table><tbody>
       {dr && <tr><td>היסט מרבי של ראש עמוד, בשירות<br /><small>{dr.id}: {dr.text}</small></td><td><b dir="ltr">{by(dr.drift)}</b></td></tr>}

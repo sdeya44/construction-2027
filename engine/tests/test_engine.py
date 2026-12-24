@@ -179,6 +179,7 @@ class Run(unittest.TestCase):
     def calm(self):
         M = shed()
         M['actions']['wind'] = False
+        M['combos'] = [c for c in M['combos'] if not any(k[0] == 'W' for k in c['factors'])]
         return M
 
     def test_shed(self):
@@ -189,9 +190,33 @@ class Run(unittest.TestCase):
         uls = [c['id'] for c in R['report']['combos'] if c['kind'] == 'uls']
         self.assertEqual(len(R['ends']), len(uls) * len(M['ends']))
         self.assertTrue(all(c['residual'] < .01 for c in R['report']['combos']))
-        self.assertEqual((R['modelKey'], R['loadsKey']), (M['modelKey'], M['loadsKey']))
+        self.assertEqual([R[k] for k in ('modelKey', 'loadsKey', 'inputKey')], [M[k] for k in ('modelKey', 'loadsKey', 'inputKey')])
+        self.assertEqual([c['id'] for c in R['report']['combos']], [c['id'] for c in M['combos']])
+        self.assertEqual({(e['joint'], e['member'], e['combo']) for e in R['ends']}, {(e['joint'], e['member'], c) for e in M['ends'] for c in uls})
         g = [e for e in R['ends'] if e['combo'] == 'U1X+' and e['member'].startswith('S1/F2.R')]
         self.assertTrue(all(e['N'] < 0 for e in g))
+
+    def test_plan(self):
+        """רשימת הצירופים של התוכנה זהה לזו שהמנוע בונה לבדו, בכל שיפוע ובכל שילוב עומסים. הקובץ נוצר ונבדק ב-tests/contract.test.ts"""
+        with open(os.path.join(HERE, 'plans.json'), encoding='utf-8') as f:
+            plans = json.load(f)
+        self.assertGreater(len(plans), 20)
+        for q in plans:
+            with self.subTest(**q['actions'], slope=q['slope']):
+                M = shed()
+                M['actions'].update(q['actions'])
+                M['shapes'][0]['slope'] = q['slope']
+                M['combos'] = q['combos']
+                jobs = solve.expand(LD.build(M)[1])
+                solve.check_plan(M, jobs)
+                self.assertEqual([n for n, _, _ in jobs], [c['id'] for c in q['combos']])
+
+    def test_plan_refused(self):
+        for f in (lambda c: c.pop(), lambda c: c.clear(), lambda c: c[0].update(id='U99'), lambda c: c[0]['factors'].update(G=1.2)):
+            M = shed()
+            f(M['combos'])
+            with self.assertRaises(LD.LoadError):
+                solve.run(M)
 
     def test_mismatch(self):
         def off(*a):
@@ -254,7 +279,7 @@ class Service(unittest.TestCase):
                     break
                 threading.Event().wait(.05)
             self.assertEqual(j['state'], 'error')
-            self.assertIn('k27-model/2', j['error'])
+            self.assertIn('k27-model/3', j['error'])
         finally:
             s.shutdown()
             s.server_close()

@@ -1,0 +1,87 @@
+import type { ActionInput, ForceSet } from '../model/types';
+import { hash53 } from '../core/hash';
+import type { AnalysisModel, Built } from './model';
+
+/*
+ * החוזה בין המודל, העומסים, הצירופים והתוצאות.
+ * מה שצריך להתקבל נקבע כאן מהקלט, לפני החישוב, ולעולם לא מתוך השורות שהגיעו.
+ */
+export interface Combo { id: string; kind: 'uls' | 'sls'; factors: Record<string, number> }
+type Shape = AnalysisModel['shapes'][number];
+
+/**
+ * כל הצירופים הנדרשים, לפי העומסים וצורת הגג. null: אי אפשר לקבוע רשימה.
+ * המנוע בונה את הצירופים בעצמו ומשווה לרשימה הזו. פער עוצר את ההרצה.
+ */
+export function plan(a: ActionInput, shapes: Shape[], noWind: string[]): Combo[] | null {
+  const G = 1.35, Q = 1.5, out: Combo[] = [], live = [...(a.live ? ['Q'] : []), ...(a.snow ? ['S'] : [])], wind: string[] = [];
+  if (a.wind) {
+    if (!shapes.length || noWind.length || shapes.some((s) => !(s.slope >= 0 && s.slope <= 45))) return null;
+    // מספר מערכי הסימנים בגג: EN 1991-1-4 טבלאות 7.2 ו-7.4. נבדק מול הספרייה ב-engine/tests
+    const nx = Math.max(...shapes.map((s) => (s.slope < 5 ? 2 : 4))), ny = Math.max(...shapes.map((s) => (s.slope < 5 ? 2 : 1)));
+    for (const x of ['X', 'Y'] as const) for (const sg of ['+', '−']) for (let i = 1; i <= (x === 'X' ? nx : ny); i++) for (const c of ['p', 's']) wind.push(`W${x}${sg}${i}${c}`);
+  }
+  let n = 0; const still = (factors: Combo['factors']) => { n++; for (const d of ['X+', 'X−', 'Y+', 'Y−']) out.push({ id: `U${n}${d}`, kind: 'uls', factors }); }, blow = (factors: Combo['factors']) => out.push({ id: `U${++n}`, kind: 'uls', factors });
+  if (!live.length && !wind.length) still({ G });
+  for (const k of live) still({ G, [k]: Q });
+  for (const w of wind) { blow({ G: 1, [w]: Q }); blow({ G, [w]: Q, ...(a.snow ? { S: Q * 0.5 } : {}) }); if (a.snow) blow({ G, S: Q, [w]: Q * 0.6 }); }
+  [...live, ...wind].forEach((k, i) => out.push({ id: `S${i + 1}`, kind: 'sls', factors: { G: 1, [k]: 1 } }));
+  return out;
+}
+
+/** חתימת כל מה שנשלח לחישוב: גאומטריה, חתכים, שחרורים, רצועות העמסה, עומסים וצירופים. מקור הערכים הוא תיעוד בלבד. */
+export function inputKey(M: Omit<AnalysisModel, 'inputKey'>): string {
+  const { source: _, ...actions } = M.actions;
+  return `i1-${hash53(JSON.stringify({ ...M, actions }, (_k, x: unknown) => (typeof x === 'number' ? Math.round(x * 1e6) / 1e6 : x)))}`;
+}
+
+/**
+ * none: אין כוחות. invalid: רשומות שאינן שייכות למודל או פגומות. stale: חושב מקלט אחר.
+ * partial: שייך לקלט הנוכחי אבל חסר, או שאי אפשר להוכיח שהוא מלא. מתאים לטיוטה בלבד. complete: כל קצה בכל צירוף.
+ */
+export type ForcesState = 'none' | 'invalid' | 'stale' | 'partial' | 'complete';
+export interface ForcesStatus { state: ForcesState; reasons: string[]; rows: number; /** כמה רשומות נדרשות. null: לא ניתן לקבוע */ need: number | null }
+
+const NUM = ['N', 'Vy', 'Vz', 'Mx', 'My', 'Mz'] as const;
+/** allowed: אילו אלמנטים נפגשים בכל צומת במודל הנוכחי */
+export function matchForces(f: Omit<ForceSet, 'at'> | null, b: Built, allowed: Map<string, string[]>): ForcesStatus {
+  if (!f) return { state: 'none', reasons: [], rows: 0, need: null };
+  const M = b.model, ids = M.combos?.map((c) => c.id) ?? null, uls = M.combos?.filter((c) => c.kind === 'uls').map((c) => c.id) ?? null, need = uls && !b.problems.length ? M.ends.length * uls.length : null;
+  let rows = 0; const end = (state: ForcesState, ...reasons: string[]): ForcesStatus => ({ state, reasons, rows, need });
+
+  const seen = new Map<string, Set<string>>(), combos = new Set<string>(), lostJ = new Set<string>(), lostM = new Set<string>(); let broken = 0, twice = 0;
+  for (const [j, l] of Object.entries(f.joints)) {
+    if (!Array.isArray(l)) { broken++; continue; }
+    for (const e of l) {
+      rows++; if (!e || typeof e.member !== 'string' || typeof e.combo !== 'string' || NUM.some((k) => !Number.isFinite(e[k]))) { broken++; continue; }
+      const k = `${j}|${e.member}`, s = seen.get(k) ?? new Set<string>(); if (s.has(e.combo)) twice++; s.add(e.combo); seen.set(k, s); combos.add(e.combo);
+      const ms = allowed.get(j); if (!ms) lostJ.add(j); else if (!ms.includes(e.member)) lostM.add(`${e.member} ב-${j}`);
+    }
+  }
+  if (f.modelKey !== M.modelKey) return end('stale', 'הכוחות חושבו למודל אחר');
+  if (f.loadsKey !== undefined && f.loadsKey !== M.loadsKey) return end('stale', 'הכוחות חושבו לעומסים אחרים');
+  if (f.inputKey !== undefined && f.inputKey !== M.inputKey) return end('stale', 'הכוחות חושבו מנתוני חישוב אחרים');
+  if (broken) return end('invalid', `${broken} רשומות כוח פגומות`);
+  if (twice) return end('invalid', `${twice} רשומות כוח מופיעות פעמיים`);
+  if (lostJ.size) return end('invalid', `הכוחות כוללים ${lostJ.size} צמתים שאינם במודל, למשל ${[...lostJ][0]}`);
+  if (lostM.size) return end('invalid', `הכוחות כוללים ${lostM.size} אלמנטים שאינם בצומת שלהם, למשל ${[...lostM][0]}`);
+  const strange = uls ? [...combos].filter((c) => !uls.includes(c)) : [];
+  if (f.inputKey !== undefined && strange.length) return end('invalid', `צירופים שאינם נדרשים לעומסים האלה: ${strange.slice(0, 5).join(', ')}`);
+
+  const why: string[] = [];
+  if (f.inputKey === undefined) why.push('בקובץ אין חתימה של נתוני החישוב, ולכן אי אפשר לוודא שהוא שייך לעומסים הנוכחיים');
+  if (!f.report) why.push('אין בקובץ דוח הרצה');
+  else {
+    if (f.report.status !== 'ok' || f.report.combos.some((c) => !c.ok)) why.push('בדוח ההרצה יש צירופים שלא הושלמו');
+    if (ids) { const got = f.report.combos.map((c) => c.id), miss = ids.filter((c) => !got.includes(c)); if (miss.length || got.length !== ids.length) why.push(miss.length ? `בדוח ההרצה חסרים ${miss.length} מתוך ${ids.length} צירופים` : 'רשימת הצירופים בדוח ההרצה אינה הרשימה הנדרשת'); }
+  }
+  if (b.problems.length) why.push('למודל הנוכחי אי אפשר לקבוע אילו תוצאות נדרשות'); else if (!uls) why.push('אי אפשר לקבוע את רשימת הצירופים הנדרשת');
+  else if (strange.length) why.push('הצירופים בקובץ אינם הצירופים של התוכנה');
+  else {
+    const noC = uls.filter((c) => !combos.has(c)).length, noE = M.ends.filter((e) => !seen.has(`${e.joint}|${e.member}`)), gaps = M.ends.reduce((a, e) => a + uls.filter((c) => !seen.get(`${e.joint}|${e.member}`)?.has(c)).length, 0);
+    if (noC) why.push(`חסרים ${noC} מתוך ${uls.length} צירופי הרס`);
+    if (noE.length) why.push(`חסרים כוחות ל-${noE.length} מתוך ${M.ends.length} קצוות, ב-${new Set(noE.map((e) => e.joint)).size} מחברים`);
+    if (gaps && !noC && !noE.length) why.push(`חסרות ${gaps} רשומות כוח`);
+  }
+  return end(why.length ? 'partial' : 'complete', ...why);
+}

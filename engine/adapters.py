@@ -1,4 +1,4 @@
-"""מתאמי מנועים: k27-model/2 → OpenSees או PyNite. N, mm.
+"""מתאמי מנועים: k27-model/3 → OpenSees או PyNite. N, mm.
 
 החוזה זהה לשני המנועים, ולכן אפשר להחליף אחד מהם בלי לגעת בשאר:
 solve(M, loads, points, second, active) → {'f': {רכיב: 12 כוחות}, 'd': {צומת: 3 תזוזות}, 'r': {צומת: 3 תגובות}}

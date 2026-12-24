@@ -156,6 +156,7 @@ export interface EndForces {
 export interface ForceSet {
   engine: string; version: string; at: string; modelKey: string; joints: Record<string, EndForces[]>;
   /** חתימת העומסים. חסר בקובץ כוחות חיצוני. */ loadsKey?: string;
+  /** חתימת כל נתוני החישוב. חסר בקובץ חיצוני ובתוצאות מגרסה קודמת. */ inputKey?: string;
   report?: AnalysisReport;
 }
 /** נתוני העומסים לאנליזה. ערכי ההתחלה אינם ערכי תכן לאתר. kN/m², m/s */

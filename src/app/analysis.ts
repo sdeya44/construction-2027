@@ -44,7 +44,7 @@ export const cancelRun = () => void call('/api/cancel', {}).catch((e: Error) => 
 /** תוצאה מהשירות או מקובץ. הרצה שלא הושלמה מוצגת, ואינה נקלטת. */
 export function take(text: string) {
   set({ error: '', report: null });
-  try { importForces(text); toast('כוחות האנליזה נקלטו, וכל המחברים נבדקים מולם', false, true); }
+  try { const s = importForces(text); if (s.state === 'complete') toast('כוחות האנליזה נקלטו, וכל המחברים נבדקים מולם', false, true); else toast('הכוחות נקלטו כתוצאה חלקית, לטיוטה בלבד', true, true); }
   catch (e) {
     let report: AnalysisReport | null = null; try { const r = readReport(JSON.parse(text) as { report?: unknown }); if (r && r.status !== 'ok') report = r; } catch { /* אין דוח קריא */ }
     set({ error: (e as Error).message, report });

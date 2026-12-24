@@ -114,8 +114,8 @@ def end_forces(M, r):
 
 
 def check_model(M):
-    if M.get('format') != 'k27-model/2' or M.get('units') != {'length': 'mm', 'force': 'N'}:
-        raise LD.LoadError('המודל אינו בפורמט k27-model/2')
+    if M.get('format') != 'k27-model/3' or M.get('units') != {'length': 'mm', 'force': 'N'}:
+        raise LD.LoadError('המודל אינו בפורמט k27-model/3')
     for e in [*M['elements'], *M['links']]:
         e.pop('_ax', None)
     x = adapters.crossing_nodes(M)
@@ -123,17 +123,38 @@ def check_model(M):
         raise LD.LoadError(f'{len(x)} צמתים נופלים על אלמנט שאינו מחובר אליהם, למשל {x[0][0]} על {x[0][1]}')
 
 
-def run(M, progress=lambda done, total: None, cancelled=lambda: False, main=adapters.opensees, second=adapters.pynite):
-    check_model(M)
-    cases, combos, facts, notes = LD.build(M)
-    rows, ends, reasons, status = [], [], [], 'ok'
-    height = {c['top']: c for c in M['columns']}
-    # הצירופים בלי רוח נבדקים עם סטייה התחלתית לכל אחד מארבעת הכיוונים
+def expand(combos):
+    """צירוף הרס בלי רוח נבדק עם סטיית עמודים לכל אחד מארבעת הכיוונים"""
     jobs = []
     for name, c in combos.items():
         dirs = [c['wind']] if c['wind'] else [('X', 1), ('X', -1), ('Y', 1), ('Y', -1)] if c['kind'] == 'uls' else [None]
         for d in dirs:
             jobs.append((name if len(dirs) == 1 else f'{name}{d[0]}{"+" if d[1] > 0 else "−"}', c, d))
+    return jobs
+
+
+def check_plan(M, jobs):
+    """הצירופים נקבעו בתוכנה לפני החישוב. המנוע בנה אותם לבדו, וכל פער עוצר את ההרצה."""
+    want = {c['id']: c for c in M.get('combos') or []}
+    got = {n: c for n, c, _ in jobs}
+    if not want:
+        raise LD.LoadError('במודל אין רשימת צירופים')
+    if set(want) != set(got):
+        d = sorted(set(want) ^ set(got))
+        raise LD.LoadError(f'רשימת הצירופים במודל שונה מזו של המנוע: {", ".join(d[:6])}')
+    for n, c in got.items():
+        a, b = want[n]['factors'], c['factors']
+        if want[n]['kind'] != c['kind'] or set(a) != set(b) or any(abs(a[k] - b[k]) > 1e-9 for k in a):
+            raise LD.LoadError(f'המקדמים של צירוף {n} שונים בין התוכנה למנוע')
+
+
+def run(M, progress=lambda done, total: None, cancelled=lambda: False, main=adapters.opensees, second=adapters.pynite):
+    check_model(M)
+    cases, combos, facts, notes = LD.build(M)
+    rows, ends, reasons, status = [], [], [], 'ok'
+    height = {c['top']: c for c in M['columns']}
+    jobs = expand(combos)
+    check_plan(M, jobs)
     for i, (name, c, d) in enumerate(jobs):
         if cancelled():
             raise InterruptedError
@@ -180,5 +201,5 @@ def run(M, progress=lambda done, total: None, cancelled=lambda: False, main=adap
         reasons.append(f'{len(fail)} מתוך {len(rows)} צירופים לא הושלמו. אין מסירה של כוחות חלקיים')
     v = adapters.versions()
     notes += ['אנליזה אלסטית. עיוות מלוכד בחתך פתוח וקשיחות סיבובית של מחברים לא נכללו', 'פיתול מסדר שני (N·Ip/A) לא נכלל. בסככת ברירת המחדל השפעתו נמדדה: עד 0.2 kN, 0.2 kNm ו-1.5 מ"מ', 'הקשר הקצר בין ציר הפטה לציר הקורה חושב בסדר ראשון. קריסה צידית-פיתולית שייכת לבדיקת האלמנט ואינה כאן', 'סטיית עמודים: φ=1/200·αh, αm=1. סטיות מקומיות נכללות בבדיקת האלמנט, לא כאן']
-    return dict(format='k27-forces/1', units=dict(force='kN', moment='kNm'), engine=dict(name='OpenSees', version=v['OpenSees']), modelKey=M['modelKey'], loadsKey=M['loadsKey'],
+    return dict(format='k27-forces/1', units=dict(force='kN', moment='kNm'), engine=dict(name='OpenSees', version=v['OpenSees']), modelKey=M['modelKey'], loadsKey=M['loadsKey'], inputKey=M['inputKey'],
                 ends=ends if status == 'ok' else [], report=dict(status=status, check=f'PyNite {v["PyNite"]}', combos=rows, facts=facts, notes=notes, reasons=reasons))
