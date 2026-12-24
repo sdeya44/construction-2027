@@ -43,7 +43,7 @@ export function preferred(s: Site): string[] {
 export const LADDER: Record<string, ConnParams[]> = {
   gussetBolt: [{ gap: 50 }, { gap: 90 }, { gap: 140 }, { gap: 200 }, { gap: 280 }, { gap: 380 }],
   gussetTongue: [{ gap: 50 }, { gap: 90 }, { gap: 140 }, { gap: 200 }, { gap: 280 }, { gap: 380 }],
-  fin: [{ gap: 15 }, { cope: true }, { gap: 25 }],
+  fin: [{ gap: 15 }, { cope: true }, { gap: 25 }, { inner: true }],
   cleatPlate: [{ rows: 1 }],
   cap: [{ stiff: false }],
 };

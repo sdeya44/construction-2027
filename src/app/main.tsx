@@ -7,8 +7,11 @@ import '@fontsource/assistant/latin-400.css';
 import '@fontsource/assistant/latin-600.css';
 import '@fontsource/assistant/latin-700.css';
 import './app.css';
+import wasm from 'manifold-3d/manifold.wasm?url';
+import { loadKernel } from '../geometry/kernel';
 import { App } from './App';
 
-createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
+// ספריית הגופים נטענת לפני החישוב הראשון. אם היא לא נטענה, התוכנה נפתחת והבדיקה חוסמת ייצור עם הסבר.
+void fetch(wasm).then((r) => r.arrayBuffer()).then(loadKernel).catch((e: Error) => console.error(e)).finally(() => createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>));
 // עבודה בלי אינטרנט: רק כשהתוכנה מוגשת מאתר, לא בקובץ יחיד
 if (import.meta.env.PROD && !import.meta.env.VITE_SINGLE && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(() => {});

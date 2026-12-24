@@ -43,13 +43,13 @@ const layout = (s: Site, p: P) => {
 export const fin: ConnType = {
   key: 'fin', carries: 'VTC', pinned: true, name: 'פלטת גוף', desc: 'פלטה מרותכת לנושא במפעל, ברגים בגוף הקורה באתר. פשוט ומהיר, חיבור פרקי.',
   families: ['beamColumn', 'beamBeam'],
-  params: [bolt, rows(1, 9), pitch, edge, thick(), gap, throat, flag('cope', 'קיטום אגף הקורה', 'הקורה נכנסת בין אגפי הקורה הנושאת ומקצרת את הפלטה')],
+  params: [bolt, rows(1, 9), pitch, edge, thick(), gap, throat, flag('cope', 'קיטום אגף הקורה', 'הקורה נכנסת בין אגפי הקורה הנושאת ומקצרת את הפלטה'), flag('inner', 'פלטה בצד הפתוח', 'בפרופיל U או C: כשגב הפרופיל תפוס, למשל במדרך')],
   defaults(s) {
     const j = faceJoint(s), z = webZone(j), h = j.s.s.h;
     let d = boltFor(h);
     while (d > 12 && 2 * edgeFor(d) + pitchFor(d) > z.h) d = d === 24 ? 20 : d === 20 ? 16 : 12;
     const e = edgeFor(d), pt = pitchFor(d), n = Math.max(1, Math.min(6, Math.floor((z.h - 2 * e) / pt) + 1)), t = d >= 20 ? 10 : 8;
-    return { d, rows: h < 300 ? Math.min(n, 3) : n, p: pt, e, t, gap: 10, a: Math.max(3, Math.ceil(0.5 * t)), cope: false };
+    return { d, rows: h < 300 ? Math.min(n, 3) : n, p: pt, e, t, gap: 10, a: Math.max(3, Math.ceil(0.5 * t)), cope: false, inner: false };
   },
   fits(s) {
     const j = faceJoint(s), S = j.s.s;
@@ -63,7 +63,7 @@ export const fin: ConnType = {
     const { j, coped, reach, X, Y, xb, W, H, tan, zone } = layout(b.site, p), t = p.n('t'), d = p.n('d'), S = j.s.s;
     const n = cross(X, Y), sg = Math.sign(dot(j.s.f.u, n)) || 1, u = S.isI ? 1 : -1;
     // צד הפלטה: בפרופיל U או C על גב הגוף
-    const web = S.isI ? S.tw / 2 : S.b / 2, side = sg * u, z = side * (web + t / 2);
+    const inner = !S.isI && p.b('inner'), web = S.isI ? S.tw / 2 : S.b / 2, back = sg * u, z = back * (inner ? web - S.tw - t / 2 : web + t / 2), side = inner ? -back : back;
     const o = add(j.O, add(scale(Y, zone.c), scale(n, z)));
     const pl = b.plate({ key: 'fin', desc: 'פלטת גוף', o, x: X, y: Y, t, contour: [[0, -H / 2], [W, -H / 2 + W * tan], [W, H / 2 + W * tan], [0, H / 2]] });
     spread(p.n('rows'), p.n('p')).forEach((y, i) => b.bolt(`B${i + 1}`, add(b.at(pl, xb, y + xb * tan), scale(n, side * (t / 2))), scale(n, -side), d, t + S.tw, [pl.id, j.s.m.id]));

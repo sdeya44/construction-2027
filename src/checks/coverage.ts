@@ -1,5 +1,6 @@
 import type { Model } from '../connect/engine';
 import type { Envelope } from '../envelope';
+import { CLASH_TOL } from '../geometry/clash';
 import type { ValidationIssue } from '../model/types';
 
 /*
@@ -20,7 +21,7 @@ export function coverage(m: Model, env: Envelope): CheckItem[] {
   if (!m.elems.length) return [];
   const out: CheckItem[] = [], put = (id: CheckId, name: string, state: CheckState, ...why: string[]) => out.push({ id, name, state, why }), f = m.forces, done = f.state === 'complete';
   const errs = [...m.issues, ...env.issues].filter((i) => i.severity === 'error' && !isDesign(i) && i.code !== 'CODE').length;
-  put('geometry', 'גאומטריה והתנגשויות', errs ? 'fail' : 'partial', ...(errs ? [`${errs} בעיות`] : []), 'בדיקת ההתנגשויות דוגמת נקודות ועלולה להחמיץ חדירה');
+  put('geometry', 'גאומטריה והתנגשויות', errs ? 'fail' : 'pass', ...(errs ? [`${errs} בעיות`] : []), `כל חלקי השלד והמחברים נבדקו זה מול זה. חדירה עד ${CLASH_TOL} מ"מ נחשבת סבולת. חיפוי ומזחלות אינם נכללים`);
   const ran: CheckState = f.state === 'none' ? 'not-run' : f.state === 'stale' || f.state === 'invalid' ? 'stale' : 'partial';
   put('analysis', 'אנליזה', done ? 'pass' : ran, ...(done ? [`${f.rows} רשומות כוח, כולן התקבלו`, 'שני המנועים משתמשים באותו מודל, ולכן הנחות המודל עצמן לא אומתו'] : f.reasons));
   put('stability', 'יציבות המבנה', ran, ...(done ? ['סדר שני ומצב הקריסה נבדקו בכל צירוף הרס. יציבות של אלמנט בודד לא נבדקה'] : []));
@@ -28,6 +29,6 @@ export function coverage(m: Model, env: Envelope): CheckItem[] {
   const js = [...m.joints.values()].filter((j) => j.type), cross = js.filter((j) => j.family === 'cross').length, l = js.filter((j) => j.family !== 'cross'), n = (s: string | null) => l.filter((j) => (j.report?.status ?? null) === s).length, bad = n('fail'), ok = n('partial'), open = n('none'), no = n(null);
   put('connections', 'מחברים', bad ? 'fail' : no === l.length ? 'not-run' : 'partial', ...(ok ? [`${ok} מתוך ${l.length} עומדים במה שנבדק`] : []), ...(bad ? [`${bad} לא עומדים`] : []), ...(open ? [`${open} בלי מסקנה`] : []), ...(no ? [`${no} בלי כוחות תכן`] : []), ...(cross ? [`${cross} הצטלבויות של אלכסונים אינן מחוברות במודל, ולכן אין בהן כוח לבדיקה`] : []));
   const dr = m.drift; put('deflection', 'שקיעות והיסטים', ran, ...(done && dr !== null ? [`היסט מרבי של ראש עמוד ${by(dr)}. לא הוגדר גבול מותר, ושקיעות לא נבדקו`] : []));
-  const long = m.issues.filter((i) => i.code === 'LENGTH').length; put('fabrication', 'התאמה לייצור', 'partial', ...(long ? [`${long} אלמנטים ארוכים ממוט הגלם`] : []), 'קובצי החיתוך לא נבדקו מול מכונה');
+  const long = m.issues.filter((i) => i.code === 'LENGTH').length; put('fabrication', 'התאמה לייצור', 'partial', ...(long ? [`${long} אלמנטים ארוכים ממוט הגלם`] : []), 'לא נבדקו גישה להידוק ולריתוך, וקובצי החיתוך מול מכונה');
   return out;
 }
