@@ -81,6 +81,7 @@ export function matchForces(f: Omit<ForceSet, 'at'> | null, b: Built, allowed: M
     const noC = uls.filter((c) => !combos.has(c)).length, noE = M.ends.filter((e) => !seen.has(`${e.joint}|${e.member}`)), gaps = M.ends.reduce((a, e) => a + uls.filter((c) => !seen.get(`${e.joint}|${e.member}`)?.has(c)).length, 0);
     if (noC) why.push(`חסרים ${noC} מתוך ${uls.length} צירופי הרס`);
     if (noE.length) why.push(`חסרים כוחות ל-${noE.length} מתוך ${M.ends.length} קצוות, ב-${new Set(noE.map((e) => e.joint)).size} מחברים`);
+    const thin = M.track.filter((k) => !uls.every((c) => f.members?.[k]?.f[c])).length; if (thin) why.push(`חסרים כוחות לאורך ${thin} מתוך ${M.track.length} אלמנטים`);
     if (gaps && !noC && !noE.length) why.push(`חסרות ${gaps} רשומות כוח`);
   }
   return end(why.length ? 'partial' : 'complete', ...why);

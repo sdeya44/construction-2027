@@ -8,7 +8,7 @@ import { FAMILY_NAME } from '../connect/registry';
 import { uid } from '../core/ids';
 import { add, dist, norm, scale, sub, type Vec3 } from '../core/vec';
 import { parseForces } from '../connect/forces';
-import type { ConnChoice, ConnParams, BoltEdit, Elem, Family, Fixity, IssueFix, JointComp, LibraryItem, PlateEdit, Project, Role, Steel, StructObj, SurfaceSetting } from '../model/types';
+import type { BucklingInput, ConnChoice, ConnParams, BoltEdit, Elem, Family, Fixity, IssueFix, JointComp, LibraryItem, PlateEdit, Project, Role, Steel, StructObj, SurfaceSetting } from '../model/types';
 import { buildStructure, defaultParams, generatorOf, keepIds } from '../structures';
 import { addFirst, axisIds, dropFirst, reconcile } from '../structures/axes';
 import { Reader } from '../structures/kit';
@@ -66,7 +66,7 @@ export function deleteObj(id: string) {
 /** פירוק מבנה לאלמנטים חופשיים. המזהים נשמרים, ולכן גם המחברים שנבחרו. */
 export function explodeObj(id: string) {
   const p = get().p, o = p.objects.find((x) => x.id === id); if (!o) return;
-  const el = buildStructure(o, p.settings.stockLength).elems.filter((e) => !p.overrides[e.id]?.hidden).map((e): Elem => { const v = p.overrides[e.id], { objId: _, ...r } = e; return { ...r, ...(v?.profile ? { profile: v.profile } : {}), ...(v?.material ? { material: v.material } : {}), ...(v?.roll !== undefined ? { roll: (e.roll ?? 0) + v.roll } : {}) }; }), ids = new Set(el.map((e) => e.id));
+  const el = buildStructure(o, p.settings.stockLength).elems.filter((e) => !p.overrides[e.id]?.hidden).map((e): Elem => { const v = p.overrides[e.id], { objId: _, ...r } = e; return { ...r, ...(v?.profile ? { profile: v.profile } : {}), ...(v?.material ? { material: v.material } : {}), ...(v?.roll !== undefined ? { roll: (e.roll ?? 0) + v.roll } : {}), ...(v?.buckling ? { buckling: v.buckling } : {}) }; }), ids = new Set(el.map((e) => e.id));
   commit((q) => ({ ...q, objects: q.objects.filter((x) => x.id !== id), elements: [...q.elements, ...el], overrides: dropKeys(q.overrides, (k) => ids.has(k)) })); select([]); toast('המבנה פורק לאלמנטים חופשיים. משטחי החיפוי שלו הוסרו.', false, true);
 }
 
@@ -78,7 +78,7 @@ function own(p: Project, ids: string[]): { p: Project; ids: string[] } {
     if (free.has(id)) { out.push(id); continue; }
     const o = p.objects.flatMap((x) => buildStructure(x, p.settings.stockLength).elems).find((e) => e.id === id), src = o ?? all.get(id); if (!src) continue;
     const v = p.overrides[id], { objId: _, ...r } = src, n = `${id}'`;
-    add2.push({ ...r, id: n, ...(v?.profile ? { profile: v.profile } : {}), ...(v?.material ? { material: v.material } : {}), ...(v?.roll !== undefined ? { roll: (src.roll ?? 0) + v.roll } : {}) }); hide[id] = { ...v, hidden: true }; out.push(n);
+    add2.push({ ...r, id: n, ...(v?.profile ? { profile: v.profile } : {}), ...(v?.material ? { material: v.material } : {}), ...(v?.roll !== undefined ? { roll: (src.roll ?? 0) + v.roll } : {}), ...(v?.buckling ? { buckling: v.buckling } : {}) }); hide[id] = { ...v, hidden: true }; out.push(n);
   }
   const re = (r: string) => add2.reduce((s, e) => { const old = e.id.slice(0, -1); return s.replace(`${old}~`, `${e.id}~`).replace(`${old}:`, `${e.id}:`).replace(`${old}@`, `${e.id}@`); }, r);
   return { p: add2.length ? { ...p, elements: [...p.elements, ...add2], overrides: { ...p.overrides, ...hide }, joints: Object.fromEntries(Object.entries(p.joints).map(([k, x]) => [re(k), x])), loads: Object.fromEntries(Object.entries(p.loads).map(([k, x]) => [re(k), x])), splices: Object.fromEntries(Object.entries(p.splices).map(([k, x]) => [hide[k] ? `${k}'` : k, x])) } : p, ids: out };
@@ -88,7 +88,7 @@ export function addElement(role: Role, profile: string, a: Vec3, b: Vec3): strin
   const e: Elem = { id, role, profile, a, b, ...(Math.abs(d.z) > 0.98 ? { up: { x: 1, y: 0, z: 0 } } : {}) };
   commit((p) => ({ ...p, elements: [...p.elements, e] })); return id;
 }
-export function editElements(ids: string[], v: { profile?: string; material?: Steel; roll?: number }, key = '') {
+export function editElements(ids: string[], v: { profile?: string; material?: Steel; roll?: number; buckling?: BucklingInput | undefined }, key = '') {
   const set = new Set(ids.map(rid));
   commit((p) => {
     const free = new Set(p.elements.map((e) => e.id)), o = { ...p.overrides };

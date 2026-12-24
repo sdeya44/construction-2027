@@ -10,10 +10,10 @@ import { coverage, type CheckId, type CheckItem, type CheckState } from './cover
  * שער השחרור אינו תלוי ברישום הזה: הוא בודק את המודל בעצמו, ולכן אי אפשר לעקוף כשל על ידי אי-הפעלה.
  */
 /** בדיקות שנרשמות בהפעלה. האנליזה והיציבות נרשמות דרך הכוחות עצמם. */
-export type RunId = 'geometry' | 'connections' | 'deflection' | 'fabrication';
-export const RUNS: RunId[] = ['geometry', 'connections', 'deflection', 'fabrication'];
+export type RunId = 'geometry' | 'members' | 'connections' | 'deflection' | 'fabrication';
+export const RUNS: RunId[] = ['geometry', 'members', 'connections', 'deflection', 'fabrication'];
 /** מה אפשר לסמן במסך, לפי סדר הביצוע */
-export const PICKS: CheckId[] = ['geometry', 'analysis', 'connections', 'deflection', 'fabrication'];
+export const PICKS: CheckId[] = ['geometry', 'analysis', 'members', 'connections', 'deflection', 'fabrication'];
 export const noChecks = (): Checks => ({ runs: {}, defer: {} });
 const isRun = (id: CheckId): id is RunId => (RUNS as string[]).includes(id);
 
@@ -21,7 +21,7 @@ const isRun = (id: CheckId): id is RunId => (RUNS as string[]).includes(id);
 type Owner = RunId | 'build' | 'analysis' | 'basis';
 const OWNER: Record<string, Owner> = {
   GEOMETRY: 'geometry', CLASH: 'geometry', OVERLAP: 'geometry', CHECK_FAILED: 'geometry', AUDIT_WELD: 'geometry', AUDIT_BOLT: 'geometry', LOOSE: 'geometry', THROUGH: 'geometry', NOCONN: 'geometry', OPENING: 'geometry', DOWNOPEN: 'geometry', FLATROOF: 'geometry',
-  STALE_FORCES: 'analysis', FORCES_PARTIAL: 'analysis', STRENGTH: 'connections', UNCOVERED: 'connections', FIXITY: 'connections', NOLOAD: 'connections', SERVICE: 'deflection', LENGTH: 'fabrication', BASIS: 'basis',
+  STALE_FORCES: 'analysis', FORCES_PARTIAL: 'analysis', MEMBER: 'members', STRENGTH: 'connections', UNCOVERED: 'connections', FIXITY: 'connections', NOLOAD: 'connections', SERVICE: 'deflection', LENGTH: 'fabrication', BASIS: 'basis',
 };
 export const ownerOf = (i: ValidationIssue): Owner => (Object.hasOwn(OWNER, i.code) ? OWNER[i.code]! : 'build');
 
@@ -34,7 +34,7 @@ function sig(p: Project): string { const f = p.forces; if (!f) return ''; let k 
 export function keyOf(id: RunId, p: Project, m: Model, env: Envelope): string {
   const s = p.settings, D = m.design, shape = [p.grid, p.objects, p.elements, p.overrides, p.autoConnect, p.rules, p.joints, p.splices, p.surfaces, s.steel, s.boltGrade, s.stockLength, s.stockLengths, s.gutter];
   const own = [...m.issues, ...env.issues].filter((i) => ownerOf(i) === id || (id === 'geometry' && ownerOf(i) === 'build')).map((i) => [i.code, i.message, i.jointId, i.elementId]);
-  const dep = id === 'geometry' ? [shape, D.clash, D.contact] : id === 'connections' ? [shape, p.fixity, p.loads, sig(p), m.forces.state, D.gamma, D.fck, D.minor] : id === 'deflection' ? [m.analysisKey, sig(p), m.forces.state, D.limits] : [shape, s.kerf];
+  const dep = id === 'geometry' ? [shape, D.clash, D.contact] : id === 'members' ? [shape, p.fixity, sig(p), m.forces.state, D.gamma] : id === 'connections' ? [shape, p.fixity, p.loads, sig(p), m.forces.state, D.gamma, D.fck, D.minor] : id === 'deflection' ? [m.analysisKey, sig(p), m.forces.state, D.limits] : [shape, s.kerf];
   return `k1-${id}-${hash53(JSON.stringify([dep, own]))}`;
 }
 const isCurrent = (id: RunId, p: Project, m: Model, env: Envelope) => { const r = p.checks.runs[id]; return !!r && r.key === keyOf(id, p, m, env); };
@@ -70,7 +70,7 @@ export function jointDot(j: JointState, on: Set<RunId>): 'ok' | 'warn' | 'bad' |
 /** מה חייב לרוץ קודם כדי שהבדיקות שנבחרו יוכלו להסתיים */
 export function needs(ids: CheckId[], p: Project, m: Model): CheckId[] {
   const run = m.forces.state === 'complete', hand = Object.values(p.loads).some((l) => Object.values(l).some((v) => v !== undefined));
-  return !run && !ids.includes('analysis') && (ids.includes('deflection') || (ids.includes('connections') && !hand)) ? ['analysis'] : [];
+  return !run && !ids.includes('analysis') && (ids.includes('deflection') || ids.includes('members') || (ids.includes('connections') && !hand)) ? ['analysis'] : [];
 }
 /** רישום הפעלה, מהתוצאה המחושבת. בדיקה שאין לה ממה לחשב אינה נרשמת. */
 export function record(p: Project, m: Model, env: Envelope, ids: RunId[], at: string): Checks {

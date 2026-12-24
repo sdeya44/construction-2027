@@ -15,6 +15,7 @@ import { buildStructure, type Surface } from '../structures';
 import { BOLT_SIZES, JointBuilder, type PlateRef } from './builder';
 import { allVars, buildComps } from './comps';
 import { gaps, problems as basisProblems, type Design, type Gap } from '../basis';
+import { memberReports, type MemberReport } from '../checks/member/members';
 import { design, withBasis } from '../checks/code';
 import { matchForces, type ForcesStatus } from '../analysis/contract';
 import { tryBuild, type Source } from '../analysis/model';
@@ -68,6 +69,7 @@ export interface Model extends DerivedModel {
   /** מצב הכוחות מול הקלט הנוכחי */ forces: ForcesStatus;
   /** הכוחות שייכים לקלט הזה ומשמשים בבדיקות. אינו אומר שהם מלאים. */ forcesValid: boolean;
   /** הערכים שהחישוב הזה השתמש בהם */ design: Design;
+  /** תכן אלמנטים. ריק כשאין כוחות לאורך האלמנטים */ memberReports: Map<string, MemberReport>;
   /** מה עוד לא הוכרע בהגדרות ההנדסיות */ gaps: Gap[];
   /** היסט מרבי של ראש עמוד בשירות, חלקי גובהו. null: אין תוצאה מלאה */ drift: number | null;
   elems: Elem[];
@@ -83,7 +85,7 @@ export function allElems(p: Project): Elem[] {
   const push = (e: Elem) => {
     const o = p.overrides[e.id];
     if (o?.hidden) return;
-    const r: Elem = o ? { ...e, ...(o.profile ? { profile: o.profile } : {}), ...(o.material ? { material: o.material } : {}), ...(o.roll !== undefined ? { roll: (e.roll ?? 0) + o.roll } : {}) } : e;
+    const r: Elem = o ? { ...e, ...(o.profile ? { profile: o.profile } : {}), ...(o.material ? { material: o.material } : {}), ...(o.roll !== undefined ? { roll: (e.roll ?? 0) + o.roll } : {}), ...(o.buckling ? { buckling: o.buckling } : {}) } : e;
     const cuts = p.splices[e.id];
     if (!cuts?.length) { out.push(r); return; }
     const d = sub(r.b, r.a), L = Math.hypot(d.x, d.y, d.z), ts = [0, ...cuts.filter((t) => t > 100 && t < L - 100).sort((a, b) => a - b), L];
@@ -398,6 +400,12 @@ function compute(p: Project, trustForces: boolean): Model {
   if (!trustForces && forces.state === 'partial') issues.push({ code: 'FORCES_PARTIAL', severity: 'error', message: 'תוצאות האנליזה חלקיות. הן משמשות לטיוטה בלבד', detail: forces.reasons.join('\n'), fix: { kind: 'forces', label: 'מחיקת כוחות האנליזה' } });
   const drift = forces.state === 'complete' ? Math.max(0, ...p.forces!.report!.combos.filter((c) => c.kind === 'sls').map((c) => c.drift)) : null, lim = design().limits.drift;
   if (drift !== null && lim && drift > 1 / lim) issues.push({ code: 'SERVICE', severity: 'error', message: `היסט ראש עמוד H/${Math.round(1 / drift)}, והגבול שנקבע הוא H/${lim}` });
+  let memberChecks = new Map<string, MemberReport>();
+  if (forcesValid && !trustForces && p.forces?.members) {
+    try { memberChecks = memberReports(st.members, new Map([...sel].map(([k, x]) => [k, x.st])), p.forces.members, design().gamma, p.settings.steel, new Map(elems.flatMap((e) => (e.buckling ? [[e.id, e.buckling] as const] : [])))); }
+    catch (e) { issues.push({ code: 'MEMBER', severity: 'error', message: `תכן האלמנטים לא הושלם: ${(e as Error).message}` }); }
+    for (const r of memberChecks.values()) if (r.status === 'fail') { const q = st.byId.get(r.id)!, w = r.rows[0]!; issues.push({ code: 'MEMBER', severity: 'error', elementId: r.id, message: `${q.label} ${q.profile}: ניצול ${r.util > 9.99 ? 'מעל 1000' : (r.util * 100).toFixed(0)}% (${w.name}, ${w.combo})` }); }
+  }
   for (const message of basisProblems(p.basis)) issues.push({ code: 'BASIS', severity: 'error', message });
 
   // ───── בעיות ─────
@@ -439,6 +447,6 @@ function compute(p: Project, trustForces: boolean): Model {
   issues.sort((a, b) => rank[a.severity] - rank[b.severity]);
   return stamp({
     grid: [...g.x.map((a) => ({ dir: 'X' as const, ...a })), ...g.y.map((a) => ({ dir: 'Y' as const, ...a }))], elems, surfaces, members: st.members, byId: st.byId, parts, connections: st.conns, connById: new Map(st.conns.map((c) => [c.id, c])),
-    design: design(), gaps: gaps(p.basis), issues, analysisKey, forces, forcesValid, drift, sites, joints: new Map([...sel].map(([k, x]) => [k, x.st])),
+    memberReports: memberChecks, design: design(), gaps: gaps(p.basis), issues, analysisKey, forces, forcesValid, drift, sites, joints: new Map([...sel].map(([k, x]) => [k, x.st])),
   }, p);
 }
