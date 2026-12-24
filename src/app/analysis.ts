@@ -28,7 +28,7 @@ async function call(path: string, body?: unknown): Promise<Response> {
 export function analysisInput(p: Project, m: Model): { model: AnalysisModel | null; problems: string[]; notes: string[] } {
   try {
     const b = buildAnalysisModel(p, m), noWind = resolve(p.basis).actions.wind && (b.model.noWind.length > 0 || !b.model.shapes.length);
-    return { ...b, problems: [...b.problems, ...(noWind ? ['למבנה הזה אין עדיין חישוב רוח. אפשר לסמן בהגדרות ההנדסיות שרוח לא נכללת, ולקבל אנליזה בלעדיה'] : [])] };
+    return { ...b, problems: [...b.problems, ...(noWind ? [`אין עדיין חישוב רוח ל${b.model.noWind.length ? `: ${b.model.noWind.join(', ')}` : 'מבנה הזה'}. אפשר לסמן בהגדרות ההנדסיות שרוח לא נכללת, ולקבל אנליזה בלעדיה`] : [])] };
   } catch (e) { return { model: null, problems: [(e as Error).message], notes: [] }; }
 }
 /** האם השירות פועל עכשיו */

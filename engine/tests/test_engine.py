@@ -192,6 +192,167 @@ class Loads(unittest.TestCase):
                 LD.build(M)
 
 
+class Validation(unittest.TestCase):
+    """המודל כולו מול חישוב ידני, פתרון סגור ומקור עצמאי. הסכמה בין שני המנועים אינה בודקת את אלה, כי שניהם מקבלים אותו מודל"""
+
+    @staticmethod
+    def linear(M, W):
+        P = solve.stub_points(M, W)
+        return solve.tension_only(A.opensees, M, W, P, False, None)[0]
+
+    def test_strut(self):
+        """מוט לחוץ בין שני פרקים, רכיב יחיד: עומס הקריסה הוא π²EI/L². רכיב קובי אחד לבדו נותן 1.216"""
+        L, e = 6000., 'C'
+        I = min(SEC[e]['Iy'], SEC[e]['Iz'])
+        N = math.pi**2 * E * I / L**2
+        for ends, kind, k in ((('My,Mz', 'My,Mz'), 'truss', 1.0), (('My,Mz', 'My,Mz'), 'frame', 1.0), (('', 'My,Mz'), 'frame', 2.0457), (('', ''), 'frame', 4.0)):
+            M = model({'a': [0, 0, 0], 'b': [L, 0, 0]}, [('1', e, 'a', 'b', Z, *ends, kind)], [('a', [1] * 6), ('b', [0, 1, 1, 1, 1, 1])])
+            with self.subTest(kind=kind, ends=ends):
+                A.pynite(M, {}, {'b': np.array([-.98 * k * N, 0, 0])}, True, None)
+                with self.assertRaises(A.NoConvergence):
+                    A.pynite(M, {}, {'b': np.array([-1.02 * k * N, 0, 0])}, True, None)
+
+    def test_portal(self):
+        """מסגרת פנימית בסככה מול Kleinlogel, מסגרת עם גג משופע ובסיס פרקי, עומס אחיד על הגג"""
+        M = shed()
+        W = LD.build(M)[0]['Q']
+        r, N, S = self.linear(M, W), M['nodes'], M['sections']
+        c = next(q for q in M['columns'] if q['member'] == 'S1/F2.C0')
+        raf = [e for e in M['elements'] if e['member'].startswith('S1/F2.R')]
+        xs, zs = ([N[e[k]][i] for e in raf for k in 'ij'] for i in (0, 2))
+        L, f, h, w = max(xs) - min(xs), max(zs) - min(zs), min(zs) - N[c['bottom']][2], M['actions']['live'] * 6.0
+        k, m = S['IPE330']['Iy'] / S['HEA240']['Iy'] * h / math.hypot(L / 2, f), 1 + f / h
+        H = w * L**2 * (3 + 5 * m) / (16 * (2 * (k + 1) + m + m * (1 + 2 * m))) / h
+        self.assertLess(abs(abs(r['r'][c['bottom']][0]) / H - 1), .03)
+
+    def test_weight(self):
+        """התגובה האנכית: פלדה לפי הטבלאות, חיפוי לפי שטח"""
+        M = shed()
+        C = LD.build(M)[0]
+        for c in 'GQ':
+            W = C[c]
+            r = self.linear(M, W)
+            L = {e['id']: A.axes(M, e)[0] for e in M['elements']}
+            down = sum(float(w[2]) * L[e] for e, w in W.items()) + sum(float(p[2]) for p in solve.stub_points(M, W).values())
+            self.assertAlmostEqual(sum(v[2] for v in r['r'].values()), -down, delta=1)
+            if c == 'Q':  # 18.3 על 24.3 מ': כולל בליטות
+                self.assertAlmostEqual(-down / 1e3, 226.5975, delta=.01)
+
+    def test_canopy(self):
+        """גגון: סכום מומנטי הבסיס הוא העומס כפול המרחק מקו העמודים. עם כל החיבורים פרקיים זה מנגנון, וההודעה אומרת מה זז"""
+        with open(os.path.join(HERE, 'canopy.json'), encoding='utf-8') as f:
+            M = json.load(f)
+        W = LD.build(M)[0]['Q']
+        r = self.linear(M, W)
+        got = sum(r['f'][e['id']][4 if e['i'] == s['node'] else 10] for s in M['supports'] for e in M['elements'] if e['role'] == 'column' and s['node'] in (e['i'], e['j']))
+        xs = [a[k][0] / 1e3 for a in M['areas'] for k in ('from', 'to')]
+        lines = sorted({round(x, 4) for x in xs})
+        length = sum(A.axes(M, e)[0] for e in M['elements'] if e['id'] in {a['element'] for a in M['areas'] if abs(a['from'][0] / 1e3 - lines[0]) < 1e-3}) / 1e3 + sum(s['length'] for s in M['stubs']) / 1e3 / len(lines)
+        width = {round(a['from'][0] / 1e3, 4): a['width'] * a['n'][2] / 1e3 for a in M['areas']}
+        hand = sum(M['actions']['live'] * width[x] * length * x for x in lines)
+        self.assertLess(abs(abs(got) / 1e6 / abs(hand) - 1), .01)
+        M['supports'] = [{**s, 'fix': [1, 1, 1, 0, 0, 1]} for s in M['supports']]
+        R = solve.run(M)
+        self.assertEqual((R['report']['status'], R['ends']), ('failed', []))
+        self.assertTrue(all('חופשי לזוז' in c['why'] for c in R['report']['combos'] if not c['ok']), R['report']['combos'])
+
+    def test_wall_wind(self):
+        """רוח לאורך: כל הלחץ על שתי החזיתות מעל חצי הרצועה התחתונה מגיע לשלד. שטח החזית מחושב כאן מהמידות"""
+        M = shed()
+        C, _, _, _ = LD.build(M)
+        s, g = M['shapes'][0], M['factors']
+        q = LD.peak_pressure(M['actions']['vb'] * g['cdir'] * g['cseason'], M['actions']['terrain'], s['ridge'] / 1e3, g['rho'])
+        A.axes(M, M['elements'][0])
+        L = {e['id']: A.axes(M, e)[0] for e in M['elements']}
+        front = {a['element'] for a in M['areas'] if a['side'] in 'FB'}
+        got = sum(float(w[1]) * L[e] for e, w in C['WY+1p'].items() if e in front) / 1e3
+        from eurocodepy.ec1.wind import coefficients as co
+        cpe = co.wall_cpe(s['ridge'] / s['length'])
+        lo = min(a['from'][2] for a in M['areas'] if a['side'] == 'F') / 2e3
+        # רוחב בין צירי העמודים, וגובה הדופן והרכס בפני החיפוי
+        B, h, r = 18.0, 6.1745, 7.1009
+        area = B * h + B * (r - h) / 2 - B * lo
+        self.assertLess(abs(got / (q * (cpe['D'][0] - cpe['E'][0]) * area) - 1), .02)
+
+    def test_rotated_building(self):
+        """מבנה מסובב הוא אותו מבנה: אותם כוחות בכל קצה ובכל צירוף"""
+        def turn(M, deg):
+            c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+            t = lambda p: [c * p[0] - s * p[1], s * p[0] + c * p[1], p[2]]  # noqa: E731
+            M['nodes'] = {k: t(p) for k, p in M['nodes'].items()}
+            for e in [*M['elements'], *M['links']]:
+                e['web'] = t(e['web'])
+            for a in M['areas']:
+                a['n'] = t(a['n'])
+            for q in [*M['shapes'], *M['columns']]:
+                q['ax'], q['ay'] = t(q['ax']), t(q['ay'])
+            return M
+        a, b = shed(), turn(shed(), 37)
+        for M in (a, b):
+            M['actions']['live'] = 0
+        W = {}
+        for i, M in enumerate((a, b)):
+            C, J, _, _ = LD.build(M)
+            for name, c, d in solve.expand(J):
+                if name in ('U1', 'U13', 'U2'):
+                    w = solve.factored(C, c['factors'])
+                    P = solve.stub_points(M, w)
+                    P = solve.add(P, solve.imperfection(M, A.opensees(M, w, P, False, None), *d))
+                    r, _, _ = solve.tension_only(A.opensees, M, w, P, True, None)
+                    W.setdefault(name, []).append(np.array([r['f'][k] for k in sorted(r['f'])]))
+        self.assertEqual(len(W), 3)
+        for x, y in W.values():
+            self.assertLess(np.abs(x - y).max(), 60 * 1e2)  # N·mm ו-N
+
+    def test_fine_mesh(self):
+        """חלוקה עדינה: אותה תשובה, ובלי כשל התכנסות מדומה"""
+        M = shed()
+        C, J, _, _ = LD.build(M)
+        w = solve.factored(C, J['U28']['factors'])
+        P = solve.stub_points(M, w)
+        r, act, _ = solve.tension_only(A.opensees, M, w, P, True, None)
+        base = A.pynite(M, w, P, True, act)
+        R = copy.deepcopy(M)
+        R['elements'], W = [], {}
+        for e in M['elements']:
+            n = 1 if e['kind'] == 'tie' else 4
+            p, q = (np.array(M['nodes'][e[k]], float) for k in 'ij')
+            for k in range(n):
+                i = e['id'] if n == 1 else f'{e["id"]}/{k}'
+                if k:
+                    R['nodes'][f'{e["id"]}~{k}'] = list(p + (q - p) * k / n)
+                f = {x: y for x, y in e.items() if x != '_ax'}
+                R['elements'].append({**f, 'id': i, 'i': f'{e["id"]}~{k}' if k else e['i'], 'j': f'{e["id"]}~{k + 1}' if k < n - 1 else e['j'], **({} if n == 1 else dict(relI='' if k else e['relI'], relJ='' if k < n - 1 else e['relJ']))})
+                if e['id'] in w:
+                    W[i] = w[e['id']]
+        fine = A.pynite(R, W, P, True, act)
+        self.assertLess(max(np.linalg.norm(np.array(base['d'][k]) - fine['d'][k]) for k in M['nodes']), .5)
+
+    def test_sections(self):
+        """A, Iy, Iz ו-It של כל הפרופילים בתוכנה מול הטבלאות של eurocodepy"""
+        import eurocodepy
+        T = {}
+        D = os.path.join(os.path.dirname(eurocodepy.__file__), 'data')
+        for f in os.listdir(D):
+            if f.endswith('profiles_euro.json'):
+                with open(os.path.join(D, f), encoding='utf-8') as h:
+                    T.update({r['Section'].replace('_', '.').upper(): r for r in json.load(h)})
+        with open(os.path.join(HERE, 'sections.json'), encoding='utf-8') as f:
+            S = json.load(f)
+        n = 0
+        for name, s in S.items():
+            r = T.get(name.upper())
+            # צינור מרובע: אצלנו מידות של עיצוב קר (EN 10219), ובטבלה גימור חם. L200x100x16: בטבלה רשומים נתוני L200x200x16
+            if not r or name[:3] in ('RHS', 'SHS') or name == 'L200x100x16':
+                continue
+            n += 1
+            with self.subTest(name):
+                for k, c, u, tol in (('A', 'A', 1e2, .006), ('Iy', 'Iy', 1e4, .013), ('Iz', 'Iz', 1e4, .013), ('It', 'IT', 1e4, .045)):
+                    if r.get(c) and not (k == 'It' and name[0] == 'L'):
+                        self.assertLess(abs(s[k] / (r[c] * u) - 1), tol, k)
+        self.assertGreater(n, 250)
+
+
 class Run(unittest.TestCase):
     def calm(self):
         M = shed()
@@ -210,8 +371,8 @@ class Run(unittest.TestCase):
         self.assertEqual([R[k] for k in ('modelKey', 'loadsKey', 'inputKey')], [M[k] for k in ('modelKey', 'loadsKey', 'inputKey')])
         self.assertEqual([c['id'] for c in R['report']['combos']], [c['id'] for c in M['combos']])
         self.assertEqual({(e['joint'], e['member'], e['combo']) for e in R['ends']}, {(e['joint'], e['member'], c) for e in M['ends'] for c in uls})
-        # רוח לאורך: עמודי החזית נשענים על הקשירה. לפני התיקון ההיסט היה 1/28.5
-        self.assertLess(max(c['drift'] for c in R['report']['combos'] if c['kind'] == 'sls' and 'רוח Y' in c['text']), 1 / 300)
+        # רוח לאורך: עמודי החזית נשענים על הקשירה. לפני התיקון ההיסט היה 1/28.5. הסף הוא זקיף לשינוי לא מכוון, ולא גבול תכן: היום 1/289, אחרי שכל רוח החזית נכללת
+        self.assertLess(max(c['drift'] for c in R['report']['combos'] if c['kind'] == 'sls' and 'רוח Y' in c['text']), 1 / 280)
         g = [e for e in R['ends'] if e['combo'] == 'U1X+' and e['member'].startswith('S1/F2.R')]
         self.assertTrue(all(e['N'] < 0 for e in g))
 

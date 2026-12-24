@@ -66,9 +66,8 @@ def imperfection(M, r, axis, sign):
         l = last[c['member']]
         N = max(0.0, *(max(-r['f'][e['id']][6], r['f'][e['id']][0]) for e in l))
         phi = M['factors']['phi0'] * M['factors']['am'] * min(1.0, max(2 / 3, 2 / math.sqrt(c['height'] / 1e3)))
-        v = np.zeros(3)
-        v['XY'.index(axis)] = sign * phi * N
-        P[c['top']] = P.get(c['top'], 0) + v
+        # כיווני המבנה, כמו כיווני הרוח. במבנה מסובב הם אינם צירי העולם
+        P[c['top']] = P.get(c['top'], 0) + np.array(c['ax' if axis == 'X' else 'ay'], float) * (sign * phi * N)
     return P
 
 
@@ -172,6 +171,11 @@ def run(M, progress=lambda done, total: None, cancelled=lambda: False, main=adap
             r, act, _ = tension_only(main, M, W, P, True, act) if uls else (first, act, 1)
         except adapters.NoConvergence as x:
             row['why'] = str(x)
+            if row['why'] == 'המבנה אינו יציב':  # המנוע השני יודע לומר איזה אלמנט זז
+                try:
+                    second(M, W, P, uls, None)
+                except adapters.NoConvergence as y:
+                    row['why'] = str(y)
             continue
         L = {e['id']: adapters.axes(M, e)[0] for e in M['elements']}
         total = sum((np.asarray(w) * L[e] for e, w in W.items()), np.zeros(3)) + sum(P.values(), np.zeros(3))

@@ -41,13 +41,39 @@ export interface AnalysisModel {
   /** צורות שיש להן אזורי רוח בתקן */
   shapes: { object: string; shape: 'gable'; span: number; length: number; ridge: number; eave: number; slope: number; ax: Axis; ay: Axis }[];
   noWind: string[];
-  columns: { member: string; top: string; bottom: string; height: number }[];
+  /** ax, ay: צירי המבנה שהעמוד שייך לו. סטיית העמודים פועלת בכיווני המבנה ולא בצירי העולם. */
+  columns: { member: string; top: string; bottom: string; height: number; ax: Axis; ay: Axis }[];
 }
 export interface Built { model: AnalysisModel; problems: string[]; notes: string[] }
 
 const v3 = (q: Vec3): Axis => [q.x, q.y, q.z];
 /** זיז ארוך יותר אינו "קצר", ולא מוזנח המומנט שלו */
 const STUB = 400;
+
+interface Line { e: string; girt: boolean; a: Vec3; b: Vec3 }
+/**
+ * חלוקת לחץ הקיר בין מה שתומך בחיפוי: פטות הקיר, ובקצה העליון קורת הקשר או קורת הגג.
+ * הנחה: הלוחות אנכיים ופשוטים בין תמיכות, ולכן כל תמיכה מקבלת חצי מהמרחק לזו שמעליה ולזו שמתחתיה. חצי הרצועה התחתונה יורד ליסוד.
+ * k: הפער בין השטח כולו לבין מה שחולק. נובע מהקיר שבולט מעבר לציר העמוד הפינתי, ומוחזר לרצועות כדי שלא ייעלם עומס.
+ */
+function wallStrips(s: Surface, lines: Line[]): { strips: (Line & { width: number })[]; k: number; /** חלק השטח שאין מתחתיו תמיכה, מעבר לבליטות */ lost: number; /** כמה הקיר בולט מעבר לתמיכות, מ"מ */ past: number } {
+  const P = s.q, O = P[0]!, X = ((w: Vec3) => scale(w, 1 / len(w)))(sub(P[1]!, O)), uv = (q: Vec3): [number, number] => { const d = sub(q, O); return [dot(d, X), d.z]; }, poly = P.map(uv), us = poly.map((q) => q[0]), u0 = Math.min(...us), u1 = Math.max(...us);
+  /** תחתית וראש הקיר בקו אנכי */
+  const span = (u: number): [number, number] => { const z: number[] = []; poly.forEach((a, i) => { const b = poly[(i + 1) % poly.length]!; if (Math.abs(a[0] - b[0]) < 1e-6) return; const t = (u - a[0]) / (b[0] - a[0]); if (t >= -1e-9 && t <= 1 + 1e-9) z.push(a[1] + t * (b[1] - a[1])); }); return [Math.min(...z), Math.max(...z)]; };
+  const L = lines.map((l) => { const [a, va] = uv(l.a), [b, vb] = uv(l.b), v = (u: number) => (Math.abs(b - a) < 1 ? va : va + ((u - a) / (b - a)) * (vb - va)); return { ...l, lo: Math.min(a, b), hi: Math.max(a, b), v }; })
+    // קורה נחשבת תומכת רק כשהיא לאורך הקצה העליון של הקיר ובמישור שלו
+    .filter((l) => l.hi - l.lo > 1 && (l.girt || [l.a, l.b].every((q) => Math.abs(dot(sub(q, O), s.n)) < 400 && Math.abs(span(Math.max(u0, Math.min(u1, uv(q)[0])))[1] - uv(q)[1]) < 600)));
+  const K = 24, at = (u: number, v: number, sign: 1 | -1) => L.reduce<number | null>((m, l) => { if (u < l.lo - 1 || u > l.hi + 1) return m; const x = l.v(u); return sign * (x - v) > 5 && (m === null || sign * (x - m) < 0) ? x : m; }, null);
+  let ground = 0, got = 0, w0 = Infinity, w1 = -Infinity;
+  const strips = L.map(({ lo, hi, v, ...l }) => {
+    let sum = 0; w0 = Math.min(w0, lo); w1 = Math.max(w1, hi);
+    for (let i = 0; i < K; i++) { const u = lo + ((i + 0.5) / K) * (hi - lo), y = v(u), [b, t] = span(u), up = at(u, y, 1), dn = at(u, y, -1); if (dn === null) ground += (((y - b) / 2) * (hi - lo)) / K; sum += (up === null ? t - y : (up - y) / 2) + (dn === null ? y - b : y - dn) / 2; }
+    const width = sum / K, len0 = len(sub(l.b, l.a)); got += width * (hi - lo); return { ...l, width: (width * (hi - lo)) / len0 };
+  });
+  const area = Math.abs(poly.reduce((a, q, i) => { const n = poly[(i + 1) % poly.length]!; return a + q[0] * n[1] - n[0] * q[1]; }, 0)) / 2;
+  const wide = (u1 - u0) / (w1 - w0), k = got ? (area - ground * wide) / got : Infinity;
+  return { strips, k, lost: Math.abs(k / wide - 1), past: u1 - u0 - (w1 - w0) };
+}
 
 /** מה שנדרש מהמודל הפיזי */
 export interface Source { members: Member[]; joints: Map<string, JointState>; surfaces: Surface[]; analysisKey: string }
@@ -106,27 +132,36 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
   const of = new Map<string, AnalysisModel['elements']>(); for (const e of elements) (of.get(e.member) ?? of.set(e.member, []).get(e.member)!).push(e);
 
   // רצועות העמסה
-  const areas: AnalysisModel['areas'] = [], shapes: AnalysisModel['shapes'] = [], noWind: string[] = [];
+  const dirs = new Map<string, { ax: Axis; ay: Axis }>(), areas: AnalysisModel['areas'] = [], shapes: AnalysisModel['shapes'] = [], noWind: string[] = [];
   for (const o of p.objects) {
-    const mine = m.surfaces.filter((s) => s.objId === o.id && s.kind !== 'floor'), r = (o.rot * Math.PI) / 180, X = { x: Math.cos(r), y: Math.sin(r), z: 0 }, Y = { x: -Math.sin(r), y: Math.cos(r), z: 0 }, loc = (q: Vec3): Axis => { const d = sub(q, o.origin); return [dot(d, X), dot(d, Y), d.z]; };
+    const all = m.surfaces.filter((s) => s.objId === o.id && s.kind !== 'floor'), mine = all.filter((s) => p.surfaces[s.id]?.on ?? true), open = all.length - mine.length, r = (o.rot * Math.PI) / 180, X = { x: Math.cos(r), y: Math.sin(r), z: 0 }, Y = { x: -Math.sin(r), y: Math.cos(r), z: 0 }, loc = (q: Vec3): Axis => { const d = sub(q, o.origin); return [dot(d, X), dot(d, Y), d.z]; };
+    dirs.set(o.id, { ax: v3(X), ay: v3(Y) });
     if (m.surfaces.some((s) => s.objId === o.id && s.kind === 'floor')) problems.push(`${o.name}: עומס על רצפות עדיין אינו מחושב`);
     if (o.gen === 'shed') {
       const R = new Reader(o, generatorOf('shed').params), S = R.num('span'), h = R.num('height'), sl = R.num('slope') / 100;
-      if (R.str('roof') === 'gable' && R.num('nspan') === 1) shapes.push({ object: o.id, shape: 'gable', span: S, length: R.spans('bays').reduce((a, b) => a + b, 0), eave: h, ridge: h + (S / 2) * sl, slope: (Math.atan(sl) * 180) / Math.PI, ax: v3(X), ay: v3(Y) });
+      if (R.str('roof') === 'gable' && R.num('nspan') === 1 && !open) shapes.push({ object: o.id, shape: 'gable', span: S, length: R.spans('bays').reduce((a, b) => a + b, 0), eave: h, ridge: h + (S / 2) * sl, slope: (Math.atan(sl) * 180) / Math.PI, ax: v3(X), ay: v3(Y) });
     }
-    if (!shapes.some((s) => s.object === o.id) && mine.length) noWind.push(o.name);
+    if (!shapes.some((s) => s.object === o.id) && all.length) noWind.push(open ? `${o.name} (חלק מהמשטחים בלי חיפוי, ומקדמי הלחץ של מבנה סגור אינם מתאימים)` : o.name);
     for (const s of mine) {
-      const P = s.q, X0 = sub(P[1]!, P[0]!), up = ((w: Vec3) => scale(w, 1 / Math.max(1e-9, len(w))))(sub({ x: 0, y: 0, z: 1 }, scale(s.n, s.n.z))), co = (a: Vec3) => dot(sub(a, P[0]!), up), lo = Math.min(...P.map(co)), hi = Math.max(...P.map(co)), role = s.kind === 'roof' ? 'purlin' : 'girt'; void X0;
+      const P = s.q, up = ((w: Vec3) => scale(w, 1 / Math.max(1e-9, len(w))))(sub({ x: 0, y: 0, z: 1 }, scale(s.n, s.n.z))), co = (a: Vec3) => dot(sub(a, P[0]!), up), lo = Math.min(...P.map(co)), hi = Math.max(...P.map(co)), role = s.kind === 'roof' ? 'purlin' : 'girt';
       const on = mem.filter((q) => q.role === role && q.objId === o.id && [q.start, q.end].every((e) => Math.abs(dot(sub(e, P[0]!), s.n)) < 260) && co(q.start) > lo - 5 && co(q.start) < hi + 5), lines = [...new Set(on.map((q) => Math.round(co(q.start) / 5) * 5))].sort((a, b) => a - b);
-      if (!on.length) { problems.push(`${s.name}: אין פטות על המשטח, ולכן העומס שלו אינו מגיע לשלד`); continue; }
+      if (!on.length) { problems.push(`${s.name}: יש חיפוי ואין פטות, ולכן העומס שלו אינו מגיע לשלד. מוסיפים פטות, או מכבים את החיפוי בלשונית מעטפת`); continue; }
       if (!s.n || Math.abs(s.n.z) > 0.999) problems.push(`${s.name}: גג אופקי אינו נתמך`);
+      if (s.kind === 'wall') {
+        const side = s.id.split('/').pop()!.replace(/^\w+\./, ''), t = wallStrips(s, [...on, ...mem.filter((q) => (q.role === 'beam' || q.role === 'rafter') && q.objId === o.id && !on.includes(q))].flatMap((q) => (of.get(q.id) ?? []).map((e) => ({ e: e.id, girt: q.role === 'girt', a: at(q, e.x0), b: at(q, e.x1) }))));
+        if (!(t.lost < 0.03) || t.past > 1200) problems.push(`${s.name}: חלק מהקיר אינו נתמך בפטות או בקורות, ולכן העומס שלו אינו מגיע לשלד`);
+        for (const x of t.strips) areas.push({ surface: s.id, side, kind: 'wall', element: x.e, object: o.id, n: v3(s.n), width: x.width * t.k, from: loc(x.a), to: loc(x.b) });
+        continue;
+      }
       for (const q of on) {
-        const c = co(q.start), k = lines.findIndex((l) => Math.abs(l - c) < 6), l = lines[k]!, before = k ? (l - lines[k - 1]!) / 2 : s.kind === 'roof' ? l - lo : (l - lo) / 2, step = k ? l - lines[k - 1]! : lines[1] ? lines[1] - l : hi - l, after = k < lines.length - 1 ? (lines[k + 1]! - l) / 2 : s.kind === 'roof' ? hi - l : Math.min(hi - l, step);
-        for (const e of of.get(q.id) ?? []) areas.push({ surface: s.id, side: s.id.split('/').pop()!.replace(/^\w+\./, ''), kind: s.kind as 'roof' | 'wall', element: e.id, object: o.id, n: v3(s.n), width: before + after, from: loc(at(q, e.x0)), to: loc(at(q, e.x1)) });
+        const c = co(q.start), k = lines.findIndex((l) => Math.abs(l - c) < 6), l = lines[k]!, before = k ? (l - lines[k - 1]!) / 2 : l - lo, after = k < lines.length - 1 ? (lines[k + 1]! - l) / 2 : hi - l;
+        for (const e of of.get(q.id) ?? []) areas.push({ surface: s.id, side: s.id.split('/').pop()!.replace(/^\w+\./, ''), kind: 'roof', element: e.id, object: o.id, n: v3(s.n), width: before + after, from: loc(at(q, e.x0)), to: loc(at(q, e.x1)) });
       }
     }
   }
-  const columns = mem.filter((q) => q.role === 'column' && Math.abs(F.get(q.id)!.ex.z) > 0.9 && supports.some((s) => cuts.get(q.id)!.some((c) => find(c.node) === find(s.node)))).map((q) => { const l = of.get(q.id)!, a = nodes.get(l[0]!.i)!, b = nodes.get(l[l.length - 1]!.j)!, flip = a.z > b.z; return { member: q.id, top: find(flip ? l[0]!.i : l[l.length - 1]!.j), bottom: find(flip ? l[l.length - 1]!.j : l[0]!.i), height: Math.abs(a.z - b.z) }; });
+  if (!areas.length) problems.push('אין במודל משטח שנושא עומס, ולכן האנליזה הייתה כוללת משקל עצמי בלבד');
+  else { const bare = p.objects.filter((o) => !areas.some((a) => a.object === o.id)).map((o) => o.name); if (bare.length || p.elements.length) notes.push(`משקל עצמי בלבד, בלי עומס שימושי: ${[...bare, ...(p.elements.length ? ['אלמנטים חופשיים'] : [])].join(', ')}`); }
+  const columns = mem.filter((q) => q.role === 'column' && Math.abs(F.get(q.id)!.ex.z) > 0.9 && supports.some((s) => cuts.get(q.id)!.some((c) => find(c.node) === find(s.node)))).map((q) => { const l = of.get(q.id)!, a = nodes.get(l[0]!.i)!, b = nodes.get(l[l.length - 1]!.j)!, flip = a.z > b.z; return { member: q.id, top: find(flip ? l[0]!.i : l[l.length - 1]!.j), bottom: find(flip ? l[l.length - 1]!.j : l[0]!.i), height: Math.abs(a.z - b.z), ...(dirs.get(q.objId ?? '') ?? { ax: [1, 0, 0] as Axis, ay: [0, 1, 0] as Axis }) }; });
   const used = new Set([...elements, ...links].flatMap((e) => [find(e.i), find(e.j)]));
   const D = resolve(p.basis), M: Omit<AnalysisModel, 'inputKey'> = {
     format: 'k27-model/4', units: { length: 'mm', force: 'N' }, modelKey: m.analysisKey, loadsKey: loadsKey(p), combos: plan(D.actions, D.factors, shapes, noWind), actions: D.actions, factors: D.factors,
