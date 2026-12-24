@@ -13,7 +13,8 @@ import { buildStructure, type Surface } from '../structures';
 import { BOLT_SIZES, JointBuilder, type PlateRef } from './builder';
 import { allVars, buildComps } from './comps';
 import { checkJoint } from './check';
-import { P, type ConnType } from './conntype';
+import { faceJoint, P, type ConnType } from './conntype';
+import { nearEnd } from './types/endplates';
 import { detect } from './detect';
 import { connType, FAMILY_NAME, LADDER, preferred } from './registry';
 import type { Site } from './site';
@@ -127,6 +128,12 @@ function cutGap(s: Site, c: Candidate): ConnParams {
   const g = allVars(s, c.params, c.choice).v.gap;
   return typeof g === 'number' && Number.isFinite(g) ? { ...c.params, gap: g } : c.params;
 }
+/** עמוד שנגמר ליד הצומת מגיע לפחות עד ראש הקורה, אחרת הפלטות והריתוכים נשענים על אוויר */
+function reachBeamTop(b: JointBuilder): void {
+  const s = b.site; if (s.family !== 'beamColumn' || !s.main || b.reaches.length) return;
+  const j = faceJoint(s), e = nearEnd(s, 700), k = Math.abs(dot(j.s.f.v, j.ax.Y)); if (!e || k < 0.5 || Math.abs(dot(j.m.f.ex, j.ax.Y)) < 0.9) return;
+  b.reach(s.main, e, add(j.O, scale(j.ax.Y, j.s.s.h / 2 / k)));
+}
 interface Built { b: JointBuilder; problems: string[]; error?: string }
 const buildCache = new Map<string, Built>();
 const memKey = (m?: Member) => (m ? `${m.id}|${m.profile}|${pt(m.start)}|${pt(m.end)}|${pt(m.refUp)}|${m.rollDeg}|${m.mirror}` : '');
@@ -136,7 +143,7 @@ function buildJoint(s: Site, c: Candidate, p: Project): Built {
   return memo(buildCache, k, () => {
     const b = new JointBuilder(s, p.settings.steel, p.settings.boltGrade, choice?.edits ?? {}, choice?.bolts ?? {}), bad = invalidParam(c.type, c.params);
     if (bad) return { b, problems: [], error: bad };
-    try { c.type.build(b, new P(cutGap(s, c))); if (choice?.comps?.length || choice?.vars?.length) buildComps(b, c.params, choice); } catch (e) { return { b: new JointBuilder(s, p.settings.steel, p.settings.boltGrade), problems: [], error: `המחבר לא נבנה: ${(e as Error).message}` }; }
+    try { c.type.build(b, new P(cutGap(s, c))); reachBeamTop(b); if (choice?.comps?.length || choice?.vars?.length) buildComps(b, c.params, choice); } catch (e) { return { b: new JointBuilder(s, p.settings.steel, p.settings.boltGrade), problems: [], error: `המחבר לא נבנה: ${(e as Error).message}` }; }
     if (b.parts.some((m) => ![m.start, m.end].every((v) => [v.x, v.y, v.z].every(Number.isFinite)))) return { b: new JointBuilder(s, p.settings.steel, p.settings.boltGrade), problems: [], error: 'הגאומטריה של הצומת אינה אפשרית' };
     return { b, problems: [...Object.values(b.compErrors), ...plateProblems(b)] };
   });

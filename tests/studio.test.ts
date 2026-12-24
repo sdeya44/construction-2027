@@ -84,6 +84,31 @@ describe('תכן והשוואת חלופות', () => {
   });
 });
 
+describe('תבניות בקורה משופעת', () => {
+  const at = (a: number, side: number, c: string, b: string) => { const r = (a * Math.PI) / 180; return free(col(c), { role: 'beam', profile: b, a: v(0, 0, 3000), b: v(side * 5000 * Math.cos(r), 0, 3000 + 5000 * Math.sin(r)) }); };
+  for (const key of ['doubleFin', 'ribEndplate']) it(`${key}: נקי ובעל מסלול כוח בשיפועים של 25- עד 25`, () => {
+    const t = TEMPLATES.find((x) => x.key === key)!; let n = 0;
+    for (const a of [-25, -10, -2, 6, 15, 25]) for (const [c, b] of [['HEB300', 'IPE330'], ['HEB200', 'IPE240'], ['SHS200x8', 'IPE160']] as const) for (const side of [1, -1]) {
+      const p = at(a, side, c, b), site = derive(p).joints.get(ID)!.site; if (t.fits(site)) continue; n++;
+      const c0 = t.make(site), full = { ...c0, vars: c0.vars!.map((x) => (x.name === 'kt' ? { ...x, expr: 1 } : x)) };
+      for (const q of [c0, full]) { const x = joint(p, q, { V: 20, ...(key === 'ribEndplate' ? { M: 10 } : {}) }), nm = `${a} ${side} ${c} ${b}`; expect([nm, ...x.problems]).toEqual([nm]); expect([nm, x.report?.status]).toEqual([nm, 'partial']); }
+    }
+    expect(n).toBeGreaterThan(20);
+  });
+  it('ברגי הפלטות הכפולות יושבים לאורך ציר הקורה', () => { const t = TEMPLATES[0]!, p = at(10, 1, 'HEB300', 'IPE330'), x = joint(p, t.make(derive(p).joints.get(ID)!.site)), b = x.b!.bolts, d = x.site.dir, u = b.map((q) => (q.p.x - b[0]!.p.x) * d.x + (q.p.z - b[0]!.p.z) * d.z); expect(b.length).toBeGreaterThan(1); for (const k of u) expect(Math.abs(k)).toBeLessThan(0.01); });
+  it('עמוד שנגמר בגובה הצומת מתארך עד ראש הקורה, והריתוך לא ארוך מהמגע', () => {
+    const p = free({ ...col('HEB300'), b: v(0, 0, 3000) }, beam('IPE330'));
+    for (const c of [{ type: 'fin' }, TEMPLATES[0]!.make(derive(p).joints.get(ID)!.site)] as ConnChoice[]) { const m = derive({ ...p, joints: { [ID]: c } }), top = m.members.find((x) => x.id === 'E0')!; expect(Math.max(top.start.z, top.end.z, top.endCut?.point.z ?? 0)).toBeGreaterThanOrEqual(3164); expect(m.joints.get(ID)!.problems).toEqual([]); }
+    const q: ConnChoice = { type: 'custom', comps: [{ id: 'P1', name: 'x', k: 'plate', on: 'main.near', mode: 'stand', shape: 'rect', x: 'h/2', y: 0, w: 200, h: 100, t: 10, rot: 0, a: 5 }] };
+    const w = joint(p, q).b!.welds; expect(Math.max(...w.map((x) => x.length))).toBeLessThan(230);
+  });
+  it('צומת השוליים בסככה: העמוד מתארך עד מעל הברגים', () => {
+    const g = GENERATORS.find((x) => x.key === 'shed')!, p = newProject(); p.objects.push({ id: 'o', gen: g.key, name: g.name, origin: v(0, 0, 0), rot: 0, params: defaultParams(g) });
+    const j = [...derive(p).joints.values()].find((x) => x.family === 'beamColumn' && x.site.sec.profile === 'IPE330')!, t = TEMPLATES.find((x) => x.key === 'ribEndplate')!; expect(t.fits(j.site)).toBeNull();
+    const x = joint(p, t.make(j.site), { V: 40, M: 40 }, j.id); expect(x.problems).toEqual([]); expect(x.report?.status).toBe('partial'); expect(Math.max(...x.b!.reaches.map((r) => r.point.z))).toBeGreaterThan(Math.max(...x.b!.bolts.map((q) => q.p.z)) + 20);
+  });
+});
+
 describe('ספריית מחברים', () => {
   const file = (items: unknown[]) => JSON.stringify({ app: 'construction-2027', kind: 'library', version: 1, items });
   it('פריט תקין נטען, פריט פגום נדחה', () => { const j = joint(bc(), { type: 'fin' }), t = TEMPLATES[0]!.make(j.site), r = parseLibrary(file([{ ...t, id: 'a', name: 'x', family: 'beamColumn' }, { id: 'b', name: 'y', type: 'nope', family: 'beamColumn' }, null])); expect([r.ok.map((x) => x.id), r.bad]).toEqual([['a'], 2]); });

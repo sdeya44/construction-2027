@@ -68,6 +68,9 @@ await step('בחירת חלק בתלת-ממד ומבטים', async () => {
   for (const v of ['חזית', 'מלמעלה', 'לאורך האלמנט', 'איזומטרי']) { await btn(v).click(); await pg.waitForTimeout(150); } await btn('אלמנטים שקופים').click(); await pg.waitForTimeout(300);
   const b = await pg.locator('.vp').boundingBox(); let hit = false; for (let i = 0; i < 80 && !hit; i++) { await pg.mouse.click(b.x + b.width * (0.4 + 0.02 * (i % 10)), b.y + b.height * (0.35 + 0.035 * Math.floor(i / 10))); await pg.waitForTimeout(40); hit = await pg.locator('.ped').count() > 0; } ok(hit, 'לחיצה על פלטה פותחת עורך'); await shot('pick'); await pg.locator('.ped .x').click(); await btn('אלמנטים שקופים').click();
 });
+await step('תבנית בקורה משופעת', async () => {
+  await part('פרט'); for (const [n, f] of [['פלטות גוף כפולות', 'slope-fin'], ['פלטת קצה עם צלעות אגף', 'slope-rib']]) { await pg.locator('.types button', { hasText: n }).click(); await idle(); ok(await pg.locator('.alert.bad', { hasText: 'הפרט אינו תקין' }).count() === 0, `${n} תקין`); await btn('חזית').click(); await pg.waitForTimeout(200); await shot(f); await btn('ביטול').click(); await idle(); }
+});
 await step('מעטפת: שער בקיר', async () => { await tab('מעטפת'); await idle(); await pg.locator('.list button', { hasText: 'קיר ימין' }).click(); await btn('שער או דלת', false).click(); await idle(); await shot('door'); ok(await pg.getByText('פתחים (1)').count() === 1, 'פתח'); });
 await step('בדיקה: אין חסימות', async () => { await tab('בדיקה'); await idle(); const t = await pg.locator('.ph h2').innerText(); ok(!/חוסמות ייצור/.test(t) || /אין/.test(t), t); await shot('check'); });
 await step('חבילת ייצור ZIP', async () => {

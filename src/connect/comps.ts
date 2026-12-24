@@ -8,7 +8,7 @@ import { sec as secOf } from '../profiles/sec';
 import { BOLT_SIZES, holeD, type JointBuilder, type PlateRef, type Pt } from './builder';
 import { faceJoint } from './conntype';
 import { endPoint, faceOf, view, type Site } from './site';
-import { pairOf } from './types/endplates';
+import { nearEnd, pairOf } from './types/endplates';
 
 /*
  * רכיבים שהמשתמש מרכיב בעצמו: פלטות, זוויתנים, צלעות וברגים, על משטחים של האלמנטים או של פלטות אחרות.
@@ -70,7 +70,7 @@ export function surfaces(b: JointBuilder): Surf[] {
 /** משתני הנוסחאות. m בתחילת שם = מידות הנושא. */
 export const VAR_HELP: [string, string][] = [
   ['h, b, tw, tf, r', 'מידות האלמנט המחובר'], ['mh, mb, mtw, mtf, mr', 'מידות הנושא'], ['ang', 'שיפוע האלמנט ביחס לניצב לפאה, במעלות'], ['d, d0', 'קוטר הבורג והקדח'],
-  ['gap', 'מרווח הקצה, וכל פרמטר אחר של הסוג'], ['P1.w, P1.h, P1.t', 'מידות פלטה קודמת'], ['min max r5 sin cos tan if', 'פונקציות. r5 מעגל כלפי מעלה ל-5'],
+  ['gap', 'מרווח הקצה, וכל פרמטר אחר של הסוג'], ['top', 'פרמטר בשם הזה מאריך עמוד שנגמר ליד הצומת, עד הגובה הזה מעל ציר הקורה'], ['P1.w, P1.h, P1.t', 'מידות פלטה קודמת'], ['min max r5 sin cos tan if', 'פונקציות. r5 מעגל כלפי מעלה ל-5'],
 ];
 export function siteVars(s: Site, params: ConnParams): Vars {
   const a = secOf(s.sec.profile), m = s.main ? secOf(s.main.profile) : null, v: Vars = { h: a.h, b: a.b, tw: a.tw, tf: a.tf, r: a.r };
@@ -115,6 +115,7 @@ const opposite = (k: string) => k.replace(/\.(top|bot|near|far|a|b)$/, (_, x: st
 export function buildComps(b: JointBuilder, params: ConnParams, c: ConnChoice): void {
   const { v, err } = allVars(b.site, params, c);
   for (const [k, e] of Object.entries(err)) b.compErrors[`$${k}`] = `הפרמטר ${k}: ${e}`;
+  if (typeof v.top === 'number' && v.top > 0 && b.site.main && b.site.family === 'beamColumn') { const j = faceJoint(b.site), e = nearEnd(b.site, 700); if (e && Math.abs(dot(j.m.f.ex, j.ax.Y)) > 0.9) b.reach(b.site.main, e, add(j.O, scale(j.ax.Y, v.top))); }
   const plates: { ref: PlateRef; base: string; a: number; stand: boolean; end: boolean }[] = [];
   const bodies = () => [b.site.sec, ...(b.site.main ? [b.site.main] : []), ...(b.site.sec2 ? [b.site.sec2] : [])].map((m) => withCut(b, m));
   const V = (x: Val, n: string): number => { try { return evalExpr(x, v); } catch (e) { throw new Error(`${n}: ${(e as Error).message}`); } };
@@ -188,7 +189,9 @@ export function buildComps(b: JointBuilder, params: ConnParams, c: ConnChoice): 
       const r = c2[(i + 1) % c2.length]!, L = Math.hypot(r[0] - q[0], r[1] - q[1]); if (L < 12) return;
       const mx = (q[0] + r[0]) / 2, my = (q[1] + r[1]) / 2; let nx = (r[1] - q[1]) / L, ny = -(r[0] - q[0]) / L; if (insidePoly(c2, mx + nx, my + ny)) { nx = -nx; ny = -ny; }
       const from = b.at(p, q[0], q[1]), to = b.at(p, r[0], r[1]);
-      if (stand) for (const m of all) { if (m.id === p.id || seen.has(`${m.id}${i}`)) continue; if ([0.5, 0.25, 0.75].some((k) => inside(m, b.at(p, q[0] + (r[0] - q[0]) * k + nx * 0.8, q[1] + (r[1] - q[1]) * k + ny * 0.8)))) { seen.add(`${m.id}${i}`); b.weld(m.id, p.id, a, from, to, 2 * L); if (m.id === base) done = true; } }
+      if (stand) for (const m of all) { if (m.id === p.id || seen.has(`${m.id}${i}`)) continue; // הריתוך רק לאורך המגע בפועל
+        const N = Math.max(8, Math.min(200, Math.ceil(L / 5))), hit = Array.from({ length: N }, (_, z) => inside(m, b.at(p, q[0] + ((r[0] - q[0]) * (z + 0.5)) / N + nx * 0.8, q[1] + ((r[1] - q[1]) * (z + 0.5)) / N + ny * 0.8)));
+        for (let z = 0; z < N; z++) if (hit[z]) { let w = z; while (w + 1 < N && hit[w + 1]) w++; const l = ((w + 1 - z) * L) / N; if (l >= 12) { seen.add(`${m.id}${i}`); b.weld(m.id, p.id, a, add(from, scale(sub(to, from), z / N)), add(from, scale(sub(to, from), (w + 1) / N)), 2 * l); if (m.id === base) done = true; } z = w; } }
       else { const m = all.find((z) => z.id === base), side = m ? [1, -1].find((g) => inside(m, add(b.at(p, mx - nx * 2, my - ny * 2), scale(p.n, g * (p.t / 2 + 0.8))))) : undefined; if (m && side) { b.weld(m.id, p.id, a, add(from, scale(p.n, (side * p.t) / 2)), add(to, scale(p.n, (side * p.t) / 2))); done = true; } }
     });
     // פלטה רחבה מהמשטח: ריתוך לאורך שפת האלמנט
@@ -220,7 +223,8 @@ function stack(h: Span[], through: boolean): Span[] {
 }
 /** האלמנט כפי שהמחבר הזה חותך אותו */
 export function withCut(b: JointBuilder, m: Member): Member {
-  const out = { ...m };
+  const out = { ...m }, f = localFrame(m);
+  for (const r of b.reaches) if (r.memberId === m.id) { const t = dot(sub(r.point, m.start), f.ex); if (r.end === 'b' && t > f.length) out.end = add(m.start, scale(f.ex, t)); else if (r.end === 'a' && t < 0) out.start = add(m.start, scale(f.ex, t)); }
   for (const c of b.cuts) if (c.memberId === m.id) { if (c.end === 'a') out.startCut = c.plane; else out.endCut = c.plane; }
   return out;
 }
