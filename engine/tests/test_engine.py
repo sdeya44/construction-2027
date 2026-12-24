@@ -162,7 +162,7 @@ class Loads(unittest.TestCase):
     def test_exposure(self):
         """EN 1991-1-4 איור 4.2: ce(10 מ׳) = 2.35 בשטח II ו-1.7 בשטח III"""
         for t, ce in (('II', 2.35), ('III', 1.71)):
-            self.assertAlmostEqual(LD.peak_pressure(30, t, 10) / (.625 * 900 / 1e3), ce, delta=.02)
+            self.assertAlmostEqual(LD.peak_pressure(30, t, 10, 1.25) / (.625 * 900 / 1e3), ce, delta=.02)
 
     def test_live(self):
         """0.5 kN/m² על כל ההיטל האופקי של הגג"""
@@ -229,6 +229,43 @@ class Run(unittest.TestCase):
                 jobs = solve.expand(LD.build(M)[1])
                 solve.check_plan(M, jobs)
                 self.assertEqual([n for n, _, _ in jobs], [c['id'] for c in q['combos']])
+
+    def test_factors(self):
+        """כל מקדם משפיע על העומסים או על הצירופים, ומקדם חסר או פגום עוצר. אין ערך חלופי במנוע"""
+        def out(M):
+            c, j, _, _ = LD.build(M)
+            r = dict(f={e['id']: [1e4] + [0] * 5 + [-1e4] + [0] * 5 for e in M['elements']})
+            return json.dumps([{k: {e: [round(float(x), 9) for x in w] for e, w in v.items()} for k, v in c.items()}, j, {k: list(v) for k, v in solve.imperfection(M, r, 'X', 1).items()}])
+        M = shed()
+        M['actions']['snow'] = 0.4
+        base = out(M)
+        for k, (lo, hi) in LD.FACTORS.items():
+            with self.subTest(k):
+                M['factors'][k], v = (lo + hi) / 2 + 0.013 * (hi - lo) if k != 'cpiS' else -0.5, M['factors'][k]
+                self.assertNotEqual(out(M), base)
+                for bad in (None, 'x', float('nan'), hi + 1, True):
+                    M['factors'][k] = bad
+                    with self.assertRaises(LD.LoadError):
+                        LD.build(M)
+                M['factors'].pop(k)
+                with self.assertRaises(LD.LoadError):
+                    LD.build(M)
+                M['factors'][k] = v
+        self.assertEqual(out(M), base)
+
+    def test_library(self):
+        """הערכים שמסומנים בקטלוג "הוצלב עם הספרייה" זהים לאלה שבקובצי eurocodepy"""
+        import eurocodepy
+        D = os.path.join(os.path.dirname(eurocodepy.__file__), 'data')
+        with open(os.path.join(D, 'action_factors.json'), encoding='utf-8') as f:
+            A = json.load(f)['Actions']
+        with open(os.path.join(D, 'eurocodes.json'), encoding='utf-8') as f:
+            E = json.load(f)['Eurocodes']
+        want = dict(Gsup=A['permanent']['gamma_unf'], Ginf=A['permanent']['gamma_fav'], Q=A['wind']['gamma_unf'], psiW=A['wind']['psi0'], psiS=A['snow']['<=1000']['psi0'],
+                    rho=E['Loads']['Wind']['rho'], cdir=E['Loads']['Wind']['locale']['EU']['c_dir'], mu1=E['Loads']['Snow']['locale']['EU']['mu1']['value'][0])
+        F = shed()['factors']
+        self.assertEqual({k: F[k] for k in want}, want)
+        self.assertEqual(E['Materials']['Concrete']['Parameters']['gamma_cc'], 1.5)
 
     def test_plan_refused(self):
         for f in (lambda c: c.pop(), lambda c: c.clear(), lambda c: c[0].update(id='U99'), lambda c: c[0]['factors'].update(G=1.2)):
@@ -313,7 +350,7 @@ class Service(unittest.TestCase):
                     break
                 threading.Event().wait(.05)
             self.assertEqual(j['state'], 'error')
-            self.assertIn('k27-model/3', j['error'])
+            self.assertIn('k27-model/4', j['error'])
         finally:
             s.shutdown()
             s.server_close()

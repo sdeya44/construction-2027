@@ -1,3 +1,4 @@
+import type { DesignBasis } from '../basis';
 import type { Mm } from '../core/units';
 import type { Plane, Vec3 } from '../core/vec';
 
@@ -160,12 +161,6 @@ export interface ForceSet {
   /** חתימת כל נתוני החישוב. חסר בקובץ חיצוני ובתוצאות מגרסה קודמת. */ inputKey?: string;
   report?: AnalysisReport;
 }
-/** נתוני העומסים לאנליזה. ערכי ההתחלה אינם ערכי תכן לאתר. kN/m², m/s */
-export interface ActionInput {
-  /** מאיפה נלקחו הערכים */ source: string;
-  dead: number; live: number; snow: number;
-  wind: boolean; vb: number; terrain: '0' | 'I' | 'II' | 'III' | 'IV';
-}
 export interface ComboReport {
   id: string; kind: 'uls' | 'sls'; text: string; ok: boolean; why?: string;
   /** תזוזה מרבית, מ"מ */ d: number;
@@ -179,14 +174,6 @@ export interface AnalysisReport { status: 'ok' | 'failed' | 'mismatch'; check: s
 
 /** התנהגות הצומת במודל החישובי. sj: קשיחות סיבובית, kNm/rad */
 export type Fixity = 'rigid' | 'pinned' | { sj: number };
-
-/** נתוני התקן, בנפרד מהנוסחאות. הנוסחאות ב-ec3.ts קוראות אותם בזמן החישוב. */
-export interface CodeData {
-  /** המהדורה שלפיה נכתבו הנוסחאות */ edition: string;
-  /** שם הנספח הלאומי, או מקור אחר לערכים. ריק = ערכים מומלצים */ annex: string;
-  gamma: CodeGamma;
-}
-export interface CodeGamma { M0: number; M1: number; M2: number; M5: number; c: number }
 
 export interface LibraryItem extends ConnChoice { id: string; name: string; family: Family }
 
@@ -229,9 +216,7 @@ export interface Settings {
   finish: string;
   paper: 'A4' | 'A3';
   /** חוזק בטון לבדיקת לחיצה מתחת לפלטת בסיס, MPa */
-  fck: number;
   /** מקדמי ביטחון, מהדורה ונספח */
-  code: CodeData;
   gutter: GutterSettings;
   plant: PlantInfo;
 }
@@ -276,7 +261,7 @@ export interface Project {
   /** כוחות מאנליזה. נבדקים בנוסף להזנה הידנית ולא במקומה. */
   forces: ForceSet | null;
   /** עומסים לאנליזה */
-  actions: ActionInput;
+  /** הערכים ההנדסיים שקבע המתכנן */ basis: DesignBasis;
   /** התנהגות שהמשתמש קבע לצומת. חסר = לפי סוג המחבר */
   fixity: Record<string, Fixity>;
   library: LibraryItem[];

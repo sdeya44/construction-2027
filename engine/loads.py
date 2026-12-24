@@ -1,4 +1,4 @@
-"""עומסים וצירופים למודל k27-model/3. המקדמים האווירודינמיים מ-eurocodepy; כאן רק החלוקה לרכיבים.
+"""עומסים וצירופים למודל k27-model/4. המקדמים האווירודינמיים מ-eurocodepy; כאן רק החלוקה לרכיבים.
 
 עומס קווי: {מקרה: {רכיב: [wx, wy, wz]}}, צירי העולם, N/mm. עומס של זיז קצר עובר לצומת.
 """
@@ -6,11 +6,11 @@ import math
 import numpy as np
 from eurocodepy.ec1.wind import coefficients as co, pitched, pressure as wp
 
-GAMMA = {'Gsup': 1.35, 'Ginf': 1.0, 'Q': 1.5}
-PSI0 = {'W': 0.6, 'S': 0.5}  # EN 1990 טבלה A1.1, ערכים מומלצים
+# המקדמים מגיעים מהתוכנה ב-M['factors'], ואין להם ערך חלופי כאן. התחום הוא בדיקת שפיות בלבד
+FACTORS = {'Gsup': (1, 2), 'Ginf': (0, 1), 'Q': (1, 2), 'psiW': (0, 1), 'psiS': (0, 1), 'cdir': (0.5, 1.2), 'cseason': (0.5, 1.2), 'rho': (0.9, 1.4),
+           'cpiP': (-0.9, 0.9), 'cpiS': (-0.9, 0.9), 'mu1': (0, 2), 'phi0': (0.0025, 0.01), 'am': (0.7, 1)}
 TERRAIN = {'0': (0.003, 1.0), 'I': (0.01, 1.0), 'II': (0.05, 2.0), 'III': (0.3, 5.0), 'IV': (1.0, 10.0)}  # EN 1991-1-4 טבלה 4.1
 STEEL = 78.5e-6  # N/mm³
-CPI = (0.2, -0.3)  # EN 1991-1-4 7.2.9(6), הערה 2
 SAMPLES = 10
 
 
@@ -18,14 +18,24 @@ class LoadError(ValueError):
     """נתוני עומס שאי אפשר לחשב איתם. ההרצה נעצרת, ואין ערך חלופי."""
 
 
-def peak_pressure(vb, terrain, z):
+def num(x):
+    """1.35, 1.0, 0.75"""
+    t = f'{x:.3f}'.rstrip('0')
+    return t + '0' if t.endswith('.') else t
+
+
+def signed(x):
+    return ('+' if x >= 0 else '−') + num(abs(x))
+
+
+def peak_pressure(vb, terrain, z, rho):
     """qp ב-kN/m², EN 1991-1-4 4.5. מחושב כאן ישירות ומושווה לספרייה."""
     z0, zmin = TERRAIN[terrain]
     zz = max(z, zmin)
     cr = 0.19 * (z0 / 0.05) ** 0.07 * math.log(zz / z0)
-    qp = (1 + 7 / math.log(zz / z0)) * 0.5 * 1.25 * (cr * vb) ** 2 / 1e3
+    qp = (1 + 7 / math.log(zz / z0)) * 0.5 * rho * (cr * vb) ** 2 / 1e3
     lib = wp.q_p(z, vb, zmin, z0, wp.c_r(z, zmin, z0, 0.05), 1.0)
-    lib = lib / 1e3 if lib > 50 else lib
+    lib = (lib / 1e3 if lib > 50 else lib) * rho / 1.25  # הספרייה מחשבת בצפיפות 1.25
     if abs(lib / qp - 1) > 0.01:
         raise LoadError(f'לחץ השיא שונה בין שני החישובים: {qp:.4f} ו-{lib:.4f} kN/m²')
     return qp
@@ -58,7 +68,7 @@ def _roof(shape, axis):
     return out
 
 
-def wind_cases(M, q):
+def wind_cases(M, q, cpi):
     """כל כיוון, כל מערך סימנים בגג ושני מצבי לחץ פנימי. לחץ חיובי לוחץ אל המשטח."""
     shapes = {}
     areas = [a for a in M['areas'] if a['object'] in {s['object'] for s in M['shapes']}]
@@ -93,20 +103,25 @@ def wind_cases(M, q):
                             z = ('D' if face[1] == sign else 'E') if face[0] == axis else next(zz for zz, p0, p1 in side if p0 - 1e-6 <= along <= p1 + 1e-6)
                             tot += wall[z][0]
                     ext[a['surface'], a['element']] = tot / SAMPLES
-                for ci in CPI:
-                    c = f'W{axis}{"+" if sign > 0 else "−"}{vi + 1}{"p" if ci > 0 else "s"}'
+                for end, ci in zip('ps', cpi):
+                    c = f'W{axis}{"+" if sign > 0 else "−"}{vi + 1}{end}'
                     W = {}
                     for a in areas:
                         w = -np.array(a['n']) * (ext[a['surface'], a['element']] - ci) * q * 1e-3 * a['width']
                         W[a['element']] = W.get(a['element'], 0) + w
                     out[c] = W
-                    label[c] = dict(text=f'רוח {axis}{"+" if sign > 0 else "−"}, סימני גג {name}, לחץ פנימי {ci:+.1f}', axis=axis, sign=sign)
+                    label[c] = dict(text=f'רוח {axis}{"+" if sign > 0 else "−"}, סימני גג {name}, לחץ פנימי {"+" if ci >= 0 else "-"}{num(abs(ci))}', axis=axis, sign=sign)
     return out, label
 
 
 def build(M):
     """→ cases, combos, facts, notes"""
-    A = M['actions']
+    A, g = M['actions'], M.get('factors') or {}
+    for k, (lo, hi) in FACTORS.items():
+        if isinstance(g.get(k), bool) or not isinstance(g.get(k), (int, float)) or not lo <= g[k] <= hi:
+            raise LoadError(f'מקדם חסר או לא תקין: {k}')
+    if g['cpiP'] < g['cpiS']:
+        raise LoadError('הלחץ הפנימי הגבוה קטן מהנמוך')
     for k in ('dead', 'live', 'snow', 'vb'):
         if not isinstance(A.get(k), (int, float)) or not math.isfinite(A[k]) or A[k] < 0:
             raise LoadError(f'נתון עומס לא תקין: {k}')
@@ -117,7 +132,7 @@ def build(M):
         w = a['width']
         cases['G'][a['element']] = cases['G'][a['element']] + np.array([0, 0, -A['dead'] * 1e-3 * w])
         if a['kind'] == 'roof':
-            for c, v in (('Q', A['live']), ('S', 0.8 * A['snow'])):  # μ1=0.8 לשיפוע עד 30°
+            for c, v in (('Q', A['live']), ('S', g['mu1'] * A['snow'])):  # μ1 לשיפוע עד 30°
                 cases[c][a['element']] = cases[c].get(a['element'], 0) + np.array([0, 0, -v * 1e-3 * w * a['n'][2]])
     facts = [f'חיפוי {A["dead"]} kN/m² לשטח המשטח, שימושי בגג {A["live"]} ושלג {A["snow"]} kN/m² לשטח אופקי']
     notes, label = [], {}
@@ -133,27 +148,28 @@ def build(M):
         if len(M['shapes']) > 1:
             notes.append('הסתרה והשפעה הדדית בין מבנים לא נכללו')
         z = max(s['ridge'] for s in M['shapes']) / 1e3
-        q = peak_pressure(A['vb'], A['terrain'], z)
-        w, label = wind_cases(M, q)
+        q = peak_pressure(A['vb'] * g['cdir'] * g['cseason'], A['terrain'], z, g['rho'])
+        w, label = wind_cases(M, q, (g['cpiP'], g['cpiS']))
         cases.update(w)
-        facts.append(f'רוח: vb={A["vb"]} m/s, שטח {A["terrain"]}, גובה {z:.2f} מ׳, לחץ שיא {q:.3f} kN/m²; מקדמי cpe,10 לפי אזורים, לחץ פנימי +0.2 ו-−0.3')
+        facts.append(f'רוח: vb={A["vb"]} m/s, שטח {A["terrain"]}, גובה {z:.2f} מ׳, לחץ שיא {q:.3f} kN/m²; מקדמי cpe,10 לפי אזורים, לחץ פנימי {signed(g["cpiP"])} ו-{signed(g["cpiS"])}')
         notes.append('חיכוך הרוח, פתחים דומיננטיים וחוסר מתאם בין הקירות לא נכללו')
-    g, C = GAMMA, {}
+    C = {}
+    G, Q, Qs, Qw = num(g['Gsup']), num(g['Q']), g['Q'] * g['psiS'], g['Q'] * g['psiW']
     live = [(k, t) for k, t, v in (('Q', 'שימושי', A['live']), ('S', 'שלג', A['snow'])) if v]
 
     def put(name, kind, f, text, wind=None):
         C[name] = dict(kind=kind, factors=f, text=text, wind=wind)
     n = 0
     if not live and not label:
-        put('U1', 'uls', {'G': g['Gsup']}, '1.35G')
+        put('U1', 'uls', {'G': g['Gsup']}, f'{G}G')
         n = 1
     for k, t in live:
         n += 1
-        put(f'U{n}', 'uls', {'G': g['Gsup'], k: g['Q']}, f'1.35G + 1.5 {t}')
+        put(f'U{n}', 'uls', {'G': g['Gsup'], k: g['Q']}, f'{G}G + {Q} {t}')
     for w, l in label.items():
-        fs = [({'G': g['Ginf'], w: g['Q']}, '1.0G + 1.5W'), ({'G': g['Gsup'], w: g['Q'], **({'S': g['Q'] * PSI0['S']} if A['snow'] else {})}, '1.35G + 1.5W' + (' + 0.75S' if A['snow'] else ''))]
+        fs = [({'G': g['Ginf'], w: g['Q']}, f'{num(g["Ginf"])}G + {Q}W'), ({'G': g['Gsup'], w: g['Q'], **({'S': Qs} if A['snow'] else {})}, f'{G}G + {Q}W' + (f' + {num(Qs)}S' if A['snow'] else ''))]
         if A['snow']:
-            fs.append(({'G': g['Gsup'], 'S': g['Q'], w: g['Q'] * PSI0['W']}, '1.35G + 1.5S + 0.9W'))
+            fs.append(({'G': g['Gsup'], 'S': g['Q'], w: Qw}, f'{G}G + {Q}S + {num(Qw)}W'))
         for f, t in fs:
             n += 1
             put(f'U{n}', 'uls', f, f'{t}. {l["text"]}', (l['axis'], l['sign']))

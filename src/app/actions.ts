@@ -1,3 +1,4 @@
+import { setValue, valueOf, type Value } from '../basis';
 import { makeApproval } from '../approval';
 import { coverage } from '../checks/coverage';
 import { strengthen } from '../connect/design';
@@ -7,7 +8,7 @@ import { FAMILY_NAME } from '../connect/registry';
 import { uid } from '../core/ids';
 import { add, dist, norm, scale, sub, type Vec3 } from '../core/vec';
 import { parseForces } from '../connect/forces';
-import type { ActionInput, ConnChoice, ConnParams, BoltEdit, Elem, Family, Fixity, IssueFix, JointComp, LibraryItem, PlateEdit, Project, Role, Steel, StructObj, SurfaceSetting } from '../model/types';
+import type { ConnChoice, ConnParams, BoltEdit, Elem, Family, Fixity, IssueFix, JointComp, LibraryItem, PlateEdit, Project, Role, Steel, StructObj, SurfaceSetting } from '../model/types';
 import { buildStructure, defaultParams, generatorOf, keepIds } from '../structures';
 import { addFirst, axisIds, dropFirst, reconcile } from '../structures/axes';
 import { Reader } from '../structures/kit';
@@ -125,7 +126,11 @@ export const setSplices = (id: string, at: number[]) => commit((p) => ({ ...p, s
 // ───────── מחברים ─────────
 export const setJoint = (ids: string[], c: ConnChoice | null, key = '') => commit((p) => { const j = { ...p.joints }; for (const id of ids) if (c) j[id] = c; else delete j[id]; return { ...p, joints: j }; }, key);
 export const setLoads = (id: string, k: 'V' | 'T' | 'C' | 'M' | 'Mr', v: number | undefined) => commit((p) => { const l = { ...p.loads[id] }; if (v === undefined) delete l[k]; else l[k] = v; const loads = { ...p.loads }; if (Object.keys(l).length) loads[id] = l; else delete loads[id]; return { ...p, loads }; }, `load-${id}-${k}`);
-export const setAction = <K extends keyof ActionInput>(k: K, v: ActionInput[K]) => commit((p) => ({ ...p, actions: { ...p.actions, [k]: v } }), `act-${k}`);
+/** קביעת ערך בבסיס התכן. null: חזרה לברירת המחדל */
+export const setBasis = (id: string, v: Value, source?: string) => { try { const by = get().p.meta.designer || get().p.meta.drawnBy, at = new Date().toISOString(); commit((p) => ({ ...p, basis: setValue(p.basis, id, v, source, by, at) }), `basis-${id}`); } catch (e) { toast((e as Error).message, true); } };
+/** מקור אחד לכמה ערכים, בלי לשנות אותם */
+export const setSource = (ids: string[], source: string) => commit((p) => ({ ...p, basis: ids.reduce((b, id) => setValue(b, id, valueOf(b, id), source, '', ''), p.basis) }));
+export const setAnnex = (annex: string) => commit((p) => ({ ...p, basis: { ...p.basis, annex } }), 'annex');
 /** קליטת תוצאות אנליזה. נדחה כל מה שלא שייך למודל ולעומסים המוצגים עכשיו. תוצאה חלקית נקלטת לטיוטה, ומוחזר מה חסר בה. */
 export function importForces(text: string): ForcesStatus {
   const s = get(), f = parseForces(text); if (s.busy || s.failed) throw new Error('המודל עדיין מחושב. יש לנסות שוב בעוד רגע');

@@ -1,3 +1,4 @@
+import { itemOf } from '../basis/catalog';
 import { dot, sub, type Vec3 } from '../core/vec';
 import type { DerivedModel, Member, ValidationIssue } from '../model/types';
 import { localFrame } from './frame';
@@ -55,7 +56,7 @@ function lineHits(B: Box, p: Vec3, a: Vec3, e: number, s0r = -1e9, s1r = 1e9): b
 }
 
 /** failed: חלק שהגוף שלו לא נבנה, ולכן המגע שלו לא נבדק */
-export function auditContacts(d: DerivedModel, tol = 1.5, failed?: (m: Member) => void): AuditFinding[] {
+export function auditContacts(d: DerivedModel, tol = itemOf('contact')!.value as number, failed?: (m: Member) => void): AuditFinding[] {
   const out: AuditFinding[] = [];
   const boxes = new Map<string, Box | null>();
   const box = (id: string) => { if (!boxes.has(id)) { const m = d.byId.get(id); const b = m && m.kind !== 'bolt' ? boxOf(m) : null; if (m && m.kind !== 'bolt' && !b) failed?.(m); boxes.set(id, b); } return boxes.get(id)!; };

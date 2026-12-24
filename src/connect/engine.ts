@@ -14,7 +14,8 @@ import { clearWeb, sec as secOf } from '../profiles/sec';
 import { buildStructure, type Surface } from '../structures';
 import { BOLT_SIZES, JointBuilder, type PlateRef } from './builder';
 import { allVars, buildComps } from './comps';
-import { codeProblem, withCode } from '../checks/code';
+import { problems as basisProblems, type Design } from '../basis';
+import { design, withBasis } from '../checks/code';
 import { matchForces, type ForcesStatus } from '../analysis/contract';
 import { tryBuild, type Source } from '../analysis/model';
 import { casesOf, checkCases, modelKey, typeFixity } from './forces';
@@ -66,6 +67,7 @@ export interface Model extends DerivedModel {
   /** יש כוחות מאנליזה והם שייכים למודל הזה */
   /** מצב הכוחות מול הקלט הנוכחי */ forces: ForcesStatus;
   /** הכוחות שייכים לקלט הזה ומשמשים בבדיקות. אינו אומר שהם מלאים. */ forcesValid: boolean;
+  /** הערכים שהחישוב הזה השתמש בהם */ design: Design;
   /** היסט מרבי של ראש עמוד בשירות, חלקי גובהו. null: אין תוצאה מלאה */ drift: number | null;
   elems: Elem[];
   surfaces: Surface[];
@@ -210,9 +212,9 @@ const clashCache = new WeakMap<Member, WeakMap<Member, { key: string; d: number 
 function depth(a: Member, b: Member, fit?: { wall: number }): number {
   let m = clashCache.get(a);
   if (!m) clashCache.set(a, (m = new WeakMap()));
-  const key = `${fit?.wall ?? ''}${slotKey(a)}|${slotKey(b)}`, old = m.get(b); if (old?.key === key) return old.d;
+  const tol = design().clash, key = `${tol}/${fit?.wall ?? ''}${slotKey(a)}|${slotKey(b)}`, old = m.get(b); if (old?.key === key) return old.d;
   // בדיקה שלא הושלמה מוחזרת כ-NaN וחוסמת. היא אינה "אין התנגשות".
-  let d: number; try { d = clash(a, b, fit)?.depth ?? 0; if (!Number.isFinite(d)) d = NaN; } catch { d = NaN; }
+  let d: number; try { d = clash(a, b, fit, tol)?.depth ?? 0; if (!Number.isFinite(d)) d = NaN; } catch { d = NaN; }
   m.set(b, { key, d }); return d;
 }
 
@@ -324,7 +326,7 @@ export function orphans(p: Project, elems = new Set(elemIds(p)), joints: Set<str
   return [...of('overrides', elems), ...of('splices', elems), ...of('joints', joints), ...of('loads', joints), ...of('fixity', joints)];
 }
 /** trustForces: לחישוב של צומת בודד מתוך מודל שהכוחות שלו כבר נבדקו */
-export const derive = (p: Project, trustForces = false): Model => withCode(p.settings.code, () => compute(p, trustForces));
+export const derive = (p: Project, trustForces = false): Model => withBasis(p.basis, () => compute(p, trustForces));
 function compute(p: Project, trustForces: boolean): Model {
   const issues: ValidationIssue[] = [], elems = allElems(p), raw: Member[] = [];
   for (const e of elems) {
@@ -365,7 +367,7 @@ function compute(p: Project, trustForces: boolean): Model {
       if (!h.a.connId && !h.b.connId) for (const c of st.conns) if (c.members.includes(h.a.id) && c.members.includes(h.b.id)) put(c.id, msg);
     }
     for (const c of st.conns) for (const b of c.bolts) for (const h of b.holesIn) { const m = st.byId.get(h); if (m?.role) { const w = memberHole(m, b.p, b.axis, b.d, b.hole); if (w) put(c.id, w); } }
-    for (const f of auditContacts({ connections: st.conns, byId: st.byId } as unknown as DerivedModel, undefined, (m) => { unchecked.set(m.id, { code: 'CHECK_FAILED', severity: 'error', elementId: m.id, message: `הגוף של ${partName(m)} לא נבנה, ולכן המגעים שלו לא נבדקו` }); })) if (!(f.kind === 'bolt' && st.byId.get(f.a)?.role && f.gap < 900)) put(f.conn, f.kind === 'weld' ? `ריתוך: מרווח ${f.gap.toFixed(1)} מ"מ בין החלקים` : `בורג לא עובר דרך ${partName(st.byId.get(f.a)!)}`);
+    for (const f of auditContacts({ connections: st.conns, byId: st.byId } as unknown as DerivedModel, design().contact, (m) => { unchecked.set(m.id, { code: 'CHECK_FAILED', severity: 'error', elementId: m.id, message: `הגוף של ${partName(m)} לא נבנה, ולכן המגעים שלו לא נבדקו` }); })) if (!(f.kind === 'bolt' && st.byId.get(f.a)?.role && f.gap < 900)) put(f.conn, f.kind === 'weld' ? `ריתוך: מרווח ${f.gap.toFixed(1)} מ"מ בין החלקים` : `בורג לא עובר דרך ${partName(st.byId.get(f.a)!)}`);
     return pr;
   };
   let probs = evaluate();
@@ -393,7 +395,7 @@ function compute(p: Project, trustForces: boolean): Model {
   const forcesValid = forces.state === 'partial' || forces.state === 'complete', redo = 'יש להריץ את האנליזה מחדש או למחוק את הכוחות';
   if (!trustForces && (forces.state === 'stale' || forces.state === 'invalid')) issues.push({ code: 'STALE_FORCES', severity: 'error', message: `${forces.state === 'stale' ? 'המודל או העומסים השתנו אחרי האנליזה. ' : ''}${forces.reasons.join('. ')}, ולכן אינם בשימוש. ${redo}`, fix: { kind: 'forces', label: 'מחיקת כוחות האנליזה' } });
   if (!trustForces && forces.state === 'partial') issues.push({ code: 'FORCES_PARTIAL', severity: 'error', message: 'תוצאות האנליזה חלקיות. הן משמשות לטיוטה בלבד', detail: forces.reasons.join('\n'), fix: { kind: 'forces', label: 'מחיקת כוחות האנליזה' } });
-  const badCode = codeProblem(p.settings.code); if (badCode) issues.push({ code: 'CODE', severity: 'error', message: badCode });
+  for (const message of basisProblems(p.basis)) issues.push({ code: 'BASIS', severity: 'error', message });
 
   // ───── בעיות ─────
   for (const [id, x] of sel) {
@@ -401,7 +403,7 @@ function compute(p: Project, trustForces: boolean): Model {
     if (x.st.type && x.built && !x.st.error) {
       const cases = casesOf(p, s.site, x.st.type, s.choice, forcesValid);
       if (cases.length) {
-        try { s.report = checkCases(x.st.type, { site: s.site, p: new P(s.params), steel: p.settings.steel, grade: p.settings.boltGrade, fck: p.settings.fck, b: x.built.b }, s.choice, cases); }
+        try { s.report = checkCases(x.st.type, { site: s.site, p: new P(s.params), steel: p.settings.steel, grade: p.settings.boltGrade, fck: design().fck, b: x.built.b }, s.choice, cases); }
         catch (e) { s.report = null; s.problems = [...s.problems, `חוזק לא חושב: ${(e as Error).message}`]; }
       }
     }
@@ -434,6 +436,6 @@ function compute(p: Project, trustForces: boolean): Model {
   issues.sort((a, b) => rank[a.severity] - rank[b.severity]);
   return stamp({
     grid: [...g.x.map((a) => ({ dir: 'X' as const, ...a })), ...g.y.map((a) => ({ dir: 'Y' as const, ...a }))], elems, surfaces, members: st.members, byId: st.byId, parts, connections: st.conns, connById: new Map(st.conns.map((c) => [c.id, c])),
-    issues, analysisKey, forces, forcesValid, drift: forces.state === 'complete' ? Math.max(0, ...p.forces!.report!.combos.filter((c) => c.kind === 'sls').map((c) => c.drift)) : null, sites, joints: new Map([...sel].map(([k, x]) => [k, x.st])),
+    design: design(), issues, analysisKey, forces, forcesValid, drift: forces.state === 'complete' ? Math.max(0, ...p.forces!.report!.combos.filter((c) => c.kind === 'sls').map((c) => c.drift)) : null, sites, joints: new Map([...sel].map(([k, x]) => [k, x.st])),
   }, p);
 }

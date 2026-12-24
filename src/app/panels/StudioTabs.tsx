@@ -85,7 +85,7 @@ const SORT = [{ v: 'util', label: 'ניצול' }, { v: 'plateKg', label: 'משק
 /** כל החלופות לצומת, מותאמות לכוחות. מחושבות אחת אחת כדי שהמסך יישאר פעיל. */
 export function CompareTab({ j }: { j: JointState }) {
   const p = useStore((s) => s.p), loads = p.loads[j.id], valid = useStore((s) => s.m.forcesValid), forces = valid ? p.forces?.joints[j.id] : undefined, loaded = !!forces?.length || (!!loads && Object.values(loads).some((x) => !!x)), [rows, setRows] = useState<Alternative[]>([]), [left, setLeft] = useState(0), [sort, setSort] = useState<(typeof SORT)[number]['v']>('plateKg'), [bad, setBad] = useState(false);
-  const key = JSON.stringify([loads, forces, p.settings.code, j.site.sec.profile, j.site.main?.profile, p.settings.steel, p.settings.boltGrade]);
+  const key = JSON.stringify([loads, forces, p.basis, j.site.sec.profile, j.site.main?.profile, p.settings.steel, p.settings.boltGrade]);
   useEffect(() => {
     let live = true; const s = get(), jj = s.m.joints.get(j.id) ?? j, list = candidatesFor(s.p, jj, shared()), local = aroundJoint(s.m.forcesValid ? s.p : { ...s.p, forces: null }, jj); setRows([]); setLeft(list.length);
     const next = (i: number) => { if (!live) return; const c = list[i]; if (!c) { setLeft(0); return; } let r: Alternative | null = null; try { r = evaluate(local, jj, c); } catch (e) { r = { ...c, state: 'fail', util: null, note: `לא חושב: ${(e as Error).message}`, bolts: 0, sizes: '', plateKg: 0, weldM: 0, parts: 0, current: false }; } if (!live) return; setRows((o) => [...o, r!]); setLeft(list.length - i - 1); setTimeout(() => next(i + 1), 0); };

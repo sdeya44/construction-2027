@@ -1,3 +1,5 @@
+import { setValue, type Value } from '../src/basis';
+import { withValues } from './results';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildAnalysisModel } from '../src/analysis/model';
@@ -37,15 +39,15 @@ const forcesFor = (p: Project, extra: object = {}) => ({ ...resultsFor(p), ...ex
 describe('קליטת כוחות', () => {
   const p = proj('shed');
   it('מקור העומסים אינו משנה חתימה, וערך כן', () => {
-    const k = loadsKey(p), w = (a: Partial<Project['actions']>) => loadsKey({ actions: { ...p.actions, ...a } }); expect(w({ source: 'ת"י 414' })).toBe(k); for (const a of [{ dead: 0.2 }, { live: 1 }, { snow: 1 }, { vb: 31 }, { terrain: 'III' as const }, { wind: false }]) expect(w(a)).not.toBe(k); expect(w({ wind: false, vb: 31 })).toBe(w({ wind: false }));
+    const k = loadsKey(p), w = (a: Record<string, Value>) => loadsKey({ basis: withValues(p.basis, a) }); expect(loadsKey({ basis: setValue(p.basis, 'vb', 30, 'ת"י 414', '', '') })).toBe(k); for (const a of [{ dead: 0.2 } as Record<string, Value>, { live: 1 }, { snow: 1 }, { vb: 31 }, { terrain: 'III' }, { wind: false }]) expect(w(a)).not.toBe(k); expect(w({ wind: false, vb: 31 })).toBe(w({ wind: false }));
   });
   it('שינוי עומס מוציא את הכוחות משימוש', () => {
-    const q = { ...p, forces: { ...parseForces(JSON.stringify(forcesFor(p))), at: '' } }; expect(derive(q).forcesValid).toBe(true); const c = derive({ ...q, actions: { ...q.actions, vb: 40 } }); expect(c.forcesValid).toBe(false); expect(c.issues.find((i) => i.code === 'STALE_FORCES')?.message).toContain('העומסים השתנו');
+    const q = { ...p, forces: { ...parseForces(JSON.stringify(forcesFor(p))), at: '' } }; expect(derive(q).forcesValid).toBe(true); const c = derive({ ...q, basis: withValues(q.basis, { vb: 40 }) }); expect(c.forcesValid).toBe(false); expect(c.issues.find((i) => i.code === 'STALE_FORCES')?.message).toContain('העומסים השתנו');
   });
   it('הרצה שלא הושלמה אינה נקלטת, גם אם יש בה כוחות', () => { for (const r of [report('failed'), report('mismatch'), report('ok', false)]) expect(() => parseForces(JSON.stringify(forcesFor(p, { report: r })))).toThrow('לא הושלמה'); expect(() => parseForces(JSON.stringify(forcesFor(p, { report: {} })))).toThrow('אינו תקין'); });
   it('קליטה, סירוב לעומסים או מודל אחרים, ושמירה בקובץ', async () => {
     load(p); const f = JSON.stringify(forcesFor(p, { report: report('ok') })); A.importForces(f); await idle(); expect(get().m.forcesValid).toBe(true); const back = parseProject(JSON.stringify(get().p)); expect(back.forces?.report?.status).toBe('ok'); expect(derive(back).forcesValid).toBe(true);
-    A.clearForces(); A.setAction('vb', 40); await idle(); expect(() => A.importForces(f)).toThrow('לעומסים אחרים'); A.setAction('vb', 30); A.setParam('S1', 'height', 7000); await idle(); expect(() => A.importForces(f)).toThrow('למודל אחר'); expect(get().p.forces).toBeNull();
+    A.clearForces(); A.setBasis('vb', 40); await idle(); expect(() => A.importForces(f)).toThrow('לעומסים אחרים'); A.setBasis('vb', 30); A.setParam('S1', 'height', 7000); await idle(); expect(() => A.importForces(f)).toThrow('למודל אחר'); expect(get().p.forces).toBeNull();
   });
-  it('קובץ קודם בלי עומסים מקבל ערכי התחלה', () => { const { actions: _, ...old } = p; expect(parseProject(JSON.stringify(old)).actions).toEqual(p.actions); });
+  it('קובץ בלי הגדרות הנדסיות מקבל את ערכי הקטלוג', () => { const { basis: _, ...old } = p; expect(parseProject(JSON.stringify(old)).basis).toEqual(p.basis); });
 });

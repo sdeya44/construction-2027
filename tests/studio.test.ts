@@ -1,3 +1,4 @@
+import { resolve } from '../src/basis';
 import { describe, expect, it } from 'vitest';
 import { parseLibrary } from '../src/app/library';
 import { placedCheck } from '../src/checks/placed';
@@ -51,7 +52,7 @@ describe('רכיבים ועריכה ידנית', () => {
 });
 
 describe('חישוב כללי מול חישוב לפי סוג', () => {
-  const both = (p: Project, type: string, loads: JointLoads, id = ID) => { const j = joint(p, { type }, loads, id), c = { site: j.site, p: new P(j.params), loads, steel: p.settings.steel, grade: p.settings.boltGrade, fck: p.settings.fck, b: j.b! }; return [runCheck(j.type!, c), placedCheck(c)] as const; };
+  const both = (p: Project, type: string, loads: JointLoads, id = ID) => { const j = joint(p, { type }, loads, id), c = { site: j.site, p: new P(j.params), loads, steel: p.settings.steel, grade: p.settings.boltGrade, fck: resolve(p.basis).fck, b: j.b! }; return [runCheck(j.type!, c), placedCheck(c)] as const; };
   const same = (a: number, b: number, tol = 0.03) => expect(Math.abs(a / b - 1)).toBeLessThan(tol);
   it('פלטת גוף: ברגים, לחץ דופן, קריעת גוש וריתוך', () => {
     const [a, b] = both(bc(), 'fin', { V: 100, T: 60 });

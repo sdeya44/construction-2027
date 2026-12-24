@@ -7,7 +7,7 @@ import { approvalOf } from '../src/approval';
 import { coverage } from '../src/checks/coverage';
 import { resultsFor } from './results';
 import { parseProject, rotate, type Backup } from '../src/app/files';
-import { addElement, approve, clearForces, importForces, setAction, setLoads } from '../src/app/actions';
+import { addElement, approve, clearForces, importForces, setBasis, setLoads } from '../src/app/actions';
 import { allIssues, commit, fabrication, get, load, releaseRefusals, shownInput, undo } from '../src/app/store';
 import { derive, type Model } from '../src/connect/engine';
 import { stamp } from '../src/core/source';
@@ -104,7 +104,7 @@ describe('טיוטה, אישור מהדורה וייצור', () => {
     expect(strFromU8(unzipSync(await productionZip(r, { drawings: false, plates: false, profiles: false, nest: false, gutters: false, lists: false, ifc: false }))['README.txt']!)).toContain('אושר לייצור: מתכנן');
     const back = parseProject(JSON.stringify(get().p)); expect(approvalOf(back)).toEqual(a); load(back); expect(releaseRefusals(get(), 'production')).toEqual([]);
   });
-  it.each<[string, () => void]>([['פלדה', () => commit((p) => ({ ...p, settings: { ...p.settings, steel: 'S355' } }))], ['עומס', () => setAction('vb', 35)], ['מהדורה', () => commit((p) => ({ ...p, revision: { ...p.revision, current: 'B' } }))], ['כוח במחבר', () => setLoads([...get().m.joints.keys()][0]!, 'V', 1)]])('שינוי אחרי האישור מבטל אותו: %s', async (_n, f) => { await ok(); f(); await idle(); expect(await code(() => currentRelease('production'))).toBe('NOT_APPROVED'); expect(releaseRefusals(get(), 'production')[0]!.message).toContain('השתנה אחרי האישור'); });
+  it.each<[string, () => void]>([['פלדה', () => commit((p) => ({ ...p, settings: { ...p.settings, steel: 'S355' } }))], ['עומס', () => setBasis('vb', 35)], ['מהדורה', () => commit((p) => ({ ...p, revision: { ...p.revision, current: 'B' } }))], ['כוח במחבר', () => setLoads([...get().m.joints.keys()][0]!, 'V', 1)]])('שינוי אחרי האישור מבטל אותו: %s', async (_n, f) => { await ok(); f(); await idle(); expect(await code(() => currentRelease('production'))).toBe('NOT_APPROVED'); expect(releaseRefusals(get(), 'production')[0]!.message).toContain('השתנה אחרי האישור'); });
   it('מחיקת הכוחות מבטלת את האישור, ואינה פותחת ייצור', async () => {
     const r = resultsFor(get().p); importForces(JSON.stringify(r)); await idle(); expect(get().m.forces.state).toBe('complete'); const fails = get().m.issues.filter((i) => i.code === 'STRENGTH').length; expect(fails).toBe(0);
     await ok(); currentRelease('production'); clearForces(); await idle(); expect(get().m.issues.filter((i) => i.severity === 'error')).toEqual([]); expect(await code(() => currentRelease('production'))).toBe('NOT_APPROVED'); undo(); await idle(); currentRelease('production');

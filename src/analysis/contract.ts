@@ -1,4 +1,5 @@
-import type { ActionInput, ForceSet } from '../model/types';
+import type { Design } from '../basis';
+import type { ForceSet } from '../model/types';
 import { hash53 } from '../core/hash';
 import type { AnalysisModel, Built } from './model';
 
@@ -13,8 +14,8 @@ type Shape = AnalysisModel['shapes'][number];
  * כל הצירופים הנדרשים, לפי העומסים וצורת הגג. null: אי אפשר לקבוע רשימה.
  * המנוע בונה את הצירופים בעצמו ומשווה לרשימה הזו. פער עוצר את ההרצה.
  */
-export function plan(a: ActionInput, shapes: Shape[], noWind: string[]): Combo[] | null {
-  const G = 1.35, Q = 1.5, out: Combo[] = [], live = [...(a.live ? ['Q'] : []), ...(a.snow ? ['S'] : [])], wind: string[] = [];
+export function plan(a: Design['actions'], f: Design['factors'], shapes: Shape[], noWind: string[]): Combo[] | null {
+  const G = f.Gsup, Q = f.Q, out: Combo[] = [], live = [...(a.live ? ['Q'] : []), ...(a.snow ? ['S'] : [])], wind: string[] = [];
   if (a.wind) {
     if (!shapes.length || noWind.length || shapes.some((s) => !(s.slope >= 0 && s.slope <= 45))) return null;
     // מספר מערכי הסימנים בגג: EN 1991-1-4 טבלאות 7.2 ו-7.4. נבדק מול הספרייה ב-engine/tests
@@ -24,15 +25,14 @@ export function plan(a: ActionInput, shapes: Shape[], noWind: string[]): Combo[]
   let n = 0; const still = (factors: Combo['factors']) => { n++; for (const d of ['X+', 'X−', 'Y+', 'Y−']) out.push({ id: `U${n}${d}`, kind: 'uls', factors }); }, blow = (factors: Combo['factors']) => out.push({ id: `U${++n}`, kind: 'uls', factors });
   if (!live.length && !wind.length) still({ G });
   for (const k of live) still({ G, [k]: Q });
-  for (const w of wind) { blow({ G: 1, [w]: Q }); blow({ G, [w]: Q, ...(a.snow ? { S: Q * 0.5 } : {}) }); if (a.snow) blow({ G, S: Q, [w]: Q * 0.6 }); }
+  for (const w of wind) { blow({ G: f.Ginf, [w]: Q }); blow({ G, [w]: Q, ...(a.snow ? { S: Q * f.psiS } : {}) }); if (a.snow) blow({ G, S: Q, [w]: Q * f.psiW }); }
   [...live, ...wind].forEach((k, i) => out.push({ id: `S${i + 1}`, kind: 'sls', factors: { G: 1, [k]: 1 } }));
   return out;
 }
 
-/** חתימת כל מה שנשלח לחישוב: גאומטריה, חתכים, שחרורים, רצועות העמסה, עומסים וצירופים. מקור הערכים הוא תיעוד בלבד. */
+/** חתימת כל מה שנשלח לחישוב: גאומטריה, חתכים, שחרורים, רצועות העמסה, עומסים, מקדמים וצירופים. */
 export function inputKey(M: Omit<AnalysisModel, 'inputKey'>): string {
-  const { source: _, ...actions } = M.actions;
-  return `i1-${hash53(JSON.stringify({ ...M, actions }, (_k, x: unknown) => (typeof x === 'number' ? Math.round(x * 1e6) / 1e6 : x)))}`;
+  return `i1-${hash53(JSON.stringify(M, (_k, x: unknown) => (typeof x === 'number' ? Math.round(x * 1e9) / 1e9 : x)))}`;
 }
 
 /**

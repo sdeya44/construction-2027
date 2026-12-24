@@ -1,0 +1,80 @@
+/*
+ * קטלוג הערכים ההנדסיים: המקום היחיד בתוכנה שבו כתוב ערך של תקן, עומס, סבולת או הנחת חישוב.
+ * הקוד המחשב מקבל את הערכים דרך resolve ואינו מכיל אותם. הסריקה ב-tests/basis.test.ts שומרת על זה.
+ *
+ * evidence, על מה נשען ערך ברירת המחדל:
+ *   read     נקרא מהתקן עצמו
+ *   library  זהה לערך שבספרייה eurocodepy 2026. התקן עצמו לא נקרא
+ *   memory   ערך מקובל שלא הוצלב מול מסמך
+ *   software הנחה או סף של התוכנה, לא סעיף בתקן
+ *   start    ערך התחלה בלבד. המתכנן קובע
+ * value null: חסר. חסר אינו אפס, והבדיקה שזקוקה לו אינה יכולה להסתיים.
+ */
+export type Evidence = 'read' | 'library' | 'memory' | 'software' | 'start';
+export type Value = number | string | boolean | null;
+export type GroupId = 'applies' | 'actions' | 'wind' | 'combos' | 'resistance' | 'stability' | 'service' | 'tolerance' | 'engine';
+/** מה מתבטל בשינוי: האנליזה וכל מה שאחריה, המחברים, בדיקת השירות או הגאומטריה */
+export type Affects = 'analysis' | 'joints' | 'service' | 'geometry' | 'none';
+export interface Item {
+  id: string; group: GroupId; label: string; unit: string; value: Value; ref: string; evidence: Evidence; affects: Affects;
+  min?: number; max?: number; step?: number; options?: { v: string; label: string }[];
+  /** שינוי בלי מקור עוצר שחרור */ strict?: true;
+  /** מוצג ואינו ניתן לשינוי: סף שמגן על התוצאה */ fixed?: true;
+  hint?: string;
+}
+export const GROUPS: { id: GroupId; name: string }[] = [
+  { id: 'applies', name: 'מה חל על המבנה' }, { id: 'actions', name: 'עומסים באתר' }, { id: 'wind', name: 'רוח ושלג' }, { id: 'combos', name: 'צירופי עומסים' }, { id: 'resistance', name: 'חומרים ומקדמי ביטחון' },
+  { id: 'service', name: 'גבולות שקיעה והיסט' }, { id: 'stability', name: 'הנחות יציבות וחישוב' }, { id: 'tolerance', name: 'סבולות גאומטריות' }, { id: 'engine', name: 'בקרת החישוב' },
+];
+export const STANDARDS = [
+  { part: 'EN 1990:2002+A1', topic: 'צירופי עומסים' }, { part: 'EN 1991-1-1, 1991-1-3, 1991-1-4', topic: 'עומסים קבועים, שימושיים, שלג ורוח' },
+  { part: 'EN 1993-1-1:2005', topic: 'יציבות, סטיות ומקדמי חתך' }, { part: 'EN 1993-1-8:2005', topic: 'מחברים' }, { part: 'EN 1992-1-1', topic: 'לחץ על הבטון בבסיסים' },
+];
+const YES = [{ v: 'open', label: 'לא הוחלט' }, { v: 'yes', label: 'חל' }, { v: 'no', label: 'לא חל' }];
+const TERRAIN = [{ v: '0', label: '0: ים או חוף פתוח' }, { v: 'I', label: 'I: שטח מישורי חשוף' }, { v: 'II', label: 'II: שטח פתוח, מכשולים בודדים' }, { v: 'III', label: 'III: פרברים, יער, כפר' }, { v: 'IV', label: 'IV: עירוני צפוף' }];
+const site = (id: string, label: string, value: number, unit: string, max: number, step: number, ref: string): Item => ({ id, group: 'actions', label, unit, value, ref, evidence: 'start', affects: 'analysis', min: 0, max, step });
+const applies = (id: string, label: string): Item => ({ id, group: 'applies', label, unit: '', value: 'open', options: YES, ref: 'החלטת המתכנן', evidence: 'start', affects: 'none' });
+const gM = (id: string, label: string, value: number, ref: string, evidence: Evidence): Item => ({ id, group: 'resistance', label, unit: '', value, min: 1, max: 3, step: 0.05, ref, evidence, affects: 'joints', strict: true });
+const comb = (id: string, label: string, value: number, min: number, max: number, ref: string): Item => ({ id, group: 'combos', label, unit: '', value, min, max, step: 0.05, ref, evidence: 'library', affects: 'analysis', strict: true });
+const limit = (id: string, label: string, unit: string): Item => ({ id, group: 'service', label, unit, value: null, min: 50, max: 2000, step: 10, ref: 'EN 1993-1-1 7.2: הגבולות נקבעים בנספח הלאומי ומול הלקוח', evidence: 'start', affects: 'service' });
+
+export const ITEMS = [
+  { id: 'wind', group: 'applies', label: 'רוח', unit: '', value: true, ref: 'EN 1991-1-4', evidence: 'start', affects: 'analysis', hint: 'אזורי לחץ לפי EN 1991-1-4, כל הכיוונים' },
+  applies('snowOn', 'שלג'), applies('seismic', 'רעידת אדמה'), applies('temperature', 'טמפרטורה'), applies('cranes', 'עגורנים'), applies('floors', 'רצפות ומשטחי ציוד'),
+
+  site('dead', 'חיפוי ותוספות קבועות', 0.12, 'kN/m²', 10, 0.05, 'ערך התחלה. לפי ת״י 412 ומפרט החיפוי'),
+  site('live', 'שימושי בגג', 0.5, 'kN/m²', 10, 0.05, 'ערך התחלה. לפי ת״י 412'),
+  site('snow', 'שלג על הקרקע', 0, 'kN/m²', 10, 0.05, 'ערך התחלה. לפי מיקום האתר וגובהו'),
+  { ...site('vb', 'מהירות רוח בסיסית', 30, 'm/s', 80, 1, 'ערך התחלה. לפי ת״י 414, אזור האתר'), min: 10 },
+  { id: 'terrain', group: 'actions', label: 'סוג שטח', unit: '', value: 'II', options: TERRAIN, ref: 'ערך התחלה. EN 1991-1-4 טבלה 4.1', evidence: 'start', affects: 'analysis' },
+
+  { id: 'cdir', group: 'wind', label: 'מקדם כיוון', unit: '', value: 1, min: 0.5, max: 1.2, step: 0.05, ref: 'EN 1991-1-4 4.2(2)P, ערך מומלץ', evidence: 'library', affects: 'analysis', strict: true },
+  { id: 'cseason', group: 'wind', label: 'מקדם עונה', unit: '', value: 1, min: 0.5, max: 1.2, step: 0.05, ref: 'EN 1991-1-4 4.2(2)P, ערך מומלץ', evidence: 'memory', affects: 'analysis', strict: true },
+  { id: 'rho', group: 'wind', label: 'צפיפות האוויר', unit: 'kg/m³', value: 1.25, min: 0.9, max: 1.4, step: 0.01, ref: 'EN 1991-1-4 4.5(1), ערך מומלץ', evidence: 'library', affects: 'analysis', strict: true },
+  { id: 'cpiP', group: 'wind', label: 'לחץ פנימי, הגבוה', unit: 'cpi', value: 0.2, min: -0.9, max: 0.9, step: 0.05, ref: 'EN 1991-1-4 7.2.9(6), הערה 2', evidence: 'memory', affects: 'analysis', strict: true, hint: 'כשיש פתח דומיננטי הערכים נקבעים לפי 7.2.9(5)' },
+  { id: 'cpiS', group: 'wind', label: 'לחץ פנימי, הנמוך', unit: 'cpi', value: -0.3, min: -0.9, max: 0.9, step: 0.05, ref: 'EN 1991-1-4 7.2.9(6), הערה 2', evidence: 'memory', affects: 'analysis', strict: true },
+  { id: 'mu1', group: 'wind', label: 'מקדם צורה לשלג μ1', unit: '', value: 0.8, min: 0, max: 2, step: 0.05, ref: 'EN 1991-1-3 5.3, גג עד 30°', evidence: 'library', affects: 'analysis', strict: true },
+
+  comb('Gsup', 'γG, קבוע מכביד', 1.35, 1, 2, 'EN 1990 טבלה A1.2(B), ערך מומלץ'), comb('Ginf', 'γG, קבוע מקל', 1, 0, 1, 'EN 1990 טבלה A1.2(B), ערך מומלץ'), comb('Q', 'γQ, עומס משתנה', 1.5, 1, 2, 'EN 1990 טבלה A1.2(B), ערך מומלץ'),
+  comb('psiW', 'ψ0, רוח', 0.6, 0, 1, 'EN 1990 טבלה A1.1, ערך מומלץ'), comb('psiS', 'ψ0, שלג', 0.5, 0, 1, 'EN 1990 טבלה A1.1, עד 1000 מ׳ מעל פני הים'),
+
+  gM('M0', 'γM0, חתך', 1, 'EN 1993-1-1 6.1, ערך מומלץ', 'read'), gM('M1', 'γM1, יציבות', 1, 'EN 1993-1-1 6.1, ערך מומלץ', 'read'), gM('M2', 'γM2, ברגים וריתוך', 1.25, 'EN 1993-1-8 טבלה 2.1, ערך מומלץ', 'read'),
+  gM('M5', 'γM5, צינורות', 1, 'EN 1993-1-8 טבלה 2.1, ערך מומלץ', 'read'), gM('c', 'γc, בטון', 1.5, 'EN 1992-1-1 2.4.2.4, ערך מומלץ', 'library'),
+  { id: 'fck', group: 'resistance', label: 'חוזק בטון לבסיסים', unit: 'MPa', value: 25, min: 12, max: 90, step: 5, ref: 'ערך התחלה. לפי תכנון היסודות', evidence: 'start', affects: 'joints' },
+
+  limit('driftLimit', 'היסט ראש עמוד', 'H /'), limit('beamLimit', 'שקיעת קורה', 'L /'), limit('purlinLimit', 'שקיעת פטה', 'L /'),
+
+  { id: 'phi0', group: 'stability', label: 'סטיית עמודים התחלתית φ0', unit: '1 /', value: 200, min: 100, max: 400, step: 10, ref: 'EN 1993-1-1 5.3.2(3)', evidence: 'memory', affects: 'analysis', strict: true },
+  { id: 'am', group: 'stability', label: 'מקדם מספר העמודים αm', unit: '', value: 1, min: 0.7, max: 1, step: 0.05, ref: 'EN 1993-1-1 5.3.2(3). 1 הוא הערך המחמיר', evidence: 'software', affects: 'analysis', strict: true },
+  { id: 'minor', group: 'stability', label: 'סף לכוח משני שמותר להזניח', unit: '%', value: 5, min: 0, max: 10, step: 1, ref: 'הנחת תוכנה, בדומה ל-EN 1993-1-8 6.2.7.1. אינו סעיף בתקן', evidence: 'software', affects: 'joints', strict: true },
+
+  { id: 'clash', group: 'tolerance', label: 'חדירה שאינה התנגשות', unit: 'מ״מ', value: 0.8, min: 0.2, max: 2, step: 0.1, ref: 'סף תוכנה', evidence: 'software', affects: 'geometry', strict: true },
+  { id: 'contact', group: 'tolerance', label: 'מרווח מגע בריתוך ובברגים', unit: 'מ״מ', value: 1.5, min: 0.5, max: 3, step: 0.1, ref: 'סף תוכנה', evidence: 'software', affects: 'geometry', strict: true },
+
+  { id: 'dN', group: 'engine', label: 'פער מותר בין המנועים, כוח', unit: 'kN', value: 0.5, ref: 'או 1% מהערך המרבי', evidence: 'software', affects: 'none', fixed: true },
+  { id: 'dM', group: 'engine', label: 'פער מותר בין המנועים, מומנט', unit: 'kNm', value: 0.5, ref: 'או 1% מהערך המרבי', evidence: 'software', affects: 'none', fixed: true },
+  { id: 'dd', group: 'engine', label: 'פער מותר בין המנועים, תזוזה', unit: 'מ״מ', value: 2, ref: 'או 3% מהערך המרבי', evidence: 'software', affects: 'none', fixed: true },
+  { id: 'residual', group: 'engine', label: 'שארית מותרת בשיווי משקל', unit: 'kN', value: 0.1, ref: 'לכל צירוף', evidence: 'software', affects: 'none', fixed: true },
+] satisfies Item[] as Item[];
+export const itemOf = (id: string): Item | undefined => BY.get(id);
+const BY = new Map(ITEMS.map((i) => [i.id, i]));
