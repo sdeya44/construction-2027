@@ -97,6 +97,23 @@ class Closed(unittest.TestCase):
             with self.assertRaises(A.NoConvergence):
                 e(M, {}, {'b': np.array([1000., 0, -1e5])}, True, None)
 
+    def test_single_release(self):
+        """שחרור בציר אחד משחרר את הציר הזה בלבד, בכל קצה. My הוא הכיפוף בגובה החתך."""
+        for w, i in (([0, 0, -10.], 8356e4), ([0, 10., 0], 603.8e4)):
+            fixed = 10 * 6000**4 / (384 * E * i)
+            own = 'My' if w[2] else 'Mz'
+            for ri, rj in (('My', 'My'), ('Mz', 'Mz'), ('My', ''), ('', 'My'), ('Mz', ''), ('', 'Mz')):
+                M = model({'a': [0, 0, 0], 'm': [3000, 0, 0], 'b': [6000, 0, 0]}, [('1', 'B', 'a', 'm', Z, ri, '', 'frame'), ('2', 'B', 'm', 'b', Z, '', rj, 'frame')], [('a', [1] * 6), ('b', [1] * 6)])
+                k = {0: 1, 1: 2, 2: 5}[(ri == own) + (rj == own)]
+                self.near(k * fixed, 1e-3, lambda e: np.linalg.norm(e(M, {q: np.array(w) for q in '12'}, {}, False, None)['d']['m']))
+
+    def test_link_release(self):
+        """קורה רציפה על קשר עם פרק, עומס לא סימטרי: הפרק חייב להסתובב. בעומס סימטרי אין הבדל, ולכן זה לא נתפס קודם."""
+        M = model({'a': [0, 0, 0], 's': [5000, 0, 0], 'g': [5000, 0, -200], 'b': [8000, 0, 0]}, [('1', 'B', 'a', 's', Z, '', '', 'frame'), ('2', 'B', 's', 'b', Z, '', '', 'frame')], [('a', [1] * 6), ('g', [1] * 6)])
+        M['links'] = [dict(id='LK', i='g', j='s', web=X, relJ='My', joint='J')]
+        EI = E * 8356e4
+        self.near(5000 * 3000**3 / (3 * EI) + 5000 * 3000 * 5000 / (4 * EI) * 3000, 1e-2, lambda e: -e(M, {}, {'b': np.array([0, 0, -5000.])}, False, None)['d']['b'][2])
+
     def test_above_critical(self):
         """מעל עומס הקריסה יש פתרון למשוואות, והוא חסר משמעות. מתחתיו החישוב עובר."""
         h, I = 4000., 5696e4
