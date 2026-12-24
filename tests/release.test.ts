@@ -108,9 +108,9 @@ describe('התוכן של הקובץ', () => {
   });
   it('הורדה בממשק עוברת רק במסלול המאושר', () => {
     const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const x = join(d, f); return statSync(x).isDirectory() ? walk(x) : [x]; });
-    // שמירת הפרויקט, הספרייה ועותק שלא נקרא אינם קובצי ייצור
+    // שמירת הפרויקט, הספרייה, עותק שלא נקרא והמודל החישובי אינם קובצי ייצור
     const direct = walk('src').filter((f) => /\bdownload\(/.test(readFileSync(f, 'utf8'))).map((f) => f.replace(/\\/g, '/')).sort();
-    expect(direct).toEqual(['src/app/App.tsx', 'src/app/deliver.ts', 'src/app/files.ts', 'src/app/library.ts']);
+    expect(direct).toEqual(['src/app/App.tsx', 'src/app/deliver.ts', 'src/app/files.ts', 'src/app/library.ts', 'src/app/panels/AnalysisPanel.tsx']);
   });
 });
 

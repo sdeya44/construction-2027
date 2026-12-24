@@ -153,7 +153,27 @@ export interface EndForces {
   /** פיתול */ Mx: number;
 }
 /** תוצאות אנליזה שנקלטו לפרויקט, עם חתימת המודל שממנו חושבו */
-export interface ForceSet { engine: string; version: string; at: string; modelKey: string; joints: Record<string, EndForces[]> }
+export interface ForceSet {
+  engine: string; version: string; at: string; modelKey: string; joints: Record<string, EndForces[]>;
+  /** חתימת העומסים. חסר בקובץ כוחות חיצוני. */ loadsKey?: string;
+  report?: AnalysisReport;
+}
+/** נתוני העומסים לאנליזה. ערכי ההתחלה אינם ערכי תכן לאתר. kN/m², m/s */
+export interface ActionInput {
+  /** מאיפה נלקחו הערכים */ source: string;
+  dead: number; live: number; snow: number;
+  wind: boolean; vb: number; terrain: '0' | 'I' | 'II' | 'III' | 'IV';
+}
+export interface ComboReport {
+  id: string; kind: 'uls' | 'sls'; text: string; ok: boolean; why?: string;
+  /** תזוזה מרבית, מ"מ */ d: number;
+  /** היסט ראש עמוד חלקי גובהו */ drift: number;
+  /** אלכסונים רפויים */ slack: number;
+  /** יחס בין סדר שני לסדר ראשון, בתזוזה */ amp: number;
+  /** שארית שיווי המשקל, kN */ residual: number;
+  /** הפער מהמנוע השני: kN, kNm, מ"מ */ diff: { N: number; M: number; d: number } | null;
+}
+export interface AnalysisReport { status: 'ok' | 'failed' | 'mismatch'; check: string; combos: ComboReport[]; facts: string[]; notes: string[]; reasons: string[] }
 
 /** התנהגות הצומת במודל החישובי. sj: קשיחות סיבובית, kNm/rad */
 export type Fixity = 'rigid' | 'pinned' | { sj: number };
@@ -251,6 +271,8 @@ export interface Project {
   loads: Record<string, JointLoads>;
   /** כוחות מאנליזה. נבדקים בנוסף להזנה הידנית ולא במקומה. */
   forces: ForceSet | null;
+  /** עומסים לאנליזה */
+  actions: ActionInput;
   /** התנהגות שהמשתמש קבע לצומת. חסר = לפי סוג המחבר */
   fixity: Record<string, Fixity>;
   library: LibraryItem[];

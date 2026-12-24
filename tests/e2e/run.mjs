@@ -3,7 +3,8 @@
  * דורש playwright מותקן. SHOTS=<תיקייה> שומר צילומי מסך.
  */
 import { createRequire } from 'node:module';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -133,6 +134,28 @@ await step('מסגרת בהתחלה, מומנט הפוך ומקדמי תקן', a
   await tab('מודל'); await pg.getByRole('button', { name: /^סככה/ }).first().click(); await btn('הוספה בהתחלה').click(); await idle(); await shot('frame-first'); s = await save(); ok(s.objects[0].params.bays.length === 3 && s.objects[0].origin.y === -6000 && s.objects[0].axes.bays.ids.join() === '3,0,1,2', 'מסגרת חדשה לפני הראשונה'); ok(!!s.overrides['S1/F1.C0'], 'השינוי נשאר');
   await tab('מחברים'); await btn('קורה לעמוד', false).click(); await pg.locator('.list button').first().click(); await idle(); await part('חוזק'); ok(await pg.getByLabel('מומנט הפוך').count() === 1, 'שדה מומנט הפוך'); await pg.getByLabel('גזירה V').fill('40'); await pg.getByLabel('מומנט M, כיוון רגיל').fill('60'); await pg.getByLabel('מומנט הפוך').fill('70'); await pg.keyboard.press('Enter'); await idle(); ok(await pg.locator('.rep td', { hasText: 'קבוצות שורות ברגים, מומנט הפוך' }).count() === 1, 'הכיוון ההפוך נבדק'); await shot('reverse');
   await btn('הגדרות').click(); await pg.getByLabel('γM2, ברגים וריתוך').fill('1.35'); await pg.keyboard.press('Enter'); await idle(); ok(await pg.getByText('בלי לציין מקור').count() > 0, 'מקור נדרש'); await shot('code'); await pg.getByLabel('נספח לאומי או מקור').fill('דוגמה'); await pg.keyboard.press('Enter'); await idle(); ok(await pg.getByText('בלי לציין מקור').count() === 0, 'מקור נרשם'); await btn('סגירה').click();
+});
+// אנליזה: דורש python עם engine/requirements.txt. נתיב אחר: K27_PY
+const py = process.env.K27_PY ?? ['engine/.venv/bin/python', 'engine/.venv/Scripts/python.exe'].find(existsSync);
+if (!py) console.log('- אנליזה: דולג, אין סביבת python ב-engine/.venv');
+else await step('אנליזה: הרצה, קליטה, התיישנות וסירוב', async () => {
+  const save = async () => JSON.parse((await grab(() => btn('שמירה').click())).data.toString()), srv = spawn(py, ['engine/server.py', '--no-browser', '--port', '0'], { env: { ...process.env, PYTHONUNBUFFERED: '1', PYTHONUTF8: '1' } });
+  try {
+    await btn('חדש').click(); await idle(); await pg.locator('.gens button').first().click(); await idle(); await tab('אנליזה'); await idle(); ok(await pg.getByText('מנוע החישוב אינו פועל').count() === 1, 'הסבר כשאין שירות'); await shot('analysis-off');
+    const at = await new Promise((res, rej) => { let t = ''; srv.stdout.on('data', (d) => { t += d; const m = t.match(/http:\/\/127[^\s]+/); if (m) res(m[0]); }); srv.on('exit', () => rej(new Error('השירות לא עלה'))); setTimeout(() => rej(new Error('השירות לא עלה בזמן')), 60000); });
+    await pg.goto(at); await pg.waitForSelector('.start'); await pg.locator('.gens button').first().click(); await idle(); await tab('אנליזה'); await idle(); await shot('analysis');
+    const go = btn('הרצת אנליזה'); await go.click(); await btn('הפסקה').waitFor(); await pg.waitForFunction(() => document.querySelector('.run')?.textContent.includes('צירוף 3'), undefined, { timeout: 60000 }); await shot('analysis-run'); await btn('הפסקה').click(); await go.waitFor(); ok((await save()).forces === null, 'הפסקה אינה קולטת');
+    await go.click(); await pg.getByText('צירופים הושלמו').waitFor({ timeout: 240000 }); await idle(); await shot('analysis-done'); await pg.locator('summary', { hasText: 'כל הצירופים' }).scrollIntoViewIfNeeded(); await shot('analysis-results'); await tab('בדיקה'); await shot('analysis-check'); if (process.env.SHOTS) console.log('  ' + (await pg.locator('.issues li p, .issues li button').allInnerTexts()).filter((x) => x.includes('ניצול')).join('\n  ')); await tab('אנליזה');
+    let s = await save(); const j = s.forces.joints; ok(s.forces.report.status === 'ok' && Object.keys(j).length > 100, 'כוחות בקובץ'); const forces = s.forces;
+    ok(await pg.getByText('המחברים מול הכוחות').count() === 1, 'סיכום מחברים'); await tab('מחברים'); await btn('קורה לעמוד', false).click(); await pg.locator('.list button').first().click(); await idle(); await part('חוזק'); ok(await pg.getByText('צירופים מהאנליזה').count() === 1, 'הצומת נבדק מול האנליזה'); await shot('analysis-joint');
+    await tab('אנליזה'); await pg.getByLabel('מהירות רוח בסיסית').fill('33'); await pg.keyboard.press('Enter'); await idle(); ok(await pg.getByText('המודל או העומסים השתנו').count() === 1, 'התיישנות לפי עומסים'); await tab('בדיקה'); ok(await pg.getByText('העומסים השתנו אחרי האנליזה').count() === 1, 'חוסם ייצור'); await tab('אנליזה');
+    const put = async (o) => { const [c] = await Promise.all([pg.waitForEvent('filechooser'), btn('קליטת קובץ כוחות').click()]); await c.setFiles({ name: 'f.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(o)) }); await idle(); };
+    const out = { format: 'k27-forces/1', units: { force: 'kN', moment: 'kNm' }, engine: { name: 'x', version: '1' }, modelKey: forces.modelKey, loadsKey: forces.loadsKey, ends: Object.entries(j).flatMap(([joint, l]) => l.map((e) => ({ joint, ...e }))) };
+    await put(out); ok(await pg.getByText('הכוחות חושבו לעומסים אחרים').count() === 1, 'עומסים אחרים נדחים');
+    await put({ ...out, ends: [], report: { ...forces.report, status: 'mismatch', reasons: ['בדיקה'], combos: [{ ...forces.report.combos[0], ok: false, why: 'פער' }] } }); ok(await pg.getByText('פער בין שני המנועים').count() === 1, 'הרצה כושלת מוצגת ואינה נקלטת'); await shot('analysis-bad');
+    await btn('ביטול').click(); await idle(); s = await save(); ok(s.actions.vb === 30 && !!s.forces, 'ביטול מחזיר את העומסים'); await tab('בדיקה'); ok(await pg.getByText('העומסים השתנו אחרי האנליזה').count() === 0, 'הכוחות תקפים שוב');
+  } finally { srv.removeAllListeners('exit'); srv.kill(); }
+  await pg.goto(url); await pg.waitForTimeout(500);
 });
 await step('הגדרות, עזרה וערכה כהה', async () => { await btn('הגדרות').click(); await pg.getByLabel('שם המפעל').fill('מפעל לדוגמה'); await pg.keyboard.press('Enter'); await shot('settings'); await pg.getByLabel('ערכת צבעים').selectOption('dark'); await btn('סגירה').click(); await pg.waitForTimeout(400); await shot('dark'); await btn('?').click(); await pg.waitForTimeout(150); await shot('help'); await btn('סגירה').click(); });
 await step('טלפון: צפייה בלבד', async () => { const m = await browser.newContext({ ...devices['iPhone 13'] }), q = await m.newPage(); q.on('pageerror', (e) => errors.push(e.message)); await q.goto(url); await q.waitForTimeout(700); ok(await q.getByText('צפייה בפרויקט').count() === 1, 'מסך פתיחה'); ok(await q.locator('.panel').count() === 0, 'אין עריכה'); if (process.env.SHOTS) await q.screenshot({ path: join(process.env.SHOTS, 'phone.png') }); await m.close(); });

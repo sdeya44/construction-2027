@@ -14,7 +14,7 @@ import { buildStructure, type Surface } from '../structures';
 import { BOLT_SIZES, JointBuilder, type PlateRef } from './builder';
 import { allVars, buildComps } from './comps';
 import { codeProblem, withCode } from '../checks/code';
-import { casesOf, checkCases, modelKey, typeFixity } from './forces';
+import { casesOf, checkCases, loadsKey, modelKey, typeFixity } from './forces';
 import { faceJoint, P, type ConnType } from './conntype';
 import { nearEnd } from './types/endplates';
 import { detect } from './detect';
@@ -377,8 +377,8 @@ function compute(p: Project, trustForces: boolean): Model {
   // ───── התנהגות הצמתים וכוחות האנליזה ─────
   const fix = new Map<string, Fixity | null>();
   for (const [id, { st: s }] of sel) if (s.type) { s.fixity = p.fixity[id] ?? typeFixity(s.type, s.site); fix.set(id, s.fixity); }
-  const analysisKey = modelKey(elems, fix, p.settings.steel), forcesValid = !!p.forces && (trustForces || p.forces.modelKey === analysisKey);
-  if (p.forces && !forcesValid) issues.push({ code: 'STALE_FORCES', severity: 'error', message: 'כוחות האנליזה חושבו למודל אחר ואינם בשימוש. יש להריץ את האנליזה מחדש או למחוק אותם', fix: { kind: 'forces', label: 'מחיקת כוחות האנליזה' } });
+  const analysisKey = modelKey(elems, fix, p.settings.steel), forcesValid = !!p.forces && (trustForces || (p.forces.modelKey === analysisKey && (p.forces.loadsKey === undefined || p.forces.loadsKey === loadsKey(p))));
+  if (p.forces && !forcesValid) issues.push({ code: 'STALE_FORCES', severity: 'error', message: p.forces.modelKey === analysisKey ? 'העומסים השתנו אחרי האנליזה, והכוחות שלה אינם בשימוש. יש להריץ את האנליזה מחדש או למחוק אותם' : 'כוחות האנליזה חושבו למודל אחר ואינם בשימוש. יש להריץ את האנליזה מחדש או למחוק אותם', fix: { kind: 'forces', label: 'מחיקת כוחות האנליזה' } });
   if (forcesValid) {
     const miss = [...sel].filter(([id, x]) => x.st.type && x.st.family !== 'cross' && !p.forces!.joints[id]?.length).length, extra = Object.keys(p.forces!.joints).filter((id) => !sel.has(id)).length;
     if (extra && !trustForces) issues.push({ code: 'FORCES_EXTRA', severity: 'error', message: `כוחות האנליזה כוללים ${extra} צמתים שאינם במודל` });
