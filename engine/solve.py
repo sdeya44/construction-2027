@@ -205,11 +205,15 @@ def expand(combos):
     return jobs
 
 
-def part(M, role):
-    """האלמנטים מתפקיד אחד, על סמכים קבועים במקום שבו הם יושבים על השלד. לצירוף של לחץ מקומי: הוא תקף להם בלבד (EN 1991-1-4 7.3(5))."""
-    on = {e[k] for e in M['elements'] if e['role'] == role for k in 'ij'}
+LOCAL = {'purlin': {'purlin'}, 'clad': {'purlin', 'girt', 'hang'}}
+
+
+def part(M, only):
+    """הפטות (purlin), או הפטות, פטות הקיר והתלייה שלהן (clad), על סמכים קבועים במקום שבו הם יושבים על השלד. לצירוף של לחץ מקומי: הוא תקף להם בלבד (EN 1991-1-4 7.3(5))."""
+    roles = LOCAL[only]
+    on = {e[k] for e in M['elements'] if e['role'] in roles for k in 'ij'}
     # מוט תמיכה שנשען על הפטה פועל איתה. הסמך הקבוע הוא בקצה השני שלו, על השלד
-    el = [e for e in M['elements'] if e['role'] == role or (e['role'] == 'fly' and (e['i'] in on or e['j'] in on))]
+    el = [e for e in M['elements'] if e['role'] in roles or (e['role'] == 'fly' and (e['i'] in on or e['j'] in on))]
     own_el = {e['id'] for e in el}
     mine, ids = {e[k] for e in el for k in 'ij'}, {e['member'] for e in el}
     links = [l for l in M['links'] if l['i'] in mine or l['j'] in mine]
@@ -304,7 +308,26 @@ def run(M, progress=lambda done, total: None, cancelled=lambda: False, main=adap
                 status = 'mismatch'
                 row.update(ok=False, why='פער בין המנועים מעל הסף: ' + ', '.join({'N': 'כוח', 'M': 'מומנט', 'd': 'תזוזה'}[k] for k in bad))
                 continue
-            ends += [dict(e, combo=name) for e in end_forces(M, r)]
+            got = end_forces(M, r)
+            w = next((k for k in c['factors'] if k + 'r' in cases), None)
+            if w:  # תושבת שמקבלת מפתח אחד בלבד: השטח העמוס שלה הוא חצי מפתח, ולכן הלחץ גבוה יותר
+                Wr = {k: v for k, v in factored(cases, {(k + 'r' if k == w else k): v for k, v in c['factors'].items()}).items() if k in W}
+                Pr = stub_points(M, Wr)
+                try:
+                    near, ar, _ = tension_only(main, M, Wr, Pr, True, act)
+                    row['diff'], bad = compare(M, near, second(M, Wr, Pr, True, ar))
+                except adapters.NoConvergence as x:
+                    row.update(ok=False, why=f'לחץ מקומי על התושבות: {x}')
+                    continue
+                if bad:
+                    status = 'mismatch'
+                    row.update(ok=False, why='פער בין המנועים מעל הסף, בלחץ המקומי על התושבות')
+                    continue
+                many, one = {}, end_forces(M, near)
+                for e in got:
+                    many[e['joint']] = many.get(e['joint'], 0) + 1
+                got = [a if many[a['joint']] > 1 else b for a, b in zip(got, one)]
+            ends += [dict(e, combo=name) for e in got]
             for k, (x, f) in member_forces(M, r, W).items():
                 mem.setdefault(k, dict(x=x, f={}))['f'][name] = f
     M = whole

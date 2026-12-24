@@ -86,7 +86,7 @@ export function memberReports(members: Member[], joints: Map<string, JointState>
   };
 
   const alongChain = (C: Chain, c: string, read: (id: string, c: string) => Station[]) => C.links.flatMap((l) => read(l.q.id, c).map((x) => ({ ...x, My: x.My * l.flip, x: l.at + (l.dir === 1 ? x.x : F.get(l.q.id)!.length - x.x) }))).sort((a, b) => a.x - b.x);
-  const read = (id: string, c: string): Station[] => { const r = f![id]!, a = r.f[c]!; return r.x.map((x, i) => ({ x, N: a[6 * i]! * 1e3, Vy: a[6 * i + 1]! * 1e3, Vz: a[6 * i + 2]! * 1e3, Mx: a[6 * i + 3]! * 1e6, My: a[6 * i + 4]! * 1e6, Mz: a[6 * i + 5]! * 1e6 })); };
+  const read = (id: string, c: string): Station[] => { const r = f![id]!, a = r.f[c]; /* צירוף של לחץ מקומי אינו קיים בשלד */ if (!a) return []; return r.x.map((x, i) => ({ x, N: a[6 * i]! * 1e3, Vy: a[6 * i + 1]! * 1e3, Vz: a[6 * i + 2]! * 1e3, Mx: a[6 * i + 3]! * 1e6, My: a[6 * i + 4]! * 1e6, Mz: a[6 * i + 5]! * 1e6 })); };
   for (const q of mem) {
     const S = sec(q.profile), src = f![q.id]!, name = `${q.profile}`, none = (why: string) => out.set(q.id, { id: q.id, status: 'none', util: 0, rows: [], cls: 0, L: null, open: [why] }), rows = new Map<string, MemberRow>(), open = new Set<string>();
     const put = (k: string, n: string, ref: string, util: number, combo: string, detail: () => string) => { const o = rows.get(k); if (!o || util > o.util) rows.set(k, { name: n, ref, util, combo, detail: detail() }); };

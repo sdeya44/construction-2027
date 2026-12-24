@@ -49,8 +49,14 @@ def _zone(zones, s, t):
     raise LoadError(f'נקודה מחוץ לאזורי הגג: {s:.2f}, {t:.2f}')
 
 
+def cpe(pair, area):
+    """מקדם חיצוני לשטח העמוס, מ"ר. EN 1991-1-4 7.2.1(1), איור 7.2: cpe,1 עד 1, cpe,10 מ-10, וביניהם לפי הלוגריתם. pair: (cpe10, cpe1)"""
+    c10, c1 = pair[0], pair[1]
+    return c10 if area >= 10 else c1 if area <= 1 else c1 - (c1 - c10) * math.log10(area)
+
+
 def _roof(shape, axis):
-    """[(תיאור, פונקציה (s, t) → cpe)] לכל מערך סימנים. s לאורך הרוח מהקצה הפונה אליה, t לרוחב. מטרים."""
+    """[(תיאור, פונקציה (s, t) → (cpe10, cpe1))] לכל מערך סימנים. s לאורך הרוח מהקצה הפונה אליה, t לרוחב. מטרים."""
     S, Ln, h, al = shape['B'], shape['L'], shape['ridge'], shape['slope']
     if al < 5:
         b, d = (Ln, S) if axis == 'X' else (S, Ln)
@@ -58,14 +64,14 @@ def _roof(shape, axis):
         out = []
         for i in (-1, 1):
             c = co.flat_roof_cpe(0.0, i)
-            out.append((f'I{"+" if i > 0 else "−"}', lambda s, t, c=c: c[_zone(zones, s, t)][0]))
+            out.append((f'I{"+" if i > 0 else "−"}', lambda s, t, c=c: c[_zone(zones, s, t)]))
         return out
     kind = 'duo_0' if axis == 'X' else 'duo_90'
     zones = pitched.duo_roof_zones('duo_0', Ln, S, h, S / 2) if axis == 'X' else pitched.duo_roof_zones('duo_90', S, Ln, h)
     out = []
     for v in pitched.variants(kind, al):
         c = pitched.roof_cpe(kind, al, v)
-        out.append((''.join('+' if x > 0 else '−' for x in v), lambda s, t, c=c: c[_zone(zones, s, t)][0]))
+        out.append((''.join('+' if x > 0 else '−' for x in v), lambda s, t, c=c: c[_zone(zones, s, t)]))
     return out
 
 
@@ -97,26 +103,35 @@ def wind_cases(M, q, cpi):
 
     def wall_at(T, side, axis, sign, along):
         face = {'L': ('X', 1), 'R': ('X', -1), 'F': ('Y', 1), 'B': ('Y', -1)}[side]
-        return T[0][('D' if face[1] == sign else 'E') if face[0] == axis else next(zz for zz, p0, p1 in T[1] if p0 - 1e-6 <= along <= p1 + 1e-6)][0]
+        return T[0][('D' if face[1] == sign else 'E') if face[0] == axis else next(zz for zz, p0, p1 in T[1] if p0 - 1e-6 <= along <= p1 + 1e-6)]
 
-    def along_line(a, f):
-        """ממוצע לאורך רכיב או פתח"""
-        tot = 0.0
+    def along_line(a, f, s=None):
+        """ממוצע לאורך רכיב או פתח. ברצועת גג (s: המבנה) גם לרוחב הרצועה: אזור הקצה צר מהמרווח בין הפטות, וקו אמצע אחד מחמיץ אותו"""
+        tot, across, x0, x1 = 0.0, [0.0], None, None
+        if s:
+            c, m = math.cos(math.radians(s['slope'])) * a['width'], (s['x0'] + s['B'] / 2) * 1e3
+            across, left = [((k + 0.5) / SAMPLES - 0.5) * c for k in range(SAMPLES)], (a['from'][0] + a['to'][0]) / 2 < m
+            x0, x1 = (s['x0'] * 1e3, m) if left else (m, (s['x0'] + s['B']) * 1e3)
         for k in range(SAMPLES):
             g = (k + 0.5) / SAMPLES
-            tot += f([a['from'][i] + g * (a['to'][i] - a['from'][i]) for i in (0, 1)])
+            x, y = (a['from'][i] + g * (a['to'][i] - a['from'][i]) for i in (0, 1))
+            tot += sum(f([x + o if x0 is None else min(max(x + o, x0), x1), y]) for o in across) / len(across)
         return tot / SAMPLES
 
-    def outside(axis, sign, vi):
-        """(לחץ חיצוני לכל רצועה, לחץ פנימי לכל מבנה, שם מערך הסימנים)"""
+    # השטח העמוס של פטה: הרצועה לאורך המפתח שלה. לתגובה בקצה: חצי ממנו
+    span = {q['id']: s['L'] for s in M.get('spans', []) for q in s['els']}
+
+    def outside(axis, sign, vi, share=None):
+        """(לחץ חיצוני לכל רצועה, לחץ פנימי לכל מבנה, שם מערך הסימנים). share: לחץ מקומי לפי השטח העמוס, וחלק השטח שנספר. בלעדיו cpe,10"""
         ext, name = {}, ''
         T = {k: wall_tables(s, axis) for k, s in shapes.items()}
         for a in areas:
             s = shapes[a['object']]
             roofs = _roof(s, axis)
             name, roof = roofs[min(vi, len(roofs) - 1)]
-            ext[a['surface'], a['element']] = along_line(a, lambda p: roof(*place(s, axis, sign, p)) if a['kind'] == 'roof' else wall_at(T[a['object']], a['side'], axis, sign, place(s, axis, sign, p)[0]))
-        inner = {k: OW.internal(s, lambda o: along_line(o, lambda p: wall_at(T[k], o['side'], axis, sign, place(s, axis, sign, p)[0])), s['ridge'] / (s['B'] if axis == 'X' else s['L']), cpi) for k, s in shapes.items()}
+            A = 10.0 if share is None else share * a['width'] * span.get(a['element'], 0.0) / 1e6
+            ext[a['surface'], a['element']] = along_line(a, lambda p: cpe(roof(*place(s, axis, sign, p)) if a['kind'] == 'roof' else wall_at(T[a['object']], a['side'], axis, sign, place(s, axis, sign, p)[0]), A), s if a['kind'] == 'roof' else None)
+        inner = {k: OW.internal(s, lambda o: along_line(o, lambda p: wall_at(T[k], o['side'], axis, sign, place(s, axis, sign, p)[0])[0]), s['ridge'] / (s['B'] if axis == 'X' else s['L']), cpi) for k, s in shapes.items()}
         return ext, inner, name
 
     def closed(ext, inner, end):
@@ -156,6 +171,16 @@ def wind_cases(M, q, cpi):
                 c = f'{head}{i + 1}c'
                 out[c] = join({}, *canopies(i, True), *([closed(*states[i % n_var][:2], i)] if states else []))
                 label[c] = dict(text=f'רוח {axis}{"+" if sign > 0 else "−"}, לחץ מקומי {("מטה", "מעלה")[i]}, לפטות בלבד', axis=axis, sign=sign, only='purlin')
+    # מבנה סגור: הלחץ המקומי לפי השטח העמוס, לפטות הגג והקיר ולתושבות שלהן. אחרי כל המצבים הכלליים, כדי שהשמות הקיימים לא ישתנו
+    for axis in 'XY' if shapes else '':
+        for sign in (1, -1):
+            for vi in range(max(len(_roof(s, axis)) for s in shapes.values())):
+                (ext, inner, name), near = outside(axis, sign, vi, 1.0), outside(axis, sign, vi, 0.5)[0]
+                for end, tag in enumerate('ps'):
+                    c = f'W{axis}{"+" if sign > 0 else "−"}{vi + 1}{tag}l'
+                    out[c], out[c + 'r'] = closed(ext, inner, end), closed(near, inner, end)
+                    ci = sorted({round(v[end], 3) for v in inner.values()})
+                    label[c] = dict(text=f'רוח {axis}{"+" if sign > 0 else "−"}, לחץ מקומי לפי השטח העמוס, סימני גג {name}, לחץ פנימי {" / ".join(("+" if x >= 0 else "-") + num(abs(x)) for x in ci)}, לפטות בלבד', axis=axis, sign=sign, only='clad')
     return out, label
 
 
@@ -203,7 +228,7 @@ def build(M):
         cases.update(w)
         head, closed, opened = f'רוח: vb={A["vb"]} m/s, שטח {A["terrain"]}, גובה {z:.2f} מ׳, לחץ שיא {q:.3f} kN/m²', [s for s in M['shapes'] if not s.get('canopy')], [s for s in M['shapes'] if s.get('canopy')]
         if closed:
-            facts.append(f'{head}; מקדמי cpe,10 לפי אזורים, לחץ פנימי {signed(g["cpiP"])} ו-{signed(g["cpiS"])}')
+            facts.append(f'{head}; מקדמי cpe,10 לפי אזורים, ולפטות גם לפי השטח העמוס (7.2.1), לחץ פנימי {signed(g["cpiP"])} ו-{signed(g["cpiS"])}')
             holes = [o for s in closed if s.get('open') for o in s['open']['list']]
             if holes:
                 facts.append(f'פתחים: {sum(o["area"] for o in holes) / 1e6:.1f} m² ב-{len(holes)} מקומות. הלחץ הפנימי לפי EN 1991-1-4 7.2.9, בכל כיוון רוח, והוא רשום בשם הצירוף')
