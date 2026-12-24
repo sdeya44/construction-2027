@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { exportName } from './name';
 import * as A from './actions';
-import { backups, download, forgetFile, openProject, parseProject, restore, saveProject, EXT, type Backup } from './files';
+import { backups, download, forgetFile, openProject, wasConverted, parseProject, restore, saveProject, EXT, type Backup } from './files';
 import { CheckPanel } from './panels/CheckPanel';
 import { applyTheme, Gallery, GenGrid, HelpDialog, SettingsDialog, SheetsDialog } from './panels/Dialogs';
 import { EnvelopePanel } from './panels/EnvelopePanel';
@@ -19,7 +19,7 @@ import { Viewport } from './view/Viewport';
 const TABS: [Workspace, string][] = [['model', 'מודל'], ['joints', 'מחברים'], ['envelope', 'מעטפת'], ['check', 'בדיקה'], ['make', 'ייצור']];
 const save = async (as = false) => { (document.activeElement as HTMLElement | null)?.blur(); try { const n = await saveProject(get().p, as); if (n) { saved(n); toast(`נשמר: ${n}`); } } catch (e) { toast(`השמירה נכשלה: ${(e as Error).message}`, true); } };
 const guard = () => !get().dirty || !get().m.elems.length || window.confirm('יש שינויים שלא נשמרו לקובץ. להמשיך בלי לשמור?');
-const open = async () => { if (!guard()) return; try { const r = await openProject(); if (r) { load(r.p, r.name); toast(`נפתח: ${r.name}`); } } catch (e) { toast((e as Error).message, true); } };
+const open = async () => { if (!guard()) return; try { const r = await openProject(); if (r) { load(r.p, r.name); toast(wasConverted(r.p) ? `נפתח והומר לגרסה הנוכחית: ${r.name}. השמירה תבקש שם, כדי שהמקור יישאר` : `נפתח: ${r.name}`); } } catch (e) { toast((e as Error).message, true); } };
 const fresh = () => { if (guard()) { forgetFile(); load({ ...newProject(), settings: { ...newProject().settings, plant: get().p.settings.plant } }); } };
 
 export function App() {

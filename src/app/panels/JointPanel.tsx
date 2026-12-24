@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { jointName, type JointState } from '../../connect/engine';
 import { BOLT_SIZES } from '../../connect/builder';
+import { typeFixity } from '../../connect/forces';
 import { FAMILY_NAME, typesFor } from '../../connect/registry';
 import { TEMPLATES } from '../../connect/templates';
 import { sheetSet } from '../../drawing/set';
@@ -90,11 +91,16 @@ function DetailTab({ j }: { j: JointState }) {
 }
 
 function LoadsTab({ j, sim }: { j: JointState; sim: string[] }) {
-  const loads = useStore((s) => s.p.loads[j.id]) ?? {}, any = Object.keys(loads).length > 0;
+  const p = useStore((s) => s.p), valid = useStore((s) => s.m.forcesValid), loads = p.loads[j.id] ?? {}, an = valid ? p.forces?.joints[j.id] ?? [] : [], combos = [...new Set(an.map((e) => e.combo))], any = Object.keys(loads).length > 0 || an.length > 0, bends = !!j.type && typeFixity(j.type, j.site) === 'rigid';
+  const own = p.fixity[j.id], byType = j.type ? typeFixity(j.type, j.site) : null, NAME = { rigid: 'קשיח', pinned: 'פרקי' } as const, cur = own === undefined ? 'type' : typeof own === 'object' ? 'semi' : own;
   return <Section title="כוחות ובדיקת חוזק">
-    <div className="loads">{([['V', 'גזירה V', 'kN'], ['T', j.family === 'base' ? 'עקירה T' : 'מתיחה T', 'kN'], ['C', 'לחיצה C', 'kN'], ['M', 'מומנט M', 'kNm']] as const).map(([k, l, u]) => <Num key={k} label={l} unit={u} min={0} max={100000} step={5} optional value={loads[k]} onChange={(v) => A.setLoads(j.id, k, v)} />)}</div>
+    <div className="loads">{([['V', 'גזירה V', 'kN'], ['T', j.family === 'base' ? 'עקירה T' : 'מתיחה T', 'kN'], ['C', 'לחיצה C', 'kN'], ['M', bends ? 'מומנט M, כיוון רגיל' : 'מומנט M', 'kNm'], ...(bends ? [['Mr', 'מומנט הפוך', 'kNm'] as const] : [])] as const).map(([k, l, u]) => <Num key={k} label={l} unit={u} min={0} max={100000} step={5} optional value={loads[k]} onChange={(v) => A.setLoads(j.id, k, v)} />)}</div>
+    {bends && <p className="note">{j.family === 'apex' ? 'כיוון רגיל: מתיחה בצד התחתון. הפוך: מתיחה בצד העליון, למשל בעילוי רוח.' : 'כיוון רגיל: מתיחה בצד העליון. הפוך: מתיחה בצד התחתון, למשל בעילוי רוח.'}</p>}
+    {combos.length > 0 && <p className="note">נבדקו גם {combos.length} צירופים מהאנליזה ({p.forces!.engine}), כל אחד לבדו.</p>}
     {!j.report ? <p className="note">בלי כוחות תכן נבדקת הגאומטריה בלבד. כוח שאינו פועל מזינים כ-0.</p> : <Report r={j.report} />}
-    <div className="chips"><Btn small disabled={!any} onClick={() => A.autoStrengthen(j.id)}>התאמת הפרט לכוחות</Btn>{sim.length > 0 && any && <Btn small onClick={() => A.copyLoads(j.id, sim)}>אותם כוחות ל-{sim.length} הזהים</Btn>}</div>
+    <div className="chips"><Btn small disabled={!any} onClick={() => A.autoStrengthen(j.id)}>התאמת הפרט לכוחות</Btn>{sim.length > 0 && Object.keys(loads).length > 0 && <Btn small onClick={() => A.copyLoads(j.id, sim)}>אותם כוחות ל-{sim.length} הזהים</Btn>}</div>
+    <Select label="במודל החישובי" value={cur} options={[{ v: 'type', label: `לפי המחבר: ${byType ? NAME[byType] : 'לא ידוע'}` }, { v: 'rigid', label: 'קשיח' }, { v: 'pinned', label: 'פרקי' }, { v: 'semi', label: 'חצי-קשיח' }]} onChange={(v) => A.setFixity(j.id, v === 'type' ? null : v === 'semi' ? { sj: 10000 } : (v as 'rigid' | 'pinned'))} />
+    {typeof own === 'object' && <Num label="קשיחות סיבובית Sj" unit="kNm/rad" min={1} max={10000000} step={1000} value={own.sj} onChange={(v) => v && A.setFixity(j.id, { sj: v })} />}
   </Section>;
 }
 
@@ -112,7 +118,7 @@ function ApplyTab({ j, sim }: { j: JointState; sim: string[] }) {
 export function Report({ r }: { r: StrengthReport }) {
   return <div className="rep">
     <div className={`verdict ${r.status}`}><b>{r.status === 'fail' ? 'לא עומד' : r.status === 'none' ? (r.uncovered ? 'אין מסקנת חוזק' : 'חסרים כוחות') : `ניצול מרבי ${pct(r.maxUtil)}`}</b><span>{r.status === 'partial' ? 'במה שנבדק. טרום-תכן, לאשר מול מהנדס.' : r.status === 'none' ? [r.uncovered ? `לא נבדק במחבר הזה: ${r.uncovered.join(', ')}` : '', r.missing.length ? `חסר: ${r.missing.join(', ')}` : ''].filter(Boolean).join('. ') : `קובע: ${r.governing}`}</span></div>
-    {r.rows.length > 0 && <table><thead><tr><th>מצב גבול</th><th>Ed</th><th>Rd</th><th>ניצול</th></tr></thead><tbody>{[...r.rows].sort((a, b) => b.util - a.util).map((x) => <tr key={x.name} className={x.util > 1 ? 'bad' : ''} title={`${x.ref}${x.note ? `\n${x.note}` : ''}`}><td>{x.name}<i className="bar" style={{ inlineSize: `${Math.min(100, x.util * 100)}%` }} /></td><td>{x.Ed.toFixed(1)}</td><td>{x.Rd.toFixed(1)}</td><td><b>{Number.isFinite(x.util) ? pct(x.util) : '∞'}</b></td></tr>)}</tbody></table>}
+    {r.rows.length > 0 && <table><thead><tr><th>מצב גבול</th><th>Ed</th><th>Rd</th><th>ניצול</th></tr></thead><tbody>{[...r.rows].sort((a, b) => b.util - a.util).map((x) => <tr key={x.name} className={x.util > 1 ? 'bad' : ''} title={`${x.ref}${x.note ? `\n${x.note}` : ''}`}><td>{x.name}{x.combo && <small> {x.combo}</small>}<i className="bar" style={{ inlineSize: `${Math.min(100, x.util * 100)}%` }} /></td><td>{x.Ed.toFixed(1)}</td><td>{x.Rd.toFixed(1)}</td><td><b>{Number.isFinite(x.util) ? pct(x.util) : '∞'}</b></td></tr>)}</tbody></table>}
     {r.rules.some((x) => !x.ok) && <><h4>המלצות פירוט שלא מתקיימות</h4><ul>{r.rules.filter((x) => !x.ok).map((x) => <li key={x.name}>{x.name}: {x.detail}</li>)}</ul></>}
     <details><summary>לא נבדק ({r.open.length})</summary><ul>{r.open.map((x) => <li key={x}>{x}</li>)}</ul></details>
   </div>;

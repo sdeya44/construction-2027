@@ -5,29 +5,29 @@ import { cum, divide, railing, type Builder, type Generator, type ParamDef, type
 const I = ['IPE', 'HEA', 'HEB', 'HEM', 'INP'] as const, H = ['RHS', 'SHS', 'CHS'] as const;
 
 /** שלד עמודים וקורות בקומות: משותף לבניין, גלריה וגשר צנרת */
-function skeleton(b: Builder, o: { xs: number[]; ys: number[]; zs: number[]; column: string; beamX: string; beamY: string; joist?: string; joistStep?: number; brace?: string; stub?: number }): void {
-  const { xs, ys, zs } = o, hx = sec(o.beamX).h, hy = sec(o.beamY).h, top = zs[zs.length - 1]! + (o.stub ?? 0);
+function skeleton(b: Builder, o: { xs: number[]; ys: number[]; zs: number[]; xk: string[]; yk: string[]; zk: string[]; column: string; beamX: string; beamY: string; joist?: string; joistStep?: number; brace?: string; stub?: number }): void {
+  const { xs, ys, zs, xk, yk, zk } = o, hx = sec(o.beamX).h, hy = sec(o.beamY).h, top = zs[zs.length - 1]! + (o.stub ?? 0);
   for (const [i, x] of xs.entries()) for (const [j, y] of ys.entries()) {
     // עמוד ארוך מחומר הגלם מפוצל 600 מ"מ מעל מפלס
     const cuts = [0];
     zs.slice(0, -1).forEach((z, k) => { const next = zs[k + 1]! + 600; if (Math.min(next, top) - cuts[cuts.length - 1]! > b.stock) cuts.push(z + 600); });
     cuts.push(top);
-    cuts.slice(1).forEach((z, k) => b.el(`C${i}.${j}.${k}`, 'column', o.column, v3(x, y, cuts[k]!), v3(x, y, z)));
+    cuts.slice(1).forEach((z, k) => b.el(`C${xk[i]!}.${yk[j]!}.${k}`, 'column', o.column, v3(x, y, cuts[k]!), v3(x, y, z)));
   }
   zs.forEach((z, k) => {
-    ys.forEach((y, j) => xs.slice(1).forEach((x, i) => b.el(`X${k}.${j}.${i}`, 'beam', o.beamX, v3(xs[i]!, y, z - hx / 2), v3(x, y, z - hx / 2))));
-    xs.forEach((x, i) => ys.slice(1).forEach((y, j) => b.el(`Y${k}.${i}.${j}`, 'beam', o.beamY, v3(x, ys[j]!, z - hy / 2), v3(x, y, z - hy / 2))));
+    ys.forEach((y, j) => xs.slice(1).forEach((x, i) => b.el(`X${zk[k]!}.${yk[j]!}.${xk[i]!}`, 'beam', o.beamX, v3(xs[i]!, y, z - hx / 2), v3(x, y, z - hx / 2))));
+    xs.forEach((x, i) => ys.slice(1).forEach((y, j) => b.el(`Y${zk[k]!}.${xk[i]!}.${yk[j]!}`, 'beam', o.beamY, v3(x, ys[j]!, z - hy / 2), v3(x, y, z - hy / 2))));
     if (o.joist && o.joistStep) {
       const h = sec(o.joist).h;
       xs.slice(1).forEach((x, i) => divide(xs[i]!, x, o.joistStep!).slice(1, -1).forEach((q, m) => ys.slice(1).forEach((y, j) =>
-        b.el(`J${k}.${i}.${m}.${j}`, 'beam', o.joist!, v3(q, ys[j]!, z - h / 2), v3(q, y, z - h / 2)))));
+        b.el(`J${zk[k]!}.${xk[i]!}.${m}.${yk[j]!}`, 'beam', o.joist!, v3(q, ys[j]!, z - h / 2), v3(q, y, z - h / 2)))));
       b.surface(`floor.${k}`, 'floor', `משטח מפלס ${(z / 1000).toFixed(2)}`, [v3(xs[0]!, ys[0]!, z), v3(xs[xs.length - 1]!, ys[0]!, z), v3(xs[xs.length - 1]!, ys[ys.length - 1]!, z), v3(xs[0]!, ys[ys.length - 1]!, z)], v3(0, 0, 1));
     }
     if (o.brace) {
       const z0 = k ? zs[k - 1]! + 300 : 350, z1 = z - Math.max(hx, hy) - 300;
       if (z1 - z0 > 800) {
-        for (const [e, y] of [[0, ys[0]!], [1, ys[ys.length - 1]!]] as const) b.cross(`BX${k}.${e}`, o.brace, v3(xs[0]!, y, z0), v3(xs[1]!, y, z1), v3(xs[0]!, y, z1), v3(xs[1]!, y, z0));
-        for (const [e, x] of [[0, xs[0]!], [1, xs[xs.length - 1]!]] as const) b.cross(`BY${k}.${e}`, o.brace, v3(x, ys[0]!, z0), v3(x, ys[1]!, z1), v3(x, ys[0]!, z1), v3(x, ys[1]!, z0));
+        for (const [e, y] of [[0, ys[0]!], [1, ys[ys.length - 1]!]] as const) b.cross(`BX${zk[k]!}.${e}`, o.brace, v3(xs[0]!, y, z0), v3(xs[1]!, y, z1), v3(xs[0]!, y, z1), v3(xs[1]!, y, z0));
+        for (const [e, x] of [[0, xs[0]!], [1, xs[xs.length - 1]!]] as const) b.cross(`BY${zk[k]!}.${e}`, o.brace, v3(x, ys[0]!, z0), v3(x, ys[1]!, z1), v3(x, ys[0]!, z1), v3(x, ys[1]!, z0));
       }
     }
   });
@@ -47,12 +47,12 @@ const joists = (def: string, step: number): ParamDef[] => [
   { key: 'joist', label: 'קורת משנה', kind: 'profile', def, families: [...I, 'UPN', 'UPE', 'RHS'], group: 'שלד' },
   { key: 'joistStep', label: 'מרווח קורות משנה', kind: 'm', def: step, min: 300, max: 6000, group: 'שלד' },
 ];
-const base = (p: Reader) => ({ xs: cum(p.spans('bx')), ys: cum(p.spans('by')), column: p.str('column'), beamX: p.str('beamX'), beamY: p.str('beamY'), ...(p.bool('braced') ? { brace: p.str('brace') } : {}) });
+const base = (p: Reader) => ({ xs: cum(p.spans('bx')), ys: cum(p.spans('by')), xk: p.keys('bx'), yk: p.keys('by'), column: p.str('column'), beamX: p.str('beamX'), beamY: p.str('beamY'), ...(p.bool('braced') ? { brace: p.str('brace') } : {}) });
 
 export const building: Generator = {
   key: 'building', name: 'בניין קומות', desc: 'שלד עמודים וקורות בכל מספר קומות, עם קורות משנה וקשירות',
   params: [{ key: 'levels', label: 'גובהי קומות', kind: 'spans', def: [3600, 3200], min: 2000, max: 9000, group: 'מידות' }, ...common({ bx: [6000, 6000], by: [5000, 5000, 5000], col: 'HEB200', mx: 'IPE300', my: 'IPE240', brace: 'L80x8' }), ...joists('IPE180', 2000)],
-  build(b, p) { skeleton(b, { ...base(p), zs: cum(p.spans('levels')).slice(1), joist: p.str('joist'), joistStep: p.num('joistStep') }); },
+  build(b, p) { skeleton(b, { ...base(p), zs: cum(p.spans('levels')).slice(1), zk: p.levels('levels'), joist: p.str('joist'), joistStep: p.num('joistStep') }); },
 };
 
 export const platform: Generator = {
@@ -66,7 +66,7 @@ export const platform: Generator = {
   ],
   build(b, p) {
     const g = base(p), z = p.num('height');
-    skeleton(b, { ...g, zs: [z], joist: p.str('joist'), joistStep: p.num('joistStep') });
+    skeleton(b, { ...g, zk: ['0'], zs: [z], joist: p.str('joist'), joistStep: p.num('joistStep') });
     if (!p.bool('rail')) return;
     const X = g.xs[g.xs.length - 1]!, Y = g.ys[g.ys.length - 1]!, h = p.num('railH'), w = p.num('open'), cs = sec(g.column), r = Math.max(cs.h, cs.b) / 2 + 60;
     railing(b, 'RB', v3(0, Y, z), v3(X, Y, z), h, { at: g.xs, r });
@@ -79,7 +79,7 @@ export const platform: Generator = {
 export const rack: Generator = {
   key: 'rack', name: 'גשר צנרת / קונסטרוקציית ציוד', desc: 'מסגרות חוזרות במפלסים, קורות אורך וקשירות',
   params: [{ key: 'levels', label: 'הפרשי מפלסים', kind: 'spans', def: [4500, 1500, 1500], min: 700, max: 9000, group: 'מידות' }, ...common({ bx: [4000], by: [6000, 6000, 6000], col: 'HEA200', mx: 'HEA160', my: 'IPE180', brace: 'L70x7' })],
-  build(b, p) { skeleton(b, { ...base(p), zs: cum(p.spans('levels')).slice(1), stub: 200 }); },
+  build(b, p) { skeleton(b, { ...base(p), zs: cum(p.spans('levels')).slice(1), zk: p.levels('levels'), stub: 200 }); },
 };
 
 export const tower: Generator = {
@@ -93,17 +93,17 @@ export const tower: Generator = {
     { key: 'brace', label: 'אלכסון', kind: 'profile', def: 'L60x6', families: ['L', ...H], group: 'ייצוב' },
   ],
   build(b, p) {
-    const zs = cum(p.spans('panels')), H0 = zs[zs.length - 1]!, B = p.num('base'), T = p.num('topW');
+    const zs = cum(p.spans('panels')), zk = p.keys('panels'), lk = p.levels('panels'), H0 = zs[zs.length - 1]!, B = p.num('base'), T = p.num('topW');
     const leg = (i: number, z: number) => { const w = B + ((T - B) * z) / H0, c = B / 2; return v3(c + [-1, 1, 1, -1][i % 4]! * w / 2, c + [-1, -1, 1, 1][i % 4]! * w / 2, z); };
     for (let i = 0; i < 4; i++) {
       const cuts = [0];
       zs.slice(1).forEach((z, k) => { const n = zs[k + 2]; if (n && n + 500 - cuts[cuts.length - 1]! > b.stock) cuts.push(z + 500); });
       cuts.push(H0);
       cuts.slice(1).forEach((z, k) => b.el(`L${i}.${k}`, 'column', p.str('column'), leg(i, cuts[k]!), leg(i, z), v3(0, 1, 0)));
-      zs.slice(1).forEach((z, k) => b.el(`H${i}.${k}`, 'beam', p.str('beam'), leg(i, z), leg(i + 1, z)));
+      zs.slice(1).forEach((z, k) => b.el(`H${i}.${lk[k]!}`, 'beam', p.str('beam'), leg(i, z), leg(i + 1, z)));
       zs.slice(1).forEach((z, k) => {
         const lo = zs[k]! + (k ? 260 : 320), hi = z - 260;
-        if (hi - lo > 500) b.cross(`B${i}.${k}`, p.str('brace'), leg(i, lo), leg(i + 1, hi), leg(i, hi), leg(i + 1, lo));
+        if (hi - lo > 500) b.cross(`B${i}.${zk[k]!}`, p.str('brace'), leg(i, lo), leg(i + 1, hi), leg(i, hi), leg(i + 1, lo));
       });
     }
     b.axes([0, B], [0, B], zs);

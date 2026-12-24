@@ -24,7 +24,7 @@ export const truss: Generator = {
     { key: 'brace', label: 'אלכסון קשירה', kind: 'profile', def: 'L70x7', families: ['L', ...H], group: 'ייצוב', when: (p) => p.braced !== false },
   ],
   build(b, p) {
-    const S = p.num('span'), ys = cum(p.spans('bays')), n = Math.max(4, 2 * Math.round(p.num('panels') / 2)), sl = p.num('slope') / 100;
+    const S = p.num('span'), ys = cum(p.spans('bays')), fk = p.keys('bays'), n = Math.max(4, 2 * Math.round(p.num('panels') / 2)), sl = p.num('slope') / 100;
     const ch = p.str('chord'), web = p.str('web'), sh = sec(ch), sw = sec(web), sc = sec(p.str('column'));
     const zb = p.num('height') + sh.h / 2, D = p.num('depth') - sh.h;
     const zt = (x: number) => zb + D + Math.min(x, S - x) * sl, xs = Array.from({ length: n + 1 }, (_, i) => (S * i) / n);
@@ -39,17 +39,17 @@ export const truss: Generator = {
     };
     const pat = p.str('pattern');
     ys.forEach((y, f) => {
-      for (const [e, x] of [[0, 0], [1, S]] as const) b.el(`C${f}.${e}`, 'column', p.str('column'), v3(x, y, 0), v3(x, y, zt(x)));
+      for (const [e, x] of [[0, 0], [1, S]] as const) b.el(`C${fk[f]!}.${e}`, 'column', p.str('column'), v3(x, y, 0), v3(x, y, zt(x)));
       // חגורה תחתונה מפוצלת ברבע תא כשהיא ארוכה מחומר הגלם
       const cutsB = S > b.stock ? divide(0, S, b.stock).slice(1, -1).map((x) => { const k = Math.round((x / S) * n); return ((k + 0.5) * S) / n; }) : [];
-      [0, ...cutsB, S].slice(1).forEach((x, k, l) => b.el(`B${f}.${k}`, 'chord', ch, v3(k ? l[k - 1]! : 0, y, zb), v3(x, y, zb)));
+      [0, ...cutsB, S].slice(1).forEach((x, k, l) => b.el(`B${fk[f]!}.${k}`, 'chord', ch, v3(k ? l[k - 1]! : 0, y, zb), v3(x, y, zb)));
       const half = Math.hypot(S / 2, (S / 2) * sl);
       for (const [e, dir] of [[0, 1], [1, -1]] as const) {
         const m = Math.ceil(half / b.stock), ks = Array.from({ length: m - 1 }, (_, i) => (Math.round(((i + 1) / m) * (n / 2)) + 0.5) * (S / n));
-        [0, ...ks, S / 2].slice(1).forEach((x, k, l) => { const X = (q: number) => (dir > 0 ? q : S - q), a = X(k ? l[k - 1]! : 0); b.el(`T${f}.${e}.${k}`, 'chord', ch, v3(a, y, zt(a)), v3(X(x), y, zt(X(x)))); });
+        [0, ...ks, S / 2].slice(1).forEach((x, k, l) => { const X = (q: number) => (dir > 0 ? q : S - q), a = X(k ? l[k - 1]! : 0); b.el(`T${fk[f]!}.${e}.${k}`, 'chord', ch, v3(a, y, zt(a)), v3(X(x), y, zt(X(x)))); });
       }
       const vert = pat !== 'warren', share = vert ? sw.h / 2 : 0;
-      if (vert) for (let i = 1; i < n; i++) b.el(`V${f}.${i}`, 'web', web, at(lo[i]!, y), at(hi[i]!, y), up);
+      if (vert) for (let i = 1; i < n; i++) b.el(`V${fk[f]!}.${i}`, 'web', web, at(lo[i]!, y), at(hi[i]!, y), up);
       for (let i = 0; i < n; i++) {
         const left = i < n / 2;
         const down = pat === 'pratt' ? left : pat === 'howe' ? !left : i % 2 === 0;
@@ -57,7 +57,7 @@ export const truss: Generator = {
         // בתא הקצה האלכסון נפגש עם החגורה ולא עם העמוד
         const a = i === 0 ? lerp(A, down ? hi[1]! : lo[1]!, (sc.h / 2 + 90 + sw.h) / (S / n)) : node(A, B, share);
         const c = i === n - 1 ? lerp(B, down ? lo[i]! : hi[i]!, (sc.h / 2 + 90 + sw.h) / (S / n)) : node(B, A, share);
-        b.el(`D${f}.${i}`, 'web', web, at(a, y), at(c, y), up);
+        b.el(`D${fk[f]!}.${i}`, 'web', web, at(a, y), at(c, y), up);
       }
     });
     // פטות מעל צמתי החגורה העליונה
@@ -66,11 +66,11 @@ export const truss: Generator = {
       const sg = i < n / 2 ? 1 : i > n / 2 ? -1 : 0, nr = norm(v3(-sg * sl, 0, 1));
       const off = sec(p.str('column')).h / 2 + 120, xx = i === 0 ? x + off : i === n ? x - off : i === n / 2 ? x - 150 : x;
       const s2 = i === n / 2 ? norm(v3(-sl, 0, 1)) : nr, c = add(v3(xx, 0, zt(xx)), scale(s2, sh.h / 2 + sp.h / 2));
-      b.line(`P${i}`, 'purlin', pur, ys.map((y) => v3(c.x, y, c.z)), s2, 150);
-      if (i === n / 2 && sl > 0) { const m = S - xx, r = norm(v3(sl, 0, 1)), q = add(v3(m, 0, zt(m)), scale(r, sh.h / 2 + sp.h / 2)); b.line(`P${i}b`, 'purlin', pur, ys.map((y) => v3(q.x, y, q.z)), r, 150); }
+      b.line(`P${i}`, 'purlin', pur, ys.map((y) => v3(c.x, y, c.z)), s2, 150, fk);
+      if (i === n / 2 && sl > 0) { const m = S - xx, r = norm(v3(sl, 0, 1)), q = add(v3(m, 0, zt(m)), scale(r, sh.h / 2 + sp.h / 2)); b.line(`P${i}b`, 'purlin', pur, ys.map((y) => v3(q.x, y, q.z)), r, 150, fk); }
     });
     const zTie = zb + D / 2;
-    for (const [e, x] of [[0, 0], [1, S]] as const) ys.slice(1).forEach((y, f) => b.el(`E${e}.${f}`, 'beam', p.str('tie'), v3(x, ys[f]!, zTie), v3(x, y, zTie)));
+    for (const [e, x] of [[0, 0], [1, S]] as const) ys.slice(1).forEach((y, f) => b.el(`E${e}.${fk[f]!}`, 'beam', p.str('tie'), v3(x, ys[f]!, zTie), v3(x, y, zTie)));
     if (p.bool('braced')) for (const [e, x] of [[0, 0], [1, S]] as const) {
       const z1 = zTie - 400, w = ys[1]!, m = Math.max(1, Math.round((z1 - 350) / w));
       for (let k = 0; k < m; k++) { const a = 350 + ((z1 - 350) * k) / m + (k ? 160 : 0), c = 350 + ((z1 - 350) * (k + 1)) / m - (k < m - 1 ? 160 : 0); b.cross(`BW${e}.${k}`, p.str('brace'), v3(x, 0, a), v3(x, w, c), v3(x, 0, c), v3(x, w, a)); }
@@ -97,16 +97,16 @@ export const canopy: Generator = {
     { key: 'purlinStep', label: 'מרווח פטות', kind: 'm', def: 1200, min: 400, max: 3000, group: 'גג וקירות' },
   ],
   build(b, p) {
-    const F = p.num('front'), B = p.num('back'), ys = cum(p.spans('bays')), z0 = p.num('height'), sl = p.num('slope') / 100;
+    const F = p.num('front'), B = p.num('back'), ys = cum(p.spans('bays')), fk = p.keys('bays'), z0 = p.num('height'), sl = p.num('slope') / 100;
     const bm = p.str('beam'), hb = sec(bm).h, cos = 1 / Math.hypot(1, sl), z = (x: number) => z0 + x * sl;
     const pur = p.str('purlin'), sp = sec(pur), nr = norm(v3(-sl, 0, 1));
     ys.forEach((y, f) => {
-      b.el(`C${f}`, 'column', p.str('column'), v3(0, y, 0), v3(0, y, z0 - hb / 2 / cos));
-      b.el(`R${f}`, 'rafter', bm, v3(-B, y, z(-B) - hb / 2 / cos), v3(F, y, z(F) - hb / 2 / cos));
+      b.el(`C${fk[f]!}`, 'column', p.str('column'), v3(0, y, 0), v3(0, y, z0 - hb / 2 / cos));
+      b.el(`R${fk[f]!}`, 'rafter', bm, v3(-B, y, z(-B) - hb / 2 / cos), v3(F, y, z(F) - hb / 2 / cos));
     });
     divide(-B + 60, F - 60, p.num('purlinStep')).forEach((x, i) => {
       const c = add(v3(x, 0, z(x)), scale(nr, sp.h / 2));
-      b.line(`P${i}`, 'purlin', pur, ys.map((y) => v3(c.x, y, c.z)), nr, 250);
+      b.line(`P${i}`, 'purlin', pur, ys.map((y) => v3(c.x, y, c.z)), nr, 250, fk);
     });
     const Y = ys[ys.length - 1]!, h = sp.h;
     b.surface('roof', 'roof', 'גג', [v3(-B - 80, Y + 250, z(-B) + h), v3(-B - 80, -250, z(-B) + h), v3(F + 80, -250, z(F) + h), v3(F + 80, Y + 250, z(F) + h)], nr);
@@ -128,19 +128,19 @@ export const arch: Generator = {
     { key: 'purlin', label: 'פטה', kind: 'profile', def: 'C150x50x20x2', families: ['Z', 'C', 'IPE', 'RHS'], group: 'גג וקירות' },
   ],
   build(b, p) {
-    const S = p.num('span'), R0 = p.num('rise'), n = 2 * Math.round(p.num('segs') / 2), ys = cum(p.spans('bays')), Hc = p.num('column');
+    const S = p.num('span'), R0 = p.num('rise'), n = 2 * Math.round(p.num('segs') / 2), ys = cum(p.spans('bays')), fk = p.keys('bays'), Hc = p.num('column');
     const R = (S * S / 4 + R0 * R0) / (2 * R0), zc = R0 - R, a0 = Math.asin(Math.min(1, S / 2 / R)), ang = R0 > S / 2 ? Math.PI - a0 : a0;
     const pts = Array.from({ length: n + 1 }, (_, i) => { const t = -ang + (2 * ang * i) / n; return v3(S / 2 + R * Math.sin(t), 0, Hc + zc + R * Math.cos(t)); });
     if (Hc < 1) { pts[0] = v3(pts[0]!.x, 0, 0); pts[n] = v3(pts[n]!.x, 0, 0); }
     const rib = p.str('rib'), sr = sec(rib), pur = p.str('purlin'), sp = sec(pur);
     ys.forEach((y, f) => {
-      if (Hc > 0) [pts[0]!, pts[n]!].forEach((q, e) => b.el(`C${f}.${e}`, 'column', p.str('col'), v3(q.x, y, 0), v3(q.x, y, q.z)));
-      pts.slice(1).forEach((q, i) => b.el(`A${f}.${i}`, 'rafter', rib, v3(pts[i]!.x, y, pts[i]!.z), v3(q.x, y, q.z)));
+      if (Hc > 0) [pts[0]!, pts[n]!].forEach((q, e) => b.el(`C${fk[f]!}.${e}`, 'column', p.str('col'), v3(q.x, y, 0), v3(q.x, y, q.z)));
+      pts.slice(1).forEach((q, i) => b.el(`A${fk[f]!}.${i}`, 'rafter', rib, v3(pts[i]!.x, y, pts[i]!.z), v3(q.x, y, q.z)));
     });
     const Y = ys[ys.length - 1]!;
     pts.slice(1).forEach((q, i) => {
       const a = pts[i]!, d = norm(sub(q, a)), nr = v3(-d.z, 0, d.x), L = dist(a, q), off = sr.h / 2 + sp.h / 2, on = Math.max(1, Math.round(L / 1500));
-      for (let k = 0; k < on; k++) { const t = (k + 0.5) / on, c = add(lerp(a, q, t), scale(nr, off)); if (c.z > 300) b.line(`P${i}.${k}`, 'purlin', pur, ys.map((y) => v3(c.x, y, c.z)), nr, 150); }
+      for (let k = 0; k < on; k++) { const t = (k + 0.5) / on, c = add(lerp(a, q, t), scale(nr, off)); if (c.z > 300) b.line(`P${i}.${k}`, 'purlin', pur, ys.map((y) => v3(c.x, y, c.z)), nr, 150, fk); }
       const e = add(a, scale(nr, sr.h / 2 + sp.h)), g = add(q, scale(nr, sr.h / 2 + sp.h)), l = e.z <= g.z;
       const [u, w] = l ? [e, g] : [g, e], A = l ? Y + 150 : -150, B = l ? -150 : Y + 150;
       b.surface(`roof.${i}`, 'roof', `קטע גג ${i + 1}`, [v3(u.x, A, u.z), v3(u.x, B, u.z), v3(w.x, B, w.z), v3(w.x, A, w.z)], nr);

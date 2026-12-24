@@ -1,5 +1,7 @@
+import { activeNote } from './code';
+
 /** דוח חוזק: כל מצב גבול שנבדק, וכל מה שלא נבדק. אין בו ערך "מאושר". */
-export interface StrengthRow { name: string; Ed: number; Rd: number; unit: 'kN' | 'kNm' | ''; util: number; ref: string; note?: string }
+export interface StrengthRow { name: string; Ed: number; Rd: number; unit: 'kN' | 'kNm' | ''; util: number; ref: string; note?: string; /** הצירוף הקובע */ combo?: string }
 export interface RuleRow { name: string; ok: boolean; detail: string; ref: string }
 export type StrengthStatus = 'none' | 'fail' | 'partial';
 export interface StrengthReport {
@@ -13,6 +15,8 @@ export interface StrengthReport {
   missing: string[];
   /** כוחות שהוזנו ואינם מכוסים בבדיקה של המחבר הזה. בלעדיהם אין מסקנה. */
   uncovered?: string[];
+  /** כל מה שהבדיקה מכסה עבר, ומה שמונע מסקנה הוא רק רכיבי כוח מהאנליזה שאינם תלויים בפרט */
+  onlyMinor?: boolean;
   maxUtil: number;
   governing?: string;
 }
@@ -37,7 +41,7 @@ export class Report {
     const status: StrengthStatus = maxUtil > 1 + 1e-9 ? 'fail' : !this.rows.length || this.missing.length ? 'none' : 'partial';
     return {
       status, rows: this.rows, rules: this.rules, missing: this.missing, maxUtil,
-      open: [...this.openList, 'הנספח הלאומי של ת"י 1225 לא היה זמין: נעשה שימוש בערכים המומלצים ב-EN'],
+      open: [...this.openList, activeNote()],
       ...(gov ? { governing: gov.name } : {}),
     };
   }

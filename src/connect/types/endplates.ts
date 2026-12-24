@@ -115,24 +115,31 @@ function checkMain({ site, p, loads, steel, grade }: CheckCtx) {
   const lim = 0.36 * d * Math.sqrt(C.GRADES[grade]!.fub / C.steel(steel, tp).fy);
   if (loads.M === undefined) r.need('מומנט M (אם הקורה פרקית, כתבו 0)');
   if (loads.V === undefined) r.need('גזירה V');
-  if (loads.M === 0) r.rule('פלטה דקה לסיבוב חופשי', tp <= lim, `t=${tp}, מומלץ עד ${lim.toFixed(1)}`, 'EN 1993-1-8 6.4.2');
-  if (loads.M !== undefined && loads.V !== undefined) endCheck(r, { S, col, tp, bp, g, d, grade, steel, hTot: S.h + hH, rowsY: pr.rows.map((y) => y - (q.hB - hH + q.tf / 2)), ex: edgeFor(d), aF: p.n('aF'), aW: p.n('aW'), stiff: p.b('stiff'), M: loads.M * 1e6, V: loads.V * 1e3, extB: p.b('extB') });
+  if (loads.M === 0 && !loads.Mr) r.rule('פלטה דקה לסיבוב חופשי', tp <= lim, `t=${tp}, מומלץ עד ${lim.toFixed(1)}`, 'EN 1993-1-8 6.4.2');
+  const both: Omit<EndIn, 'rowsY' | 'M' | 'V'> = { S, col, tp, bp, g, d, grade, steel, hTot: S.h + hH, ex: edgeFor(d), aF: p.n('aF'), aW: p.n('aW'), stiff: p.b('stiff') };
+  if (loads.M !== undefined && loads.V !== undefined) endCheck(r, { ...both, rowsY: pr.rows.map((y) => y - (q.hB - hH + q.tf / 2)), M: loads.M * 1e6, V: loads.V * 1e3 });
+  // מומנט הפוך: המתיחה בשורות התחתונות, והלחיצה מול האגף העליון. ליד ראש העמוד אין פיזור כלפי מעלה.
+  if (loads.Mr && loads.V !== undefined) endCheck(r, { ...both, rowsY: pr.rows.map((y) => q.hT - q.tf / 2 - y).sort((a, b) => b - a), M: loads.Mr * 1e6, V: loads.V * 1e3, rev: true, ...(nearEnd(site, 700) ? { toEnd: (p.b('extT') ? pr.y1 + 5 : q.hT) - (q.hT - q.tf / 2) } : {}) });
   if (!col) r.open('כיפוף מקומי של גוף העמוד מול פלטת הקצה');
   if (hH) r.open('חוזק הקורה עצמה בקצה הברך, לחיצת גוף הקורה שם ויציבות גוף הברך');
   if (loads.T || loads.C) r.open('שילוב כוח צירי עם מומנט בפלטת הקצה (מותר להזניח עד 5% מחוזק הקורה, 6.2.7.1)');
-  r.open('מומנט הפוך (עילוי רוח): נבדק כיוון אחד, מתיחה בצד העליון');
+  if (loads.M !== undefined && loads.Mr === undefined) r.open(REV_OPEN);
+  if (loads.Mr && hH) r.open('מומנט הפוך: אגף הברך נמתח, וכוח הניתוק בקצה הברך לא נבדק');
+  if (col && nearEnd(site, 700) && !p.b('stiff')) r.open('שורת ברגים ליד ראש העמוד בלי מקשחים: השפעת הקצה החופשי של אגף העמוד לא נבדקה');
   return r.done();
 }
-interface EndIn { S: Sec; col: C.ISec | null; tp: number; bp: number; g: number; d: number; grade: string; steel: string; hTot: number; rowsY: number[]; ex: number; aF: number; aW: number; stiff: boolean; M: number; V: number; extB: boolean }
+const REV_OPEN = 'מומנט הפוך (עילוי רוח) לא הוזן, ולכן נבדק כיוון אחד. אם אין מומנט הפוך, כתבו 0';
+interface EndIn { S: Sec; col: C.ISec | null; tp: number; bp: number; g: number; d: number; grade: string; steel: string; hTot: number; rowsY: number[]; ex: number; aF: number; aW: number; stiff: boolean; M: number; V: number; /** כיוון הפוך: רק מצבי הגבול שתלויים במומנט */ rev?: boolean; toEnd?: number }
 function endCheck(r: Report, i: EndIn): void {
   const beam = C.iSec({ ...i.S, h: i.hTot }), lever = i.hTot - i.S.tf;
   // למומנט: שורות במחצית הנמתחת. שאר השורות לגזירה בלבד.
   const ten = i.rowsY.filter((y) => y > lever / 2 || i.rowsY.length === 1), rest = i.rowsY.length - ten.length;
-  const res = endPlateResistance({ beam, col: i.col, steel: i.steel, rowsY: ten, d: i.d, grade: i.grade, tp: i.tp, bp: i.bp, gauge: i.g, ex: i.ex, aFlange: i.aF, aWeb: i.aW, shearRows: rest, stiffened: i.stiff });
-  if (i.M > 0) r.add('מומנט: קבוצות שורות ברגים', i.M, res.Mj, 'EN 1993-1-8 6.2.7.2', 'kNm', `מגבלת לחיצה: ${res.capName}`);
-  r.add('גזירה בברגים, עם מתיחה', i.V, i.M > 0 ? res.V : 2 * i.rowsY.length * Math.min(C.Fv(i.d, i.grade), C.Fb(i.d, i.grade, i.tp, C.steel(i.steel, i.tp).fu, null, null, null, i.g)), 'EN 1993-1-8 טבלה 3.4');
+  const res = endPlateResistance({ beam, col: i.col, steel: i.steel, rowsY: ten, d: i.d, grade: i.grade, tp: i.tp, bp: i.bp, gauge: i.g, ex: i.ex, aFlange: i.aF, aWeb: i.aW, shearRows: rest, stiffened: i.stiff, ...(i.toEnd !== undefined ? { toEnd: i.toEnd } : {}) }), nm = (s: string) => (i.rev ? `${s}, מומנט הפוך` : s);
+  if (i.M > 0) r.add(nm('מומנט: קבוצות שורות ברגים'), i.M, res.Mj, 'EN 1993-1-8 6.2.7.2', 'kNm', `מגבלת לחיצה: ${res.capName}`);
+  r.add(nm('גזירה בברגים, עם מתיחה'), i.V, i.M > 0 ? res.V : 2 * i.rowsY.length * Math.min(C.Fv(i.d, i.grade), C.Fb(i.d, i.grade, i.tp, C.steel(i.steel, i.tp).fu, null, null, null, i.g)), 'EN 1993-1-8 טבלה 3.4');
   const mb = C.steel(i.steel, i.S.tf), fw = C.fvw(mb);
-  if (i.M > 0) r.add('ריתוך אגף הקורה', i.M / lever, (2 * i.S.b - i.S.tw - 2 * i.S.r) * i.aF * fw, 'EN 1993-1-8 4.5.3.3');
+  if (i.M > 0) r.add(nm('ריתוך אגף הקורה'), i.M / lever, (2 * i.S.b - i.S.tw - 2 * i.S.r) * i.aF * fw, 'EN 1993-1-8 4.5.3.3');
+  if (i.rev) return;
   r.add('ריתוך גוף הקורה', i.V, 2 * clearWeb(i.S) * i.aW * fw, 'EN 1993-1-8 4.5.3.3');
   r.add('גזירת גוף הקורה', i.V, C.shearGross(C.iSec(i.S).Avz, C.steel(i.steel, i.S.tw).fy), 'EN 1993-1-1 6.2.6');
 }
@@ -293,10 +300,12 @@ const pairCheck = (tensionTop: boolean) => ({ site, p, loads, steel, grade }: Ch
   if (S.isI) {
     if (loads.M === undefined) r.need('מומנט M (אם אין, כתבו 0)');
     if (loads.M !== undefined && loads.V !== undefined) {
-      const ys = L.rows.map((y) => (tensionTop ? y + L.h / 2 - L.tf / 2 : L.h / 2 - L.tf / 2 - y)).sort((a, b) => b - a);
-      endCheck(r, { S, col: null, tp: t, bp: W, g, d, grade, steel, hTot: S.h, rowsY: ys, ex: edgeFor(d), aF: p.n('aF'), aW: p.n('aW'), stiff: true, M: loads.M * 1e6, V: loads.V * 1e3, extB: true });
+      const ys = (top: boolean) => L.rows.map((y) => (top ? y + L.h / 2 - L.tf / 2 : L.h / 2 - L.tf / 2 - y)).sort((a, b) => b - a), V = loads.V * 1e3;
+      const e = { S, col: null, tp: t, bp: W, g, d, grade, steel, hTot: S.h, ex: edgeFor(d), aF: p.n('aF'), aW: p.n('aW'), stiff: true, V };
+      endCheck(r, { ...e, rowsY: ys(tensionTop), M: loads.M * 1e6 });
+      if (loads.Mr) endCheck(r, { ...e, rowsY: ys(!tensionTop), M: loads.Mr * 1e6, rev: true });
     }
-    r.open(tensionTop ? 'מומנט הפוך: נבדקה מתיחה בצד העליון' : 'מומנט הפוך: נבדקה מתיחה בצד התחתון');
+    if (loads.M !== undefined && loads.Mr === undefined) r.open(REV_OPEN);
     if (loads.T || loads.C) r.open('שילוב כוח צירי עם מומנט');
   } else {
     if (loads.T === undefined) r.need('מתיחה T');
@@ -374,7 +383,7 @@ export const cover: ConnType = {
     const r = new Report(), { S, d, e, pt, nf, nw, g, hw, gp } = coverGeo(site, p), tf = p.n('tf'), tw = p.n('tw'), d0 = holeD(d);
     for (const [k, l] of [['V', 'גזירה V'], ['M', 'מומנט M (אם אין, כתבו 0)']] as const) if (loads[k] === undefined) r.need(l);
     if (loads.V === undefined || loads.M === undefined) return r.done();
-    const N = Math.max(loads.T ?? 0, loads.C ?? 0) * 1e3, F = (loads.M * 1e6) / (S.h - S.tf) + N / 2, V = loads.V * 1e3, mp = C.steel(steel, tf), mb = C.steel(steel, S.tf);
+    const N = Math.max(loads.T ?? 0, loads.C ?? 0) * 1e3, F = (Math.max(loads.M, loads.Mr ?? 0) * 1e6) / (S.h - S.tf) + N / 2, V = loads.V * 1e3, mp = C.steel(steel, tf), mb = C.steel(steel, S.tf);
     const fb = (t: number, fu: number) => C.Fb(d, grade, t, fu, e, nf > 1 ? pt : null, (S.b - g) / 2, g), nb = 2 * nf;
     r.add('ברגים באגף', F / nb, Math.min(C.Fv(d, grade, 1, C.longJoint((nf - 1) * pt, d)), fb(tf, mp.fu), fb(S.tf, mb.fu)), 'EN 1993-1-8 טבלה 3.4');
     r.add('פלטת אגף, חתך נטו', F, Math.min(C.tensionGross(S.b * tf, mp.fy), C.tensionNet((S.b - 2 * d0) * tf, mp.fu)), 'EN 1993-1-1 6.2.3');

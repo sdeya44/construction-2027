@@ -7,13 +7,14 @@ import { localFrame } from '../geometry/frame';
 import { buildParts } from '../geometry/parts';
 import { memberSolid, registerSlots } from '../geometry/solid';
 import { effectiveGrid } from '../model/grid';
-import type { ConnChoice, ConnParams, Connection, CopeEnd, DerivedModel, Elem, Family, IssueFix, Member, MemberKind, Project, Role, Saddle, ValidationIssue } from '../model/types';
+import type { ConnChoice, ConnParams, Connection, CopeEnd, DerivedModel, Elem, Family, Fixity, IssueFix, Member, MemberKind, Project, Role, Saddle, ValidationIssue } from '../model/types';
 import { tryProfile } from '../profiles/library';
 import { clearWeb, sec as secOf } from '../profiles/sec';
 import { buildStructure, type Surface } from '../structures';
 import { BOLT_SIZES, JointBuilder, type PlateRef } from './builder';
 import { allVars, buildComps } from './comps';
-import { checkJoint } from './check';
+import { codeProblem, withCode } from '../checks/code';
+import { casesOf, checkCases, modelKey, typeFixity } from './forces';
 import { faceJoint, P, type ConnType } from './conntype';
 import { nearEnd } from './types/endplates';
 import { detect } from './detect';
@@ -44,12 +45,18 @@ export interface JointState {
   choice: ConnChoice | null;
   notes: string[];
   report: StrengthReport | null;
+  /** התנהגות במודל החישובי: הצהרת המשתמש, ובלעדיה לפי סוג המחבר. null = לא ידוע */
+  fixity: Fixity | null;
   error?: string;
   problems: string[];
 }
 /** שם הפרט כפי שהוא מופיע ברשימות ובשרטוטים */
 export const jointName = (j: Pick<JointState, 'type' | 'choice'>): string => (j.type ? j.choice?.label ?? j.type.name : '');
 export interface Model extends DerivedModel {
+  /** חתימת כל מה שהאנליזה תלויה בו */
+  analysisKey: string;
+  /** יש כוחות מאנליזה והם שייכים למודל הזה */
+  forcesValid: boolean;
   elems: Elem[];
   surfaces: Surface[];
   sites: Map<string, Site>;
@@ -297,7 +304,18 @@ function doubled(ms: Member[]): { a: Member; b: Member; len: number }[] {
 const partName = (m: Member) => m.partDesc ?? `${m.label} ${m.profile}`;
 
 /** המודל המלא: אלמנטים, מחברים, בדיקת גאומטריה, תיקון אוטומטי ובעיות */
-export function derive(p: Project): Model {
+export type OrphanBook = 'overrides' | 'splices' | 'joints' | 'loads' | 'fixity';
+const BOOK: Record<OrphanBook, string> = { overrides: 'שינוי באלמנט', splices: 'חיבור המשך', joints: 'בחירת מחבר', loads: 'כוחות', fixity: 'התנהגות צומת' };
+/** כל האלמנטים שהמבנים והמשתמש יצרו, גם מוסתרים */
+const elemIds = (p: Project): string[] => [...p.objects.flatMap((o) => buildStructure(o, p.settings.stockLength).elems.map((e) => e.id)), ...p.elements.map((e) => e.id)];
+/** הגדרות שנשמרו למזהה שאינו קיים עוד. לעולם אינן עוברות לאלמנט אחר. */
+export function orphans(p: Project, elems = new Set(elemIds(p)), joints: Set<string>): { book: OrphanBook; key: string; name: string }[] {
+  const of = (book: OrphanBook, has: Set<string>) => Object.keys(p[book]).filter((k) => !has.has(k)).map((key) => ({ book, key, name: `${BOOK[book]}: ${key.replace(/[^~@*:]*\//g, '')}` }));
+  return [...of('overrides', elems), ...of('splices', elems), ...of('joints', joints), ...of('loads', joints), ...of('fixity', joints)];
+}
+/** trustForces: לחישוב של צומת בודד מתוך מודל שהכוחות שלו כבר נבדקו */
+export const derive = (p: Project, trustForces = false): Model => withCode(p.settings.code, () => compute(p, trustForces));
+function compute(p: Project, trustForces: boolean): Model {
   const issues: ValidationIssue[] = [], elems = allElems(p), raw: Member[] = [];
   for (const e of elems) {
     const d = sub(e.b, e.a);
@@ -312,7 +330,7 @@ export function derive(p: Project): Model {
     // תקלה בצומת אחד נשארת בצומת הזה, וחוסמת אותו עם הסבר
     let c: ReturnType<typeof candidates>;
     try { c = candidates(s, p); } catch (e) { c = { list: [], from: p.joints[s.id] ? 'joint' : 'auto', error: `החיבור לא חושב: ${(e as Error).message}` }; }
-    const st: JointState = { id: s.id, site: s, family: s.family, type: null, params: {}, from: c.from, tuned: null, plates: [], b: null, choice: null, notes: [], report: null, problems: [], ...(c.error ? { error: c.error } : {}) };
+    const st: JointState = { id: s.id, site: s, family: s.family, type: null, params: {}, from: c.from, tuned: null, plates: [], b: null, choice: null, notes: [], report: null, fixity: null, problems: [], ...(c.error ? { error: c.error } : {}) };
     sel.set(s.id, { st, built: null, list: c.list, k: 0, tried: [] });
   }
   const use = (x: Sel, k: number) => {
@@ -356,19 +374,32 @@ export function derive(p: Project): Model {
     st = assemble(raw, sel); probs = evaluate();
   }
 
+  // ───── התנהגות הצמתים וכוחות האנליזה ─────
+  const fix = new Map<string, Fixity | null>();
+  for (const [id, { st: s }] of sel) if (s.type) { s.fixity = p.fixity[id] ?? typeFixity(s.type, s.site); fix.set(id, s.fixity); }
+  const analysisKey = modelKey(elems, fix, p.settings.steel), forcesValid = !!p.forces && (trustForces || p.forces.modelKey === analysisKey);
+  if (p.forces && !forcesValid) issues.push({ code: 'STALE_FORCES', severity: 'error', message: 'כוחות האנליזה חושבו למודל אחר ואינם בשימוש. יש להריץ את האנליזה מחדש או למחוק אותם', fix: { kind: 'forces', label: 'מחיקת כוחות האנליזה' } });
+  if (forcesValid) {
+    const miss = [...sel].filter(([id, x]) => x.st.type && x.st.family !== 'cross' && !p.forces!.joints[id]?.length).length, extra = Object.keys(p.forces!.joints).filter((id) => !sel.has(id)).length;
+    if (extra && !trustForces) issues.push({ code: 'FORCES_EXTRA', severity: 'error', message: `כוחות האנליזה כוללים ${extra} צמתים שאינם במודל` });
+    if (miss && !trustForces) issues.push({ code: 'FORCES_MISSING', severity: 'warning', message: `${miss} מחברים לא קיבלו כוחות מהאנליזה` });
+  }
+  const badCode = codeProblem(p.settings.code); if (badCode) issues.push({ code: 'CODE', severity: 'error', message: badCode });
+
   // ───── בעיות ─────
   for (const [id, x] of sel) {
     const s = x.st; s.problems = probs.get(id) ?? [];
     if (x.st.type && x.built && !x.st.error) {
-      const loads = p.loads[id];
-      if (loads && Object.values(loads).some((v) => v !== undefined)) {
-        try { s.report = checkJoint(x.st.type, { site: s.site, p: new P(s.params), loads, steel: p.settings.steel, grade: p.settings.boltGrade, fck: p.settings.fck, b: x.built.b }, s.choice); }
+      const cases = casesOf(p, s.site, x.st.type, forcesValid);
+      if (cases.length) {
+        try { s.report = checkCases(x.st.type, { site: s.site, p: new P(s.params), steel: p.settings.steel, grade: p.settings.boltGrade, fck: p.settings.fck, b: x.built.b }, s.choice, cases); }
         catch (e) { s.report = null; s.problems = [...s.problems, `חוזק לא חושב: ${(e as Error).message}`]; }
       }
     }
     const nm = `${FAMILY_NAME[s.family]}${s.type ? `, ${jointName(s)}` : ''}`;
     if (s.report?.status === 'fail') issues.push({ code: 'STRENGTH', severity: 'error', jointId: id, elementId: s.site.sec.id, message: Number.isFinite(s.report.maxUtil) ? `${nm}: ניצול ${s.report.maxUtil > 9.99 ? 'מעל 1000' : (s.report.maxUtil * 100).toFixed(0)}% (${s.report.governing})` : `${nm}: ${s.report.governing}`, fix: { kind: 'joint', label: 'חיזוק אוטומטי', jointIds: [id] } });
     if (s.report?.uncovered) issues.push({ code: 'UNCOVERED', severity: 'warning', jointId: id, elementId: s.site.sec.id, message: `${nm}: ${s.report.uncovered.join(', ')} לא נבדק במחבר הזה, ולכן אין מסקנת חוזק` });
+    if (s.type?.pinned && s.fixity && s.fixity !== 'pinned') issues.push({ code: 'FIXITY', severity: 'warning', jointId: id, elementId: s.site.sec.id, message: `${nm}: הוצהר ${s.fixity === 'rigid' ? 'קשיח' : 'חצי-קשיח'}, אבל המחבר הוא פרקי` });
     if (s.problems.length) issues.push({ code: s.error ? 'JOINT' : 'GEOMETRY', severity: 'error', jointId: id, elementId: s.site.sec.id, message: `${nm}: ${s.problems[0]}`, ...(s.problems.length > 1 ? { detail: s.problems.slice(1).join('\n') } : {}), ...(s.from === 'joint' ? { fix: { kind: 'joint', label: 'החזרה לבחירה אוטומטית', jointIds: [id], type: 'auto' } as IssueFix } : {}) });
   }
   issues.push(...unchecked.values());
@@ -378,6 +409,8 @@ export function derive(p: Project): Model {
     const k = [h.a.id, h.b.id].sort().join(); if (seen.has(k)) continue; seen.add(k);
     issues.push({ code: 'CLASH', severity: 'error', elementId: h.a.id, relatedIds: [h.b.id], message: `${partName(h.a)} עובר דרך ${partName(h.b)} (${h.depth.toFixed(0)} מ"מ)` });
   }
+  const lostKeys = orphans(p, new Set(elemIds(p)), new Set(sites.keys()));
+  if (lostKeys.length && !trustForces) issues.push({ code: 'ORPHAN', severity: 'warning', message: lostKeys.length === 1 ? 'הגדרה אחת שייכת לאלמנט או לצומת שאינו במודל, ואינה בשימוש' : `${lostKeys.length} הגדרות שייכות לאלמנטים או לצמתים שאינם במודל, ואינן בשימוש`, detail: lostKeys.slice(0, 20).map((k) => k.name).join('\n'), fix: { kind: 'purge', label: 'ניקוי ההגדרות' } });
   if (!p.autoConnect && det.sites.length) issues.push({ code: 'NOCONN', severity: 'warning', message: `${det.sites.length} צמתים בלי מחברים`, fix: { kind: 'connect', label: 'חיבור כל הצמתים' } });
   for (const m of det.loose) if (raw.length > 1) issues.push({ code: 'LOOSE', severity: 'warning', elementId: m.id, message: `${m.label} ${m.profile} לא נוגע באף אלמנט` });
   for (const t of det.through) issues.push({ code: 'THROUGH', severity: 'warning', elementId: t.a.id, relatedIds: [t.b.id], message: `${t.a.label} ו${t.b.label} מצטלבים באמצע`, fix: { kind: 'split', label: 'פיצול בנקודת המפגש', elementId: t.b.id, at: Math.round(t.tb) } });
@@ -392,6 +425,6 @@ export function derive(p: Project): Model {
   const surfaces = stamp(p.objects.flatMap((o) => buildStructure(o, p.settings.stockLength).surfaces), p);
   return stamp({
     grid: [...g.x.map((a) => ({ dir: 'X' as const, ...a })), ...g.y.map((a) => ({ dir: 'Y' as const, ...a }))], elems, surfaces, members: st.members, byId: st.byId, parts, connections: st.conns, connById: new Map(st.conns.map((c) => [c.id, c])),
-    issues, sites, joints: new Map([...sel].map(([k, x]) => [k, x.st])),
+    issues, analysisKey, forcesValid, sites, joints: new Map([...sel].map(([k, x]) => [k, x.st])),
   }, p);
 }

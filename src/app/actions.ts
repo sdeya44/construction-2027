@@ -1,10 +1,12 @@
 import { strengthen } from '../connect/design';
-import { derive } from '../connect/engine';
+import { derive, orphans } from '../connect/engine';
 import { FAMILY_NAME } from '../connect/registry';
 import { uid } from '../core/ids';
 import { add, dist, norm, scale, sub, type Vec3 } from '../core/vec';
-import type { ConnChoice, ConnParams, BoltEdit, Elem, Family, IssueFix, JointComp, LibraryItem, PlateEdit, Project, Role, Steel, StructObj, SurfaceSetting } from '../model/types';
+import type { ConnChoice, ConnParams, BoltEdit, Elem, Family, Fixity, IssueFix, JointComp, LibraryItem, PlateEdit, Project, Role, Steel, StructObj, SurfaceSetting } from '../model/types';
 import { buildStructure, defaultParams, generatorOf } from '../structures';
+import { addFirst, axisIds, dropFirst, reconcile } from '../structures/axes';
+import { Reader } from '../structures/kit';
 import { addShared, dropShared } from './library';
 import { commit, get, openJoint, select, setUi, toast } from './store';
 
@@ -22,7 +24,20 @@ export function addStructure(gen: string) {
   commit((q) => ({ ...q, objects: [...q.objects, o] })); setUi({ dialog: null, ws: 'model', sel: [], objId: id, view: { k: '3d' }, solo: null });
 }
 export const patchObj = (id: string, f: Partial<StructObj>, key = '') => commit((p) => ({ ...p, objects: p.objects.map((o) => (o.id === id ? { ...o, ...f } : o)) }), key);
-export const setParam = (id: string, k: string, v: number | string | boolean | number[]) => commit((p) => ({ ...p, objects: p.objects.map((o) => (o.id === id ? { ...o, params: { ...o.params, [k]: v } } : o)) }), `prm-${id}-${k}`);
+export const withParam = (o: StructObj, k: string, v: number | string | boolean | number[]): StructObj => {
+  const n = { ...o, params: { ...o.params, [k]: v } }; if (!Array.isArray(v)) return n;
+  const rd = (x: StructObj) => new Reader(x, generatorOf(o.gen).params).spans(k), old = rd(o), now = rd(n);
+  return { ...n, axes: { ...o.axes, [k]: reconcile(axisIds(o, k, old.length), old, now) } };
+};
+export const setParam = (id: string, k: string, v: number | string | boolean | number[]) => commit((p) => ({ ...p, objects: p.objects.map((o) => (o.id === id ? withParam(o, k, v) : o)) }), `prm-${id}-${k}`);
+/** מרווח חדש לפני הציר הראשון, או הסרת הראשון. שאר המבנה נשאר במקומו ושומר על זהותו. */
+export function shiftFirst(o: StructObj, k: string, add: boolean): StructObj {
+  const s = new Reader(o, generatorOf(o.gen).params).spans(k), a = axisIds(o, k, s.length); if (!add && s.length < 2) return o;
+  const w = s[0]! * (add ? -1 : 1), r = (o.rot * Math.PI) / 180, d = k === 'bx' ? { x: Math.cos(r), y: Math.sin(r) } : { x: -Math.sin(r), y: Math.cos(r) }, up = k === 'levels' || k === 'panels';
+  if (up) return o;
+  return { ...o, origin: { ...o.origin, x: o.origin.x + w * d.x, y: o.origin.y + w * d.y }, params: { ...o.params, [k]: add ? [s[0]!, ...s] : s.slice(1) }, axes: { ...o.axes, [k]: add ? addFirst(a) : dropFirst(a) } };
+}
+export const editFirst = (id: string, k: string, add: boolean) => commit((p) => ({ ...p, objects: p.objects.map((o) => (o.id === id ? shiftFirst(o, k, add) : o)) }));
 export function duplicateObj(id: string) {
   const p = get().p, o = p.objects.find((x) => x.id === id); if (!o) return; const el = buildStructure(o, p.settings.stockLength).elems.flatMap((e) => [e.a.x, e.b.x]), w = Math.max(...el) - Math.min(...el), n: StructObj = { ...o, id: uid('s'), name: `${o.name} (עותק)`, origin: { ...o.origin, x: Math.ceil((o.origin.x + w + 3000) / 500) * 500 } };
   commit((q) => ({ ...q, objects: [...q.objects, n] })); select([], n.id);
@@ -94,7 +109,9 @@ export const setSplices = (id: string, at: number[]) => commit((p) => ({ ...p, s
 
 // ───────── מחברים ─────────
 export const setJoint = (ids: string[], c: ConnChoice | null, key = '') => commit((p) => { const j = { ...p.joints }; for (const id of ids) if (c) j[id] = c; else delete j[id]; return { ...p, joints: j }; }, key);
-export const setLoads = (id: string, k: 'V' | 'T' | 'C' | 'M', v: number | undefined) => commit((p) => { const l = { ...p.loads[id] }; if (v === undefined) delete l[k]; else l[k] = v; const loads = { ...p.loads }; if (Object.keys(l).length) loads[id] = l; else delete loads[id]; return { ...p, loads }; }, `load-${id}-${k}`);
+export const setLoads = (id: string, k: 'V' | 'T' | 'C' | 'M' | 'Mr', v: number | undefined) => commit((p) => { const l = { ...p.loads[id] }; if (v === undefined) delete l[k]; else l[k] = v; const loads = { ...p.loads }; if (Object.keys(l).length) loads[id] = l; else delete loads[id]; return { ...p, loads }; }, `load-${id}-${k}`);
+export const clearForces = () => commit((p) => ({ ...p, forces: null }));
+export const setFixity = (id: string, v: Fixity | null) => commit((p) => ({ ...p, fixity: v === null ? dropKeys(p.fixity, (k) => k === id) : { ...p.fixity, [id]: v } }), `fix-${id}`);
 export const copyLoads = (from: string, to: string[]) => commit((p) => { const l = p.loads[from], loads = { ...p.loads }; if (l) for (const id of to) loads[id] = l; return { ...p, loads }; });
 /** הבחירה הנוכחית בצומת, כולל ערכי ברירת מחדל שהמשתמש שינה בלבד. צומת שמקבל כלל משפחה יורש גם את הרכיבים והעריכות. */
 export const current = (id: string): ConnChoice | null => { const { p, m } = get(), j = m.joints.get(id); return p.joints[id] ?? (j?.type ? { ...j.choice, type: j.type.key, params: { ...j.choice?.params, ...j.tuned } } : null); };
@@ -139,7 +156,7 @@ export function autoStrengthen(id: string) {
   setTimeout(() => {
     const was = get().m.joints.get(id)?.type?.name, r = strengthen(get().p, id);
     if (!r) { toast('לא נמצא חיזוק שעובר את כל הבדיקות. כדאי להחליף פרופיל או סוג מחבר.', true); return; }
-    setJoint([id], r.choice); const now = r.choice.type; toast(`נמצא פרט שעובר את מה שנבדק, ניצול ${(r.report.maxUtil * 100).toFixed(0)}%${get().m.joints.get(id)?.type?.key !== now && was ? '. סוג המחבר הוחלף.' : ''}`, false, true);
+    setJoint([id], r.choice); const now = r.choice.type; toast(`נמצא פרט שעובר את מה שנבדק, ניצול ${(r.report.maxUtil * 100).toFixed(0)}%${get().m.joints.get(id)?.type?.key !== now && was ? '. סוג המחבר הוחלף.' : ''}${r.report.onlyMinor ? '. נשארו רכיבי כוח שלא נבדקו' : ''}`, false, true);
   }, 30);
 }
 
@@ -148,6 +165,8 @@ export const patchSurface = (ids: string[], s: SurfaceSetting, key = '') => comm
 
 // ───────── תיקון בלחיצה ─────────
 export function applyFix(f: IssueFix) {
+  if (f.kind === 'purge') { const l = orphans(get().p, undefined, new Set(get().m.sites.keys())); commit((p) => l.reduce((q, x) => ({ ...q, [x.book]: dropKeys(q[x.book] as Record<string, unknown>, (k) => k === x.key) }), p)); return; }
+  if (f.kind === 'forces') { clearForces(); return; }
   if (f.kind === 'connect') { commit((p) => ({ ...p, autoConnect: true })); return; }
   if (f.kind === 'splice') { setSplices(f.elementId, f.at); return; }
   if (f.kind === 'split') { splitElement(f.elementId, f.at); return; }

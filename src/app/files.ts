@@ -1,4 +1,5 @@
-import { emptyMarks, newProject } from '../model/defaults';
+import { emptyMarks, newProject, SCHEMA } from '../model/defaults';
+import { migrate1 } from '../model/migrate';
 import type { Project } from '../model/types';
 
 /*
@@ -36,20 +37,30 @@ export async function restore(): Promise<{ p: Project | null; broken: boolean }>
   try { return { p: parseProject(s), broken: false }; } catch { return { p: null, broken: true }; }
 }
 
+const converted = new WeakSet<Project>();
+/** הקובץ הומר מגרסה קודמת. שמירה עליו תחליף את המקור, ולכן השמירה הראשונה מבקשת שם. */
+export const wasConverted = (p: Project) => converted.has(p);
+
 /** קריאת קובץ פרויקט. קובץ זר או מגרסה חדשה יותר נדחה עם הסבר. */
 export function parseProject(text: string): Project {
   let o: Partial<Project>;
   try { o = JSON.parse(text) as Partial<Project>; } catch { throw new Error('הקובץ אינו קובץ פרויקט תקין'); }
   if (!o || typeof o !== 'object' || o.app !== 'construction-2027') throw new Error('הקובץ אינו קובץ של התוכנה הזו');
-  if ((o.schemaVersion as number) !== 1) throw new Error('הקובץ נשמר בגרסה חדשה יותר של התוכנה');
+  const v = o.schemaVersion as number;
+  if (!Number.isInteger(v) || v < 1) throw new Error('בקובץ חסרה גרסת המבנה');
+  if (v > SCHEMA) throw new Error('הקובץ נשמר בגרסה חדשה יותר של התוכנה');
+  if (v === 1) o = migrate1(o, (o.settings as Partial<Project['settings']> | undefined)?.stockLength ?? 12000);
   const d = newProject(), arr = <T,>(x: T[] | undefined): T[] => (Array.isArray(x) ? x : []), rec = <T extends object>(x: T | undefined): T => (x && typeof x === 'object' && !Array.isArray(x) ? x : ({} as T));
   const s = rec(o.settings as object) as Partial<Project['settings']>;
-  return {
-    ...d, ...o, schemaVersion: 1, app: 'construction-2027', meta: { ...d.meta, ...rec(o.meta) },
-    settings: { ...d.settings, ...s, gutter: { ...d.settings.gutter, ...rec(s.gutter) }, plant: { ...d.settings.plant, ...rec(s.plant) } },
+  const code = { ...d.settings.code, ...rec(s.code), gamma: { ...d.settings.code.gamma, ...rec(s.code?.gamma) } };
+  const out: Project = {
+    ...d, ...o, schemaVersion: SCHEMA, app: 'construction-2027', meta: { ...d.meta, ...rec(o.meta) },
+    settings: { ...d.settings, ...s, code, gutter: { ...d.settings.gutter, ...rec(s.gutter) }, plant: { ...d.settings.plant, ...rec(s.plant) } },
     grid: { x: arr(o.grid?.x), y: arr(o.grid?.y), levels: arr(o.grid?.levels) }, objects: arr(o.objects), elements: arr(o.elements), library: arr(o.library), dismissed: arr(o.dismissed),
-    overrides: rec(o.overrides), rules: rec(o.rules), joints: rec(o.joints), loads: rec(o.loads), surfaces: rec(o.surfaces), splices: rec(o.splices), marks: { ...emptyMarks(), ...rec(o.marks) }, revision: { ...d.revision, ...rec(o.revision) },
+    overrides: rec(o.overrides), rules: rec(o.rules), joints: rec(o.joints), loads: rec(o.loads), forces: o.forces && typeof o.forces === 'object' && typeof o.forces.modelKey === 'string' && o.forces.joints ? o.forces : null, fixity: rec(o.fixity), surfaces: rec(o.surfaces), splices: rec(o.splices), marks: { ...emptyMarks(), ...rec(o.marks) }, revision: { ...d.revision, ...rec(o.revision) },
   };
+  if (v < SCHEMA) converted.add(out);
+  return out;
 }
 
 const safe = (s: string) => s.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'project';
@@ -73,7 +84,7 @@ export async function saveProject(p: Project, as = false): Promise<string | null
 export async function openProject(): Promise<{ p: Project; name: string } | null> {
   const w = window as Pickers;
   if (w.showOpenFilePicker) {
-    try { const [h] = await w.showOpenFilePicker({ types }); if (!h) return null; const f = await h.getFile(), p = parseProject(await f.text()); handle = h; return { p, name: f.name }; }
+    try { const [h] = await w.showOpenFilePicker({ types }); if (!h) return null; const f = await h.getFile(), p = parseProject(await f.text()); handle = wasConverted(p) ? null : h; return { p, name: f.name }; }
     catch (e) { const n = (e as Error).name; if (n === 'AbortError') return null; if (n !== 'SecurityError') throw e; }
   }
   const f = await pickFile(`${EXT},.json,application/json`); if (!f) return null;
