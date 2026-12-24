@@ -35,9 +35,10 @@ export const stair: Generator = {
       if (p.bool('posts')) b.el(`C${i}`, 'column', p.str('post'), v3(xE, y + Math.sign(y) * off, 0), v3(xE, y + Math.sign(y) * off, zH - sec(hb).h / 2));
     }
     b.el('H', 'beam', hb, v3(xE, -ty - over, zH - sec(hb).h / 2), v3(xE, ty + over, zH - sec(hb).h / 2));
+    const tk = b.ids('T', Array.from({ length: n - 1 }, (_, i) => (i + 1) * r), 'start');
     for (let i = 0; i < n - 1; i++) {
       const t = p.num('tread'), x = i * g + g / 2, zz = (i + 1) * r - t / 2;
-      b.el(`T${i}`, 'tread', `PL${g}x${t}`, v3(x, -ty, zz), v3(x, ty, zz));
+      b.el(`T${tk[i]!}`, 'tread', `PL${g}x${t}`, v3(x, -ty, zz), v3(x, ty, zz));
     }
     b.axes([0, xE], [], [0, Hh]);
   },

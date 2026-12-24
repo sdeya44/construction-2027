@@ -1,6 +1,6 @@
 import { add, norm, scale, v3, type Vec3 } from '../core/vec';
 import { sec } from '../profiles/sec';
-import { cum, divide, type Generator } from './kit';
+import { cum, divide, mids, type Generator } from './kit';
 
 const I = ['IPE', 'HEA', 'HEB', 'HEM', 'INP'] as const, H = ['RHS', 'SHS', 'CHS'] as const;
 
@@ -62,9 +62,10 @@ export const shed: Generator = {
       const dir = Math.sign(q.b - q.a), nrm = norm(v3(-dir * sl, 0, 1));
       // הפטה הראשונה על קורת הגג עצמה, אחרי פלטת הקצה שבפני העמוד
       const x0 = q.a + dir * (sc.h / 2 + 100), x1 = q.b - dir * (mono ? sc.h / 2 + 100 : 160);
-      divide(x0, x1, p.num('purlinStep') * cos).forEach((x, k) => {
+      const px = divide(x0, x1, p.num('purlinStep') * cos), pk = b.ids(`P${q.key}`, px.map((x) => Math.abs(x - q.a)), 'both');
+      px.forEach((x, k) => {
         const c = add(v3(x, 0, Hh + Math.abs(x - q.a) * sl), scale(nrm, sp.h / 2));
-        b.line(`P${q.key}.${k}`, 'purlin', pur, ys.map((y) => v3(c.x, y, c.z)), nrm, over, fk);
+        b.line(`P${q.key}.${pk[k]!}`, 'purlin', pur, ys.map((y) => v3(c.x, y, c.z)), nrm, over, fk);
       });
     }
 
@@ -73,9 +74,10 @@ export const shed: Generator = {
     if (p.bool('gable')) {
       const ps = sec(p.str('post'));
       xs.slice(0, -1).forEach((x) => posts.push(...divide(x, x + span, p.num('postStep')).slice(1, -1)));
+      const gk = b.ids('G', posts, 'none');
       for (const [e, y, out] of [[0, 0, -1], [1, ys[last]!, 1]] as const) {
         const yc = y + out * (sc.b / 2 - ps.h / 2);
-        posts.forEach((x, i) => b.el(`G${e}.C${i}`, 'column', p.str('post'), v3(x, yc, 0), v3(x, yc, top(x) - drop), v3(0, 1, 0)));
+        posts.forEach((x, i) => b.el(`G${e}.C${gk[i]!}`, 'column', p.str('post'), v3(x, yc, 0), v3(x, yc, top(x) - drop), v3(0, 1, 0)));
       }
     }
     // פטות קיר
@@ -84,16 +86,20 @@ export const shed: Generator = {
       const levels = (lim: number) => { const l: number[] = []; for (let z = Math.min(step, 1200); z < lim; z += step) l.push(z); return l; };
       for (const [e, x, out] of [[0, 0, -1], [1, W, 1]] as const) {
         const xf = x + out * (sc.h / 2 + sg.h / 2);
-        levels(top(x) - drop - sr.h / 2 - 150).forEach((z, k) => b.line(`W${e}.${k}`, 'girt', g, ys.map((y) => v3(xf, y, z)), v3(out, 0, 0), over, fk));
+        const zs = levels(top(x) - drop - sr.h / 2 - 150), wk = b.ids(`W${e}`, zs, 'start');
+        zs.forEach((z, k) => b.line(`W${e}.${wk[k]!}`, 'girt', g, ys.map((y) => v3(xf, y, z)), v3(out, 0, 0), over, fk));
       }
       if (p.bool('gable')) for (const [e, y, out] of [[0, 0, -1], [1, ys[last]!, 1]] as const) {
         const yf = y + out * (sc.b / 2 + sg.h / 2), sup = [...xs, ...posts].sort((a, c) => a - c);
-        levels(zMax).forEach((z, k) => {
+        const zs = levels(zMax), hk = b.ids(`H${e}`, zs, 'start');
+        zs.forEach((z, k) => {
           // רק בין סמכים שמגיעים לגובה הזה
-          let run: Vec3[] = [], r = 0;
-          const flush = () => { if (run.length > 1) b.line(`H${e}.${k}.${r++}`, 'girt', g, run, v3(0, out, 0), 60); run = []; };
+          let run: Vec3[] = []; const runs: Vec3[][] = [];
+          const flush = () => { if (run.length > 1) runs.push(run); run = []; };
           for (const x of sup) { if (top(x) - drop - sr.h / 2 > z + sg.b) run.push(v3(x, yf, z)); else flush(); }
           flush();
+          const rk = b.ids(`H${e}.${hk[k]!}:r`, runs.map((l) => (l[0]!.x + l[l.length - 1]!.x) / 2), 'none');
+          runs.forEach((l, r) => b.line(`H${e}.${hk[k]!}.${rk[r]!}`, 'girt', g, l, v3(0, out, 0), 60));
         });
       }
     }
@@ -105,19 +111,19 @@ export const shed: Generator = {
         const y0 = ys[f]!, y1 = ys[f + 1]!;
         for (const [i, x] of [[0, 0], [n, W]] as const) {
           const z0 = 350, z1 = top(x) - drop - sr.h / 2 - 350;
-          const m = Math.max(1, Math.round((z1 - z0) / (y1 - y0)));
+          const m = Math.max(1, Math.round((z1 - z0) / (y1 - y0))), bk = b.ids(`BW${i}.${fk[f]!}`, mids(z0, z1, m), 'none');
           for (let k = 0; k < m; k++) {
             const a = z0 + ((z1 - z0) * k) / m + (k ? 160 : 0), c = z0 + ((z1 - z0) * (k + 1)) / m - (k < m - 1 ? 160 : 0);
-            b.cross(`BW${i}.${fk[f]!}.${k}`, prof, v3(x, y0, a), v3(x, y1, c), v3(x, y0, c), v3(x, y1, a));
+            b.cross(`BW${i}.${fk[f]!}.${bk[k]!}`, prof, v3(x, y0, a), v3(x, y1, c), v3(x, y0, c), v3(x, y1, a));
           }
         }
         for (const q of planes) {
           const dir = Math.sign(q.b - q.a), z = (x: number) => Hh + Math.abs(x - q.a) * sl - drop;
           const x0 = q.a + dir * (sc.h / 2 + 550), x1 = q.b - dir * 550;
-          const m = Math.max(1, Math.round(Math.abs(x1 - x0) / (y1 - y0)));
+          const m = Math.max(1, Math.round(Math.abs(x1 - x0) / (y1 - y0))), bk = b.ids(`BR${q.key}.${fk[f]!}`, mids(Math.abs(x0 - q.a), Math.abs(x1 - q.a), m), 'none');
           for (let k = 0; k < m; k++) {
             const a = x0 + ((x1 - x0) * k) / m + (k ? dir * 160 : 0), c = x0 + ((x1 - x0) * (k + 1)) / m - (k < m - 1 ? dir * 160 : 0);
-            b.cross(`BR${q.key}.${fk[f]!}.${k}`, prof, v3(a, y0, z(a)), v3(c, y1, z(c)), v3(c, y0, z(c)), v3(a, y1, z(a)));
+            b.cross(`BR${q.key}.${fk[f]!}.${bk[k]!}`, prof, v3(a, y0, z(a)), v3(c, y1, z(c)), v3(c, y0, z(c)), v3(a, y1, z(a)));
           }
         }
       }

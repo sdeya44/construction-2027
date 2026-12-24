@@ -129,6 +129,11 @@ await step('התנגשות: אלכסון שעובר דרך גוף קורה, בי
   await file('clash.k27', { id: 'prj-clash', meta: { name: 'התנגשות' }, elements: [beam('B', 'IPE300', 0), { id: 'X', role: 'brace', profile: 'CHS42.4x3', a: { x: 6300, y: -3000, z: 3000 }, b: { x: 6300, y: 3000, z: 3000 } }] });
   await tab('בדיקה'); ok(await pg.getByText('עובר דרך').count() > 0 && await pg.getByText('גאומטריה והתנגשויות: נכשל').count() === 1, 'ההתנגשות מוצגת'); await shot('clash'); await tab('ייצור'); ok(await btn('הורדת חבילת ZIP').isDisabled() && await btn('הורדת טיוטה').isDisabled(), 'חוסמת ייצור וטיוטה');
 });
+await step('שינוי מרווח פטות: עריכה על פטה שנעלמה מדווחת וניתנת לביטול', async () => {
+  await btn('חדש').click(); await idle(); await pg.locator('.gens button').first().click(); await idle(); const p0 = JSON.parse((await grab(() => btn('שמירה').click())).data.toString()), S = p0.objects[0].id, id = `${S}/PL0.2.0`; await file('ids.k27', { ...p0, id: 'prj-ids', overrides: { [id]: { profile: 'Z250x80x20x2.5' } } });
+  await tab('מודל'); await pg.locator('.list button').first().click(); await idle(); const f = pg.getByLabel('מרווח פטות גג'); if (!await f.isVisible().catch(() => false)) await pg.getByText('גג וקירות').first().click(); await f.fill('1.2'); await pg.keyboard.press('Enter'); await idle();
+  ok((await pg.locator('.toast').innerText()).includes('הגדרה אחת'), 'הודעה'); await shot('ids'); await pg.locator('.toast button').click(); await idle(); const q = JSON.parse((await grab(() => btn('שמירה').click())).data.toString()); ok(q.objects[0].params.purlinStep === 1500 && !!q.overrides[id], 'ביטול');
+});
 await step('שש ההורדות במודל תקין', async () => {
   await btn('חדש').click(); await idle(); await pg.locator('.gens button').first().click(); await idle(); await tab('ייצור'); await sign(); const got = [];
   await part('רשימות'); got.push((await grab(() => btn('הורדה לאקסל').click())).name); await part('חיתוך'); await btn('סידור על לוחות', false).click(); await pg.waitForSelector('.nest', { timeout: 60000 }); got.push((await grab(() => pg.locator('.nest button').first().click())).name);

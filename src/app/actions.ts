@@ -8,7 +8,7 @@ import { uid } from '../core/ids';
 import { add, dist, norm, scale, sub, type Vec3 } from '../core/vec';
 import { parseForces } from '../connect/forces';
 import type { ActionInput, ConnChoice, ConnParams, BoltEdit, Elem, Family, Fixity, IssueFix, JointComp, LibraryItem, PlateEdit, Project, Role, Steel, StructObj, SurfaceSetting } from '../model/types';
-import { buildStructure, defaultParams, generatorOf } from '../structures';
+import { buildStructure, defaultParams, generatorOf, keepIds } from '../structures';
 import { addFirst, axisIds, dropFirst, reconcile } from '../structures/axes';
 import { Reader } from '../structures/kit';
 import { addShared, dropShared } from './library';
@@ -28,20 +28,31 @@ export function addStructure(gen: string) {
   commit((q) => ({ ...q, objects: [...q.objects, o] })); setUi({ dialog: null, ws: 'model', sel: [], objId: id, view: { k: '3d' }, solo: null });
 }
 export const patchObj = (id: string, f: Partial<StructObj>, key = '') => commit((p) => ({ ...p, objects: p.objects.map((o) => (o.id === id ? { ...o, ...f } : o)) }), key);
-export const withParam = (o: StructObj, k: string, v: number | string | boolean | number[]): StructObj => {
-  const n = { ...o, params: { ...o.params, [k]: v } }; if (!Array.isArray(v)) return n;
+export const withParam = (o: StructObj, k: string, v: number | string | boolean | number[], stock?: number): StructObj => {
+  const n = { ...o, params: { ...o.params, [k]: v } }; if (!Array.isArray(v)) return keepIds(o, n, stock);
   const rd = (x: StructObj) => new Reader(x, generatorOf(o.gen).params).spans(k), old = rd(o), now = rd(n);
-  return { ...n, axes: { ...o.axes, [k]: reconcile(axisIds(o, k, old.length), old, now) } };
+  return keepIds(o, { ...n, axes: { ...o.axes, [k]: reconcile(axisIds(o, k, old.length), old, now) } }, stock);
 };
-export const setParam = (id: string, k: string, v: number | string | boolean | number[]) => commit((p) => ({ ...p, objects: p.objects.map((o) => (o.id === id ? withParam(o, k, v) : o)) }), `prm-${id}-${k}`);
+/** כמה הגדרות יושבות על אלמנטים שהיו במבנה ונעלמו בשינוי */
+function lostSettings(p: Project, old: StructObj, now: StructObj): number {
+  const ids = (o: StructObj) => buildStructure(o, p.settings.stockLength).elems.map((e) => e.id), left = new Set(ids(now)), gone = new Set(ids(old).filter((x) => !left.has(x))); if (!gone.size) return 0;
+  return [p.overrides, p.splices, p.joints, p.loads, p.fixity].reduce((n, r) => n + Object.keys(r).filter((k) => k.split(/[~@*:]/).some((x) => gone.has(x))).length, 0);
+}
+export function setParam(id: string, k: string, v: number | string | boolean | number[]) {
+  const p = get().p, o = p.objects.find((x) => x.id === id); if (!o) return; const n = withParam(o, k, v, p.settings.stockLength), lost = lostSettings(p, o, n);
+  commit((q) => ({ ...q, objects: q.objects.map((x) => (x === o ? n : x)) }), `prm-${id}-${k}`);
+  if (lost) toast(lost === 1 ? 'הגדרה אחת הייתה על אלמנט שהוסר בשינוי, ואינה בשימוש' : `${lost} הגדרות היו על אלמנטים שהוסרו בשינוי, ואינן בשימוש`, false, true);
+}
 /** מרווח חדש לפני הציר הראשון, או הסרת הראשון. שאר המבנה נשאר במקומו ושומר על זהותו. */
-export function shiftFirst(o: StructObj, k: string, add: boolean): StructObj {
+export function shiftFirst(o: StructObj, k: string, add: boolean, stock?: number): StructObj {
   const s = new Reader(o, generatorOf(o.gen).params).spans(k), a = axisIds(o, k, s.length); if (!add && s.length < 2) return o;
   const w = s[0]! * (add ? -1 : 1), r = (o.rot * Math.PI) / 180, d = k === 'bx' ? { x: Math.cos(r), y: Math.sin(r) } : { x: -Math.sin(r), y: Math.cos(r) }, up = k === 'levels' || k === 'panels';
   if (up) return o;
-  return { ...o, origin: { ...o.origin, x: o.origin.x + w * d.x, y: o.origin.y + w * d.y }, params: { ...o.params, [k]: add ? [s[0]!, ...s] : s.slice(1) }, axes: { ...o.axes, [k]: add ? addFirst(a) : dropFirst(a) } };
+  return keepIds(o, { ...o, origin: { ...o.origin, x: o.origin.x + w * d.x, y: o.origin.y + w * d.y }, params: { ...o.params, [k]: add ? [s[0]!, ...s] : s.slice(1) }, axes: { ...o.axes, [k]: add ? addFirst(a) : dropFirst(a) } }, stock);
 }
-export const editFirst = (id: string, k: string, add: boolean) => commit((p) => ({ ...p, objects: p.objects.map((o) => (o.id === id ? shiftFirst(o, k, add) : o)) }));
+/** אורך מוט הגלם קובע איפה קווים מתחלקים ליחידות, ולכן גם כאן הזהויות מותאמות */
+export const setStock = (lengths: number[]) => commit((p) => { const stockLength = Math.max(...lengths); return { ...p, settings: { ...p.settings, stockLengths: lengths, stockLength }, objects: p.objects.map((o) => keepIds(o, o, p.settings.stockLength, stockLength)) }; });
+export const editFirst = (id: string, k: string, add: boolean) => commit((p) => ({ ...p, objects: p.objects.map((o) => (o.id === id ? shiftFirst(o, k, add, p.settings.stockLength) : o)) }));
 export function duplicateObj(id: string) {
   const p = get().p, o = p.objects.find((x) => x.id === id); if (!o) return; const el = buildStructure(o, p.settings.stockLength).elems.flatMap((e) => [e.a.x, e.b.x]), w = Math.max(...el) - Math.min(...el), n: StructObj = { ...o, id: uid('s'), name: `${o.name} (עותק)`, origin: { ...o.origin, x: Math.ceil((o.origin.x + w + 3000) / 500) * 500 } };
   commit((q) => ({ ...q, objects: [...q.objects, n] })); select([], n.id);
