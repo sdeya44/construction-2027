@@ -6,7 +6,8 @@ import { sec } from '../../profiles/sec';
 import { steel } from '../ec3';
 import { chiLT, crossSection, sectionClass, stability, type Gamma, type Station } from './ec3-member';
 import { angleStrut, braceForce, flyCos } from './fly';
-import { c1Of, shapeOf } from './lib';
+import { c1Of, E, shapeOf } from './lib';
+import { flyStiffness, softness } from './spring';
 
 /*
  * תכן אלמנטים לפי EN 1993-1-1, מתוך כוחות האנליזה מסדר שני. כל צירוף נבדק לבדו.
@@ -15,6 +16,7 @@ import { c1Of, shapeOf } from './lib';
  * - קורה או עמוד שמתחברים לאלמנט תומכים בכיוון שלהם. אלכסון קשירה אינו נחשב תמיכה.
  * - פטה תומכת רק באגף שהיא יושבת עליו. כשהאגף הנגדי לחוץ היא אינה עוזרת.
  * - מוט תמיכה שמחובר בשני קצותיו, מול פטה שיושבת על האגף השני באותו מקום: שני האגפים מוחזקים, ולכן זו תמיכה של החתך כולו. רק שם.
+ *   הקשיחות שלה מחושבת: כפיפת הפטה והתקצרות המוט. תמיכה רכה מאריכה את אורך הקריסה, ומוט שנכשל בכוח התמיכה אינו נספר כלל.
  * - רכס וחיבור המשך אינם תמיכה: האלמנט נמשך דרכם.
  * המתכנן יכול לקבוע אורך אחר לאלמנט, עם הצדקה.
  */
@@ -27,14 +29,19 @@ export interface MemberReport {
 }
 /** המשך של אותו אלמנט דרך רכס או חיבור המשך */
 interface Link { q: Member; at: number; dir: 1 | -1; flip: 1 | -1 }
-interface Chain { links: Link[]; T: number; ys: number[]; zs: number[]; flange: { s: number; side: 1 | -1 }[]; free: [boolean, boolean]; /** מוטות תמיכה פעילים */ fly: { s: number; side: 1 | -1; id: string }[] }
+interface Chain { links: Link[]; T: number; ys: number[]; zs: number[]; flange: { s: number; side: 1 | -1 }[]; free: [boolean, boolean]; /** מוטות תמיכה פעילים */ fly: { s: number; side: 1 | -1; id: string; k: number }[] }
 /** בליטה קצרה מהתמיכה האחרונה שייכת לקטע שלידה */
 export const TIP = 500;
 const NAME = { N: 'חתך: כוח צירי וכפיפה', V: 'גזירה', T: 'פיתול', y: 'קריסה בציר החזק עם כפיפה', z: 'קריסה בציר החלש עם כפיפה', LT: 'קריסה צידית-פיתולית', tie: 'מתיחה', fly: 'לחיצה עם אקסצנטריות', hold: 'כוח התמיכה באגף, 2.5%' };
 /** מוט ופטה באותו מקום לאורך הנושא. ההיסט ביניהם הוא רוחב הזוויתן */
 const SAME = 80;
 
-export function memberReports(members: Member[], joints: Map<string, JointState>, f: ForceSet['members'], g: Gamma, defSteel: string, own: Map<string, BucklingInput>): Map<string, MemberReport> {
+export function memberReports(...a: [Member[], Map<string, JointState>, ForceSet['members'], Gamma, string, Map<string, BucklingInput>]): Map<string, MemberReport> {
+  const first = reports(...a, new Set()), weak = new Set([...first.values()].filter((r) => r.restraint && r.status === 'fail').map((r) => r.id)); if (!weak.size) return first;
+  // מוט שנכשל אינו תומך: הנושא נבדק שוב בלעדיו. הדוח של המוט עצמו נשאר, עם הכשל
+  const next = reports(...a, weak); for (const id of weak) next.set(id, first.get(id)!); return next;
+}
+function reports(members: Member[], joints: Map<string, JointState>, f: ForceSet['members'], g: Gamma, defSteel: string, own: Map<string, BucklingInput>, weak: Set<string>): Map<string, MemberReport> {
   const out = new Map<string, MemberReport>(), mem = members.filter((q) => q.role && f?.[q.id] && !sec(q.profile).cold), F = new Map(mem.map((q) => [q.id, localFrame(q)] as const)), byId = new Map(mem.map((q) => [q.id, q]));
   const at = new Map<string, { t: number; other: Member | null; fam: JointState['family']; end: boolean }[]>(mem.map((q) => [q.id, []])), next = new Map<string, { id: string; end: 'a' | 'b' }>();
   const legs = new Map<string, JointState[]>();
@@ -48,12 +55,16 @@ export function memberReports(members: Member[], joints: Map<string, JointState>
   }
 
   /** מוטות התמיכה שמחוברים בשני הקצוות, לפי הנושא. הפטה חייבת לשבת על אותו נושא באותו מקום, באגף השני */
-  const props = new Map<string, { t: number; side: 1 | -1; id: string }[]>();
+  const props = new Map<string, { t: number; side: 1 | -1; id: string; k: number }[]>(), dropped = new Map<string, number>();
   for (const [id, l] of legs) {
     const P = l.find((j) => ['purlin', 'girt'].includes(j.site.main!.role!)), R = l.find((j) => j !== P), m = R?.site.main; if (!P || !R || !m || !byId.has(m.id)) continue;
     const e = R.site.end === 'a' ? R.site.sec.start : R.site.sec.end, side = dot(sub(e, m.start), F.get(m.id)!.v) >= 0 ? 1 : -1, pur = P.site.main!;
     const seat = [...joints.values()].find((j) => j.family === 'seat' && j.type && !j.error && j.site.main!.id === m.id && Math.abs(j.site.t - R.site.t) < SAME && (j.site.sec.id === pur.id || j.site.sec2?.id === pur.id)); if (!seat || dot(sub(add(pur.start, scale(sub(pur.end, pur.start), 0.5)), m.start), F.get(m.id)!.v) * side >= 0) continue;
-    (props.get(m.id) ?? props.set(m.id, []).get(m.id)!).push({ t: seat.site.t, side, id });
+    if (weak.has(id)) { dropped.set(m.id, (dropped.get(m.id) ?? 0) + 1); continue; }
+    // הקשיחות: הפטה מהתושבת הזו לסמך הבא שלה בצד של המוט
+    const fl = R.site.sec, Ls = localFrame(fl).length, px = F0(pur), c = Ls * flyCos(F0(fl), px), Lp = localFrame(pur).length, along = (x: Vec3) => dot(sub(x, pur.start), px), here = along(seat.site.p), way = Math.sign(along(P.site.p) - here) || 1, others = [0, Lp, ...[...joints.values()].filter((j) => j.family === 'seat' && j.type && (j.site.sec.id === pur.id || j.site.sec2?.id === pur.id)).map((j) => along(j.site.p))].map((x) => (x - here) * way).filter((x) => x > c + 1);
+    const k = others.length ? flyStiffness({ I: sec(pur.profile).p.props.Iy, L: Math.min(...others), c, H: Math.sqrt(Math.max(0, Ls * Ls - c * c)), A: sec(fl.profile).p.props.area, Ls }) : 0;
+    (props.get(m.id) ?? props.set(m.id, []).get(m.id)!).push({ t: seat.site.t, side, id, k });
   }
   const seen = new Map<string, Chain>();
   const chainOf = (q: Member): Chain => {
@@ -72,7 +83,7 @@ export function memberReports(members: Member[], joints: Map<string, JointState>
         if (a.end || !a.other || a.other.role === 'column') { C.ys.push(s); C.zs.push(s); continue; }
         const d = ((w: Vec3) => scale(w, 1 / len(w)))(sub(a.other.end, a.other.start)); if (Math.abs(dot(d, fr.v)) > 0.7) C.ys.push(s); if (Math.abs(dot(d, fr.u)) > 0.7) C.zs.push(s);
       }
-      for (const a of props.get(m.id) ?? []) { const s = C.T + (dir === 1 ? a.t : fr.length - a.t); C.zs.push(s); C.fly.push({ s, side: (a.side * l.flip) as 1 | -1, id: a.id }); }
+      for (const a of props.get(m.id) ?? []) { const s = C.T + (dir === 1 ? a.t : fr.length - a.t); C.zs.push(s); C.fly.push({ s, side: (a.side * l.flip) as 1 | -1, id: a.id, k: a.k }); }
       C.T += fr.length; const n = next.get(`${m.id}:${dir === 1 ? 'b' : 'a'}`); m = n && byId.get(n.id); if (n) dir = n.end === 'a' ? 1 : -1;
     }
     C.free = [Math.min(...C.zs, Infinity) > TIP, Math.max(...C.zs, -Infinity) < C.T - TIP]; for (const l of C.links) seen.set(l.q.id, C); return C;
@@ -101,7 +112,7 @@ export function memberReports(members: Member[], joints: Map<string, JointState>
       const H = sec(on.profile), C = chainOf(on), me = C.fly.find((x) => x.id === q.id)!, z = [...new Set(C.zs)].sort((a, b) => a - b), a = Math.max(0, ...z.filter((x) => x < me.s - 1)), b = Math.min(C.T, ...z.filter((x) => x > me.s + 1)), cos = flyCos(fr.ex, F0(l.find((j) => j !== R)!.site.main!)); let top = { N: 0, combo: '' };
       for (const c of combos) for (const x of alongChain(C, c, read)) if (x.x > a - 1 && x.x < b + 1) { const N = braceForce(Math.max(0, -me.side * x.My) / (H.h - H.tf) + Math.max(0, -x.N) / 2, cos); if (N > top.N) top = { N, combo: c }; }
       const r = strut(top.N)!; put('hold', NAME.hold, 'EN 1993-1-1 6.3.5.2(3)B', r.util, top.combo, T(top.N, r));
-      open.add('כוח התמיכה, 2.5% מכוח האגף, נכתב בתקן לפרק פלסטי ומוחל כאן בהשאלה'); open.add('קשיחות הפטה כנגד סיבוב לא נבדקה: פטה רכה נותנת תמיכה חלשה יותר'); open.add('האנליזה אינה כוללת החלקה בקדחים, ולכן הכוח שעובר מהפטה למוט הוא לצד הבטוח'); finish(); out.get(q.id)!.restraint = top; continue;
+      open.add('כוח התמיכה, 2.5% מכוח האגף, נכתב בתקן לפרק פלסטי ומוחל כאן בהשאלה'); open.add(`קשיחות התמיכה באגף: ${(me.k / 1e3).toFixed(2)} kN/mm`); open.add('האנליזה אינה כוללת החלקה בקדחים, ולכן הכוח שעובר מהפטה למוט הוא לצד הבטוח'); finish(); out.get(q.id)!.restraint = top; continue;
     }
     if (q.role === 'hang') {
       const L = F.get(q.id)!.length, up = Math.abs(F.get(q.id)!.ex.z) > 0.9; if (!S.angle || !angleStrut(q.profile, fy, g, L, 1, 2)) { none(`${name}: לא זוויתן, או חתך מחלקה 4`); continue; }
@@ -115,15 +126,17 @@ export function memberReports(members: Member[], joints: Map<string, JointState>
     const s = shapeOf(q.profile); if (!s) { none(`${name}: צורת החתך עדיין אינה נכללת בבדיקה`); continue; }
     const C = chainOf(q), me = C.links.find((l) => l.q.id === q.id)!, L0 = F.get(q.id)!.length, inMe = (z: { a: number; b: number }) => Math.min(z.b, me.at + L0) - Math.max(z.a, me.at) > 1;
     const set = own.get(q.id), truss = q.role === 'brace', whole = [{ a: 0, b: C.T, free: false }], Y = (truss ? whole : cut(C.T, C.ys)).filter(inMe), Z = (truss ? whole : cut(C.T, C.zs)).filter(inMe), lens = { y: 0, z: 0, lt: 0, lto: null as number | null }; let cls = 1, stuck = '';
+    // בין שתי תמיכות מלאות: כמה התמיכות הרכות מאריכות את אורך הקריסה. האגף הלחוץ: חצי מהאינרציה של החתך בציר החלש
+    const firm = [0, ...C.zs.filter((x) => !C.fly.some((y) => Math.abs(y.s - x) < 1)), C.T].sort((a, b) => a - b), soft = (z: { a: number; b: number }) => { const a = Math.max(...firm.filter((x) => x <= z.a + 1)), b = Math.min(...firm.filter((x) => x >= z.b - 1)), l = C.fly.filter((x) => x.s > a + 1 && x.s < b - 1); return l.length ? softness((E * s.Iz) / 2, b - a, l.map((x) => ({ s: x.s - a, k: x.k }))) : 1; }, kz = new Map(Z.map((z) => [z, soft(z)])), most = Math.max(1, ...kz.values());
     for (const c of combos) {
       const mine = read(q.id, c), comp = Math.max(0, ...mine.map((x) => -x.N)), k = sectionClass(s, fy, comp); cls = Math.max(cls, k); if (k === 4) { stuck = `${name}: חתך מחלקה 4 בצירוף ${c}. רוחב אפקטיבי עדיין אינו מחושב`; break; }
       for (const x of mine) { const r = crossSection(s, fy, g, x, k), T = () => `x=${(x.x / 1e3).toFixed(2)} m, N=${(x.N / 1e3).toFixed(1)} kN, My=${(x.My / 1e6).toFixed(1)}, Mz=${(x.Mz / 1e6).toFixed(1)} kNm`; put('N', NAME.N, 'EN 1993-1-1 6.2.1(7)', r.bend, c, T); put('V', NAME.V, 'EN 1993-1-1 6.2.6', r.shear, c, () => `x=${(x.x / 1e3).toFixed(2)} m, Vz=${(x.Vz / 1e3).toFixed(1)}, Vy=${(x.Vy / 1e3).toFixed(1)} kN`); put('T', NAME.T, 'EN 1993-1-1 6.2.7', r.tors, c, () => `Mx=${(x.Mx / 1e6).toFixed(2)} kNm`); if (s.kind === 'I' && r.tors > 0.05) open.add('פיתול שאינו זניח: מאמצי העיוות המלוכד לא חושבו'); }
       const all = alongChain(C, c, read), within = (z: { a: number; b: number }) => all.filter((x) => x.x > z.a - 1 && x.x < z.b + 1), max = (l: number[]) => Math.max(0, ...l);
       for (const z of Z) {
-        const st = within(z), ly = Math.max(...Y.filter((y) => Math.min(y.b, z.b) - Math.max(y.a, z.a) > 1).map((y) => (y.b - y.a) * (y.free ? 2 : 1))), Ly = set?.y ?? ly, Lz = set?.z ?? (z.b - z.a) * (z.free ? 2 : 1), N = max([...st, ...Y.filter((y) => Math.min(y.b, z.b) - Math.max(y.a, z.a) > 1).flatMap(within)].map((x) => -x.N)), Mz = max(st.map((x) => Math.abs(x.Mz)));
+        const st = within(z), ly = Math.max(...Y.filter((y) => Math.min(y.b, z.b) - Math.max(y.a, z.a) > 1).map((y) => (y.b - y.a) * (y.free ? 2 : 1))), Ly = set?.y ?? ly, Lz = set?.z ?? (z.b - z.a) * (z.free ? 2 : 1) * kz.get(z)!, N = max([...st, ...Y.filter((y) => Math.min(y.b, z.b) - Math.max(y.a, z.a) > 1).flatMap(within)].map((x) => -x.N)), Mz = max(st.map((x) => Math.abs(x.Mz)));
         // הצד שהפטות יושבות עליו. My שלילי: לחיצה בצד +v
         const fl = C.flange.filter((x) => x.s > z.a + 1 && x.s < z.b - 1), side = fl.length && fl.every((x) => x.side === fl[0]!.side) ? fl[0]!.side : 0, held = side ? max(st.map((x) => -side * x.My)) : 0, bare = side ? max(st.map((x) => side * x.My)) : max(st.map((x) => Math.abs(x.My)));
-        const LT = set?.lt ?? z.b - z.a, gap = side ? Math.max(...[z.a, ...fl.map((x) => x.s).sort((a, b) => a - b), z.b].map((x, i, l) => (i ? x - l[i - 1]! : 0))) : null, Lo = gap === null ? null : Math.min(gap, LT);
+        const LT = set?.lt ?? (z.b - z.a) * kz.get(z)!, gap = side ? Math.max(...[z.a, ...fl.map((x) => x.s).sort((a, b) => a - b), z.b].map((x, i, l) => (i ? x - l[i - 1]! : 0))) : null, Lo = gap === null ? null : Math.min(gap, LT);
         if (z.free && set?.lt === undefined && s.kind === 'I') { stuck = `${name}: קצה חופשי. אורך הקריסה הצידית נקבע על ידי המתכנן`; break; }
         const a = chiLT(s, fy, k, LT, set?.lt === undefined && bare > 0 ? c1Of(st) : 1), o = Lo === null ? null : chiLT(s, fy, k, Lo, 1), mb = bare / a.X, mo = o ? held / o.X : 0, MyLT = Math.max(mb, mo), r = stability(s, fy, g, { N, My: Math.max(held, bare), Mz, MyLT, Ly, Lz }, k), W = (k === 3 ? s.Wely : s.Wply) * fy / g.M1;
         lens.y = Math.max(lens.y, Ly); lens.z = Math.max(lens.z, Lz); lens.lt = Math.max(lens.lt, LT); if (Lo !== null) lens.lto = Math.max(lens.lto ?? 0, Lo);
@@ -134,7 +147,8 @@ export function memberReports(members: Member[], joints: Map<string, JointState>
       if (stuck) break;
     }
     if (stuck) { none(stuck); continue; }
-    const n = C.fly.filter((x) => x.s > me.at - 1 && x.s < me.at + L0 + 1).length; if (n && set?.lt === undefined) open.add(`${n} מוטות תמיכה לאגף הפנימי נספרו כתמיכה לצד ולפיתול. קשיחות הפטה כנגד סיבוב לא נבדקה`);
+    const n = C.fly.filter((x) => x.s > me.at - 1 && x.s < me.at + L0 + 1).length; if (n && set?.lt === undefined) open.add(`${n} מוטות תמיכה לאגף הפנימי נספרו כתמיכה לצד ולפיתול, לפי הקשיחות של הפטה והמוט${most > 1.005 ? `. התמיכה רכה, ואורך הקריסה הוארך ב-${((most - 1) * 100).toFixed(0)}%` : ''}. החלקה בקדחים לא נכללה`);
+    if (dropped.has(q.id)) open.add(`${dropped.get(q.id)} מוטות תמיכה נכשלו בכוח התמיכה, ולכן לא נספרו`);
     if (set) open.add(`אורכי קריסה לפי המתכנן: ${set.why}`); if (C.links.length > 1 || me.q.role === 'rafter') open.add('חיזוק הברך והרכס לא נוצל');
     finish(lens, cls);
     function finish(L: MemberReport['L'] = null, k = 1) { const r = [...rows.values()].filter((x) => x.util > 0.0005).sort((a, b) => b.util - a.util), util = r[0]?.util ?? 0; out.set(q.id, { id: q.id, status: !Number.isFinite(util) || util > 1 + 1e-9 ? 'fail' : 'partial', util, rows: r, cls: k, L, open: [...open] }); }

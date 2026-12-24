@@ -77,6 +77,47 @@ def imperfection(M, r, axis, sign):
     return P
 
 
+def flange_forces(M, main, r, W, P, act, sign):
+    """הכוחות שהאגפים הלחוצים מפעילים על הפטות והקשירה, EN 1993-1-1 5.3.3.
+    e0 = αm·L/500, NEd = M/h + N/2 (המרבי לאורך הרכיב, באגף שהפטות או מוטות התמיכה מחזיקים), q = 8·NEd·(e0+δq)/L². הכוח פועל בנקודות החיבור של הפטות ומתאזן בקצות הרכיב.
+    δq: השקיעה של הקשירה מהכוח הזה ומהעומס, בסדר ראשון. מחושבת בסבבים. קשירה רכה מדי אינה מתכנסת, וזה כשל."""
+    S = M.get('stays') or []
+    if not S:
+        return {}, act, 0.0
+    N = []
+    for s in S:
+        top = 0.0
+        for e in s['els']:
+            q = r['f'][e['id']]
+            for My, n in ((-q[4], -q[0]), (q[10], q[6])):  # My חיובי: מתיחה בצד web
+                top = max(top, *(-k * My / s['h'] - n / 2 for k in ((1, -1) if s['both'] else (e['side'],))))
+        N.append(top)
+    dq, D = np.zeros(len(S)), [np.array(s['dir'], float) for s in S]
+    for n in range(MAX_ROUNDS):
+        F = {}
+        for s, k, d, u in zip(S, N, dq, D):
+            am = math.sqrt(.5 * (1 + 1 / s['m']))
+            q = 8 * k * (am * s['L'] / 500 + d) / s['L']**2
+            at = [0.0] + [p['s'] for p in s['pts']] + [s['L']]
+            tot = [0.0, 0.0]
+            for i, p in enumerate(s['pts'], 1):
+                w = q * ((at[i + 1] - at[i - 1]) / 2 + (at[1] / 2 if i == 1 else 0) + ((s['L'] - at[-2]) / 2 if i == len(at) - 2 else 0))
+                F[p['node']] = F.get(p['node'], 0) + u * (sign * w)
+                tot[0] -= w * (1 - p['s'] / s['L'])
+                tot[1] -= w * p['s'] / s['L']
+            for k2, w in zip(s['ends'], tot):
+                F[k2] = F.get(k2, 0) + u * (sign * w)
+        o, act, _ = tension_only(main, M, W, add(P, F), False, act)
+        new = np.array([max(abs((np.array(o['d'][p['node']]) - np.array(o['d'][s['ends'][0]]) * (1 - p['s'] / s['L']) - np.array(o['d'][s['ends'][1]]) * p['s'] / s['L']) @ u) for p in s['pts']) for s, u in zip(S, D)])
+        if (new > .02 * np.array([s['L'] for s in S])).any():
+            i = int(np.argmax(new / np.array([s['L'] for s in S])))
+            raise adapters.NoConvergence(f'הקשירה אינה מייצבת את {adapters.ROLE.get(S[i]["role"], "רכיב")} ({S[i]["id"]}): האגף הלחוץ זז {new[i]:.0f} מ"מ, EN 1993-1-1 5.3.3')
+        if np.abs(new - dq).max() < .02 * max(1.0, new.max()):
+            return F, act, float((new / np.array([s['L'] for s in S])).max())
+        dq = new
+    raise adapters.NoConvergence('הקשירה אינה מייצבת את האגפים הלחוצים: השקיעה שלה אינה מתכנסת, EN 1993-1-1 5.3.3')
+
+
 def add(*D):
     out = {}
     for d in D:
@@ -220,7 +261,7 @@ def part(M, only):
     held = {l[k] for l in links for k in 'ij' if l[k] not in mine} | {e[k] for e in M['elements'] if e['id'] not in own_el for k in 'ij' if e[k] in mine}
     own = {s['node']: s['fix'] for s in M['supports'] if s['node'] in mine}
     return {**M, 'elements': el, 'links': links, 'nodes': {k: v for k, v in M['nodes'].items() if k in mine | held}, 'columns': [], 'stubs': [s for s in M['stubs'] if s['member'] in ids],
-            'spans': [s for s in M['spans'] if set(s['members']) <= ids], 'ends': [e for e in M['ends'] if e['member'] in ids], 'track': [k for k in M['track'] if k in ids],
+            'stays': [], 'spans': [s for s in M['spans'] if set(s['members']) <= ids], 'ends': [e for e in M['ends'] if e['member'] in ids], 'track': [k for k in M['track'] if k in ids],
             'supports': [dict(node=k, joint='', fix=[1] * 6) for k in sorted(held)] + [dict(node=k, joint='', fix=f) for k, f in own.items() if k not in held]}
 
 
@@ -262,13 +303,25 @@ def run(M, progress=lambda done, total: None, cancelled=lambda: False, main=adap
         height = {q['top']: q for q in M['columns']}
         P = stub_points(M, W)
         act = None
+        b = None
         try:
             uls = c['kind'] == 'uls'
             if uls:
                 start = main(M, W, P, False, None)
                 P = add(P, imperfection(M, start, *d))
-            first, act, _ = tension_only(main, M, W, P, False, None)
-            r, act, _ = tension_only(main, M, W, P, True, act) if uls else (first, act, 1)
+                if not c['only'] and M.get('stays'):
+                    try:
+                        F, act, bow = flange_forces(M, main, start, W, P, None, d[1])
+                        Pf = add(P, F)
+                        first, act, _ = tension_only(main, M, W, Pf, False, act)
+                        r, act, _ = tension_only(main, M, W, Pf, True, act)
+                        b, P, row['bow'] = second(M, W, Pf, True, act), Pf, round(bow, 6)
+                    except adapters.NoConvergence as x:
+                        # השלד יציב אולי בלי הכוח הזה, ואז שאר התוצאות נמסרות. הצירוף מסומן, והתוכנה חוסמת לפיו
+                        row['stay'], act = str(x), None
+            if b is None:
+                first, act, _ = tension_only(main, M, W, P, False, act)
+                r, act, _ = tension_only(main, M, W, P, True, act) if uls else (first, act, 1)
         except adapters.NoConvergence as x:
             row['why'] = str(x)
             if row['why'] == 'המבנה אינו יציב' or 'מתחלפים' in row['why']:  # המנוע השני יודע לומר איזה אלמנט זז או קורס
@@ -299,7 +352,7 @@ def run(M, progress=lambda done, total: None, cancelled=lambda: False, main=adap
                             defl[k][tag + n] = [round(x, 2), name, round(at)]
         if uls:
             try:
-                b = second(M, W, P, True, act)
+                b = b or second(M, W, P, True, act)
             except adapters.NoConvergence as x:
                 row.update(ok=False, why=f'מנוע ההשוואה לא השלים: {x}')
                 continue

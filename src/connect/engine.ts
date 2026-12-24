@@ -409,6 +409,8 @@ function compute(p: Project, trustForces: boolean): Model {
   // חריגה אחת לכל תפקיד ופרופיל, החמורה, עם מספר האחרים. אחרת עשרות פטות זהות דוחקות את כשלי החוזק מהרשימה
   const past = new Map<string, ReturnType<typeof exceeded>>(), part = design().limits.part; for (const x of exceeded({ defl, design: design() })) { const q = st.byId.get(x.id), k = `${x.s.role}|${q?.label}|${q?.profile}`; (past.get(k) ?? past.set(k, []).get(k)!).push(x); }
   for (const l of past.values()) { const { id, s, limit } = l.reduce((a, x) => (ratio(x.s, part) > ratio(a.s, part) ? x : a)), q = st.byId.get(id), [x, c] = sagOf(s, part); issues.push({ code: 'SERVICE', severity: 'error', elementId: id, message: `${q ? `${q.label} ${q.profile}` : id}: ${s.role === 'column' ? 'כיפוף' : 'שקיעה'} ${perL(ratio(s, part))}, והגבול הוא L/${limit} (${Math.abs(x).toFixed(0)} מ"מ, ${PART_NAME[part]}, ${c})${l.length > 1 ? l.length === 2 ? '. חורג גם אלמנט דומה אחד' : `. חורגים גם ${l.length - 1} אלמנטים דומים` : ''}` }); }
+  // 5.3.3: תמיכות שאינן מחזיקות את האגפים הלחוצים. אורכי הקריסה בתכן האלמנטים נשענים עליהן, ולכן זה כשל ולא הערה
+  const loose = forcesValid && !trustForces ? (p.forces?.report?.combos ?? []).filter((c) => c.stay) : []; if (loose.length) issues.push({ code: 'BRACING', severity: 'error', message: `הפטות והקשירה אינן מייצבות את האגפים הלחוצים ב-${loose.length} צירופים, למשל ${loose[0]!.id}`, detail: loose.slice(0, 8).map((c) => `${c.id}: ${c.stay}`).join('\n') });
   let memberChecks = new Map<string, MemberReport>();
   if (forcesValid && !trustForces && p.forces?.members) {
     const js = new Map([...sel].map(([k, x]) => [k, x.st] as const));

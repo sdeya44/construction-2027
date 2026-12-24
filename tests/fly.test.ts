@@ -57,15 +57,15 @@ describe('הפרט עצמו', () => {
 
 describe('התמיכה נספרת רק במקום שבו המוט קיים', () => {
   const p = shed({ fly: 2 });
-  it('בלי מוט: מעמוד לעמוד. עם מוט בכל פטה שנייה: המרחק בין המוטות', () => { expect(lt(shed()).L!.lt).toBeCloseTo(18090, -1); const r = lt(p); expect(r.L!.lt).toBeGreaterThan(2800); expect(r.L!.lt).toBeLessThan(3200); expect(r.L!.y).toBeCloseTo(18090, -1); expect(r.open.join()).toMatch(/מוטות תמיכה לאגף הפנימי נספרו/); expect(lt(shed()).util / r.util).toBeGreaterThan(2.5); });
-  it('מסגרת בלי מוט אינה נתמכת במוט של מסגרת אחרת', () => { const ids = flies(derive(p)).filter((e) => e.id.startsWith('S1/FBL0.') && e.id.endsWith('.2')).map((e) => e.id); expect(ids.length).toBe(3); const q = { ...p, overrides: Object.fromEntries(ids.map((k) => [k, { hidden: true }])) }; expect(lt(q).L!.lt).toBeGreaterThan(9000); expect(lt(q, 'S1/F1.RL0').L!.lt).toBeLessThan(3200); });
+  it('בלי מוט: מעמוד לעמוד. עם מוט בכל פטה שנייה: המרחק בין המוטות', () => { expect(lt(shed()).L!.lt).toBeCloseTo(18090, -1); const r = lt(p); expect(r.L!.lt).toBeGreaterThan(2800); expect(r.L!.lt).toBeLessThan(3600); expect(r.L!.y).toBeCloseTo(18090, -1); expect(r.open.join()).toMatch(/מוטות תמיכה לאגף הפנימי נספרו/); expect(lt(shed()).util / r.util).toBeGreaterThan(2.5); });
+  it('מסגרת בלי מוט אינה נתמכת במוט של מסגרת אחרת', () => { const ids = flies(derive(p)).filter((e) => e.id.startsWith('S1/FBL0.') && e.id.endsWith('.2')).map((e) => e.id); expect(ids.length).toBe(3); const q = { ...p, overrides: Object.fromEntries(ids.map((k) => [k, { hidden: true }])) }; expect(lt(q).L!.lt).toBeGreaterThan(9000); expect(lt(q, 'S1/F1.RL0').L!.lt).toBeLessThan(3600); });
   it('מחיקת הפטה מבטלת את התמיכה, והמוט שנשאר באוויר מדווח', () => {
     const fb = flies(derive(p)).find((e) => /FBL0\.4\.2$/.test(e.id))!, pur = derive(p).joints.get(`${fb.id}:a`)!.site.main!.id, q = { ...p, overrides: { [pur]: { hidden: true } } }, m = derive(q); expect(m.issues.some((i) => i.code === 'LOOSE' && i.elementId === fb.id && i.message.includes('אינו תומך'))).toBe(true); expect(lt(q).L!.lt).toBeGreaterThan(5500);
     const b = buildAnalysisModel(q, m); expect(b.model.elements.some((e) => e.member === fb.id)).toBe(false); expect(b.notes.join()).toContain('אינם מחוברים בשני הקצוות');
   });
   it('מוט שאחד המחברים שלו בוטל אינו תומך', () => { const q: Project = { ...p, joints: { 'S1/FBL0.4.2:b': { type: 'none' } } }; const M = derive(q); expect(M.joints.get('S1/FBL0.4.2:b')!.type).toBeNull(); expect(buildAnalysisModel(q, M).problems.join()).toContain('אין מחבר: מוט תמיכה'); });
-  it('הזזת פטה מזיזה את התמיכה', () => { const a = lt(shed({ fly: 1 })).L!.lt, b = lt(shed({ fly: 1, purlinStep: 1000 })).L!.lt; expect(a).toBeGreaterThan(1500); expect(b).toBeLessThan(1300); });
-  it('עמוד: רק כשהפרמטר של העמודים פעיל', () => { const C = 'S1/F2.C0'; expect(lt(p, C).L!.lt).toBeCloseTo(5834, -1); expect(lt(shed({ flyCol: 1 }), C).L!.lt).toBeLessThan(1700); const G = 'S1/G0.C0'; expect(lt(shed({ flyCol: 1 }), G).L!.lt).toBeLessThan(1700); });
+  it('הזזת פטה מזיזה את התמיכה', () => { const a = lt(shed({ fly: 1 })).L!.lt, b = lt(shed({ fly: 1, purlinStep: 1000 })).L!.lt; expect(a).toBeGreaterThan(1500); expect(b).toBeLessThan(0.95 * a); });
+  it('עמוד: רק כשהפרמטר של העמודים פעיל', () => { const C = 'S1/F2.C0'; expect(lt(p, C).L!.lt).toBeCloseTo(5834, -1); expect(lt(shed({ flyCol: 1 }), C).L!.lt).toBeLessThan(2600); const G = 'S1/G0.C0'; expect(lt(shed({ flyCol: 1 }), G).L!.lt).toBeLessThan(2600); });
 });
 
 describe('המוט במודל החישובי', () => {
@@ -89,6 +89,6 @@ describe('חוזק המוט', () => {
     const p = forced(shed({ fly: 2 }), RL, () => ({ N: -40, My: 100 })), m = derive(p), id = 'S1/FBL0.4.2', r = m.memberReports.get(id)!, want = (0.025 * (100e6 / (330 - 11.5) + 40e3 / 2)) / Math.cos(Math.PI / 4); expect(r.restraint!.N / want).toBeCloseTo(1, 2);
     for (const e of ['a', 'b']) { const j = m.joints.get(`${id}:${e}`)!; expect(j.report!.status).toBe('partial'); expect(j.report!.governing).toContain('תמיכה באגף'); expect(j.report!.rows.some((x) => Math.abs(x.Ed - want / 1e3) < 0.1)).toBe(true); }
     // לחיצה באגף שהפטה יושבת עליו אינה מעמיסה את המוט
-    const t = derive(forced(shed({ fly: 2 }), RL, () => ({ My: -100 }))); expect(t.memberReports.get(id)!.restraint!.N).toBe(0); expect(r.open.join()).toMatch(/קשיחות הפטה/);
+    const t = derive(forced(shed({ fly: 2 }), RL, () => ({ My: -100 }))); expect(t.memberReports.get(id)!.restraint!.N).toBe(0); expect(r.open.join()).toMatch(/קשיחות התמיכה באגף/);
   });
 });
