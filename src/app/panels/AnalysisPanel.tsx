@@ -29,7 +29,7 @@ export function AnalysisPanel() {
       {problems.length > 0 && <div className="alert bad"><b>אי אפשר להריץ עדיין</b>{problems.map((x) => <p key={x}>{x}</p>)}{b.problems.some((x) => x.includes('מחברים')) && <Btn small onClick={() => goto('joints')}>למחברים</Btn>}</div>}
       {on ? <div className="run" role="status"><b>{run.total ? `צירוף ${Math.min(run.done + 1, run.total)} מתוך ${run.total}` : 'מכין את החישוב'}</b><progress max={run.total || 1} value={run.done} aria-label="התקדמות האנליזה" /><Btn small onClick={cancelRun}>הפסקה</Btn></div>
         : run.service ? run.service !== 'checking' && <Btn kind="main" disabled={!can} onClick={() => b.model && void runAnalysis(b.model)}>הרצת אנליזה</Btn>
-          : <div className="alert"><b>מנוע החישוב אינו פועל</b><p>סוגרים את הדף ופותחים את התוכנה דרך הקובץ start בתיקייה engine. אפשר גם להוריד את המודל, לחשב בנפרד ולקלוט את הקובץ.</p><Btn small onClick={() => void probe()}>בדיקה חוזרת</Btn></div>}
+          : <div className="alert"><b>מנוע החישוב אינו פועל</b><p>מפעילים את KAYAN 2027 מהסמל בשולחן העבודה. אפשר גם להוריד את המודל, לחשב בנפרד ולקלוט את הקובץ.</p><Btn small onClick={() => void probe()}>בדיקה חוזרת</Btn></div>}
       {run.error && <div className="alert bad" role="alert"><b>הכוחות לא נקלטו</b><p>{run.error}</p></div>}
       <div className="chips"><Btn small disabled={!can} onClick={() => b.model && download(`${exportName(p.meta.name)} - מודל חישובי.json`, JSON.stringify(b.model), 'application/json')}>הורדת המודל</Btn><Btn small disabled={on || busy} onClick={async () => { const f = await pickFile('.json,application/json'); if (f) take(await f.text()); }}>קליטת קובץ כוחות</Btn>{p.forces && <Btn small kind="ghost" onClick={A.clearForces}>מחיקת הכוחות</Btn>}</div>
     </Section>

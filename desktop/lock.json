@@ -1,0 +1,231 @@
+[
+ {
+  "name": "python",
+  "kind": "conda",
+  "url": "https://conda.anaconda.org/conda-forge/win-64/python-3.12.16-hb12b558_0_cpython.conda",
+  "sha256": "c51326f96259254d1f977d131b3bd9a366021f4c96cd3724e9c74ec56fc4983e",
+  "license": "Python-2.0"
+ },
+ {
+  "name": "libpython",
+  "kind": "conda",
+  "url": "https://conda.anaconda.org/conda-forge/win-64/libpython-3.12.16-hfb4101e_0_cpython.conda",
+  "sha256": "dd208ae5026d15eb90763f6f41b26c502a52c66f77687fa7a8682b7ef33ffd5c",
+  "license": "Python-2.0"
+ },
+ {
+  "name": "vc14_runtime",
+  "kind": "conda",
+  "url": "https://conda.anaconda.org/conda-forge/win-64/vc14_runtime-14.52.37029-h0e191be_46.conda",
+  "sha256": "8291fefd950b3cab8770327ce3db243bb9c6cbe9a4fb9e635dd260bb2bb514d7",
+  "license": "LicenseRef-MicrosoftVisualCpp2015-2022Runtime"
+ },
+ {
+  "name": "vcomp14",
+  "kind": "conda",
+  "url": "https://conda.anaconda.org/conda-forge/win-64/vcomp14-14.52.37029-h54d7a3b_46.conda",
+  "sha256": "a4f93f374563607c7411bd1538e49bcfee42f82fb07bfd7891cb692937aafff8",
+  "license": "LicenseRef-MicrosoftVisualCpp2015-2022Runtime"
+ },
+ {
+  "name": "ucrt",
+  "kind": "conda",
+  "url": "https://conda.anaconda.org/conda-forge/win-64/ucrt-10.0.28000.0-h57928b3_0.conda",
+  "sha256": "46c94185993682f9173d51757b10e4d1856b5c32bc9e4fc77f6be5bba9a14e77",
+  "license": "LicenseRef-MicrosoftWindowsSDK10"
+ },
+ {
+  "name": "openssl",
+  "kind": "conda",
+  "url": "https://conda.anaconda.org/conda-forge/win-64/openssl-3.6.5-hf411b9b_0.conda",
+  "sha256": "bc44625e0c6d83f3e02b5f6adc01e0e3ca7001d3d94e24959591a57f5a011b9a",
+  "license": "Apache-2.0"
+ },
+ {
+  "name": "libexpat",
+  "kind": "conda",
+  "url": "https://conda.anaconda.org/conda-forge/win-64/libexpat-2.11.0-h5461014_0.conda",
+  "sha256": "3821f2020adeeb3f9f43d25a160f97f062b75406cc66e651af62620eaeccd53b",
+  "license": "MIT"
+ },
+ {
+  "name": "liblzma",
+  "kind": "conda",
+  "url": "https://conda.anaconda.org/conda-forge/win-64/liblzma-5.8.5-h6590445_0.conda",
+  "sha256": "c8704a72b5f515d1d952fcc0b9ded8c1b525b67443dd3968c7b382aecede0345",
+  "license": "0BSD"
+ },
+ {
+  "name": "libffi",
+  "kind": "conda",
+  "url": "https://conda.anaconda.org/conda-forge/win-64/libffi-3.7.0-h3d046cb_1.conda",
+  "sha256": "613e8077c5cca5df7fe84ade7d5050301bee3c6c4c450ffe61d34a349ab4f11c",
+  "license": "MIT"
+ },
+ {
+  "name": "bzip2",
+  "kind": "conda",
+  "url": "https://conda.anaconda.org/conda-forge/win-64/bzip2-1.0.8-h0ad9c76_10.conda",
+  "sha256": "04767466ee9227c9c57ab2c6503e0149177d34111c7418d2f420297acb1eb229",
+  "license": "bzip2-1.0.6"
+ },
+ {
+  "name": "libzlib",
+  "kind": "conda",
+  "url": "https://conda.anaconda.org/conda-forge/win-64/libzlib-1.3.2-h6590445_4.conda",
+  "sha256": "49fabae8c6e54e79121eebd0e627f564c6680ae7b7c8bf8c49a604f3002a8a42",
+  "license": "Zlib"
+ },
+ {
+  "name": "libsqlite",
+  "kind": "conda",
+  "url": "https://conda.anaconda.org/conda-forge/win-64/libsqlite-3.55.0-h6990d8e_100.conda",
+  "sha256": "d54bb174f8366766280a1383561afb923c0053e9eb350d47ac72d670597fe66b",
+  "license": "blessing"
+ },
+ {
+  "name": "cadquery_ocp_novtk",
+  "kind": "wheel",
+  "version": "8.0.1.1.0",
+  "url": "https://files.pythonhosted.org/packages/29/ad/ffa8c0f9fc2128d77d24e3afdd778cc699365eed66a895ded249cfdca5ac/cadquery_ocp_novtk-8.0.1.1.0-cp312-cp312-win_amd64.whl",
+  "sha256": "af3ecbeaf28ee4df17a07c8a3b88e3009bb820c7f4c7d7d1732745d064c96781",
+  "license": "Apache-2.0",
+  "only": "connector"
+ },
+ {
+  "name": "contourpy",
+  "kind": "wheel",
+  "version": "1.4.0",
+  "url": "https://files.pythonhosted.org/packages/50/a9/dab08786bb4d77ef9a046b3c1be923be4e73c5d07d91f5a54e8ea9b09e41/contourpy-1.4.0-cp312-cp312-win_amd64.whl",
+  "sha256": "6e697d94e69f499ff6bebb899cae97a58d5d14f0e1fe9568b43a0248d2f9af8c",
+  "license": "BSD-3-Clause"
+ },
+ {
+  "name": "cycler",
+  "kind": "wheel",
+  "version": "0.12.1",
+  "url": "https://files.pythonhosted.org/packages/e7/05/c19819d5e3d95294a6f5947fb9b9629efb316b96de511b418c53d245aae6/cycler-0.12.1-py3-none-any.whl",
+  "sha256": "85cef7cff222d8644161529808465972e51340599459b8ac3ccbac5a854e0d30",
+  "license": "BSD-3-Clause"
+ },
+ {
+  "name": "fonttools",
+  "kind": "wheel",
+  "version": "4.69.1",
+  "url": "https://files.pythonhosted.org/packages/37/a4/c64ac8a6259a43b00e1690898d25df897cc6ccdd61b3336c49048ed7e5bc/fonttools-4.69.1-cp312-cp312-win_amd64.whl",
+  "sha256": "fc373eed76df520e33cdc37709f0e86c2b519a54faa0e84e7d9f772ce88d063a",
+  "license": "MIT"
+ },
+ {
+  "name": "kiwisolver",
+  "kind": "wheel",
+  "version": "1.5.1",
+  "url": "https://files.pythonhosted.org/packages/6e/7c/7b210498f9f92e1cd7855f260fa69ef056881087b199ee20c208f0e4189a/kiwisolver-1.5.1-cp312-cp312-win_amd64.whl",
+  "sha256": "06a6917674de9e0fe3f66f5430787f59a9f2ddb64af9b714eaec547e29ef5c19",
+  "license": "BSD-3-Clause"
+ },
+ {
+  "name": "matplotlib",
+  "kind": "wheel",
+  "version": "3.11.2",
+  "url": "https://files.pythonhosted.org/packages/04/93/0d239bde12b308262265c2d98909b2f0ecad2b5deeae96241642e822e9c7/matplotlib-3.11.2-cp312-cp312-win_amd64.whl",
+  "sha256": "c5c1c68ee401fc98271263410f0e5ce88285abacf7627132914e8adf3d70ff43",
+  "license": "matplotlib (PSF based)"
+ },
+ {
+  "name": "numpy",
+  "kind": "wheel",
+  "version": "2.5.5",
+  "url": "https://files.pythonhosted.org/packages/d1/71/b1ce51834c21020d189332979d38ba7350eb6cd7ca8c8ec424a663b0ca6f/numpy-2.5.5-cp312-cp312-win_amd64.whl",
+  "sha256": "919eb420662b0b4ba34889df503f3d5329775b0c1d5f7e5f5af4fba8315b1e30",
+  "license": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0"
+ },
+ {
+  "name": "openseespy",
+  "kind": "wheel",
+  "version": "3.8.0.0",
+  "url": "https://files.pythonhosted.org/packages/5d/f0/7cf984fed2e96286427828a0b669d034f18b674ccc84042d20835a99d543/openseespy-3.8.0.0-py3-none-any.whl",
+  "sha256": "ce6a43503b737025f763a87bebacb1cc2fbd82a156982647e9e014a11b85fdbd",
+  "license": "OpenSeesPy: free for research, education and internal use, not for commercial redistribution"
+ },
+ {
+  "name": "openseespywin",
+  "kind": "wheel",
+  "version": "3.8.0.0",
+  "url": "https://files.pythonhosted.org/packages/fc/6f/7d77002684c8075e024001fbe82ba695dbd553cb30d5ee2335a677344faa/openseespywin-3.8.0.0-py3-none-win_amd64.whl",
+  "sha256": "ee0f48317582641cf06347fe0babd34a230823b56397603c9b5b2d3b96089b73",
+  "license": "OpenSees, UC Berkeley: internal use, not for commercial redistribution"
+ },
+ {
+  "name": "packaging",
+  "kind": "wheel",
+  "version": "26.4",
+  "url": "https://files.pythonhosted.org/packages/ba/7b/5504f91c9c2733f693d7759e50ede5d27119d4da7e5836c46d3b5ff81d56/packaging-26.4-py3-none-any.whl",
+  "sha256": "81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2",
+  "license": "Apache-2.0 OR BSD-2-Clause"
+ },
+ {
+  "name": "pillow",
+  "kind": "wheel",
+  "version": "13.0.0",
+  "url": "https://files.pythonhosted.org/packages/ff/cd/73a79ecdc822076002eb24b5e1e4a530b0bb5310fcb6d239abbec877110b/pillow-13.0.0-cp312-cp312-win_amd64.whl",
+  "sha256": "ff3fe9eb621fbb9db4c4be33ab946f6bac5f98ab50ca8d3260503653656c961b",
+  "license": "MIT-CMU"
+ },
+ {
+  "name": "prettytable",
+  "kind": "wheel",
+  "version": "3.19.0",
+  "url": "https://files.pythonhosted.org/packages/b8/d0/2d400c99b00d83b6aa7a1e595f1ad48fc62e888d5848e9ecbc70622cf067/prettytable-3.19.0-py3-none-any.whl",
+  "sha256": "66d0eaf75f21198e92ce09e59a12c140be76c78b8a89252e7e87ac8994f96383",
+  "license": "BSD-3-Clause"
+ },
+ {
+  "name": "pynitefea",
+  "kind": "wheel",
+  "version": "3.3.0",
+  "url": "https://files.pythonhosted.org/packages/e2/a8/f901a33041ecdbcfa1d137699bc306c7ffda579fc9e4e727cbf0ab9fa7b5/pynitefea-3.3.0-py3-none-any.whl",
+  "sha256": "be79ffd13a2001b6b85e663c471e9982eab34572e6613daf2b7fa0b5ee1698a5",
+  "license": "MIT"
+ },
+ {
+  "name": "pyparsing",
+  "kind": "wheel",
+  "version": "3.3.4",
+  "url": "https://files.pythonhosted.org/packages/ec/8b/ce4d6756098c77d74e9a6d7c9c3f705d72c66f9e05f4af7a0305c6a2dbb3/pyparsing-3.3.4-py3-none-any.whl",
+  "sha256": "908d480b884e4c8418067f47abf4c4a90ac920b2b4e9436d6ca18080337b2dac",
+  "license": "MIT"
+ },
+ {
+  "name": "python_dateutil",
+  "kind": "wheel",
+  "version": "4.0.0",
+  "url": "https://files.pythonhosted.org/packages/2f/a9/52b89563d154433d79b51ed1eb4842bf7334cb2696891a7fe135618853d7/python_dateutil-4.0.0-py3-none-any.whl",
+  "sha256": "a5e246f79eb80475e691bf93862cead98decd8a498cf53ba0516fcdc0f50dc1c",
+  "license": "BSD-3-Clause"
+ },
+ {
+  "name": "scipy",
+  "kind": "wheel",
+  "version": "1.18.1",
+  "url": "https://files.pythonhosted.org/packages/39/e7/979fd14e75008623df31ba70d6bb144700f68feadcea042021c06a05bf82/scipy-1.18.1-cp312-cp312-win_amd64.whl",
+  "sha256": "5e4d44984abc0020154ea81b247adeddcc3ac5527b975ff798bd1ba0adc513c2",
+  "license": "BSD-3-Clause"
+ },
+ {
+  "name": "wcwidth",
+  "kind": "wheel",
+  "version": "0.9.6",
+  "url": "https://files.pythonhosted.org/packages/79/81/c60d05fc0430850c8d0c775aca04aec293c021ab072f7261337a64eeff8b/wcwidth-0.9.6-cp310-abi3-win_amd64.whl",
+  "sha256": "b5ed974aa361ba250d70d00aa03d6d5ba3badfb3c966c9243cc10c3ef7e0621d",
+  "license": "MIT"
+ },
+ {
+  "name": "eurocodepy",
+  "kind": "source",
+  "version": "2027.1.6",
+  "url": "https://github.com/pcachim/eurocodepy/archive/50eafdce6777eb9591ce19b9e36c477835cf580d.zip",
+  "sha256": "9bda8e40eac440c95ee24c561ab70d95c531deaf3ef624d3a2fb5caccbb3baaa",
+  "license": "LGPL-3.0-or-later"
+ }
+]

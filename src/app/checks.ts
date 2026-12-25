@@ -22,7 +22,7 @@ export async function runChecks(picked: CheckId[]): Promise<void> {
   try {
     if (all.includes('geometry')) mark(['geometry']);
     if (all.includes('analysis')) {
-      const i = analysisInput(s.p, s.m), no = i.problems.length ? i.problems.join('. ') : !(await service()) ? 'מנוע החישוב אינו פועל. פותחים את התוכנה דרך הקובץ start בתיקייה engine' : '';
+      const i = analysisInput(s.p, s.m), no = i.problems.length ? i.problems.join('. ') : !(await service()) ? 'מנוע החישוב אינו פועל. מפעילים את KAYAN 2027 מהסמל בשולחן העבודה' : '';
       if (no) why.analysis = no; else { const e = await runAnalysis(i.model!); await settled(); if (e) why.analysis = e; }
     }
     if (all.includes('connections') || all.includes('analysis')) { await computeStale(); await settled(); }
