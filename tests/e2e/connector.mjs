@@ -52,7 +52,7 @@ await step('התאמה לכוחות', async () => {
   await part('חוזק'); await pg.getByLabel('מומנט M').fill('190'); await pg.keyboard.press('Enter'); await idle(); await part('פרט'); await btn('איפוס', false).count(); await btn('חישוב מחדש').click(); await quiet(); await btn('התאמה לכוחות').click(); await pg.getByText(/הפרט הותאם לכוחות|לא נמצא פרט/).first().waitFor({ timeout: 240000 }); await shot('c7'); ok(await pg.getByText(/הפרט הותאם לכוחות/).count() > 0, 'נמצא פרט');
 });
 await step('החלה על צומת זהה, והשלמת החישוב שלו', async () => {
-  await part('החלה'); await pg.getByRole('button', { name: /^החלה על/ }).click(); await idle(); let p = await save(); ok(Object.values(p.joints).filter((j) => j.studio).length === 2, 'שני צמתים עם אותה כוונה'); const n = Object.keys(p.details).length;
+  await part('החלה'); await pg.locator('.panel').getByRole('button', { name: /^החלה על/ }).click(); await idle(); let p = await save(); ok(Object.values(p.joints).filter((j) => j.studio).length === 2, 'שני צמתים עם אותה כוונה'); const n = Object.keys(p.details).length;
   await pg.getByText('כל המחברים').first().click(); await idle(); await shot('c8'); await pg.getByRole('button', { name: 'חישוב כולם במחולל' }).first().click(); await quiet(); await pg.waitForTimeout(500); p = await save(); ok(Object.keys(p.details).length === n, 'צמתים זהים חולקים פרט אחד'); ok(Object.values(p.details).some((d) => Object.keys(d.strength.cases).length > 1), 'שני מצבי העומס באותו פרט'); await shot('c8b');
 });
 await step('פתיחה בלי השירות: הפרט מוצג, וחישוב אינו זמין', async () => {

@@ -3,6 +3,7 @@ import { cutout, fitsAt, KIND_LABEL, relation, relationAt, relationsOf, RELATION
 import { derive } from '../src/connect/engine';
 import { partRows } from '../src/connect/parts';
 import { CONN_TYPES } from '../src/connect/registry';
+import { isStudio } from '../src/connect/studio';
 import { newProject } from '../src/model/defaults';
 import type { LibraryItem } from '../src/model/types';
 import { defaultParams, generatorOf } from '../src/structures';
@@ -24,9 +25,9 @@ describe('בחירת מחבר לפי האלמנטים וצורת המפגש', ()
   it('כל פרט שמוצע נבנה בלי בעיה גאומטרית', () => {
     for (const r of RELATIONS.filter((x) => x.family)) { const { s, j } = at(r.key); for (const f of fitsAt(j!.site)) if (!f.why) { const q = derive({ ...s.local, joints: { [s.id!]: f.choice } }, true).joints.get(s.id!)!; expect([r.key, f.key, q.error ?? '', q.problems]).toEqual([r.key, f.key, '', []]); } }
   });
-  it('כל סוג מחבר מופיע לפחות במפגש אחד', () => {
+  it('כל סוג מחבר של התוכנה מופיע לפחות במפגש אחד. סוגי המחולל נבחרים בצומת עצמו', () => {
     const seen = new Set<string>(); for (const r of RELATIONS.filter((x) => x.family)) for (const f of fitsAt(at(r.key).j!.site)) seen.add(f.key);
-    expect(CONN_TYPES.map((t) => t.key).filter((k) => k !== 'custom' && !seen.has(k))).toEqual([]);
+    expect(CONN_TYPES.map((t) => t.key).filter((k) => k !== 'custom' && !isStudio(k) && !seen.has(k))).toEqual([]);
   });
   it('פרט של החברה מוצע רק במפגש שהוא מתאים לו', () => {
     const lib: LibraryItem[] = [{ id: 'x1', name: 'תושבת שלנו', family: 'seat', type: 'cleatPlate', params: { d: 16 } }], here = (k: string, a?: string) => fitsAt(at(k, a).j!.site, lib).find((x) => x.key === 'lib:x1');
