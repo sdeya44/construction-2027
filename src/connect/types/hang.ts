@@ -11,7 +11,7 @@ import { base, boltD, boltRows, common, force, trim } from './fly';
 export function flangeAt(S: Sec, side: 1 | -1): [number, number] { const u = S.p.outline.outer.filter((q) => Math.abs(q.v - (side * S.h) / 2) < 0.6).map((q) => q.u); return [Math.min(...u), Math.max(...u)]; }
 /** הבורג ביחס לאגף הפטה: v מרחק גב הזוויתן מפני האגף, e מרחק לשפת האגף */
 function onFlange(s: Site) {
-  const q = common(s), r = sub(q.back, q.m.m.start), v = dot(r, q.m.f.v), side = v < 0 ? -1 : 1, [a, b] = flangeAt(q.m.s, side), u = dot(r, q.m.f.u); return { ...q, gap: Math.abs(v) - q.m.s.h / 2, e: Math.min(u - a, b - u), out: dot(q.n, scale(q.m.f.v, side)) };
+  const q = common(s), r = sub(q.back, q.m.m.start), v = dot(r, q.m.f.v), side = v < 0 ? -1 : 1, [a, b] = flangeAt(q.m.s, side), u = dot(r, q.m.f.u); return { ...q, gap: Math.abs(v) - q.m.s.h / 2, e: Math.min(u - a, b - u), /** לשפה החופשית. בפרופיל Z הצד השני הוא גוף הפטה, ואין שם שפה */ free: q.m.s.p.family === 'Z' ? (Math.abs(a) > Math.abs(b) ? u - a : b - u) : Math.min(u - a, b - u), out: dot(q.n, scale(q.m.f.v, side)) };
 }
 /**
  * מוט תלייה: זוויתן שרגלו צמודה לאגף הפנימי של פטה, ובורג אחד. אותו פרט למוט האנכי ולאלכסון.
@@ -29,7 +29,7 @@ export const hangBolt: ConnType = {
   build(b, p) { const q = common(b.site), d = p.n('d'), t = q.m.s.tw; b.bolt('B1', add(q.back, scale(q.n, q.S.tw)), scale(q.n, -1), d, q.S.tw + t, [q.a.m.id, q.m.m.id]); trim(b, q, p.n('e')); },
   check(c) {
     const r = new Report(), F = force(c, r); if (!F) return r.done(); const q = onFlange(c.site);
-    boltRows(r, c, q.S, F.N, F.T, { t: q.m.s.tw, fu: 430, e: q.e, thin: q.m.s.tw <= 3, name: 'אגף הפטה' });
+    boltRows(r, c, q.S, F.N, F.T, { t: q.m.s.tw, fu: 430, e: q.free, thin: q.m.s.tw <= 3, name: 'אגף הפטה' });
     return r.open('פיתול הפטה: המשקל של החיפוי פועל באגף החיצוני, והתלייה באגף הפנימי').done();
   },
 };

@@ -3,7 +3,7 @@ import { design } from '../checks/code';
 import { hash53 } from '../core/hash';
 import { add, dot, len, scale, sub } from '../core/vec';
 import type { StrengthReport, StrengthRow } from '../checks/report';
-import type { AnalysisReport, ConnChoice, Elem, EndForces, Fixity, ForceSet, JointLoads, Project, Sag, SagValue, SideForce, Steel } from '../model/types';
+import type { AnalysisReport, ConnChoice, Elem, EndForces, Fixity, ForceSet, Hold, JointLoads, Project, Sag, SagValue, SideForce, Steel } from '../model/types';
 import { steel as steelOf } from '../checks/ec3';
 import { sec as secOf } from '../profiles/sec';
 import { designProps } from '../profiles/design';
@@ -71,11 +71,14 @@ export function typeFixity(t: ConnType, s: Site): 'rigid' | 'pinned' | null {
   return rigidType(t, s) ? 'rigid' : null;
 }
 
+/** כוח התמיכה באגף נבדק לבדו, כפי שהסעיף דורש, ובשני הסימנים */
+export const holdCase = (h: Hold): LoadCase => ({ name: `תמיכה באגף, ${h.combo}`, loads: { T: h.N / 1e3, C: h.pull ? 0 : h.N / 1e3 }, neglected: [], lost: [] });
 /** כל המצבים שהצומת נבדק בהם: ההזנה הידנית, וכל צירוף מהאנליזה */
 export function casesOf(p: Project, site: Site, t: ConnType, ch: ConnChoice | null, analysis: boolean): LoadCase[] {
   const own = p.loads[site.id], out: LoadCase[] = [], by = new Map<string, EndForces[]>();
   if (own && Object.values(own).some((v) => v !== undefined)) out.push({ name: '', loads: own, neglected: [], lost: [] });
   if (analysis) for (const e of p.forces?.joints[site.id] ?? []) { const l = by.get(e.combo); if (l) l.push(e); else by.set(e.combo, [e]); }
+  const hold = analysis ? p.forces?.holds?.[site.id] : undefined; if (hold) out.push(holdCase(hold));
   for (const [k, l] of by) out.push(toCase(site, t, k, l, p.settings.steel, t.check && !handEdited(ch) ? (typeof t.takes === 'function' ? t.takes(site) : t.takes ?? []) : []));
   // EQU: קבוע מייצב בלי מלוא המשקל. הקבוע בעמוד אינו נמסר לבדו, ולכן נלקח ממנו חסם עליון: הלחיצה הגדולה חלקי γG
   if (site.family === 'base') { const { Gsup } = design().factors, dead = Math.max(0, ...[...by.values()].flat().map((e) => -e.N)) / Gsup, dN = (1 - design().ground.Gstb) * dead; for (const c of out) if (c.name) c.loads = { ...c.loads, dN, ...(/^U\d+r/.test(c.name) ? { rocks: true } : {}) }; }

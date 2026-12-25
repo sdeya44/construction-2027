@@ -92,7 +92,9 @@ export const shed: Generator = {
      */
     const hang = (Q: Sec, key: string, zs: number[], zk: string[], l: number, at: (s: number, z: number) => Vec3, out: Vec3, half: [number, number], roof?: (s: number) => number, busy: (k: number) => boolean = () => false) => {
       if (!Q.cold || !sh.angle || zs.length < 2 || l < 2000) return; const f = localFrame({ start: at(0, 0), end: at(l, 0), refUp: out, rollDeg: 0, mirror: false }), [u0, u1] = flangeAt(Q, -1), n = scale(out, -1);
-      const pt = (s: number, z: number) => add(at(s, z), add(scale(n, (Q.h + sh.b) / 2), scale(f.u, (u0 + u1) / 2))), put = (k: string, a: Vec3, c: Vec3) => b.el(k, 'hang', p.str('hangP'), a, c, cross(norm(sub(c, a)), n)), top = zs.length - 1;
+      // הבורג קרוב לגוף הפטה ולא באמצע האגף: 30 מ"מ מספיקים לדסקית ולמפתח, והמרחק לשפה החופשית גדל. בלי קווי קשירה הוא נשאר באמצע, כמו בפרויקטים קיימים
+      const mid = (u0 + u1) / 2, web = Math.abs(u0) < Math.abs(u1) ? u0 : u1, in30 = Math.min((u1 - u0) / 2, Math.max(30, u1 - u0 - 50)), uB = NL && Q.p.family === 'Z' ? web + Math.sign(mid - web) * in30 : mid;
+      const pt = (s: number, z: number) => add(at(s, z), add(scale(n, (Q.h + sh.b) / 2), scale(f.u, uB))), put = (k: string, a: Vec3, c: Vec3) => b.el(k, 'hang', p.str('hangP'), a, c, cross(norm(sub(c, a)), n)), top = zs.length - 1;
       const ridge = !!roof && roof(l / 2) > roof(l / 2 - 300) + 1 && roof(l / 2) > roof(l / 2 + 300) + 1;
       /** קו אחד. name: סיומת למזהה, כדי ששמות הקו היחיד לא ישתנו. sides: לאיזה נושא פונים האלכסונים */
       const line = (c0: number, name: string, sides: (0 | 1)[]) => {

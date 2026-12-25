@@ -8,7 +8,7 @@ import { localFrame } from '../geometry/frame';
 import { buildParts } from '../geometry/parts';
 import { memberSolid, registerSlots } from '../geometry/solid';
 import { effectiveGrid } from '../model/grid';
-import type { ConnChoice, ConnParams, Connection, CopeEnd, DerivedModel, Elem, Family, Fixity, ForceSet, IssueFix, Member, MemberKind, Project, Role, Saddle, ValidationIssue } from '../model/types';
+import type { ConnChoice, ConnParams, Connection, CopeEnd, DerivedModel, Elem, Family, Fixity, ForceSet, Hold, IssueFix, Member, MemberKind, Project, Role, Saddle, ValidationIssue } from '../model/types';
 import { tryProfile } from '../profiles/library';
 import { clearWeb, sec as secOf } from '../profiles/sec';
 import { buildStructure, type Surface } from '../structures';
@@ -21,7 +21,7 @@ import { purlinReports } from '../checks/member/purlins';
 import { design, withBasis } from '../checks/code';
 import { matchForces, type ForcesStatus } from '../analysis/contract';
 import { tryBuild, type Source } from '../analysis/model';
-import { casesOf, checkCases, modelKey, typeFixity } from './forces';
+import { casesOf, checkCases, holdCase, modelKey, typeFixity } from './forces';
 import { classify } from '../checks/stiffness';
 import { handEdited } from './check';
 import { applyExternal } from '../external';
@@ -58,6 +58,7 @@ export interface JointState {
   /** התנהגות במודל החישובי: הצהרת המשתמש, ובלעדיה לפי סוג המחבר. null = לא ידוע */
   fixity: Fixity | null;
   /** הקשיחות הסיבובית שחושבה מהפרט, EN 1993-1-8 6.3. בלעדיה אין למחבר חישוב קשיחות */ stiff?: JointStiffness;
+  /** כוח התמיכה באגף שהצומת מעביר, מבדיקת האלמנטים */ hold?: Hold;
   error?: string;
   problems: string[];
 }
@@ -445,8 +446,7 @@ function compute(p: Project, trustForces: boolean): Model {
     const s = x.st; s.problems = probs.get(id) ?? [];
     if (x.st.type && x.built && !x.st.error) {
       const cases = casesOf(p, s.site, x.st.type, s.choice, forcesValid), hold = s.family === 'fly' || s.family === 'hang' ? memberChecks.get(s.site.sec.id)?.restraint : undefined;
-      // כוח התמיכה באגף נבדק לבדו, כפי שהסעיף דורש, ובשני הסימנים
-      if (hold?.N) cases.push({ name: `תמיכה באגף, ${hold.combo}`, loads: { T: hold.N / 1e3, C: hold.pull ? 0 : hold.N / 1e3 }, neglected: [], lost: [] });
+      if (hold?.N) { s.hold = hold; cases.push(holdCase(hold)); }
       if (cases.length) {
         try { s.report = checkCases(x.st.type, { site: s.site, p: new P(s.params), steel: p.settings.steel, grade: p.settings.boltGrade, fck: design().fck, b: x.built.b }, s.choice, cases); }
         catch (e) { s.report = null; s.problems = [...s.problems, `חוזק לא חושב: ${(e as Error).message}`]; }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildAnalysisModel } from '../src/analysis/model';
 import { withParam } from '../src/app/actions';
 import { makeApproval } from '../src/approval';
+import { strengthen } from '../src/connect/design';
 import { angleStrut } from '../src/checks/member/fly';
 import { derive, type Model } from '../src/connect/engine';
 import { parseForces } from '../src/connect/forces';
@@ -91,4 +92,9 @@ describe('חוזק המוט', () => {
     // לחיצה באגף שהפטה יושבת עליו אינה מעמיסה את המוט
     const t = derive(forced(shed({ fly: 2 }), RL, () => ({ My: -100 }))); expect(t.memberReports.get(id)!.restraint!.N).toBe(0); expect(r.open.join()).toMatch(/קשיחות התמיכה באגף/);
   });
+  it('חיזוק אוטומטי רואה גם את כוח התמיכה, שאינו כוח בקצה האלמנט', () => {
+    const p = forced(shed({ fly: 2 }), RL, () => ({ N: -40, My: 210 })), weak = [...derive(p).joints.values()].filter((j) => j.family === 'fly' && j.report?.status === 'fail').map((j) => j.id); expect(weak.length).toBeGreaterThan(0);
+    const got = Object.fromEntries(weak.map((id) => [id, strengthen(p, id)?.choice]).filter((x) => x[1])), n = derive({ ...p, joints: got as Project['joints'] }); expect(Object.keys(got)).toEqual(weak);
+    for (const id of weak) { const j = n.joints.get(id)!; expect(j.report!.rows.some((x) => x.combo?.startsWith('תמיכה באגף'))).toBe(true); expect(j.report!.status, `${id} ${j.report!.governing}`).toBe('partial'); }
+  }, 60000);
 });

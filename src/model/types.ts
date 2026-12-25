@@ -171,7 +171,10 @@ export interface ForceSet {
   /** חתימת העומסים. חסר בקובץ כוחות חיצוני. */ loadsKey?: string;
   /** חתימת כל נתוני החישוב. חסר בקובץ חיצוני ובתוצאות מגרסה קודמת. */ inputKey?: string;
   report?: AnalysisReport;
+  /** בזיכרון בלבד, בסביבת צומת אחד: כוח התמיכה באגף שהצומת מעביר. הוא נגזר מבדיקת האלמנטים, שאינה רצה שם */ holds?: Record<string, Hold>;
 }
+/** N בניוטון. pull: המוט נושא מתיחה בלבד */
+export interface Hold { N: number; combo: string; pull?: boolean }
 /** [מ"מ, צירוף, מרחק מתחילת המפתח] */
 export type SagValue = [number, string, number];
 /** v: הרכיב האנכי, שלילי מטה. r: השקול בניצב למפתח. vv, vr: אותו דבר מהעומס המשתנה בלבד */
