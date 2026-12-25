@@ -6,6 +6,7 @@ import { sec } from '../../profiles/sec';
 import { steel } from '../ec3';
 import { chiLT, crossSection, sectionClass, stability, type Gamma, type Station } from './ec3-member';
 import { angleStrut, braceForce, flyCos } from './fly';
+import { straightBars } from './lines';
 import { c1Of, E, shapeOf } from './lib';
 import { flyStiffness, softness } from './spring';
 
@@ -25,7 +26,7 @@ export interface MemberReport {
   id: string; status: 'fail' | 'partial' | 'none'; util: number; rows: MemberRow[]; cls: number;
   /** אורכי קריסה, מ"מ. lt: קריסה צידית כשהאגף בלי הפטות לחוץ. lto: מרווח הפטות */ L: { y: number; z: number; lt: number; lto: number | null } | null;
   /** מה לא נבדק או הונח באלמנט הזה */ open: string[];
-  /** מוט תמיכה: הכוח לאורכו מכוח התמיכה באגף, N */ restraint?: { N: number; combo: string };
+  /** מוט תמיכה או קשירה: הכוח לאורכו מהאגף שהוא מחזיק, N. pull: אלכסון, נושא מתיחה בלבד */ restraint?: { N: number; combo: string; pull?: boolean };
 }
 /** המשך של אותו אלמנט דרך רכס או חיבור המשך */
 interface Link { q: Member; at: number; dir: 1 | -1; flip: 1 | -1 }
@@ -44,7 +45,7 @@ export function memberReports(...a: [Member[], Map<string, JointState>, ForceSet
 function reports(members: Member[], joints: Map<string, JointState>, f: ForceSet['members'], g: Gamma, defSteel: string, own: Map<string, BucklingInput>, weak: Set<string>): Map<string, MemberReport> {
   const out = new Map<string, MemberReport>(), mem = members.filter((q) => q.role && f?.[q.id] && !sec(q.profile).cold), F = new Map(mem.map((q) => [q.id, localFrame(q)] as const)), byId = new Map(mem.map((q) => [q.id, q]));
   const at = new Map<string, { t: number; other: Member | null; fam: JointState['family']; end: boolean }[]>(mem.map((q) => [q.id, []])), next = new Map<string, { id: string; end: 'a' | 'b' }>();
-  const legs = new Map<string, JointState[]>();
+  const legs = new Map<string, JointState[]>(), upright = straightBars(joints);
   /** כיוון של אלמנט שאינו נבדק כאן */ const F0 = (q: Member) => localFrame(q).ex;
   const pos = (q: Member, x: Vec3) => dot(sub(x, q.start), F.get(q.id)!.ex);
   for (const J of joints.values()) {
@@ -115,7 +116,7 @@ function reports(members: Member[], joints: Map<string, JointState>, f: ForceSet
       open.add('כוח התמיכה, 2.5% מכוח האגף, נכתב בתקן לפרק פלסטי ומוחל כאן בהשאלה'); open.add(`קשיחות התמיכה באגף: ${(me.k / 1e3).toFixed(2)} kN/mm`); open.add('האנליזה אינה כוללת החלקה בקדחים, ולכן הכוח שעובר מהפטה למוט הוא לצד הבטוח'); finish(); out.get(q.id)!.restraint = top; continue;
     }
     if (q.role === 'hang') {
-      const L = F.get(q.id)!.length, up = Math.abs(F.get(q.id)!.ex.z) > 0.9; if (!S.angle || !angleStrut(q.profile, fy, g, L, 1, 2)) { none(`${name}: לא זוויתן, או חתך מחלקה 4`); continue; }
+      const L = F.get(q.id)!.length, up = upright.has(q.id); if (!S.angle || !angleStrut(q.profile, fy, g, L, 1, 2)) { none(`${name}: לא זוויתן, או חתך מחלקה 4`); continue; }
       for (const c of combos) { const st = read(q.id, c), N = Math.max(0, ...st.map((s) => -s.N)), t = Math.max(0, ...st.map((s) => s.N)); if (up) { const r = angleStrut(q.profile, fy, g, L, N, 2)!; put('fly', NAME.fly, 'EN 1993-1-1 BB.1.2(2), 6.3.3', r.util, c, () => `N=${(N / 1e3).toFixed(1)} kN, L=${(L / 1e3).toFixed(2)} m, χ=${r.X.toFixed(2)}`); } put('tie', NAME.tie, 'EN 1993-1-1 6.2.3', t / ((S.p.props.area * fy) / g.M0), c, () => `N=${(t / 1e3).toFixed(1)} kN`); }
       open.add('החתך הנטו בקדח שייך לבדיקת המחבר'); if (!up) open.add('האלכסון נושא מתיחה בלבד: בלחיצה הוא מתרופף'); finish(); continue;
     }

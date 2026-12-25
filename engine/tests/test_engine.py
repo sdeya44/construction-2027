@@ -8,6 +8,7 @@ import threading
 import unittest
 import urllib.error
 import urllib.request
+from unittest import mock
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -947,6 +948,70 @@ class Bases(unittest.TestCase):
         self.assertLess(m[0], .01)
         self.assertGreater(m[1], 5)
         self.assertGreater(m[3], m[2])
+
+
+class Lines(unittest.TestCase):
+    """קווי הקשירה של האגף החופשי: אינם נספרים בשלד, והכוח שנכפה עליהם נמסר להם בלבד"""
+
+    def test_split(self):
+        M = saved('knee')
+        lone = {e['member'] for e in M['elements'] if e['role'] == 'line'}
+        self.assertGreater(len(lone), 100)
+        B = solve.without_lines(M)
+        self.assertFalse(lone & ({e['member'] for e in B['elements']} | {e['member'] for e in B['ends']} | set(B['track'])))
+        cases, J, _, _ = LD.build(M)
+        W = solve.factored(cases, J['U2']['factors'])
+        full, base = A.opensees(M, W, solve.nodal(M, W), False, None), A.opensees(B, {e['id']: W[e['id']] for e in B['elements'] if e['id'] in W}, solve.nodal(B, W), False, None)
+        # המשקל של המוטות לא הלך לאיבוד
+        z = [sum(v[2] for v in r['r'].values()) for r in (full, base)]
+        self.assertAlmostEqual(z[0] / z[1], 1, delta=1e-6)
+        # עם המוטות השלד קשיח יותר. לכן ההיסט נמדד בלעדיהם
+        top = [max(np.linalg.norm(np.array(r['d'][c['top']])[:2]) for c in M['columns']) for r in (full, base)]
+        self.assertLess(top[0], .95 * top[1])
+
+    def test_run(self):
+        """צירופי k נמסרים רק למוטות האלה, והם אינם מקבלים שום צירוף אחר"""
+        M = saved('knee')
+        lone = {e['member'] for e in M['elements'] if e['role'] == 'line'}
+        keep = {'U2', 'U2r', 'U2k', 'S2'}
+        M['combos'] = [c for c in M['combos'] if c['id'] in keep]
+        build = LD.build
+
+        def few(m):
+            a, b, c, d = build(m)
+            return a, {k: v for k, v in b.items() if k in keep}, c, d
+        LD.build = few
+        try:
+            R = solve.run(M)
+        finally:
+            LD.build = build
+        self.assertEqual(R['report']['status'], 'ok', R['report']['reasons'])
+        self.assertEqual({e['combo'] for e in R['ends'] if e['member'] in lone}, {'U2k'})
+        self.assertEqual({e['combo'] for e in R['ends'] if e['member'] not in lone}, {'U2', 'U2r'})
+        self.assertGreater(max(abs(e['N']) for e in R['ends'] if e['member'] in lone), 1)
+
+
+class Split(unittest.TestCase):
+    """חלוקה לליבות אינה משנה דבר בתוצאה"""
+
+    def test_same(self):
+        out = []
+        for w in ('1', '2'):
+            with mock.patch.dict(os.environ, K27_WORKERS=w):
+                M = shed()
+                keep = {k: None for k in [c['id'] for c in M['combos']][:22] + ['S1', 'S2', 'S3', 'S4']}
+                M['combos'] = [c for c in M['combos'] if c['id'] in keep]
+                build = LD.build
+                with mock.patch.object(LD, 'build', lambda m: (lambda a, b, c, d: (a, {k: v for k, v in b.items() if k in keep or k == 'U1'}, c, d))(*build(m))):
+                    out.append(json.dumps(solve.run(M)))
+        self.assertEqual(*out)
+        self.assertEqual(json.loads(out[0])['report']['status'], 'ok')
+
+    def test_blocked(self):
+        """מחשב שחוסם תהליכי משנה: אותו חישוב בתהליך אחד"""
+        M = Run().calm()
+        with mock.patch.object(solve, 'cores', lambda n: 2), mock.patch.object(solve, 'spread', side_effect=OSError):
+            self.assertEqual(solve.run(M)['report']['status'], 'ok')
 
 
 class Run(unittest.TestCase):

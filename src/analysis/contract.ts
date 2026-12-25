@@ -8,12 +8,14 @@ import type { AnalysisModel, Built } from './model';
  * החוזה בין המודל, העומסים, הצירופים והתוצאות.
  * מה שצריך להתקבל נקבע כאן מהקלט, לפני החישוב, ולעולם לא מתוך השורות שהגיעו.
  */
-/** התפקיד לצורך צירוף מקומי. מוט תמיכה שנשען על פטת גג מקבל ממנה את הלחץ המקומי, ולכן נבדק איתה */
+/** התפקיד לצורך צירוף מקומי. מוט תמיכה או קשירה שמחובר לפטת גג מקבל ממנה את הלחץ המקומי, ולכן נבדק איתה */
 export function localRoles(M: Pick<AnalysisModel, 'elements'>): [string, string][] {
-  const on = (r: string) => new Set(M.elements.filter((e) => e.role === r).flatMap((e) => [e.i, e.j])), roof = on('purlin'), wall = on('girt'); return M.elements.map((e) => [e.member, e.role !== 'fly' ? e.role : roof.has(e.i) || roof.has(e.j) ? 'purlin' : wall.has(e.i) || wall.has(e.j) ? 'girt' : e.role]);
+  const on = (r: string) => new Set(M.elements.filter((e) => e.role === r).flatMap((e) => [e.i, e.j])), roof = on('purlin'), wall = on('girt'); return M.elements.map((e) => [e.member, e.role === 'line' ? 'line' : e.role === 'hang' && (roof.has(e.i) || roof.has(e.j)) ? 'purlin' : e.role !== 'fly' ? e.role : roof.has(e.i) || roof.has(e.j) ? 'purlin' : wall.has(e.i) || wall.has(e.j) ? 'girt' : e.role]);
 }
 /** האם הצירוף המקומי נדרש לאלמנט מהתפקיד הזה. clad: פטות הגג והקיר, התלייה ומוטות התמיכה שנשענים עליהן */
-export type Local = 'purlin' | 'clad';
+export type Local = 'purlin' | 'clad' | 'line';
+/** האם צירוף נדרש לאלמנט. line: מוטות שמחזיקים את האגף החופשי, שאינם נספרים בשלד */
+export const asked = (only: Local | undefined, role: string | undefined) => (role === 'line' || only === 'line' ? role === only : !only || asksLocal(only, role));
 export const asksLocal = (only: Local, role: string | undefined) => (only === 'purlin' ? role === 'purlin' : role === 'purlin' || role === 'girt' || role === 'hang');
 export interface Combo { id: string; kind: 'uls' | 'sls'; factors: Record<string, number>; /** הלחץ המקומי בצירוף תקף לתפקיד הזה בלבד. תוצאות של אלמנטים אחרים אינן נמסרות */ only?: Local; /** הבסיסים בקשיחות המחושבת שלהם במקום פרק */ base?: true }
 type Shape = AnalysisModel['shapes'][number];
@@ -22,7 +24,7 @@ type Shape = AnalysisModel['shapes'][number];
  * כל הצירופים הנדרשים, לפי העומסים וצורת הגג. null: אי אפשר לקבוע רשימה.
  * המנוע בונה את הצירופים בעצמו ומשווה לרשימה הזו. פער עוצר את ההרצה.
  */
-export function plan(a: Design['actions'], f: Design['factors'], shapes: Shape[], noWind: string[], bases = false): Combo[] | null {
+export function plan(a: Design['actions'], f: Design['factors'], shapes: Shape[], noWind: string[], bases = false, lines = false): Combo[] | null {
   const G = f.Gsup, Q = f.Q, out: Combo[] = [], live = [...(a.live ? ['Q'] : []), ...(a.snow ? ['S'] : [])], wind: string[] = [];
   if (a.wind) {
     if (!shapes.length || noWind.length || shapes.some((s) => !(s.slope >= 0 && s.slope <= (s.canopy ? 30 : 45)))) return null;
@@ -44,6 +46,7 @@ export function plan(a: Design['actions'], f: Design['factors'], shapes: Shape[]
   [...live, ...wind].forEach((k, i) => out.push({ id: `S${i + 1}`, kind: 'sls', factors: { G: 1, [k]: 1 }, ...part(k) }));
   // הבסיס בין פרק לקפיץ: כל צירוף של השלד נבדק בשני הקצוות. אחרי כל האחרים, כדי ששמות הצירופים לא ישתנו
   if (bases) out.push(...out.filter((c) => c.kind === 'uls' && !c.only).map((c): Combo => ({ ...c, id: c.id.replace(/^U\d+/, '$&r'), base: true })));
+  if (lines) out.push(...out.filter((c) => c.kind === 'uls' && !c.only && !c.base).map((c): Combo => ({ ...c, id: c.id.replace(/^U\d+/, '$&k'), only: 'line' })));
   return out;
 }
 
@@ -65,7 +68,7 @@ export function matchForces(f: Omit<ForceSet, 'at'> | null, b: Built, allowed: M
   if (!f) return { state: 'none', reasons: [], rows: 0, need: null };
   const M = b.model, ids = M.combos?.map((c) => c.id) ?? null, full = M.combos?.filter((c) => c.kind === 'uls') ?? null, uls = full?.map((c) => c.id) ?? null, only = new Map(full?.flatMap((c) => (c.only ? [[c.id, c.only] as const] : [])));
   /** הצירופים שנדרשים לאלמנט: צירוף של לחץ מקומי נדרש רק לתפקיד שלו */
-  const roles = new Map(only.size ? localRoles(M) : []), asks = (c: string, member: string) => !only.has(c) || asksLocal(only.get(c)!, roles.get(member)), ulsOf = (member: string) => (only.size ? uls!.filter((c) => asks(c, member)) : uls!), need = uls && !b.problems.length ? M.ends.reduce((a, e) => a + ulsOf(e.member).length, 0) : null;
+  const roles = new Map(only.size ? localRoles(M) : []), asks = (c: string, member: string) => asked(only.get(c), roles.get(member)), ulsOf = (member: string) => (only.size ? uls!.filter((c) => asks(c, member)) : uls!), need = uls && !b.problems.length ? M.ends.reduce((a, e) => a + ulsOf(e.member).length, 0) : null;
   let rows = 0; const end = (state: ForcesState, ...reasons: string[]): ForcesStatus => ({ state, reasons, rows, need });
 
   const seen = new Map<string, Set<string>>(), combos = new Set<string>(), lostJ = new Set<string>(), lostM = new Set<string>(), outside = new Set<string>(); let broken = 0, twice = 0;

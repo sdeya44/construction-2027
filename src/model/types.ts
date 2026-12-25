@@ -171,13 +171,16 @@ export interface ForceSet {
   /** חתימת העומסים. חסר בקובץ כוחות חיצוני. */ loadsKey?: string;
   /** חתימת כל נתוני החישוב. חסר בקובץ חיצוני ובתוצאות מגרסה קודמת. */ inputKey?: string;
   report?: AnalysisReport;
+  /** בזיכרון בלבד, בסביבת צומת אחד: כוח התמיכה באגף שהצומת מעביר. הוא נגזר מבדיקת האלמנטים, שאינה רצה שם */ holds?: Record<string, Hold>;
 }
+/** N בניוטון. pull: המוט נושא מתיחה בלבד */
+export interface Hold { N: number; combo: string; pull?: boolean }
 /** [מ"מ, צירוף, מרחק מתחילת המפתח] */
 export type SagValue = [number, string, number];
 /** v: הרכיב האנכי, שלילי מטה. r: השקול בניצב למפתח. vv, vr: אותו דבר מהעומס המשתנה בלבד */
 export interface Sag { role: string; members: string[]; L: number; tip: 'a' | 'b' | null; v: SagValue; r: SagValue; vv: SagValue; vr: SagValue; /** עמוד: ההיסט האופקי של הראש יחסית לבסיס */ top?: SagValue }
 export interface ComboReport {
-  id: string; kind: 'uls' | 'sls'; text: string; ok: boolean; why?: string; /** לחץ מקומי: התוצאה תקפה לאלמנטים מהתפקיד הזה בלבד */ only?: 'purlin' | 'clad'; /** התמיכות באגפים הלחוצים אינן מספיקות בצירוף הזה, EN 1993-1-1 5.3.3. שאר התוצאות חושבו בלי הכוח שלהן */ stay?: string;
+  id: string; kind: 'uls' | 'sls'; text: string; ok: boolean; why?: string; /** לחץ מקומי: התוצאה תקפה לאלמנטים מהתפקיד הזה בלבד */ only?: 'purlin' | 'clad' | 'line'; /** התמיכות באגפים הלחוצים אינן מספיקות בצירוף הזה, EN 1993-1-1 5.3.3. שאר התוצאות חושבו בלי הכוח שלהן */ stay?: string;
   /** תזוזה מרבית, מ"מ */ d: number;
   /** היסט ראש עמוד חלקי גובהו */ drift: number;
   /** אלכסונים רפויים */ slack: number;

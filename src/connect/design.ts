@@ -20,6 +20,7 @@ const near = (p: Vec3, a: Vec3, b: Vec3) => { const d = sub(b, a), t = Math.max(
 /** פרויקט עם האלמנטים שסביב הצומת בלבד. המזהים נשמרים. */
 export function aroundJoint(p: Project, j: JointState): Project {
   const id = new Set([j.site.sec.id, j.site.main?.id, j.site.sec2?.id]), el = allElems(p).filter((e) => id.has(e.id) || near(j.site.p, e.a, e.b) < 1500).map(({ objId: _, ...e }) => e);
+  if (p.forces && j.hold) p = { ...p, forces: { ...p.forces, holds: { [j.id]: j.hold } } };
   const q: Project = { ...p, objects: [], elements: el, overrides: {}, splices: {}, autoConnect: true };
   return derive(q, true).joints.has(j.id) ? q : p;
 }

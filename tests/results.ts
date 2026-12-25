@@ -1,6 +1,6 @@
 import { setValue, type DesignBasis, type Value } from '../src/basis';
 import { buildAnalysisModel, type AnalysisModel } from '../src/analysis/model';
-import { asksLocal, localRoles } from '../src/analysis/contract';
+import { asked, localRoles } from '../src/analysis/contract';
 import { derive } from '../src/connect/engine';
 import { newProject } from '../src/model/defaults';
 import type { Project, Sag } from '../src/model/types';
@@ -10,13 +10,13 @@ import { buildEnvelope } from '../src/envelope';
 import { makeExternal } from '../src/external';
 
 /** סככה חלשה, שלא עומדת בבדיקות. הבדיקות נבנו עליה, ולכן היא קבועה ואינה תלויה בברירת המחדל של התוכנה */
-export const WEAK = { column: 'HEA240', rafter: 'IPE330', purlin: 'Z200x80x20x2', girt: 'C150x50x20x2', post: 'IPE240', flyP: 'L50x5', fly: 0, hang: false, girtTop: false };
+export const WEAK = { column: 'HEA240', rafter: 'IPE330', purlin: 'Z200x80x20x2', girt: 'C150x50x20x2', post: 'IPE240', flyP: 'L50x5', fly: 0, hang: false, lines: 0, girtTop: false };
 export const paramsOf = (gen: string) => ({ ...defaultParams(generatorOf(gen)), ...(gen === 'shed' ? WEAK : {}) });
 export const proj = (gen: string, f: Partial<Project> = {}, rot = 0): Project => { const g = generatorOf(gen); return { ...newProject(), objects: [{ id: 'S1', gen, name: g.name, origin: { x: 0, y: 0, z: 0 }, rot, params: paramsOf(gen) }], ...f }; };
 export type Row = { joint: string; member: string; combo: string; N: number; Vy: number; Vz: number; Mx: number; My: number; Mz: number };
 /** קובץ תוצאות מלא למודל, במבנה שהמנוע מחזיר. הכוחות קטנים ואינם תוצאה של חישוב. */
 export function resultsOf(M: AnalysisModel) {
-  const cs = M.combos!, role = new Map(localRoles(M)), asks = (c: (typeof cs)[number], k: string) => !c.only || asksLocal(c.only, role.get(k));
+  const cs = M.combos!, role = new Map(localRoles(M)), asks = (c: (typeof cs)[number], k: string) => asked(c.only, role.get(k));
   return {
     format: 'k27-forces/1', units: { force: 'kN', moment: 'kNm' }, engine: { name: 'OpenSees', version: '3' }, modelKey: M.modelKey, loadsKey: M.loadsKey as string | undefined, inputKey: M.inputKey as string | undefined,
     ends: cs.filter((c) => c.kind === 'uls').flatMap((c) => M.ends.filter((e) => asks(c, e.member)).map((e): Row => ({ joint: e.joint, member: e.member, combo: c.id, N: 1, Vy: 0, Vz: 1, Mx: 0, My: 0, Mz: 0 }))),

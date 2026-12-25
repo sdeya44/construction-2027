@@ -8,7 +8,7 @@ import { localFrame } from '../geometry/frame';
 import { buildParts } from '../geometry/parts';
 import { memberSolid, registerSlots } from '../geometry/solid';
 import { effectiveGrid } from '../model/grid';
-import type { ConnChoice, ConnParams, Connection, CopeEnd, DerivedModel, Elem, Family, Fixity, ForceSet, IssueFix, Member, MemberKind, Project, Role, Saddle, ValidationIssue } from '../model/types';
+import type { ConnChoice, ConnParams, Connection, CopeEnd, DerivedModel, Elem, Family, Fixity, ForceSet, Hold, IssueFix, Member, MemberKind, Project, Role, Saddle, ValidationIssue } from '../model/types';
 import { tryProfile } from '../profiles/library';
 import { clearWeb, sec as secOf } from '../profiles/sec';
 import { buildStructure, type Surface } from '../structures';
@@ -21,7 +21,7 @@ import { purlinReports } from '../checks/member/purlins';
 import { design, withBasis } from '../checks/code';
 import { matchForces, type ForcesStatus } from '../analysis/contract';
 import { tryBuild, type Source } from '../analysis/model';
-import { casesOf, checkCases, modelKey, typeFixity } from './forces';
+import { casesOf, checkCases, holdCase, modelKey, typeFixity } from './forces';
 import { classify } from '../checks/stiffness';
 import { handEdited } from './check';
 import { applyExternal } from '../external';
@@ -58,6 +58,7 @@ export interface JointState {
   /** התנהגות במודל החישובי: הצהרת המשתמש, ובלעדיה לפי סוג המחבר. null = לא ידוע */
   fixity: Fixity | null;
   /** הקשיחות הסיבובית שחושבה מהפרט, EN 1993-1-8 6.3. בלעדיה אין למחבר חישוב קשיחות */ stiff?: JointStiffness;
+  /** כוח התמיכה באגף שהצומת מעביר, מבדיקת האלמנטים */ hold?: Hold;
   error?: string;
   problems: string[];
 }
@@ -342,7 +343,7 @@ function jointStiffness(s: JointState, all: Map<string, { st: JointState }>, p: 
   if (!s.type?.stiff) return null; let r: ReturnType<NonNullable<typeof s.type.stiff>>;
   try { r = s.type.stiff({ site: s.site, p: new P(s.params), steel: p.settings.steel, grade: p.settings.boltGrade }); } catch { return null; } if (!r) return null;
   const dir = r.norm.S <= r.rev.S ? 'norm' as const : 'rev' as const, k = r[dir], v = k.S / 1e6; if (!(v > 1)) return null;
-  const sj = Number(v.toPrecision(3)), len = (q: Member) => Math.hypot(q.end.x - q.start.x, q.end.y - q.start.y, q.end.z - q.start.z); let cls: JointStiffness['cls'] = null, limit: number | null = null;
+  /* בבסיס הקפיץ הוא חסם עליון שהקרקע קובעת. עיגול כלפי מעלה מונע הרצה חוזרת אחרי כל שינוי קטן בעוגן */ const e2 = 10 ** (Math.floor(Math.log10(v)) - 1), sj = s.family === 'base' ? Math.ceil(v / e2 - 1e-9) * e2 : Number(v.toPrecision(3)), len = (q: Member) => Math.hypot(q.end.x - q.start.x, q.end.y - q.start.y, q.end.z - q.start.z); let cls: JointStiffness['cls'] = null, limit: number | null = null;
   if (s.family === 'beamColumn' && s.site.main) {
     const b = s.site.sec, seen = new Set([b.id]); let L = len(b); for (let more = true; more;) { more = false; for (const { st } of all.values()) if (st.family === 'apex' && st.site.main && seen.has(st.site.sec.id) !== seen.has(st.site.main.id)) { const o = seen.has(st.site.sec.id) ? st.site.main : st.site.sec; seen.add(o.id); L += len(o); more = true; } }
     const Ib = secOf(b.profile).p.props.Iy, Ic = secOf(s.site.main.profile).p.props.Iy, Lc = len(s.site.main); limit = (25 * 210000 * Ib) / L / 1e6; cls = Ib / L / (Ic / Lc) < 0.1 ? 'semi' : classify(sj * 1e6, Ib, L);
@@ -444,9 +445,8 @@ function compute(p: Project, trustForces: boolean): Model {
   for (const [id, x] of sel) {
     const s = x.st; s.problems = probs.get(id) ?? [];
     if (x.st.type && x.built && !x.st.error) {
-      const cases = casesOf(p, s.site, x.st.type, s.choice, forcesValid), hold = s.family === 'fly' ? memberChecks.get(s.site.sec.id)?.restraint : undefined;
-      // כוח התמיכה באגף נבדק לבדו, כפי שהסעיף דורש, ובשני הסימנים
-      if (hold?.N) cases.push({ name: `תמיכה באגף, ${hold.combo}`, loads: { T: hold.N / 1e3, C: hold.N / 1e3 }, neglected: [], lost: [] });
+      const cases = casesOf(p, s.site, x.st.type, s.choice, forcesValid), hold = s.family === 'fly' || s.family === 'hang' ? memberChecks.get(s.site.sec.id)?.restraint : undefined;
+      if (hold?.N) { s.hold = hold; cases.push(holdCase(hold)); }
       if (cases.length) {
         try { s.report = checkCases(x.st.type, { site: s.site, p: new P(s.params), steel: p.settings.steel, grade: p.settings.boltGrade, fck: design().fck, b: x.built.b }, s.choice, cases); }
         catch (e) { s.report = null; s.problems = [...s.problems, `חוזק לא חושב: ${(e as Error).message}`]; }

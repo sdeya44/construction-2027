@@ -3,6 +3,7 @@
 כלל אחד: אין מעבר שקט למודל אחר. צירוף שלא התכנס נשאר כשל, וההרצה כולה אינה מחזירה כוחות.
 """
 import math
+import os
 import numpy as np
 import adapters
 import loads as LD
@@ -22,6 +23,25 @@ def stub_points(M, W):
         l = first[s['member']]
         e = min((l[0], l[-1]), key=lambda q: 0 if s['node'] in (q['i'], q['j']) else 1)
         P[s['node']] = P.get(s['node'], 0) + np.asarray(W.get(e['id'], np.zeros(3))) * s['length']
+    return P
+
+
+def without_lines(M):
+    """השלד בלי המוטות שמחזיקים רק את האגף החופשי של הפטות. המשקל שלהם עובר לצמתים."""
+    L = {e['id']: e for e in M['elements'] if e['role'] == 'line'}
+    if not L:
+        return M
+    out = {e['member'] for e in L.values()}
+    return {**M, 'elements': [e for e in M['elements'] if e['id'] not in L], 'ends': [e for e in M['ends'] if e['member'] not in out], 'track': [k for k in M['track'] if k not in out], 'light': list(L.values())}
+
+
+def nodal(M, W):
+    """מה שפועל בצמתים: זיזים קצרים, ומשקל של מוטות שאינם במודל"""
+    P = stub_points(M, W)
+    for e in M.get('light', []):
+        if e['id'] in W:
+            for k in 'ij':
+                P[e[k]] = P.get(e[k], 0) + np.asarray(W[e['id']]) * adapters.axes(M, e)[0] / 2
     return P
 
 
@@ -254,13 +274,13 @@ def part(M, only):
     roles = LOCAL[only]
     on = {e[k] for e in M['elements'] if e['role'] in roles for k in 'ij'}
     # מוט תמיכה שנשען על הפטה פועל איתה. הסמך הקבוע הוא בקצה השני שלו, על השלד
-    el = [e for e in M['elements'] if e['role'] in roles or (e['role'] == 'fly' and (e['i'] in on or e['j'] in on))]
+    el = [e for e in M['elements'] if e['role'] in roles or (e['role'] in ('fly', 'hang') and (e['i'] in on or e['j'] in on))]
     own_el = {e['id'] for e in el}
     mine, ids = {e[k] for e in el for k in 'ij'}, {e['member'] for e in el}
     links = [l for l in M['links'] if l['i'] in mine or l['j'] in mine]
     held = {l[k] for l in links for k in 'ij' if l[k] not in mine} | {e[k] for e in M['elements'] if e['id'] not in own_el for k in 'ij' if e[k] in mine}
     own = {s['node']: s['fix'] for s in M['supports'] if s['node'] in mine}
-    return {**M, 'elements': el, 'links': links, 'nodes': {k: v for k, v in M['nodes'].items() if k in mine | held}, 'columns': [], 'stubs': [s for s in M['stubs'] if s['member'] in ids],
+    return {**M, 'elements': el, 'links': links, 'nodes': {k: v for k, v in M['nodes'].items() if k in mine | held}, 'columns': [], 'light': [e for e in M.get('light', []) if e['i'] in mine and e['j'] in mine], 'stubs': [s for s in M['stubs'] if s['member'] in ids],
             'stays': [], 'spans': [s for s in M['spans'] if set(s['members']) <= ids], 'ends': [e for e in M['ends'] if e['member'] in ids], 'track': [k for k in M['track'] if k in ids],
             'supports': [dict(node=k, joint='', fix=[1] * 6) for k in sorted(held)] + [dict(node=k, joint='', fix=f) for k, f in own.items() if k not in held]}
 
@@ -288,29 +308,27 @@ def check_plan(M, jobs):
             raise LD.LoadError(f'המקדמים של צירוף {n} שונים בין התוכנה למנוע')
 
 
-def run(M, progress=lambda done, total: None, cancelled=lambda: False, main=adapters.opensees, second=adapters.pynite):
-    check_model(M)
-    cases, combos, facts, notes = LD.build(M)
-    rows, ends, reasons, status, mem, defl = [], [], [], 'ok', {}, {}
-    whole, parts = M, {}
-    rocked = stiff_bases(M) if M.get('bases') else None
-    jobs = expand(combos)
-    check_plan(M, jobs)
-    for i, (name, c, d) in enumerate(jobs):
-        if cancelled():
-            raise InterruptedError
-        progress(i, len(jobs))
+def cases_of(M, cases, jobs, main, second, tick=lambda: None):
+    """פתרון של רשימת צירופים. אינו תלוי בצירופים אחרים, ולכן אפשר לחלק אותם בין ליבות."""
+    rows, ends, status, mem, defl = [], [], 'ok', {}, {}
+    full, whole, parts = M, without_lines(M), {}
+    rocked = stiff_bases(whole) if M.get('bases') else None
+    for name, c, d in jobs:
+        tick()
         row = dict(id=name, kind=c['kind'], text=c['text'] + (f'. סטיית עמודים {d[0]}{"+" if d[1] > 0 else "−"}' if d and c['kind'] == 'uls' and not c['only'] else ''), ok=False, d=0.0, drift=0.0, slack=0, amp=0.0, residual=0.0, diff=None)
         if c['only']:
             row['only'] = c['only']
         rows.append(row)
         W = factored(cases, c['factors'])
         M = rocked if c['base'] else whole
-        if c['only']:
+        if c['only'] == 'line':
+            M = full
+        elif c['only']:
             M = parts[c['only']] = parts.get(c['only']) or part(whole, c['only'])
             W = {e['id']: W[e['id']] for e in M['elements'] if e['id'] in W}
+        P = nodal(M, W)
+        W = {e['id']: W[e['id']] for e in M['elements'] if e['id'] in W}
         height = {q['top']: q for q in M['columns']}
-        P = stub_points(M, W)
         act = None
         b = None
         try:
@@ -350,14 +368,17 @@ def run(M, progress=lambda done, total: None, cancelled=lambda: False, main=adap
             continue
         if not uls:
             # השקיעה מהעומס המשתנה לבדו: ההפרש מהעומס הקבוע, עם אותם אלכסונים פעילים
-            Wg = {k: w for k, w in factored(cases, {'G': c['factors']['G']}).items() if not c['only'] or k in W}
+            Wg = factored(cases, {'G': c['factors']['G']})
+            if c['only']:
+                Wg = {k: w for k, w in Wg.items() if k in W}
+            Pg, Wg = nodal(M, Wg), {k: w for k, w in Wg.items() if k in W}
             S = shape(M, r, W)
-            G = shape(M, main(M, Wg, stub_points(M, Wg), False, act), Wg)
+            G = shape(M, main(M, Wg, Pg, False, act), Wg)
             for tag, o in (('', sag(M, S)), ('v', sag(M, S, G))):
                 for k, q in o.items():
                     for n, (x, at) in q.items():
                         old = defl.setdefault(k, {}).get(tag + n)
-                        if old is None or abs(x) > abs(old[0]):
+                        if old is None or abs(round(x, 2)) > abs(old[0]):
                             defl[k][tag + n] = [round(x, 2), name, round(at)]
         if uls:
             try:
@@ -371,6 +392,9 @@ def run(M, progress=lambda done, total: None, cancelled=lambda: False, main=adap
                 row.update(ok=False, why='פער בין המנועים מעל הסף: ' + ', '.join({'N': 'כוח', 'M': 'מומנט', 'd': 'תזוזה'}[k] for k in bad))
                 continue
             got = end_forces(M, r)
+            lone = {e['member'] for e in M['elements'] if e['role'] == 'line'} if c['only'] == 'line' else None
+            if lone:
+                got = [e for e in got if e['member'] in lone]
             w = next((k for k in c['factors'] if k + 'r' in cases), None)
             if w:  # תושבת שמקבלת מפתח אחד בלבד: השטח העמוס שלה הוא חצי מפתח, ולכן הלחץ גבוה יותר
                 Wr = {k: v for k, v in factored(cases, {(k + 'r' if k == w else k): v for k, v in c['factors'].items()}).items() if k in W}
@@ -391,8 +415,89 @@ def run(M, progress=lambda done, total: None, cancelled=lambda: False, main=adap
                 got = [a if many[a['joint']] > 1 else b for a, b in zip(got, one)]
             ends += [dict(e, combo=name) for e in got]
             for k, (x, f) in member_forces(M, r, W).items():
+                if lone and k not in lone:
+                    continue
                 mem.setdefault(k, dict(x=x, f={}))['f'][name] = f
-    M = whole
+    return rows, ends, status, mem, defl
+
+
+CHUNK = 4
+_JOB = {}
+
+
+def _load(M, cases):
+    _JOB.update(M=M, cases=cases)
+
+
+def _chunk(jobs):
+    return cases_of(_JOB['M'], _JOB['cases'], jobs, adapters.opensees, adapters.pynite)
+
+
+def spread(M, cases, jobs, progress, cancelled, workers):
+    """אותו חישוב, מחולק לתהליכים. התוצאה מתחברת לפי סדר הצירופים, ולכן זהה לחישוב בתהליך אחד."""
+    from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
+    from multiprocessing import get_context
+    parts, done = [jobs[i:i + CHUNK] for i in range(0, len(jobs), CHUNK)], 0
+    with ProcessPoolExecutor(workers, get_context('spawn'), _load, (M, cases)) as pool:
+        F = [pool.submit(_chunk, p) for p in parts]
+        left = set(F)
+        try:
+            while left:
+                if cancelled():
+                    raise InterruptedError
+                ready, left = wait(left, .3, FIRST_COMPLETED)
+                done += sum(len(f.result()[0]) for f in ready)
+                progress(min(done, len(jobs) - 1), len(jobs))
+        except BaseException:
+            pool.shutdown(wait=False, cancel_futures=True)
+            raise
+    return merge([f.result() for f in F])
+
+
+def merge(parts):
+    rows, ends, status, mem, defl = [], [], 'ok', {}, {}
+    for r, e, s, m, q in parts:
+        rows += r
+        ends += e
+        status = s if s != 'ok' else status
+        for k, v in m.items():
+            mem.setdefault(k, dict(x=v['x'], f={}))['f'].update(v['f'])
+        for k, o in q.items():
+            for t, v in o.items():
+                old = defl.setdefault(k, {}).get(t)
+                if old is None or abs(v[0]) > abs(old[0]):
+                    defl[k][t] = v
+    return rows, ends, status, mem, defl
+
+
+def cores(n):
+    """כמה תהליכים להפעיל. K27_WORKERS=1 מבטל את החלוקה. בהרצה קצרה פתיחת התהליכים ארוכה מהחישוב"""
+    w = os.environ.get('K27_WORKERS', '')
+    return min(int(w) if w.isdigit() and int(w) else min(os.cpu_count() or 1, 6), max(1, n // 12))
+
+
+def run(M, progress=lambda done, total: None, cancelled=lambda: False, main=adapters.opensees, second=adapters.pynite):
+    check_model(M)
+    cases, combos, facts, notes = LD.build(M)
+    reasons = []
+    jobs = expand(combos)
+    check_plan(M, jobs)
+    got, n = None, cores(len(jobs)) if (main, second) == (adapters.opensees, adapters.pynite) else 1
+    if n > 1:
+        from concurrent.futures.process import BrokenProcessPool
+        try:
+            got = spread(M, cases, jobs, progress, cancelled, n)
+        except (BrokenProcessPool, OSError):
+            pass  # מחשב שחוסם תהליכי משנה: אותו חישוב בתהליך אחד
+    if got is None:
+        at = iter(range(len(jobs)))
+
+        def tick():
+            if cancelled():
+                raise InterruptedError
+            progress(next(at), len(jobs))
+        got = cases_of(M, cases, jobs, main, second, tick)
+    rows, ends, status, mem, defl = got
     progress(len(jobs), len(jobs))
     fail = [x for x in rows if not x['ok']]
     if fail:
