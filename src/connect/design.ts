@@ -27,7 +27,7 @@ export function aroundJoint(p: Project, j: JointState): Project {
 
 /** סדרת צעדים מהקטן לגדול: זרוע, ברגים, עובי וריתוך */
 function growth(t: ConnType, base: ConnParams, moment: boolean): ConnParams[] {
-  const steps: ConnParams[] = [{}];
+  const steps: ConnParams[] = [{}, ...(t.params.some((d) => d.key === 'tip') ? [{ tip: true }] : [])];
   const has = (k: string) => t.params.some((d) => d.key === k), num = (k: string) => Number(base[k]), sizes = BOLT_SIZES.filter((d) => d <= 30 && d >= num('d'));
   const fix = (d: number): ConnParams => ({ ...(has('p') ? { p: Math.max(num('p'), Math.ceil((3 * holeD(d)) / 5) * 5) } : {}), ...(has('e') ? { e: Math.max(num('e'), Math.ceil((1.5 * holeD(d)) / 5) * 5) } : {}) });
   // זרוע לפני חומר: פלטה בולטת וברך עמוקה יותר יעילות יותר מעובי ומברגים נוספים
@@ -47,7 +47,7 @@ function growth(t: ConnType, base: ConnParams, moment: boolean): ConnParams[] {
     for (const k of ['t', 'tf', 'tw']) if (has(k)) c[k] = Math.ceil(num(k) * kt);
     for (const k of ['a', 'aF', 'aW']) if (has(k)) c[k] = Math.ceil(num(k) * kt);
     if (has('stiff') && (kt > 1 || dr)) c.stiff = true;
-    steps.push(c);
+    if (has('tip')) steps.push({ ...c, tip: base.tip === true }); steps.push(has('tip') ? { ...c, tip: true } : c);
   }
   return steps;
 }

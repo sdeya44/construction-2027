@@ -3,6 +3,7 @@ import { add, cross, dot, norm, scale, sub, type Vec3 } from '../../core/vec';
 import * as C from '../../checks/ec3';
 import { endPlateResistance, type EndPlateInput } from '../../checks/endplate';
 import { endPlateStiffness } from '../../checks/stiffness';
+import { tipRule } from '../../checks/member/haunch';
 import { Report } from '../../checks/report';
 import { clearWeb, type Sec } from '../../profiles/sec';
 import { down5, rect, spread, type JointBuilder, type PlateRef, type Pt } from '../builder';
@@ -67,12 +68,12 @@ function mainFits(s: Site): string | null {
   return null;
 }
 /** מקשחים בעמוד מול אגפי הקורה */
-function stiffeners(b: JointBuilder, m: MemberView, O: Vec3, X: Vec3, Y: Vec3, levels: number[], t: number, a: number): void {
+function stiffeners(b: JointBuilder, m: MemberView, O: Vec3, X: Vec3, Y: Vec3, levels: number[], t: number, a: number, key = 'S'): void {
   if (!m.s.isI) return;
   const depth = m.s.h - 2 * m.s.tf, w = Math.floor((m.s.b - m.s.tw) / 2 - 2), k = Math.ceil(m.s.r + 2), mid = add(O, scale(X, -m.s.h / 2)), Z = cross(X, Y);
   levels.forEach((y, i) => ([1, -1] as const).forEach((sg) => {
     const z0 = sg * (m.s.tw / 2);
-    const pl = b.plate({ key: `S${i + 1}${sg > 0 ? 'a' : 'b'}`, desc: 'מקשח', o: add(add(mid, scale(Y, y)), scale(Z, z0)), x: X, y: scale(Z, sg), t, contour: [[-depth / 2 + k, 0], [depth / 2 - k, 0], [depth / 2, k], [depth / 2, w], [-depth / 2, w], [-depth / 2, k]] });
+    const pl = b.plate({ key: `${key}${i + 1}${sg > 0 ? 'a' : 'b'}`, desc: 'מקשח', o: add(add(mid, scale(Y, y)), scale(Z, z0)), x: X, y: scale(Z, sg), t, contour: [[-depth / 2 + k, 0], [depth / 2 - k, 0], [depth / 2, k], [depth / 2, w], [-depth / 2, w], [-depth / 2, k]] });
     b.weld(m.m.id, pl.id, a, b.at(pl, -depth / 2, 0), b.at(pl, depth / 2, 0), 2 * (depth + 2 * w - 4 * k));
   }));
 }
@@ -110,7 +111,17 @@ function haunchParts(b: JointBuilder, q: ReturnType<typeof main>, p: P, ep: Plat
   b.weld(web.id, j.s.m.id, a, b.at(web, tp, hB), b.at(web, x1 - (off * L) / hH, under(x1 - (off * L) / hH)), 2 * L);
   b.weld(web.id, fl.id, a, b.at(web, tp, lo[1] + off), b.at(web, x1 - (off * L) / hH, under(x1 - (off * L) / hH)), 2 * dl);
   b.weld(fl.id, ep.id, p.n('aF'), b.at(fl, sh, -S.b / 2), b.at(fl, sh, S.b / 2), 2 * S.b);
+  // קצה האגף: ריתוך לכל רוחב הקורה, שהניצב שלו הוא עובי האגף
+  const end = dl - (off * L) / hH; b.weld(fl.id, j.s.m.id, tipThroat(tf), b.at(fl, end, -S.b / 2), b.at(fl, end, S.b / 2), S.b);
+  if (p.b('tip')) { const E = norm(add(X, scale(Y, k))), D = norm(sub(scale(E, dot(Y, E)), Y)); stiffeners(b, j.s, add(j.O, add(scale(X, x1), scale(Y, under(x1)))), D, E, [0], Math.max(8, up2(S.tf * 0.6)), 4, 'T'); }
 }
+const tipThroat = (tf: number) => Math.round(7 * tf) / 10;
+/** הברך לאורך ציר הקורה, מהקצה שלה */
+const haunchGeo: ConnType['haunch'] = (s, p) => {
+  const q = main(s, p), { j, S, tp, k, hH, cs } = q; if (!hH) return null; const L = Math.max(p.n('hL'), hH), tf = up2(S.tf), end = endPoint(s.sec, s.end), ax = scale(j.s.f.ex, s.end === 'a' ? 1 : -1), x0 = dot(sub(add(j.O, scale(j.ax.X, tp)), end), ax);
+  // האגף יורד hH על פני L, והקורה עולה k על פני L
+  return { x0, x1: x0 + L / cs, h: hH * cs, b: S.b, tf, tw: Math.max(6, up2(S.tw)), aW: p.n('aW'), aT: tipThroat(tf), alpha: Math.atan(k + (hH - 0) / L) - Math.atan(k), side: dot(j.ax.Y, j.s.f.v) > 0 ? -1 : 1, stiff: p.b('tip') };
+};
 /** פלטת הקצה מול העמוד, בשני כיווני המומנט */
 function mainEnd(site: Site, p: P, steel: string, grade: string): Omit<EndIn, 'loads'> {
   const q = main(site, p), { j, S, tp, d, pr, bp, g, hH } = q, mid = (q.hT + q.hB) / 2, low = q.hB - hH + q.tf / 2, topC = q.hT - q.tf / 2, near = nearEnd(site, 700);
@@ -132,10 +143,10 @@ function checkMain({ site, p, loads, steel, grade }: CheckCtx) {
   const near = nearEnd(site, 700);
   if (loads.M !== undefined && loads.V !== undefined) endCheck(r, { ...mainEnd(site, p, steel, grade), loads });
   if (!col) r.open('כיפוף מקומי של גוף העמוד מול פלטת הקצה');
-  if (hH) r.open('חוזק הקורה עצמה בקצה הברך, לחיצת גוף הקורה שם ויציבות גוף הברך');
+  if (hH && !p.b('tip')) { const f = C.steel(steel, j.s.s.tf), t = up2(j.s.s.tf); r.add('קצה הברך: רוחב אפקטיבי של אגף הקורה', tipRule(j.s.s, j.s.s.b, t, f, C.steel(steel, t)), 1, 'EN 1993-1-8 4.10(3)', '', 'מעל 1 נדרשים מקשחים בקורה בקצה הברך, בלי קשר לגודל הכוח'); }
+  if (hH) r.open('חוזק הברך, היציבות שלה והכוח הניצב בקצה נבדקים בתכן של קורת הגג, ודורשים אנליזה');
   if (col && (loads.Vy || loads.Mx || loads.Mz)) r.open('כוחות מחוץ למישור: השפעתם על העמוד עצמו (כיפוף מקומי של האגף ופיתול)');
   if (loads.M !== undefined && loads.Mr === undefined) r.open(REV_OPEN);
-  if (loads.Mr && hH) r.open('מומנט הפוך: אגף הברך נמתח, וכוח הניתוק בקצה הברך לא נבדק');
   if (col && near && !p.b('stiff')) r.open('שורת ברגים ליד ראש העמוד בלי מקשחים: השפעת הקצה החופשי של אגף העמוד לא נבדקה');
   return r.done();
 }
@@ -207,8 +218,8 @@ export const endplate: ConnType = {
 };
 export const haunch: ConnType = {
   key: 'haunch', carries: 'VMTC', takes: ['Vy', 'Mx', 'Mz'], name: 'פלטת קצה עם ברך', desc: 'הגבהה משולשת מתחת לקורה בחיבור לעמוד. מתאים למסגרת קשיחה.',
-  families: ['beamColumn'], params: [...epParams, mm('hH', 'גובה ברך', 60, 900), mm('hL', 'אורך ברך', 150, 4000, 50), flag('stiff', 'מקשחים בעמוד')],
-  defaults: (s) => mainDefaults(s, true), fits: (s) => mainFits(s) ?? (faceJoint(s).face.kind === 'web' ? 'ברך מתאימה לאגף העמוד בלבד' : null), build: buildMain, check: checkMain, stiff: stiffMain,
+  families: ['beamColumn'], params: [...epParams, mm('hH', 'גובה ברך', 60, 900), mm('hL', 'אורך ברך', 150, 4000, 50), flag('stiff', 'מקשחים בעמוד'), flag('tip', 'מקשחים בקורה בקצה הברך')], haunch: haunchGeo,
+  defaults: (s) => ({ ...mainDefaults(s, true), tip: false }), fits: (s) => mainFits(s) ?? (faceJoint(s).face.kind === 'web' ? 'ברך מתאימה לאגף העמוד בלבד' : null), build: buildMain, check: checkMain, stiff: stiffMain,
 };
 
 // ───────── עמוד חלול: שתי פלטות וברגים מצדי הצינור ─────────

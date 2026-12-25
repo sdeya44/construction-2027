@@ -1,11 +1,13 @@
 import type { JointState } from '../../connect/engine';
 import { add, dot, len, scale, sub, type Vec3 } from '../../core/vec';
+import { P } from '../../connect/conntype';
 import { localFrame } from '../../geometry/frame';
 import type { BucklingInput, ForceSet, Member } from '../../model/types';
 import { sec } from '../../profiles/sec';
 import { steel } from '../ec3';
 import { chiLT, crossSection, sectionClass, stability, type Gamma, type Station } from './ec3-member';
 import { angleStrut, braceForce, flyCos } from './fly';
+import { haunchRows, type Haunch } from './haunch';
 import { straightBars } from './lines';
 import { c1Of, E, shapeOf } from './lib';
 import { flyStiffness, softness } from './spring';
@@ -67,6 +69,8 @@ function reports(members: Member[], joints: Map<string, JointState>, f: ForceSet
     const k = others.length ? flyStiffness({ I: sec(pur.profile).p.props.Iy, L: Math.min(...others), c, H: Math.sqrt(Math.max(0, Ls * Ls - c * c)), A: sec(fl.profile).p.props.area, Ls }) : 0;
     (props.get(m.id) ?? props.set(m.id, []).get(m.id)!).push({ t: seat.site.t, side, id, k });
   }
+  /** הברכיים של כל קורה */
+  const knees = new Map<string, { end: 'a' | 'b'; q: Haunch }[]>(); for (const J of joints.values()) { const h = J.type?.haunch && !J.error && byId.has(J.site.sec.id) ? J.type.haunch(J.site, new P(J.params)) : null; if (h) (knees.get(J.site.sec.id) ?? knees.set(J.site.sec.id, []).get(J.site.sec.id)!).push({ end: J.site.end, q: h }); }
   const seen = new Map<string, Chain>();
   const chainOf = (q: Member): Chain => {
     const hit = seen.get(q.id); if (hit) return hit;
@@ -146,7 +150,12 @@ function reports(members: Member[], joints: Map<string, JointState>, f: ForceSet
         if (s.kind !== 'CHS') put('LT', NAME.LT, 'EN 1993-1-1 6.3.2.2', MyLT / W, c, () => `My=${((mb >= mo ? bare : held) / 1e6).toFixed(1)} kNm, L=${((mb >= mo ? LT : Lo!) / 1e3).toFixed(2)} m, χLT=${(mb >= mo ? a.X : o!.X).toFixed(2)}. ${mb >= mo && side ? 'לחוץ האגף שהפטות אינן תומכות בו' : side ? 'בין פטות' : 'בין תמיכות'}`);
       }
       if (stuck) break;
+      for (const h of knees.get(q.id) ?? []) {
+        const near = h.end === 'a' ? mine : mine.map((x) => ({ ...x, x: L0 - x.x })).reverse(), mid = (h.q.x0 + h.q.x1) / 2, own = h.end === 'a' ? mid : L0 - mid, s0 = me.at + (me.dir === 1 ? own : L0 - own), z = Z.find((x) => s0 >= x.a && s0 <= x.b) ?? Z[0]!;
+        for (const r of haunchRows(s, h.q, near, set?.lt ?? (z.b - z.a) * (z.free ? 2 : 1) * kz.get(z)!, q.material || defSteel, g)) put(r.key, r.name, r.ref, r.util, c, () => r.detail);
+      }
     }
+    if (knees.has(q.id)) open.add('ריתוך קצה הברך: הזווית קהה מ-120°, ולפי EN 1993-1-8 4.3.2.1(3) חוזק הריתוך נקבע בניסוי. חושב כריתוך פינה שהניצב שלו הוא עובי האגף, כמקובל');
     if (stuck) { none(stuck); continue; }
     const n = C.fly.filter((x) => x.s > me.at - 1 && x.s < me.at + L0 + 1).length; if (n && set?.lt === undefined) open.add(`${n} מוטות תמיכה לאגף הפנימי נספרו כתמיכה לצד ולפיתול, לפי הקשיחות של הפטה והמוט${most > 1.005 ? `. התמיכה רכה, ואורך הקריסה הוארך ב-${((most - 1) * 100).toFixed(0)}%` : ''}. החלקה בקדחים לא נכללה`);
     if (dropped.has(q.id)) open.add(`${dropped.get(q.id)} מוטות תמיכה נכשלו בכוח התמיכה, ולכן לא נספרו`);
