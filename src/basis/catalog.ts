@@ -12,7 +12,7 @@
  */
 export type Evidence = 'read' | 'library' | 'memory' | 'software' | 'start';
 export type Value = number | string | boolean | null;
-export type GroupId = 'applies' | 'actions' | 'wind' | 'combos' | 'resistance' | 'stability' | 'service' | 'tolerance' | 'engine' | 'thin';
+export type GroupId = 'applies' | 'actions' | 'wind' | 'combos' | 'resistance' | 'stability' | 'service' | 'tolerance' | 'engine' | 'thin' | 'ground';
 /** מה מתבטל בשינוי: האנליזה וכל מה שאחריה, המחברים, בדיקת השירות או הגאומטריה */
 export type Affects = 'analysis' | 'joints' | 'service' | 'geometry' | 'thin' | 'none';
 export interface Item {
@@ -21,10 +21,11 @@ export interface Item {
   /** שינוי בלי מקור עוצר שחרור */ strict?: true;
   /** מוצג ואינו ניתן לשינוי: סף שמגן על התוצאה */ fixed?: true;
   /** נדרש רק במבנים מסוימים, ולכן ערך חסר אינו פער כללי. כשהוא נדרש החישוב נעצר ומבקש אותו */ only?: string;
+  /** מותר להשאיר ריק: אז הערך מחושב, וזה מה שמוצג */ auto?: string;
   hint?: string;
 }
 export const GROUPS: { id: GroupId; name: string }[] = [
-  { id: 'applies', name: 'מה חל על המבנה' }, { id: 'actions', name: 'עומסים באתר' }, { id: 'wind', name: 'רוח ושלג' }, { id: 'combos', name: 'צירופי עומסים' }, { id: 'resistance', name: 'חומרים ומקדמי ביטחון' },
+  { id: 'applies', name: 'מה חל על המבנה' }, { id: 'actions', name: 'עומסים באתר' }, { id: 'wind', name: 'רוח ושלג' }, { id: 'combos', name: 'צירופי עומסים' }, { id: 'resistance', name: 'חומרים ומקדמי ביטחון' }, { id: 'ground', name: 'יסודות וקרקע' },
   { id: 'service', name: 'גבולות שקיעה והיסט' }, { id: 'thin', name: 'פטות וחיפוי' }, { id: 'stability', name: 'הנחות יציבות וחישוב' }, { id: 'tolerance', name: 'סבולות גאומטריות' }, { id: 'engine', name: 'בקרת החישוב' },
 ];
 export const STANDARDS = [
@@ -38,7 +39,9 @@ const site = (id: string, label: string, value: number, unit: string, max: numbe
 const applies = (id: string, label: string): Item => ({ id, group: 'applies', label, unit: '', value: 'open', options: YES, ref: 'החלטת המתכנן', evidence: 'start', affects: 'none' });
 const gM = (id: string, label: string, value: number, ref: string, evidence: Evidence): Item => ({ id, group: 'resistance', label, unit: '', value, min: 1, max: 3, step: 0.05, ref, evidence, affects: 'joints', strict: true });
 const comb = (id: string, label: string, value: number, min: number, max: number, ref: string): Item => ({ id, group: 'combos', label, unit: '', value, min, max, step: 0.05, ref, evidence: 'library', affects: 'analysis', strict: true });
-const clad = (id: string, label: string, unit: string, max: number, step: number, ref: string, hint: string): Item => ({ id, group: 'thin', label, unit, value: null, min: 0, max, step, ref, hint, evidence: 'start', affects: 'thin', strict: true });
+const clad = (id: string, label: string, unit: string, max: number, step: number, ref: string, hint: string): Item => ({ id, group: 'thin', label, unit, value: null, min: 0, max, step, ref, hint, evidence: 'start', affects: 'thin', strict: true, auto: 'מחושב מהפח' });
+const ground = (id: string, label: string, unit: string, value: number, min: number, max: number, step: number, ref: string, hint: string): Item => ({ id, group: 'ground', label, unit, value, min, max, step, ref, hint, evidence: 'start', affects: 'joints' });
+const sheet = (id: string, label: string, unit: string, value: number, min: number, max: number, step: number, ref: string, hint = ''): Item => ({ id, group: 'thin', label, unit, value, min, max, step, ref, ...(hint ? { hint } : {}), evidence: 'start', affects: 'thin' });
 const CS = 'EN 1993-1-3 10.1.1(6). מיצרן החיפוי, לפי ההברגה בפועל', CC = 'EN 1993-1-3 10.1.5.2. מיצרן החיפוי, מחישוב או מניסוי', HS = 'S, החלק ששייך לפטה אחת', HC = 'CD, מומנט למטר פטה ולרדיאן';
 /** EN 1993-1-1 7.2 משאיר את הגבולות לנספח הלאומי וללקוח */
 export const LIMIT_SOURCE = 'ערכי ההתחלה מהנספח הצרפתי ל-EN 1993-1-1, לצירוף אופייני, כפי שהוא מצוטט במדריך Steel Buildings in Europe חלק 4, נספח A. לגג תחת עומס משתנה בלבד המדריך מביא L/250. הנספח עצמו לא נקרא, והנספח של ת״י 1225 לא היה זמין. המתכנן קובע את הגבול מול הלקוח ויצרן החיפוי';
@@ -51,7 +54,7 @@ export const ITEMS = [
   site('dead', 'חיפוי ותוספות קבועות', 0.12, 'kN/m²', 10, 0.05, 'ערך התחלה. לפי ת״י 412 ומפרט החיפוי'),
   site('live', 'שימושי בגג', 0.5, 'kN/m²', 10, 0.05, 'ערך התחלה. לפי ת״י 412'),
   site('snow', 'שלג על הקרקע', 0, 'kN/m²', 10, 0.05, 'ערך התחלה. לפי מיקום האתר וגובהו'),
-  { ...site('vb', 'מהירות רוח בסיסית', 30, 'm/s', 80, 1, 'ערך התחלה. לפי ת״י 414, אזור האתר'), min: 10 },
+  { ...site('vb', 'מהירות רוח בסיסית', 30, 'm/s', 80, 1, 'ערך מקובל. לפי מדריך משרד הבינוי לת״י 414, ברוב הארץ 24 עד 34. לקבוע לפי מפת התקן'), min: 10 },
   { id: 'terrain', group: 'actions', label: 'סוג שטח', unit: '', value: 'II', options: TERRAIN, ref: 'ערך התחלה. EN 1991-1-4 טבלה 4.1', evidence: 'start', affects: 'analysis' },
 
   { id: 'cdir', group: 'wind', label: 'מקדם כיוון', unit: '', value: 1, min: 0.5, max: 1.2, step: 0.05, ref: 'EN 1991-1-4 4.2(2)P, ערך מומלץ', evidence: 'library', affects: 'analysis', strict: true },
@@ -71,12 +74,18 @@ export const ITEMS = [
 
   gM('M0', 'γM0, חתך', 1, 'EN 1993-1-1 6.1, ערך מומלץ', 'read'), gM('M1', 'γM1, יציבות', 1, 'EN 1993-1-1 6.1, ערך מומלץ', 'read'), gM('M2', 'γM2, ברגים וריתוך', 1.25, 'EN 1993-1-8 טבלה 2.1, ערך מומלץ', 'read'),
   gM('M5', 'γM5, צינורות', 1, 'EN 1993-1-8 טבלה 2.1, ערך מומלץ', 'read'), gM('c', 'γc, בטון', 1.5, 'EN 1992-1-1 2.4.2.4, ערך מומלץ', 'library'),
-  { id: 'fck', group: 'resistance', label: 'חוזק בטון לבסיסים', unit: 'MPa', value: 25, min: 12, max: 90, step: 5, ref: 'ערך התחלה. לפי תכנון היסודות', evidence: 'start', affects: 'joints' },
+  { id: 'fck', group: 'resistance', label: 'חוזק בטון ליסודות, fck', unit: 'MPa', value: 25, min: 12, max: 90, step: 5, ref: 'ב-30: 30 MPa בקובייה, C25/30. נמסר לפרויקט', hint: 'חוזק גליל, ולא חוזק קובייה', evidence: 'start', affects: 'joints' },
+
+  ground('footL', 'יסוד: אורך', 'מ״מ', 1000, 0, 10000, 50, 'נמסר לפרויקט', 'בכיוון גובה העמוד. 0: לא ידוע'), ground('footW', 'יסוד: רוחב', 'מ״מ', 1000, 0, 10000, 50, 'נמסר לפרויקט', '0: לא ידוע'), ground('footH', 'יסוד: גובה', 'מ״מ', 1000, 0, 5000, 50, 'נמסר לפרויקט', '0: לא ידוע'),
 
   limit('driftLimit', 'היסט ראש עמוד', 'H /', 150, 'מסגרת בלי עגורן', 'יחסית לבסיס. קבוע ומשתנה יחד'), limit('beamLimit', 'שקיעת קורה', 'L /', 200, 'גגות', 'קורות וקורות גג. הרכיב האנכי, בין התמיכות'),
   limit('purlinLimit', 'שקיעת פטת גג', 'L /', 200, 'גגות', 'השקול בשני הצירים. יצרן החיפוי עשוי לדרוש גבול אחר'), limit('girtLimit', 'שקיעת פטת קיר', 'L /', 150, 'פטה שנושאת חיפוי מתכת', 'השקול בשני הצירים'), limit('postLimit', 'כיפוף עמוד', 'L /', 150, 'עמוד שנושא חיפוי מתכת', 'גם עמוד חזית. יחסית לקו שבין הבסיס לראש'),
   { id: 'sagPart', group: 'service', label: 'גבול השקיעה חל על', unit: '', value: 'total', options: [{ v: 'total', label: 'קבוע ומשתנה יחד' }, { v: 'variable', label: 'עומס משתנה בלבד' }], ref: 'EN 1990 A1.4.3: כל גבול נקבע יחד עם העומס שהוא חל עליו', evidence: 'software', affects: 'service' },
 
+  sheet('sheetT', 'חיפוי: עובי הפח', 'מ״מ', 0.6, 0.4, 1.5, 0.05, 'פח טרפזי 0.6, נמסר לפרויקט', 'עובי נומינלי, כולל הציפוי'), sheet('sheetH', 'חיפוי: גובה הגל', 'מ״מ', 38, 10, 200, 1, 'ערך מקובל לפח טרפזי בישראל. לאמת מול היצרן'), sheet('sheetP', 'חיפוי: פסיעת הגל', 'מ״מ', 200, 50, 400, 5, 'ערך מקובל. לאמת מול היצרן'),
+  { id: 'sheetZ', group: 'thin', label: 'חיפוי: עובי הציפוי', unit: 'מ״מ', value: 0.04, min: 0, max: 0.1, step: 0.01, ref: 'EN 1993-1-3 3.2.4, גלוון 275 g/m²', evidence: 'memory', affects: 'thin', strict: true },
+  { id: 'sheetE', group: 'thin', label: 'חיפוי: בורג לפטה', unit: '', value: '1', options: [{ v: '1', label: 'בכל גל' }, { v: '2', label: 'בכל גל שני' }], ref: 'EN 1993-1-3 10.1.1(10), טבלה 10.3. לקבוע לפי ההברגה בפועל', hint: 'גל שני מוריד את S לחמישית', evidence: 'start', affects: 'thin' },
+  { id: 'sheetA', group: 'thin', label: 'חיפוי: מקום הבורג', unit: '', value: 'trough', options: [{ v: 'trough', label: 'בתחתית הגל' }, { v: 'crest', label: 'בראש הגל' }], ref: 'EN 1993-1-3 טבלה 10.3. בעילוי אין בטבלה ערך לבורג בראש הגל', evidence: 'start', affects: 'thin' },
   clad('roofS', 'גג: קשיחות גזירה של החיפוי', 'kN', 1e6, 100, CS, HS), clad('roofC', 'גג: קשיחות סיבוב של החיפוי', 'Nm/m', 1e5, 50, CC, HC), clad('wallS', 'קיר: קשיחות גזירה של החיפוי', 'kN', 1e6, 100, CS, HS), clad('wallC', 'קיר: קשיחות סיבוב של החיפוי', 'Nm/m', 1e5, 50, CC, HC),
   { id: 'screw', group: 'thin', label: 'מקום הבורג על האגף', unit: 'מרוחב האגף', value: 0.5, min: 0.1, max: 0.9, step: 0.05, ref: 'הנחת תוכנה: הבורג באמצע האגף', hint: 'מרחק מהגוף', evidence: 'software', affects: 'thin', strict: true },
   { id: 'bendR', group: 'thin', label: 'רדיוס כיפוף פנימי', unit: 'מהעובי', value: 1.5, min: 0, max: 5, step: 0.25, ref: 'הנחת תוכנה. בקטלוג אין רדיוס. EN 1993-1-3 5.1(4)', evidence: 'software', affects: 'thin', strict: true },

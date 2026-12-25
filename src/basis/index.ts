@@ -19,8 +19,10 @@ export interface Design {
   open: { doors: 'undecided' | 'closed' | 'open'; leak: number; phi: number | null; cfr: number; cfm: number };
   gamma: Gamma; fck: number; /** חלק מחוזק החתך */ minor: number; clash: number; contact: number;
   limits: { drift: number; beam: number; purlin: number; girt: number; post: number; /** על איזה חלק מהעומס חל גבול השקיעה */ part: 'total' | 'variable' };
-  /** פטות דקות דופן. S: N. C: N, כלומר Nmm למ"מ ולרדיאן. null: לא נמסר, ולכן אין ריסון */ thin: { roof: Cladding; wall: Cladding; screw: number; bendR: number };
+  /** פטות דקות דופן. S: N. C: N, כלומר Nmm למ"מ ולרדיאן. null: לא נמסר, ולכן אין ריסון */ thin: { roof: Cladding; wall: Cladding; screw: number; bendR: number; /** הפח, לחישוב S ו-CD כשלא נמסרו */ sheet: Sheet };
+  /** יסוד בודד. 0: מידה לא ידועה */ foot: { L: number; W: number; H: number };
 }
+export interface Sheet { /** עובי נומינלי */ t: number; zinc: number; h: number; pitch: number; every: 1 | 2; at: 'trough' | 'crest' }
 export interface Cladding { S: number | null; C: number | null }
 
 /** ערך תקין לפי הקטלוג, או הסבר */
@@ -48,7 +50,8 @@ export function resolve(b: DesignBasis): Design {
     open: { doors: valueOf(b, 'doors') as Design['open']['doors'], leak: n('leak') / 100, phi: l('phi'), cfr: n('cfr'), cfm: n('cfm') },
     gamma: { M0: n('M0'), M1: n('M1'), M2: n('M2'), M5: n('M5'), c: n('c') }, fck: n('fck'), minor: n('minor') / 100, clash: n('clash'), contact: n('contact'),
     limits: { drift: n('driftLimit'), beam: n('beamLimit'), purlin: n('purlinLimit'), girt: n('girtLimit'), post: n('postLimit'), part: valueOf(b, 'sagPart') as Design['limits']['part'] },
-    thin: { roof: { S: k1(l('roofS')), C: l('roofC') }, wall: { S: k1(l('wallS')), C: l('wallC') }, screw: n('screw'), bendR: n('bendR') },
+    thin: { roof: { S: k1(l('roofS')), C: l('roofC') }, wall: { S: k1(l('wallS')), C: l('wallC') }, screw: n('screw'), bendR: n('bendR'), sheet: { t: n('sheetT'), zinc: n('sheetZ'), h: n('sheetH'), pitch: n('sheetP'), every: valueOf(b, 'sheetE') === '1' ? 1 : 2, at: valueOf(b, 'sheetA') as Sheet['at'] } },
+    foot: { L: n('footL'), W: n('footW'), H: n('footH') },
   };
   memo.set(b, d); return d;
 }
@@ -116,7 +119,7 @@ export function gaps(b: DesignBasis): Gap[] {
     if (i.fixed) continue;
     const v = valueOf(b, i.id), src = !!entryOf(b, i.id)?.source.trim();
     if (i.group === 'applies') { if (v === 'open') put(i.id, 'decide'); else if ((v === 'no' || v === false) && !src) put(i.id, 'reason'); else if (v === 'yes' && !COVERED.has(i.id)) put(i.id, 'uncovered'); continue; }
-    if (i.only) continue;
+    if (i.only || (i.auto && v === null)) continue;
     if (v === null) { put(i.id, 'value'); continue; }
     if ((!wind && (i.id === 'vb' || i.id === 'terrain')) || (i.id === 'snow' && snow !== 'yes')) continue;
     if (i.id === 'snow' && v === 0) put(i.id, 'value'); else if (i.evidence === 'start' && !src && !isChanged(b, i)) put(i.id, 'site');
