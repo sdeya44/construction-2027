@@ -3,6 +3,7 @@ import * as C from '../src/checks/ec3';
 import { endPlateResistance } from '../src/checks/endplate';
 import { derive } from '../src/connect/engine';
 import { toCase } from '../src/connect/forces';
+import { RIGID, withValues } from './results';
 import { newProject } from '../src/model/defaults';
 import type { EndForces, JointLoads, Project } from '../src/model/types';
 import { buildStructure, defaultParams, generatorOf } from '../src/structures';
@@ -80,7 +81,7 @@ describe('תושבת פטה', () => {
   it('הזנה ידנית של V בלבד משאירה את השיפוע כפתוח', () => { expect(run(j, { V: 4 }).open.some((x) => x.startsWith('כוח לאורך השיפוע'))).toBe(true); expect(run(j, { V: 4, Vy: 0.2 }).open.some((x) => x.startsWith('כוח לאורך השיפוע'))).toBe(false); });
 });
 describe('בסיס ופלטת ראש', () => {
-  const p = shed(), m = derive(p), by = (k: string) => [...m.joints.values()].find((x) => x.type?.key === k)!, run = (k: string, l: JointLoads) => derive({ ...p, loads: { [by(k).id]: l } }).joints.get(by(k).id)!.report!, u = (r: ReturnType<typeof run>, n: string) => r.rows.find((x) => x.name.startsWith(n))!;
+  const p = { ...shed(), basis: withValues(newProject().basis, RIGID) }, m = derive(p), by = (k: string) => [...m.joints.values()].find((x) => x.type?.key === k)!, run = (k: string, l: JointLoads) => derive({ ...p, loads: { [by(k).id]: l } }).joints.get(by(k).id)!.report!, u = (r: ReturnType<typeof run>, n: string) => r.rows.find((x) => x.name.startsWith(n))!;
   it('פיתול בבסיס מגיע לעוגנים ולריתוך', () => { const a = run('base4', { V: 20, C: 50, T: 0 }), b = run('base4', { V: 20, C: 50, T: 0, Mx: 2 }); expect(u(b, 'גזירת עוגנים').Ed).toBeGreaterThan(u(a, 'גזירת עוגנים').Ed); expect(u(b, 'ריתוך העמוד').Ed).toBeGreaterThan(u(a, 'ריתוך העמוד').Ed); });
   it('הרמה בפלטת ראש: פלטה, אגף וריתוך נבדקים', () => { const r = run('cap', { V: 5, C: 0, T: 20 }); expect(r.status).toBe('partial'); for (const n of ['כיפוף פלטת הראש', 'כיפוף אגף הקורה', 'ריתוך העמוד']) expect(u(r, n), n).toBeDefined(); expect(r.open.some((x) => x.includes('בעילוי'))).toBe(false); });
 });

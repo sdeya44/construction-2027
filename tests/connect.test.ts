@@ -31,7 +31,7 @@ describe('כל סוג מחבר נבנה נקי', () => {
   const cases: Record<string, [Project, string]> = {
     haunch: [free(col('HEB300'), beam('IPE330')), 'E1:a'], endplate: [free(col('HEB300'), beam('IPE330')), 'E1:a'], fin: [free(col('HEB300'), beam('IPE330')), 'E1:a'],
     shearPlate: [free(col('HEB300'), beam('IPE330')), 'E1:a'], cleats: [free(col('HEB300'), beam('IPE330')), 'E1:a'], platePair: [free(col('SHS160x6'), beam('IPE240')), 'E1:a'],
-    base4: [free(col('HEA240')), 'E0:a'], baseRibs: [free(col('HEA240')), 'E0:a'], baseIn: [free(col('HEA240')), 'E0:a'],
+    base4: [free(col('HEA240')), 'E0:a'], baseRibs: [free(col('HEA240')), 'E0:a'], baseIn: [free(col('HEA240')), 'E0:a'], basePin: [free(col('HEA240')), 'E0:a'],
     cap: [free(col('HEA160'), { role: 'beam', profile: 'IPE300', a: v(-3000, 0, 4000), b: v(3000, 0, 4000) }), 'E0:b'],
     apexPlate: [free({ role: 'rafter', profile: 'IPE300', a: v(-4000, 0, 3000), b: v(0, 0, 3600) }, { role: 'rafter', profile: 'IPE300', a: v(4000, 0, 3000), b: v(0, 0, 3600) }), 'E0:b~E1:b'],
     miter: [free({ role: 'chord', profile: 'SHS100x5', a: v(-4000, 0, 3000), b: v(0, 0, 3600) }, { role: 'chord', profile: 'SHS100x5', a: v(4000, 0, 3000), b: v(0, 0, 3600) }), 'E0:b~E1:b'],

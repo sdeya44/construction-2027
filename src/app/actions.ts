@@ -130,6 +130,7 @@ export const setLoads = (id: string, k: 'V' | 'T' | 'C' | 'M' | 'Mr', v: number 
 /** קביעת ערך בבסיס התכן. null: חזרה לברירת המחדל */
 /** מידה אחידה לכל היסודות, בפעולה אחת */
 export const setPad = (q: { L: number; W: number; H: number }) => { const by = get().p.meta.designer || get().p.meta.drawnBy, at = new Date().toISOString(); commit((p) => ({ ...p, basis: ([['footL', q.L], ['footW', q.W], ['footH', q.H]] as const).reduce((b, [id, v]) => setValue(b, id, v, 'הותאם לכוחות האנליזה', by, at), p.basis) }), 'pad'); };
+export const setPile = (q: { D: number; L: number; n: number }) => { const by = get().p.meta.designer || get().p.meta.drawnBy, at = new Date().toISOString(); commit((p) => ({ ...p, basis: ([['pileD', q.D], ['pileL', q.L], ['pileN', q.n]] as const).reduce((b, [id, v]) => setValue(b, id, v, 'הותאם לכוחות האנליזה', by, at), p.basis) }), 'pile'); };
 export const setBasis = (id: string, v: Value, source?: string) => { try { const by = get().p.meta.designer || get().p.meta.drawnBy, at = new Date().toISOString(); commit((p) => ({ ...p, basis: setValue(p.basis, id, v, source, by, at) }), `basis-${id}`); } catch (e) { toast((e as Error).message, true); } };
 /** מקור אחד לכמה ערכים, בלי לשנות אותם */
 export const setSource = (ids: string[], source: string) => commit((p) => ({ ...p, basis: ids.reduce((b, id) => setValue(b, id, valueOf(b, id), source, '', ''), p.basis) }));

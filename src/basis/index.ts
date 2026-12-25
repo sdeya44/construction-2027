@@ -21,6 +21,8 @@ export interface Design {
   limits: { drift: number; beam: number; purlin: number; girt: number; post: number; /** על איזה חלק מהעומס חל גבול השקיעה */ part: 'total' | 'variable' };
   /** פטות דקות דופן. S: N. C: N, כלומר Nmm למ"מ ולרדיאן. null: לא נמסר, ולכן אין ריסון */ thin: { roof: Cladding; wall: Cladding; screw: number; bendR: number; /** הפח, לחישוב S ו-CD כשלא נמסרו */ sheet: Sheet };
   /** יסוד בודד. 0: מידה לא ידועה */ foot: { L: number; W: number; H: number };
+  /** pinned: פלטת מרכוז ושני עוגנים על הציר. pile: היסוד הוא ראש של כלונס */ base: 'pinned' | 'plate'; found: 'pad' | 'pile';
+  /** D, L, skip, db, y: mm. k: kN/m³. F: מקדמי ביטחון כוללים */ pile: { D: number; L: number; n: number; db: number; alpha: number; skip: number; Fc: number; Ft: number; Fh: number; k1: number; k2: number; y: number; swell: boolean };
   /** E, MPa. qa, cu: kPa. rho: kN/m³. tie: הכוח האופקי נישא מחוץ ליסוד */ ground: { E: number; nu: number; qa: number; cu: number; mu: number; tie: boolean; rho: number; Gstb: number; gRh: number };
 }
 export interface Sheet { /** עובי נומינלי */ t: number; zinc: number; h: number; pitch: number; every: 1 | 2; at: 'trough' | 'crest' }
@@ -52,6 +54,8 @@ export function resolve(b: DesignBasis): Design {
     gamma: { M0: n('M0'), M1: n('M1'), M2: n('M2'), M5: n('M5'), c: n('c') }, fck: n('fck'), minor: n('minor') / 100, clash: n('clash'), contact: n('contact'),
     limits: { drift: n('driftLimit'), beam: n('beamLimit'), purlin: n('purlinLimit'), girt: n('girtLimit'), post: n('postLimit'), part: valueOf(b, 'sagPart') as Design['limits']['part'] },
     thin: { roof: { S: k1(l('roofS')), C: l('roofC') }, wall: { S: k1(l('wallS')), C: l('wallC') }, screw: n('screw'), bendR: n('bendR'), sheet: { t: n('sheetT'), zinc: n('sheetZ'), h: n('sheetH'), pitch: n('sheetP'), every: valueOf(b, 'sheetE') === '1' ? 1 : 2, at: valueOf(b, 'sheetA') as Sheet['at'] } },
+    base: valueOf(b, 'baseKind') as Design['base'], found: valueOf(b, 'footKind') as Design['found'],
+    pile: { D: n('pileD'), L: n('pileL'), n: n('pileN'), db: n('pileB'), alpha: n('pileA'), skip: n('pileS'), Fc: n('pileFc'), Ft: n('pileFt'), Fh: n('pileFh'), k1: n('pileK1'), k2: n('pileK2'), y: n('pileY'), swell: valueOf(b, 'swell') === 'yes' },
     foot: { L: n('footL'), W: n('footW'), H: n('footH') },
     ground: { E: n('soilE'), nu: n('soilNu'), qa: n('soilQ'), cu: n('soilC'), mu: n('soilMu'), tie: valueOf(b, 'footTie') === 'yes', rho: n('rhoC'), Gstb: n('Gstb'), gRh: n('gRh') },
   };
@@ -115,13 +119,15 @@ export type GapKind = 'value' | 'site' | 'decide' | 'reason' | 'uncovered';
 export interface Gap { id: string; kind: GapKind; text: string }
 export const GAP_TEXT: Record<GapKind, string> = { value: 'חסר ערך', site: 'עדיין לא נקבע', decide: 'לא הוחלט אם חל', reason: 'לא חל, בלי נימוק', uncovered: 'חל, ואינו מחושב בתוכנה' };
 const COVERED = new Set(['wind', 'snowOn']);
+/** ערך של סוג הביסוס שלא נבחר: אינו נכנס לחישוב, ולכן אינו מוצג ואינו פער */
+export const unused = (b: DesignBasis, id: string): boolean => { const pile = valueOf(b, 'footKind') === 'pile'; return pile ? ['soilQ', 'soilMu', 'gRh', 'soilE', 'soilNu', 'Gstb'].includes(id) : id === 'swell' || id.startsWith('pile') || ((id === 'soilE' || id === 'soilNu') && valueOf(b, 'baseKind') === 'pinned'); };
 export function gaps(b: DesignBasis): Gap[] {
   const out: Gap[] = [], put = (id: string, kind: GapKind) => out.push({ id, kind, text: GAP_TEXT[kind] }), wind = valueOf(b, 'wind'), snow = valueOf(b, 'snowOn');
   for (const i of ITEMS) {
     if (i.fixed) continue;
     const v = valueOf(b, i.id), src = !!entryOf(b, i.id)?.source.trim();
     if (i.group === 'applies') { if (v === 'open') put(i.id, 'decide'); else if ((v === 'no' || v === false) && !src) put(i.id, 'reason'); else if (v === 'yes' && !COVERED.has(i.id)) put(i.id, 'uncovered'); continue; }
-    if (i.only || (i.auto && v === null)) continue;
+    if (i.only || (i.auto && v === null) || unused(b, i.id)) continue;
     if (v === null) { put(i.id, 'value'); continue; }
     if ((!wind && (i.id === 'vb' || i.id === 'terrain')) || (i.id === 'snow' && snow !== 'yes')) continue;
     if (i.id === 'snow' && v === 0) put(i.id, 'value'); else if (i.evidence === 'start' && !src && !isChanged(b, i)) put(i.id, 'site');
