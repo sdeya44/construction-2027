@@ -6,7 +6,7 @@ import { partRows } from '../../connect/parts';
 import type { Vec3 } from '../../core/vec';
 import { memberSolid } from '../../geometry/solid';
 import type { ConnChoice, Project } from '../../model/types';
-import { pictureDir } from './angle';
+import { apart, pictureDir } from './angle';
 
 /*
  * תמונה של פרט, מהגופים שהתוכנה בנתה. אין ציורים שמורים: פרט חדש או ערוך מקבל תמונה משלו.
@@ -47,12 +47,7 @@ function draw(local: Project, id: string, choice: ConnChoice | null, w: number, 
   sun.position.copy(at).addScaledVector(d, rad * 3).addScaledVector(rt, rad * 2.5).add(new THREE.Vector3(0, 0, rad * 4)); sun.target.position.copy(at); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -rad * 3, right: rad * 3, top: rad * 3, bottom: -rad * 3, near: 1, far: rad * 14 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 1;
   rim.position.copy(at).addScaledVector(d, -rad * 2).add(new THREE.Vector3(0, 0, rad)); rim.target.position.copy(at); S.add(sun, sun.target, rim, rim.target);
   R.setPixelRatio(1); R.setSize(w, h, false); R.render(S, C);
-  const pins: Shot['pins'] = {}; for (const r of partRows(j)) if (r.at) { const q = V(r.at).project(C); pins[r.n] = [(q.x + 1) / 2, (1 - q.y) / 2]; }
-  spread(pins);
+  const pins: Shot['pins'] = {}; for (const r of partRows(j)) if (r.at) { const q = r.spots.map((x) => V(x).project(C)).reduce((a, b) => (b.z < a.z ? b : a)); pins[r.n] = [(q.x + 1) / 2, (1 - q.y) / 2]; }
+  apart(Object.values(pins), 0.085, 0.75);
   const url = R.domElement.toDataURL('image/webp', 0.9); sun.shadow.map?.dispose(); junk.forEach((q) => q.dispose()); return { url, pins, error: j.error ?? j.problems[0] ?? null };
-}
-/** סימונים שנופלים זה על זה מתרחקים, כדי שכל מספר ייקרא */
-function spread(p: Shot['pins']) {
-  const l = Object.values(p), need = 0.085;
-  for (let k = 0; k < 40; k++) for (let i = 0; i < l.length; i++) for (let n = i + 1; n < l.length; n++) { const a = l[i]!, b = l[n]!, dx = b[0] - a[0], dy = (b[1] - a[1]) * 0.75, d = Math.hypot(dx, dy); if (d >= need) continue; const u = d > 1e-4 ? [dx / d, dy / d] : [1, 0], m = (need - d) / 2 + 1e-4; a[0] -= u[0]! * m; b[0] += u[0]! * m; a[1] -= (u[1]! * m) / 0.75; b[1] += (u[1]! * m) / 0.75; }
 }

@@ -1,13 +1,15 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { BOLT_SIZES } from '../../connect/builder';
 import { allVars, compVars, surfaces, VAR_HELP } from '../../connect/comps';
-import { aroundJoint, candidatesFor, evaluate, type Alternative } from '../../connect/design';
+import { altId, altJob, type Alt } from '../../connect/alternatives';
+import { hasForces, usable, type Alternative } from '../../connect/design';
 import type { JointState } from '../../connect/engine';
 import { evalExpr, type Vars } from '../../core/expr';
 import type { CompBolts, CompPlate, ConnChoice, JointComp, JointVar, Val } from '../../model/types';
 import * as A from '../actions';
+import { startAlt } from '../altRun';
 import { shared } from '../library';
-import { get, setUi, useStore } from '../store';
+import { setUi, useStore } from '../store';
 import { pct } from '../ui/text';
 import { Btn, Check, Field, ProfilePick, Section, Select, Text } from '../ui/kit';
 
@@ -82,18 +84,30 @@ function CompForm({ j, ed, q, v, surf, err, onDone }: { j: JointState; ed: A.Edi
 }
 
 const SORT = [{ v: 'util', label: 'ניצול' }, { v: 'plateKg', label: 'משקל פלטות' }, { v: 'bolts', label: 'מספר ברגים' }, { v: 'weldM', label: 'אורך ריתוך' }] as const;
-/** כל החלופות לצומת, מותאמות לכוחות. מחושבות אחת אחת כדי שהמסך יישאר פעיל. */
-export function CompareTab({ j }: { j: JointState }) {
-  const p = useStore((s) => s.p), loads = p.loads[j.id], valid = useStore((s) => s.m.forcesValid), forces = valid ? p.forces?.joints[j.id] : undefined, loaded = !!forces?.length || (!!loads && Object.values(loads).some((x) => !!x)), [rows, setRows] = useState<Alternative[]>([]), [left, setLeft] = useState(0), [sort, setSort] = useState<(typeof SORT)[number]['v']>('plateKg'), [bad, setBad] = useState(false);
-  const key = JSON.stringify([loads, forces, p.basis, j.site.sec.profile, j.site.main?.profile, p.settings.steel, p.settings.boltGrade]);
+/** חלופות שכבר חושבו, לפי סביבת הצומת ולפי הפרט. החזרה לצומת מיידית, ועריכה מחשבת רק את מה שהשתנה */
+const seen = new Map<string, Map<string, Alt>>();
+/** כל החלופות לצומת, מותאמות לכוחות שלו ושל הצמתים הזהים. מחושבות ברקע אחת אחת, והמסך נשאר פעיל. */
+export function useAlternatives(j: JointState | undefined, on = true): { rows: Alt[]; left: number; loaded: boolean; group: number } {
+  const p = useStore((s) => s.p), m = useStore((s) => s.m), valid = !!j && usable(m, j), id = j?.id ?? '', same = useMemo(() => (id ? A.similar(id) : []), [m, id]), loaded = !!j && hasForces(p, id, valid), [out, setOut] = useState<{ id: string; rows: Alt[]; left: number }>({ id: '', rows: [], left: 1 });
   useEffect(() => {
-    let live = true; const s = get(), jj = s.m.joints.get(j.id) ?? j, list = candidatesFor(s.p, jj, shared()), local = aroundJoint(s.m.forcesValid ? s.p : { ...s.p, forces: null }, jj); setRows([]); setLeft(list.length);
-    const next = (i: number) => { if (!live) return; const c = list[i]; if (!c) { setLeft(0); return; } let r: Alternative | null = null; try { r = evaluate(local, jj, c); } catch (e) { r = { ...c, state: 'fail', util: null, note: `לא חושב: ${(e as Error).message}`, bolts: 0, sizes: '', plateKg: 0, weldM: 0, parts: 0, current: false }; } if (!live) return; setRows((o) => [...o, r!]); setLeft(list.length - i - 1); setTimeout(() => next(i + 1), 0); };
-    const t = setTimeout(() => next(0), 30); return () => { live = false; clearTimeout(t); };
-  }, [key]);
+    if (!on || !j) return; let stop = () => {};
+    const t = setTimeout(() => {
+      const { job, env } = altJob(p, m.joints, id, same, valid, shared()), done = seen.get(env) ?? new Map<string, Alt>(), all = job.list.map(altId), todo = job.list.filter((_, i) => !done.has(all[i]!));
+      seen.delete(env); seen.set(env, done); if (seen.size > 24) seen.delete(seen.keys().next().value!);
+      const show = (end = false) => { const rows = all.flatMap((k) => done.get(k) ?? []); setOut({ id, rows, left: end ? 0 : all.length - rows.length }); }; show();
+      let i = 0; if (todo.length) stop = startAlt({ ...job, list: todo }, (x) => { if (x) done.set(altId(todo[i++]!), x); show(!x); });
+    }, 30);
+    return () => { clearTimeout(t); stop(); };
+  }, [p, m, id, on]);
+  const mine = out.id === id ? out : { rows: [], left: 1 }, isNow = (x: Alt) => (x.kind === 'type' ? j?.type?.key === x.key && !j.choice?.label : !!j?.choice?.label && j.choice.label === x.name);
+  return { rows: useMemo(() => mine.rows.map((x) => ({ ...x, current: isNow(x) })), [out, id, j]), left: mine.left, loaded, group: same.filter((x) => hasForces(p, x, valid)).length };
+}
+export function CompareTab({ j }: { j: JointState }) {
+  const { rows, left, loaded, group } = useAlternatives(j), [sort, setSort] = useState<(typeof SORT)[number]['v']>('plateKg'), [bad, setBad] = useState(false);
   const rank = { ok: 0, open: 1, fail: 2 }, num = (r: Alternative) => (sort === 'util' ? -(r.util ?? -1) : r[sort]), good = rows.filter((r) => r.state !== 'fail').sort((a, b) => rank[a.state] - rank[b.state] || num(a) - num(b)), fail = rows.filter((r) => r.state === 'fail');
   return <Section title="השוואת חלופות">
     {!loaded && <p className="note">בלי כוחות משווים כמויות בלבד. אחרי הזנת כוחות בלשונית חוזק כל חלופה מותאמת אליהם.</p>}
+    {loaded && group > 0 && <p className="note">כל חלופה מותאמת גם לכוחות של {group} הצמתים הזהים, והניצול הוא הגבוה מביניהם.</p>}
     <Select label="מיון לפי" value={sort} options={[...SORT]} onChange={setSort} />
     {left > 0 && <p className="note" role="status">מחשב, נותרו {left}…</p>}
     <ul className="alts">{good.map((r) => <li key={r.key} className={r.current ? 'cur' : ''}><div><b>{r.name}</b>{r.current && <span className="tag">הנוכחי</span>}{r.util !== null ? <em className={r.util > 0.9 ? 'hot' : ''}>{pct(r.util)}</em> : <em className="na">{loaded ? 'אין מסקנה' : ''}</em>}</div>

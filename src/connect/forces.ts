@@ -129,6 +129,9 @@ export function loadsKey(p: Pick<Project, 'basis'>): string {
   return `a2-${h.toString(36)}${k.toString(36)}`;
 }
 
+/** חתימת השלד והעומסים בלי פרטי המחברים. כשרק היא נשמרה, הכוחות הקודמים משמשים לניסיון בסטודיו ולא לייצור */
+export const frameKey = (p: Project, elems: Elem[]): string => `f1-${hash53(JSON.stringify([modelKey(elems, new Map(), p.settings.steel), loadsKey(p), p.objects.map(({ name: _, ...o }) => o), p.surfaces, Object.entries(p.fixity).sort(([a], [b]) => (a < b ? -1 : 1))]))}`;
+
 const list = (x: unknown): string[] => (Array.isArray(x) ? x.filter((q): q is string => typeof q === 'string') : []);
 /** דוח ההרצה מתוך הקובץ, גם כשההרצה לא הושלמה. null: קובץ חיצוני בלי דוח. */
 export function readReport(o: { report?: unknown }): AnalysisReport | null {

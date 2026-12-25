@@ -21,7 +21,7 @@ import { purlinReports } from '../checks/member/purlins';
 import { design, withBasis } from '../checks/code';
 import { matchForces, type ForcesStatus } from '../analysis/contract';
 import { tryBuild, type Source } from '../analysis/model';
-import { casesOf, checkCases, holdCase, modelKey, typeFixity } from './forces';
+import { casesOf, checkCases, frameKey, holdCase, modelKey, typeFixity } from './forces';
 import { classify } from '../checks/stiffness';
 import { handEdited } from './check';
 import { applyExternal } from '../external';
@@ -77,6 +77,7 @@ export interface Model extends DerivedModel {
   /** יש כוחות מאנליזה והם שייכים למודל הזה */
   /** מצב הכוחות מול הקלט הנוכחי */ forces: ForcesStatus;
   /** הכוחות שייכים לקלט הזה ומשמשים בבדיקות. אינו אומר שהם מלאים. */ forcesValid: boolean;
+  /** רק פרט של מחבר השתנה מאז האנליזה. הכוחות משמשים לניסיון בסטודיו, וחוסמים ייצור */ trial: boolean;
   /** הערכים שהחישוב הזה השתמש בהם */ design: Design;
   /** תכן אלמנטים. ריק כשאין כוחות לאורך האלמנטים */ memberReports: Map<string, MemberReport>;
   /** שקיעה בכל מפתח. null: אין תוצאות מלאות, או שהן מגרסה שלא מדדה */ defl: ForceSet['defl'] | null;
@@ -490,6 +491,6 @@ function compute(p: Project, trustForces: boolean): Model {
   const jmap = new Map([...sel].map(([k, x]) => [k, x.st] as const)), told = trustForces ? issues : applyExternal(p, { byId: st.byId, joints: jmap }, issues); told.sort((a, b) => rank[a.severity] - rank[b.severity]);
   return stamp({
     grid: [...g.x.map((a) => ({ dir: 'X' as const, ...a })), ...g.y.map((a) => ({ dir: 'Y' as const, ...a }))], elems, surfaces, members: st.members, byId: st.byId, parts, connections: st.conns, connById: new Map(st.conns.map((c) => [c.id, c])),
-    memberReports: memberChecks, design: design(), gaps: gaps(p.basis), issues: told, analysisKey, forces, forcesValid, drift, defl, sites, joints: jmap,
+    memberReports: memberChecks, design: design(), gaps: gaps(p.basis), issues: told, analysisKey, forces, forcesValid, trial: !trustForces && forces.state === 'stale' && !!p.forces?.frameKey && p.forces.frameKey === frameKey(p, elems), drift, defl, sites, joints: jmap,
   }, p);
 }

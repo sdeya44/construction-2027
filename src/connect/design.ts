@@ -8,7 +8,7 @@ import { handEdited } from './check';
 import { design, withBasis } from '../checks/code';
 import { P, runCheck, type ConnType } from './conntype';
 import { casesOf, checkCases, holds, type LoadCase } from './forces';
-import { allElems, derive, invalidParam, type JointState } from './engine';
+import { allElems, derive, invalidParam, type JointState, type Model } from './engine';
 import { connType, typesFor } from './registry';
 import { TEMPLATES } from './templates';
 
@@ -60,7 +60,7 @@ function thicker(c: ConnChoice, k: number): Partial<ConnChoice> {
   return { comps: c.comps.map((q): JointComp => (q.k === 'plate' || q.k === 'stiff' ? { ...q, t: val(q.t), a: val(q.a) } : q)), ...(c.vars ? { vars: c.vars.map((v) => (grow.has(v.name) ? { ...v, expr: times(v.expr, k) } : v)) } : {}) };
 }
 /** מידות היסוד הן נתון של המקום ולא של סוג המחבר: כשמחליפים סוג הן עוברות איתו. אחרת בדיקת הבטון הייתה עוברת רק כי הנתון אבד */
-const PLACE = ['fL', 'fW', 'fH', 'rebar'];
+export const PLACE = ['fL', 'fW', 'fH', 'rebar'];
 export function onSite(j: JointState, c: ConnChoice): ConnChoice {
   const t = connType(c.type), keep = Object.fromEntries(PLACE.filter((k) => j.params[k] && t?.params.some((d) => d.key === k)).map((k) => [k, j.params[k]!])); return Object.keys(keep).length ? { ...c, params: { ...c.params, ...keep } } : c;
 }
@@ -103,11 +103,18 @@ const hasMoment = (l: LoadCase[]) => l.some((k) => (k.loads.M ?? 0) > 0 || (k.lo
 /** הצומת קיבל כוחות, ביד או מאנליזה בתוקף */
 export const hasForces = (p: Project, id: string, valid: boolean): boolean => Object.values(p.loads[id] ?? {}).some((v) => v !== undefined) || (valid && !!p.forces?.joints[id]?.length);
 
+/** אפשר לבדוק את הצומת מול כוחות האנליזה: הם בתוקף, או שמאז רק פרט של מחבר השתנה. מוטות תמיכה ותלייה תלויים גם בתכן האלמנטים, שאינו רץ אז */
+export const usable = (m: Pick<Model, 'forcesValid' | 'trial'>, j: JointState): boolean => m.forcesValid || (m.trial && j.family !== 'fly' && j.family !== 'hang');
+/** הצומת עם הבדיקה שלו. אחרי שינוי פרט שמשנה קשיחות הבדיקה היא לפי האנליזה האחרונה, ו-trial אומר זאת */
+export function tried(p: Project, m: Model, j: JointState): { j: JointState; trial: boolean } {
+  if (m.forcesValid || !usable(m, j) || !hasForces(p, j.id, true)) return { j, trial: false };
+  const x = withBasis(p.basis, () => derive(aroundJoint(p, j), true).joints.get(j.id)); return x?.report ? { j: { ...j, report: x.report }, trial: true } : { j, trial: false };
+}
 /** חיזוק: מגדיל ברגים, עובי וריתוך עד שכל מה שנבדק עובר ואין בעיה גאומטרית. מחליף סוג רק כשהנוכחי אינו מספיק. */
 export const strengthen = (p: Project, id: string): Sized | null => withBasis(p.basis, () => strengthen0(p, id));
 function strengthen0(p0: Project, id: string): Sized | null {
-  const m = derive(p0), j0 = m.joints.get(id); if (!j0?.type || !hasForces(p0, id, m.forcesValid)) return null;
-  const p = m.forcesValid ? p0 : { ...p0, forces: null };
+  const m = derive(p0), j0 = m.joints.get(id); if (!j0?.type || !hasForces(p0, id, usable(m, j0))) return null;
+  const p = usable(m, j0) ? p0 : { ...p0, forces: null };
   const q = aroundJoint(p, j0), cur = j0.choice ?? { type: j0.type.key }, own = sizeChoice(q, j0, j0.type, { ...cur, type: j0.type.key, params: j0.params }, limitOf(j0.type, q, j0));
   if (own) return own;
   for (const t of typesFor(j0.family)) if (t !== j0.type && t.check && !t.fits(j0.site)) { const r = sizeChoice(q, j0, t, onSite(j0, { type: t.key }), limitOf(t, q, j0)); if (r) return r; }
@@ -152,4 +159,31 @@ function evaluate0(local: Project, j: JointState, c: ReturnType<typeof candidate
   const r = x?.report;
   if (r?.status === 'none') return pack('open', x, c.choice, r.uncovered ? `לא נבדק: ${r.uncovered.join(', ')}` : `חסר: ${r.missing.join(', ')}`);
   return pack('fail', x, c.choice, r?.governing ? `לא עומד: ${r.governing}` : 'לא נמצא פרט שעומד בכוחות');
+}
+
+/*
+ * פרט אחד לכל הצמתים הזהים. הכוחות שונים ממסגרת למסגרת, ולכן פרט שהותאם לצומת אחד נבדק גם בצמתים הקובעים האחרים.
+ */
+export interface Place { local: Project; j: JointState }
+const COMP = ['N', 'Vy', 'Vz', 'Mx', 'My', 'Mz'] as const;
+/** הצומת עצמו, ומכל האחרים רק אלה שבהם אחד מרכיבי הכוח הוא הגדול או הקטן ביותר */
+export function placesOf(p0: Project, joints: ReadonlyMap<string, JointState>, id: string, same: string[], valid: boolean): Place[] {
+  const j = joints.get(id); if (!j) return []; const p = valid ? p0 : { ...p0, forces: null }, pick = new Set<string>();
+  const list = same.filter((x) => hasForces(p0, x, valid));
+  for (const c of COMP) for (const sg of [1, -1]) { let best = '', top = 0; for (const x of list) for (const e of p.forces?.joints[x] ?? []) { const v = sg * e[c]; if (v > top) { top = v; best = x; } } if (best) pick.add(best); }
+  for (const c of ['V', 'T', 'C', 'M', 'Mr'] as const) { let best = '', top = 0; for (const x of list) { const v = p.loads[x]?.[c] ?? 0; if (v > top) { top = v; best = x; } } if (best) pick.add(best); }
+  { let best = '', top = 0; for (const x of list) { const v = joints.get(x)?.hold?.N ?? 0; if (v > top) { top = v; best = x; } } if (best) pick.add(best); }
+  return [j, ...[...pick].map((x) => joints.get(x)!)].map((q) => ({ local: aroundJoint(p, q), j: q }));
+}
+/** מתאים פרט לכל המקומות יחד. הניצול הוא הגבוה מביניהם, ו-at הוא הצומת שקובע אותו */
+export function evaluateAll(at: Place[], c: ReturnType<typeof candidatesFor>[number]): Alternative & { at?: string } {
+  const [first, ...rest] = at; let r = evaluate(first!.local, first!.j, c), lead = ''; if (r.state === 'fail' || !rest.length) return r;
+  const look = (q: Place, choice: ConnChoice): JointState | null => withBasis(q.local.basis, () => derive({ ...q.local, joints: { ...q.local.joints, [q.j.id]: onSite(q.j, choice) } }, true).joints.get(q.j.id) ?? null);
+  for (let round = 0; round < 4; round++) {
+    const seen = rest.map((q) => ({ q, x: look(q, r.choice) })), bad = seen.filter(({ x }) => x?.report && !x.problems.length && x.report.status === 'fail').sort((a, b) => b.x!.report!.maxUtil - a.x!.report!.maxUtil)[0];
+    if (!bad) { let util = r.util, w = lead; for (const { q, x } of seen) { const u = x?.report && x.report.status !== 'none' && !x.problems.length ? x.report.maxUtil : 0; if (u > (util ?? 0)) { util = u; w = q.j.id; } } return { ...r, util, ...(w ? { at: w } : {}) }; }
+    const n = evaluate(bad.q.local, bad.q.j, { ...c, choice: r.choice }); r = { ...n, current: r.current }; lead = bad.q.j.id;
+    if (n.state === 'fail') return { ...r, util: bad.x!.report!.maxUtil, at: bad.q.j.id, note: `לא עומד בצומת זהה אחר: ${bad.x!.report!.governing ?? ''}` };
+  }
+  return { ...r, state: 'fail', note: 'לא נמצא פרט אחד שעומד בכל הצמתים הזהים' };
 }
