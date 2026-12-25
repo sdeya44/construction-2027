@@ -151,7 +151,7 @@ await step('סטודיו הפרטים: חלקים ממוספרים, חלופות
 await step('קשרים בין מידות: גרירה על המודל, כלל שנשבר ותיקון, נעילה ובדיקה בפרופיל אחר', async () => {
   await btn('חדש').click(); await idle(); await pg.locator('.gens button').first().click(); await idle(); await tab('מחברים'); await btn('קורה לעמוד', false).click(); await pg.locator('.list button').first().click(); await idle(); await part('פרט'); await btn('חזית').click(); await pg.waitForTimeout(500);
   if (await btn('חלופות מהספרייה', false).getAttribute('aria-expanded') === 'true') await btn('חלופות מהספרייה', false).click(); await pg.waitForTimeout(300);
-  if (await btn('מידות').getAttribute('aria-pressed') !== 'true') await btn('מידות').click(); await pg.waitForTimeout(200);
+  { const q = pg.locator('.bar.view button', { hasText: 'מידות' }); if (await q.getAttribute('aria-pressed') !== 'true') await q.click(); } await pg.waitForTimeout(200);
   const chip = (k) => pg.locator(`.dims [data-k="${k}"]`), mid = async (l) => { const b = await l.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; }, text = async (k) => (await chip(k).locator('text').first().textContent()), card = pg.locator('.dimrow.open');
   ok(await pg.locator('.dims .chip').count() >= 2 && /במבט אחר/.test(await pg.locator('.groups').innerText()), 'המידות מוצגות על הצומת, ומה שאינו נקרא במבט הזה נספר'); await shot('links-1'); const g0 = await text('hH'); await chip('hH').click(); await card.waitFor(); ok(/מספר קבוע/.test(await card.innerText()), 'הכרטיס אומר מה קובע את המידה'); await shot('links-2');
   // גרירה מהידית אל רוחב האלמנט
