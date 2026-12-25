@@ -91,9 +91,9 @@ describe('כוחות מאנליזה', () => {
     const k = load(knee(null, 'fin'), [F('U', { Vz: 190, Mx: 5 })]); expect(rep(k).status).toBe('fail');
     const s = strengthen(k.p, k.id)!; expect(s.report.status).toBe('none'); expect(s.report.onlyMinor).toBe(true); expect(s.report.uncovered).toEqual(['פיתול Mx 5.0 kNm (U)']); expect(s.report.maxUtil).toBeLessThanOrEqual(1);
   });
-  it('שינוי בחתך מבטל את הכוחות וחוסם; שינוי בפרט המחבר לא', () => {
+  it('שינוי בחתך מבטל את הכוחות וחוסם. שינוי בפלטת הברך משנה את הקשיחות, ולכן גם הוא', () => {
     const k = load(knee(null, 'haunch'), [F('U', { Vz: 20, My: 60 })]), codes = (p: Project) => derive(p).issues.map((i) => i.code);
-    expect(codes(k.p)).not.toContain('STALE_FORCES'); expect(codes({ ...k.p, joints: { [k.id]: { type: 'haunch', params: { t: 30 } } } })).not.toContain('STALE_FORCES');
+    expect(codes(k.p)).not.toContain('STALE_FORCES'); expect(codes({ ...k.p, joints: { [k.id]: { type: 'haunch', params: { t: 30 } } } })).toContain('STALE_FORCES');
     const heavy = { ...k.p, elements: k.p.elements.map((e) => (e.id === 'b' ? { ...e, profile: 'IPE400' } : e)) }, m = derive(heavy); expect(m.issues.find((i) => i.code === 'STALE_FORCES')?.severity).toBe('error'); expect(m.joints.get(k.id)!.report).toBeNull();
     expect(codes({ ...k.p, fixity: { [k.id]: 'pinned' } })).toContain('STALE_FORCES');
   });

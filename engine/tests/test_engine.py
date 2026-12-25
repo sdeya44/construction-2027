@@ -57,6 +57,16 @@ class Closed(unittest.TestCase):
         self.near(45 * math.cos(math.pi / 6), 1e-3, lambda e: abs(r(e)['f']['1'][10]) / 1e6)
         self.near(22.5, 1e-3, lambda e: abs(r(e)['f']['1'][11]) / 1e6)
 
+    def test_joint_spring(self):
+        """קפיץ סיבובי כקטע קצר עם EI = S·l, ממצא ביקורת F-01. קורה בין שני קפיצים: M = (wL²/12)/(1+2EI/(S·L))"""
+        L, l, EI = 6000., 60., E * 8356e4
+        for S in (EI / L, 8 * EI / L, 100 * EI / L):
+            M = model({'a': [0, 0, 0], 'p': [l, 0, 0], 'm': [L / 2, 0, 0], 'q': [L - l, 0, 0], 'b': [L, 0, 0]},
+                      [('1', 'J', 'a', 'p', Z, '', '', 'frame'), ('2', 'B', 'p', 'm', Z, '', '', 'frame'), ('3', 'B', 'm', 'q', Z, '', '', 'frame'), ('4', 'J', 'q', 'b', Z, '', '', 'frame')], [('a', [1] * 6), ('b', [0, 1, 1, 1, 1, 1])])
+            M['sections']['J'] = {**M['sections']['B'], 'Iy': S * l / E}
+            W = {k: np.array([0, 0, -10.]) for k in '1234'}
+            self.near(10 * L**2 / 12 / (1 + 2 * EI / (S * L)) / 1e6, .03, lambda e: (lambda f: (abs(f[4]) + abs(f[10])) / 2e6)(e(M, W, {}, False, None)['f']['1']))  # המומנט באמצע הקטע
+
     def portal(self, w):
         nb, nc, h, L = 8, 4, 4000, 12000
         N = {f'l{i}': [0, 0, h * i / nc] for i in range(nc + 1)} | {f'r{i}': [L, 0, h * i / nc] for i in range(nc + 1)} | {f'b{i}': [L * i / nb, 0, h] for i in range(1, nb)}
