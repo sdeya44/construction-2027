@@ -39,7 +39,10 @@ export function SettingsDialog() {
       <Section title="תצוגה"><Select label="גיליון הרכבה" value={s.paper} options={[{ v: 'A3', label: 'A3' }, { v: 'A4', label: 'A4' }]} onChange={(paper) => set({ paper })} /><Select label="ערכת צבעים" value={theme} options={[{ v: 'auto', label: 'לפי המחשב' }, { v: 'light', label: 'בהירה' }, { v: 'dark', label: 'כהה' }]} onChange={(v) => { setTheme(v); applyTheme(v); }} /></Section></div>
   </div></Modal>;
 }
-export function applyTheme(v: string) { if (v === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v; try { localStorage.setItem('k27-theme', v); } catch { /* אין אחסון */ } window.dispatchEvent(new Event('themechange')); }
+/** ברירת המחדל היא רקע לבן. מפתח חדש: הקודם נשמר בכל הפעלה גם בלי שמישהו בחר */
+const THEME = 'k27-look';
+export const savedTheme = (): string => { try { const t = localStorage.getItem(THEME); return t && ['auto', 'light', 'dark'].includes(t) ? t : 'light'; } catch { return 'light'; } };
+export function applyTheme(v: string) { if (v === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v; try { localStorage.setItem(THEME, v); } catch { /* אין אחסון */ } window.dispatchEvent(new Event('themechange')); }
 
 // ───────── שרטוטים ─────────
 export function SheetsDialog() {

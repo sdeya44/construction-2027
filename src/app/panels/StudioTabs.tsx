@@ -31,23 +31,23 @@ const NEW: { label: string; make: (id: string, j: JointState, c: ConnChoice) => 
 const near = (j: JointState) => !!j.site.main && !['apex', 'splice'].includes(j.family);
 const SHAPE = [{ v: 'rect', label: 'מלבן' }, { v: 'tri', label: 'משולש' }, { v: 'rib', label: 'צלע עם אף' }, { v: 'round', label: 'עיגול' }] as const;
 
-export function CompsTab({ j }: { j: JointState }) {
-  const p = useStore((s) => s.p), partId = useStore((s) => s.ui.partId), c = A.current(j.id), comps = c?.comps ?? [], vars = c?.vars ?? [], [sel, setSel] = useState<string | null>(null);
-  const v = useMemo(() => compVars(j.site, j.params, c ?? undefined), [j, p.joints]), surf = useMemo(() => (j.b ? surfaces(j.b) : []), [j]), errs = j.b?.compErrors ?? {}, vErr = allVars(j.site, j.params, c ?? undefined).err;
+export function CompsTab({ j, ed }: { j: JointState; ed: A.Editor }) {
+  const partId = useStore((s) => s.ui.partId), c = ed.c, comps = c?.comps ?? [], vars = c?.vars ?? [], [sel, setSel] = useState<string | null>(null);
+  const v = useMemo(() => compVars(j.site, j.params, c ?? undefined), [j, c]), surf = useMemo(() => (j.b ? surfaces(j.b) : []), [j]), errs = j.b?.compErrors ?? {}, vErr = allVars(j.site, j.params, c ?? undefined).err;
   // בחירה בתלת-ממד פותחת את הרכיב
   useEffect(() => { const k = partId?.split('#')[1]?.replace(/['.].*$/, ''); if (k && comps.some((q) => q.id === k)) setSel(k); }, [partId]);
   if (!c) return <p className="note">בוחרים קודם סוג מחבר.</p>;
   const free = (l: string) => { const used = new Set([...comps.map((q) => q.id), ...j.plates.map((q) => q.key), ...(j.b?.boltRefs ?? []).map((q) => q.key.split('.')[0]!)]); let n = 1; while (used.has(`${l}${n}`)) n++; return `${l}${n}`; };
-  const add = (n: (typeof NEW)[number]) => { const id = free({ פלטה: 'P', צלע: 'R', ברגים: 'K', זוויתן: 'A' }[n.label] ?? 'S'); A.setComp(j.id, n.make(id, j, c)); setSel(id); }, cur = comps.find((q) => q.id === sel);
-  const setVar = (i: number, q: JointVar | null) => A.patchJoint(j.id, (x) => ({ ...x, vars: q ? (i < vars.length ? vars.map((z, n) => (n === i ? q : z)) : [...vars, q]) : vars.filter((_, n) => n !== i) }), q ? `var-${j.id}-${i}` : '');
+  const add = (n: (typeof NEW)[number]) => { const id = free({ פלטה: 'P', צלע: 'R', ברגים: 'K', זוויתן: 'A' }[n.label] ?? 'S'); ed.patch((x) => A.withComp(x, n.make(id, j, c))); setSel(id); }, cur = comps.find((q) => q.id === sel);
+  const setVar = (i: number, q: JointVar | null) => ed.patch((x) => ({ ...x, vars: q ? (i < vars.length ? vars.map((z, n) => (n === i ? q : z)) : [...vars, q]) : vars.filter((_, n) => n !== i) }), q ? `var-${j.id}-${i}` : '');
   const freeVar = () => { for (const l of 'uvwxyzkqs') if (v[l] === undefined) return l; let n = 1; while (v[`k${n}`] !== undefined) n++; return `k${n}`; };
   return <>
     <Section title={`רכיבים שנוספו (${comps.length})`}>
       {!comps.length && <p className="note">מוסיפים פלטות, ברגים וצלעות מעל המחבר הקיים. לבנייה מאפס בוחרים בסוג המחבר "פרט חופשי".</p>}
-      <ul className="list">{comps.map((q) => <li key={q.id} className={sel === q.id ? 'cur' : ''}><button type="button" onClick={() => { setSel(sel === q.id ? null : q.id); const m = j.b?.parts.find((x) => x.partKey?.replace(/['.].*$/, '') === q.id); setUi({ partId: sel === q.id ? null : m?.id ?? null }); }}><b>{q.name}</b><small>{KIND[q.k]} {q.id}</small>{errs[q.id] && <em className="bad-t">שגיאה</em>}</button><button type="button" className="x" aria-label={`מחיקת ${q.name} ${q.id}`} onClick={() => A.dropComp(j.id, q.id)}>✕</button></li>)}</ul>
+      <ul className="list">{comps.map((q) => <li key={q.id} className={sel === q.id ? 'cur' : ''}><button type="button" onClick={() => { setSel(sel === q.id ? null : q.id); const m = j.b?.parts.find((x) => x.partKey?.replace(/['.].*$/, '') === q.id); setUi({ partId: sel === q.id ? null : m?.id ?? null }); }}><b>{q.name}</b><small>{KIND[q.k]} {q.id}</small>{errs[q.id] && <em className="bad-t">שגיאה</em>}</button><button type="button" className="x" aria-label={`מחיקת ${q.name} ${q.id}`} onClick={() => ed.patch((x) => A.withoutComp(x, q.id))}>✕</button></li>)}</ul>
       <div className="chips">{NEW.map((n) => <Btn small key={n.label} onClick={() => add(n)}>+ {n.label}</Btn>)}</div>
     </Section>
-    {cur && <CompForm key={cur.id} j={j} q={cur} v={v} surf={surf.filter((s) => !s.key.startsWith(`${cur.id}+`) && !s.key.startsWith(`${cur.id}-`))} err={errs[cur.id]} onDone={() => setSel(null)} />}
+    {cur && <CompForm key={cur.id} j={j} ed={ed} q={cur} v={v} surf={surf.filter((s) => !s.key.startsWith(`${cur.id}+`) && !s.key.startsWith(`${cur.id}-`))} err={errs[cur.id]} onDone={() => setSel(null)} />}
     <Section title={`פרמטרים של הפרט (${vars.length})`} open={vars.length > 0}>
       {vars.map((q, i) => <div className="var" key={i}><Formula label={`${q.label || 'פרמטר'} (${q.name})`} value={q.expr} vars={v} unit="" onChange={(x) => setVar(i, { ...q, expr: x })} /><button type="button" className="x" aria-label={`מחיקת הפרמטר ${q.name}`} onClick={() => setVar(i, null)}>✕</button>{vErr[q.name] && <p className="bad-t">{vErr[q.name]}</p>}</div>)}
       <NewVar used={v} suggest={freeVar()} onAdd={(q) => setVar(vars.length, q)} />
@@ -61,8 +61,8 @@ function NewVar({ used, suggest, onAdd }: { used: Vars; suggest: string; onAdd: 
   return <form className="newvar" onSubmit={(e) => { e.preventDefault(); if (bad) return; onAdd({ name, label: l.trim(), expr: 100 }); setOpen(false); setN(''); setL(''); }}><input className="txt" autoFocus placeholder="תיאור, למשל אורך הצלע" aria-label="תיאור הפרמטר" value={l} onChange={(e) => setL(e.target.value)} /><input className="txt" dir="ltr" placeholder={suggest} aria-label="שם הפרמטר בנוסחה" value={n} onChange={(e) => setN(e.target.value)} /><button className="btn main small" disabled={!!bad}>הוספה</button>{bad && <p className="bad-t">{bad}</p>}</form>;
 }
 
-function CompForm({ j, q, v, surf, err, onDone }: { j: JointState; q: JointComp; v: Vars; surf: { key: string; name: string }[]; err: string | undefined; onDone: () => void }) {
-  const put = (x: Partial<JointComp>, k = '') => A.setComp(j.id, { ...q, ...x } as JointComp, k ? `cp-${j.id}-${q.id}-${k}` : ''), F = (k: string, label: string, unit?: string) => <Formula key={k} label={label} value={(q as unknown as Record<string, Val>)[k] ?? 0} vars={v} {...(unit !== undefined ? { unit } : {})} onChange={(x) => put({ [k]: x } as Partial<JointComp>, k)} />;
+function CompForm({ j, ed, q, v, surf, err, onDone }: { j: JointState; ed: A.Editor; q: JointComp; v: Vars; surf: { key: string; name: string }[]; err: string | undefined; onDone: () => void }) {
+  const put = (x: Partial<JointComp>, k = '') => ed.patch((c) => A.withComp(c, { ...q, ...x } as JointComp), k ? `cp-${j.id}-${q.id}-${k}` : ''), F = (k: string, label: string, unit?: string) => <Formula key={k} label={label} value={(q as unknown as Record<string, Val>)[k] ?? 0} vars={v} {...(unit !== undefined ? { unit } : {})} onChange={(x) => put({ [k]: x } as Partial<JointComp>, k)} />;
   const on = q.k !== 'stiff' && <Select label="על המשטח" value={q.on} options={[...(surf.some((s) => s.key === q.on) ? [] : [{ v: q.on, label: `${q.on} (לא קיים כאן)` }]), ...surf.map((s) => ({ v: s.key, label: s.name }))]} onChange={(x) => put({ on: x } as Partial<JointComp>)} />;
   const both = q.k !== 'stiff' && <Check label="גם על המשטח הנגדי" value={!!q.both} onChange={(x) => put({ both: x } as Partial<JointComp>)} />;
   const plate = (c: CompPlate) => <>

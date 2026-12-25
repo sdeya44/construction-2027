@@ -5,9 +5,10 @@ import { backups, download, forgetFile, openProject, wasConverted, parseProject,
 import { AnalysisPanel } from './panels/AnalysisPanel';
 import { CheckPanel } from './panels/CheckPanel';
 import { BasisDialog } from './panels/BasisDialog';
-import { applyTheme, Gallery, GenGrid, HelpDialog, SettingsDialog, SheetsDialog } from './panels/Dialogs';
+import { applyTheme, savedTheme, Gallery, GenGrid, HelpDialog, SettingsDialog, SheetsDialog } from './panels/Dialogs';
 import { EnvelopePanel } from './panels/EnvelopePanel';
 import { JointPanel } from './panels/JointPanel';
+import { LibraryView } from './panels/LibraryView';
 import { PlateEditor } from './panels/PlateEditor';
 import { MakePanel } from './panels/MakePanel';
 import { ModelPanel, startDraw } from './panels/ModelPanel';
@@ -28,7 +29,7 @@ const fresh = () => { if (guard()) { forgetFile(); load({ ...newProject(), setti
 export function App() {
   const s = useStore((x) => x), { ui, p, m } = s, [ready, setReady] = useState(false), [phone, setPhone] = useState(matchMedia('(max-width: 760px)').matches), [panel, setPanel] = useState(true);
   useEffect(() => {
-    let t = 'auto'; try { t = localStorage.getItem('k27-theme') ?? 'auto'; } catch { /* אין אחסון */ } applyTheme(t);
+    applyTheme(savedTheme());
     void restore().then(({ p: r, broken }) => { if (r && (r.objects.length || r.elements.length)) { load(r); toast('הפרויקט האחרון שוחזר'); } else if (broken) toast('לא ניתן לקרוא את העותק האחרון. הוא נשמר ברשימת העותקים הקודמים.', true); setReady(true); });
     const mq = matchMedia('(max-width: 760px)'), f = () => setPhone(mq.matches); mq.addEventListener('change', f); return () => mq.removeEventListener('change', f);
   }, []);
@@ -65,6 +66,7 @@ export function App() {
         {ui.solo && <div className="banner">מוצגים רק {ui.solo.length} אלמנטים<Btn small onClick={() => setUi({ solo: null })}>הצגת הכול</Btn></div>}
         {empty && <div className="start"><div><h1>מה בונים?</h1><p>בוחרים מבנה ומשנים מידות, או מציירים חופשי. המחברים, השרטוטים וקובצי החיתוך נוצרים מהמודל.</p><GenGrid /><p className="alt"><button type="button" className="lnk" onClick={open}>פתיחת פרויקט קיים</button></p><Backups /></div></div>}
       </div>
+      {ui.ws === 'joints' && ui.lib && <LibraryView v={ui.lib} />}
     </main>
     {ui.dialog === 'gallery' && <Gallery />}{ui.dialog === 'settings' && <SettingsDialog />}{ui.dialog === 'basis' && <BasisDialog />}{ui.dialog === 'sheets' && <SheetsDialog />}{ui.dialog === 'help' && <HelpDialog />}
     <Toast />

@@ -19,6 +19,8 @@ export type Tool =
   | { k: 'measure' };
 export interface Show { bolts: boolean; plates: boolean; clad: boolean; edges: boolean; grid: boolean }
 
+export interface LibView { rel: string; pa: string; pb: string; jointId: string | null }
+
 /** מצב המסך. אינו נשמר בפרויקט. */
 export interface Ui {
   ws: Workspace;
@@ -39,12 +41,14 @@ export interface Ui {
   solo: string[] | null;
   dialog: 'settings' | 'basis' | 'gallery' | 'sheets' | 'help' | null;
   sheetId: string | null;
+  /** ספריית המחברים פתוחה: צורת המפגש והפרופילים. jointId: נפתחה מצומת בפרויקט */
+  lib: LibView | null;
   toast: { text: string; bad?: boolean; undo?: boolean } | null;
 }
 /** failed: למה החישוב של p לא הושלם. כל עוד הוא קיים, m ו-env שייכים לקלט אחר ומשמשים לצפייה בלבד. */
 export interface State { p: Project; m: Model; env: Envelope; failed: string | null; busy: boolean; canUndo: boolean; canRedo: boolean; dirty: boolean; ui: Ui; fileName: string | null }
 
-const ui0: Ui = { ws: 'model', sel: [], objId: null, jointId: null, surfaceId: null, partId: null, xray: false, family: null, tool: null, level: 0, view: { k: '3d' }, show: { bolts: true, plates: true, clad: false, edges: true, grid: true }, solo: null, dialog: null, sheetId: null, toast: null };
+const ui0: Ui = { ws: 'model', sel: [], objId: null, jointId: null, surfaceId: null, partId: null, xray: false, family: null, tool: null, level: 0, view: { k: '3d' }, show: { bolts: true, plates: true, clad: false, edges: true, grid: true }, solo: null, dialog: null, sheetId: null, lib: null, toast: null };
 const calc = (p: Project) => { const m = derive(p); return { m, env: buildEnvelope(p, m.surfaces) }; };
 /** חישוב בפתיחת קובץ. קובץ שהחישוב שלו נכשל עדיין נפתח: מוצגים האלמנטים בלי מחברים, כדי שאפשר יהיה לתקן ולשמור. */
 function calcOpen(p: Project): ReturnType<typeof calc> & { failed: string | null } {
@@ -102,8 +106,8 @@ export function setUi(u: Partial<Ui>) { emit({ ui: { ...S.ui, ...u } }); }
 let tt: ReturnType<typeof setTimeout> | undefined;
 export function toast(text: string, bad = false, undoable = false) { clearTimeout(tt); setUi({ toast: { text, bad, undo: undoable } }); tt = setTimeout(() => setUi({ toast: null }), bad ? 8000 : 4500); }
 
-export function goto(ws: Workspace) { const u = S.ui; setUi({ ws, tool: null, jointId: null, partId: null, surfaceId: null, solo: null, family: null, ...(ws === 'model' ? {} : { sel: [], objId: null }), show: { ...u.show, clad: ws === 'envelope' ? true : ws === u.ws ? u.show.clad : false }, ...(ws === 'envelope' ? { view: { k: '3d' } as ViewKind } : {}) }); }
-export const openJoint = (id: string) => setUi({ ws: 'joints', jointId: id, partId: null, sel: [], objId: null, tool: null, solo: null, view: { k: '3d' } });
+export function goto(ws: Workspace) { const u = S.ui; setUi({ ws, lib: null, tool: null, jointId: null, partId: null, surfaceId: null, solo: null, family: null, ...(ws === 'model' ? {} : { sel: [], objId: null }), show: { ...u.show, clad: ws === 'envelope' ? true : ws === u.ws ? u.show.clad : false }, ...(ws === 'envelope' ? { view: { k: '3d' } as ViewKind } : {}) }); }
+export const openJoint = (id: string) => setUi({ ws: 'joints', lib: null, jointId: id, partId: null, sel: [], objId: null, tool: null, solo: null, view: { k: '3d' } });
 export const select = (sel: string[], objId: string | null = null) => setUi({ sel, objId });
 export function focusIssue(i: ValidationIssue) {
   if (i.jointId && S.m.joints.has(i.jointId)) openJoint(i.jointId);
