@@ -64,7 +64,7 @@ export function ProfilePick({ label, value, onChange, families, only, changed, o
     </div>}</div></Field>;
 }
 export function Modal({ title, children, onClose, wide, foot }: { title: string; children: ReactNode; onClose: () => void; wide?: boolean; foot?: ReactNode }) {
-  const r = useRef<HTMLDialogElement>(null); useEffect(() => { const d = r.current!; if (!d.open) d.showModal(); return () => d.close(); }, []);
+  const r = useRef<HTMLDialogElement>(null); useEffect(() => { const d = r.current!; if (!d.open) d.showModal(); d.querySelector<HTMLElement>('[data-first]')?.focus(); return () => d.close(); }, []);
   return <dialog ref={r} className={wide ? 'dlg wide' : 'dlg'} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }} onPointerDown={(e) => { if (e.target === r.current) onClose(); }}><div className="dlg-in"><header><h2>{title}</h2><button type="button" className="x" aria-label="סגירה" onClick={onClose}>✕</button></header><div className="dlg-b">{children}</div>{foot && <footer>{foot}</footer>}</div></dialog>;
 }
 export const Status = ({ s }: { s: 'ok' | 'warn' | 'bad' | 'none' }) => <i className={`dot ${s}`} aria-hidden />;
