@@ -3,6 +3,7 @@ import { parseChecks } from '../checks/centre';
 import { fromLegacy, parseBasis } from '../basis';
 import { emptyMarks, newProject, SCHEMA } from '../model/defaults';
 import { migrate1 } from '../model/migrate';
+import { parseDetail } from '../connect/studio';
 import type { Project } from '../model/types';
 
 /*
@@ -44,6 +45,8 @@ const converted = new WeakSet<Project>();
 /** הקובץ הומר מגרסה קודמת. שמירה עליו תחליף את המקור, ולכן השמירה הראשונה מבקשת שם. */
 export const wasConverted = (p: Project) => converted.has(p);
 
+/** פרט פגום או מגרסה אחרת אינו נקלט. הצומת מבקש אז חישוב מחדש */
+const readDetails = (o: object): NonNullable<Project['details']> => Object.fromEntries(Object.entries(o).flatMap(([k, d]) => { try { return [[k, parseDetail(d)] as const]; } catch { return []; } }));
 /** קריאת קובץ פרויקט. קובץ זר או מגרסה חדשה יותר נדחה עם הסבר. */
 export function parseProject(text: string): Project {
   let o: Partial<Project>;
@@ -60,7 +63,7 @@ export function parseProject(text: string): Project {
     ...d, ...rest, schemaVersion: SCHEMA, app: 'construction-2027', meta: { ...d.meta, ...rec(o.meta) },
     settings: { ...d.settings, ...own, gutter: { ...d.settings.gutter, ...rec(s.gutter) }, plant: { ...d.settings.plant, ...rec(s.plant) } },
     grid: { x: arr(o.grid?.x), y: arr(o.grid?.y), levels: arr(o.grid?.levels) }, objects: arr(o.objects), elements: arr(o.elements), library: arr(o.library), dismissed: arr(o.dismissed), external: parseExternal(o.external), approval: o.approval && typeof o.approval === 'object' && [o.approval.rev, o.approval.key, o.approval.by, o.approval.ref].every((x) => typeof x === 'string' && x) ? { ...o.approval, license: String(o.approval.license ?? ''), at: String(o.approval.at ?? ''), open: arr(o.approval.open) } : null,
-    overrides: rec(o.overrides), rules: rec(o.rules), joints: rec(o.joints), loads: rec(o.loads), forces: o.forces && typeof o.forces === 'object' && typeof o.forces.modelKey === 'string' && o.forces.joints ? o.forces : null, fixity: rec(o.fixity), checks: parseChecks(o.checks), basis: o.basis ? parseBasis(o.basis) : fromLegacy(actions, s), surfaces: rec(o.surfaces), splices: rec(o.splices), marks: { ...emptyMarks(), ...rec(o.marks) }, revision: { ...d.revision, ...rec(o.revision) },
+    overrides: rec(o.overrides), rules: rec(o.rules), joints: rec(o.joints), loads: rec(o.loads), forces: o.forces && typeof o.forces === 'object' && typeof o.forces.modelKey === 'string' && o.forces.joints ? o.forces : null, fixity: rec(o.fixity), ...(o.details && typeof o.details === 'object' ? { details: readDetails(o.details) } : {}), checks: parseChecks(o.checks), basis: o.basis ? parseBasis(o.basis) : fromLegacy(actions, s), surfaces: rec(o.surfaces), splices: rec(o.splices), marks: { ...emptyMarks(), ...rec(o.marks) }, revision: { ...d.revision, ...rec(o.revision) },
   };
   if (v < SCHEMA) converted.add(out);
   return out;

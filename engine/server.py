@@ -13,6 +13,8 @@ import traceback
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from connector import Connector
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAX_BODY = 60_000_000
 
@@ -56,7 +58,7 @@ class Job:
         return dict(id=self.id, state=self.state, done=self.done, total=self.total, error=self.error)
 
 
-def handler(job, app, port, info):
+def handler(job, app, port, info, link):
     hosts = {f'127.0.0.1:{port}', f'localhost:{port}'}
 
     class H(BaseHTTPRequestHandler):
@@ -84,12 +86,30 @@ def handler(job, app, port, info):
             self.send(403, {'error': 'הבקשה לא הגיעה מהתוכנה'})
             return False
 
+        def relay(self, method):
+            body = None
+            if method == 'POST':
+                n = int(self.headers.get('Content-Length') or 0)
+                if not 0 < n <= 8_000_000:
+                    return self.send(413, {'error': 'גודל הבקשה אינו תקין'})
+                body = self.rfile.read(n)
+            try:
+                code, head, out = link.forward(method, self.path[len('/connector'):], body)
+            except RuntimeError as x:
+                return self.send(503, {'error': str(x)})
+            kind = next((v for k, v in head.items() if k.lower() == 'content-type'), 'application/octet-stream')
+            self.send(code, out, kind)
+
         def do_GET(self):
             if not self.allowed():
                 return
             if self.path in ('/', '/index.html'):
                 with open(app, 'rb') as f:
                     return self.send(200, f.read(), 'text/html; charset=utf-8')
+            if self.path == '/connector/health':
+                return self.send(200, link.health())
+            if self.path.startswith('/connector/'):
+                return self.relay('GET')
             if self.path == '/api/health':
                 return self.send(200, dict(service='k27-analysis/1', **info))
             if self.path == '/api/job':
@@ -104,6 +124,8 @@ def handler(job, app, port, info):
             self.close_connection = True
             if (self.headers.get('Content-Type') or '').split(';')[0] != 'application/json':
                 return self.send(415, {'error': 'נדרש JSON'})
+            if self.path.startswith('/connector/api/'):
+                return self.relay('POST')
             if self.path == '/api/cancel':
                 job.stop.set()
                 return self.send(200, job.view())
@@ -132,7 +154,8 @@ def serve(port, app):
     import openseespy.opensees  # noqa: F401
     s = ThreadingHTTPServer(('127.0.0.1', port), None)
     s.daemon_threads = True
-    s.RequestHandlerClass = handler(Job(), app, s.server_address[1], info)
+    s.link = Connector()
+    s.RequestHandlerClass = handler(Job(), app, s.server_address[1], info, s.link)
     return s
 
 
@@ -153,3 +176,5 @@ if __name__ == '__main__':
         s.serve_forever()
     except KeyboardInterrupt:
         pass
+    finally:
+        s.link.close()

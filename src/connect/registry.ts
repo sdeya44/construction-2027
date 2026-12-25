@@ -10,6 +10,7 @@ import { cleatAngle, cleatPlate, seatBolts, seatWeld } from './types/seats';
 import { flyLug, flyWeb } from './types/fly';
 import { hangBolt, hangLug } from './types/hang';
 import { custom } from './types/custom';
+import { STUDIO_TYPES } from './studio';
 import type { Site } from './site';
 
 /** כל סוגי המחברים. סוג חדש נכנס לתוכנה בהוספה לרשימה הזו בלבד. */
@@ -18,7 +19,7 @@ export const CONN_TYPES: ConnType[] = [
   haunch, endplate, fin, shearPlate, cleats, platePair,
   apexPlate, splicePlate, cover, miter,
   cap, gussetBolt, gussetTongue, weld,
-  cleatPlate, cleatAngle, seatBolts, seatWeld, crossBolt, flyWeb, flyLug, hangBolt, hangLug, custom,
+  cleatPlate, cleatAngle, seatBolts, seatWeld, crossBolt, flyWeb, flyLug, hangBolt, hangLug, custom, ...STUDIO_TYPES,
 ];
 export const connType = (key: string): ConnType | undefined => CONN_TYPES.find((t) => t.key === key);
 export const typesFor = (f: Family): ConnType[] => CONN_TYPES.filter((t) => t.families.includes(f));

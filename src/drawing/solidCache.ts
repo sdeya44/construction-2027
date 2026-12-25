@@ -1,5 +1,7 @@
 import { memberSolid, type Solid } from '../geometry/solid';
-import type { Member } from '../model/types';
+import { add, scale, type Vec3 } from '../core/vec';
+import { localFrame } from '../geometry/frame';
+import type { CopeEnd, Member } from '../model/types';
 
 const cache = new Map<string, Solid>();
 /** מטמון מוצקים ללא תלות במנוע התצוגה (לשימוש בשרטוטים ובבדיקות). */
@@ -29,4 +31,11 @@ export function silhouetteEdges(m: Member, proj: (q: { x: number; y: number; z: 
   let iMin = 0, iMax = 0, vMin = Infinity, vMax = -Infinity;
   for (let i = 0; i < n; i++) { const v = (ps[i].x - cS.x) * px + (ps[i].y - cS.y) * py; if (v < vMin) { vMin = v; iMin = i; } if (v > vMax) { vMax = v; iMax = i; } }
   return [[iMin, iMin], [iMax, iMax]];
+}
+
+/** אלמנט עם קיטום, בקטעים שהחתך בהם אחיד: קצה מקוטם, גוף מלא, קצה מקוטם. בלי קיטום: האלמנט כולו */
+export function prismsOf(m: Member): Pick<Solid, 'startRing' | 'endRing'>[] {
+  const s = cachedSolidPure(m); if (!m.cope?.start && !m.cope?.end) return [s];
+  const { cope, ...plain } = m, full = cachedSolidPure(plain), ex = localFrame(m).ex, by = (r: Vec3[], t: number) => r.map((q) => add(q, scale(ex, t))), len = (e?: CopeEnd) => Math.max(e?.top?.c ?? 0, e?.bottom?.c ?? 0), a = len(cope!.start), b = len(cope!.end);
+  return [...(a ? [{ startRing: s.startRing, endRing: by(s.startRing, a) }] : []), { startRing: a ? by(full.startRing, a) : full.startRing, endRing: b ? by(full.endRing, -b) : full.endRing }, ...(b ? [{ startRing: by(s.endRing, -b), endRing: s.endRing }] : [])];
 }

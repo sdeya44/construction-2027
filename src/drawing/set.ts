@@ -147,8 +147,8 @@ export function jointSheet(p: Project, d: Model, fab: Fabrication, id: string, n
   y -= 3; row(['ברגים וריתוך'], true); rule();
   const bc = new Map<string, number>(); for (const bo of c.bolts) { const t = `${bo.standard === 'עוגן' ? 'עוגן ' : ''}M${bo.d}×${bo.length} ${bo.grade}, קדח ${bo.hole}${bo.head ? `, ראש ⌀${bo.head.dh}×${bo.head.t}` : ''}`; bc.set(t, (bc.get(t) ?? 0) + 1); }
   for (const [t, q] of bc) row(['', t, String(q)]);
-  const ws = new Map<number, number>(); for (const w of c.welds) ws.set(w.a, (ws.get(w.a) ?? 0) + w.length);
-  for (const [t, L] of ws) row(['', `ריתוך פינה a=${t}`, `${(L / 1000).toFixed(2)} מ'`]);
+  const ws = new Map<string, number>(); for (const w of c.welds) { const t = w.type === 'butt' ? `ריתוך השקה מלא, t=${w.a}` : `ריתוך פינה a=${w.a}`; ws.set(t, (ws.get(t) ?? 0) + w.length); }
+  for (const [t, L] of ws) row(['', t, `${(L / 1000).toFixed(2)} מ'`]);
   if (j.notes.length) { y -= 3; row(['הערות'], true); rule(); for (const t of j.notes) row(['', t]); }
   y -= 3; row(['', j.report ? `ניצול מרבי ${(j.report.maxUtil * 100).toFixed(0)}% (בדיקה חלקית)` : 'חוזק: לא נבדק, לא הוזנו כוחות']);
   // תלת-ממד בשטח שמתחת לטבלה

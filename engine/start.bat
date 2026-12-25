@@ -24,6 +24,18 @@ if errorlevel 1 goto bad
 if errorlevel 1 goto noload
 echo ok> .venv\ok
 :run
+if not exist connector\requirements.txt goto start
+if exist .venv\connector-ok goto start
+echo Installing the connection generator. This happens once and needs the internet.
+.venv\Scripts\python -m pip install -r connector\requirements.txt
+if errorlevel 1 goto noconn
+.venv\Scripts\python -c "import OCP.gp, numpy"
+if errorlevel 1 goto noconn
+echo ok> .venv\connector-ok
+goto start
+:noconn
+echo The connection generator was not installed. The rest of the program works without it.
+:start
 .venv\Scripts\python server.py %*
 if errorlevel 1 pause
 exit /b

@@ -6,7 +6,7 @@ export interface ProfileRow { profile: string; material: string; count: number; 
 export interface PartRow { mark: string; kind: string; desc: string; profile: string; material: string; length: number; qty: number; unitWeight: number; weight: number; holes: number; provisional: boolean; /** מידות החריצים (T118) — ריק כשאין */ slots: string }
 export interface AssemblyRow { mark: string; main: string; qty: number; parts: number; unitWeight: number; weight: number }
 export interface BoltRow { desc: string; d: number; length: number; grade: string; standard: string; location: string; qty: number; nuts: number; washers: number }
-export interface WeldRow { a: number; location: string; count: number; length: number }
+export interface WeldRow { a: number; location: string; count: number; length: number; butt?: boolean }
 export interface Bom { profiles: ProfileRow[]; parts: PartRow[]; assemblies: AssemblyRow[]; bolts: BoltRow[]; welds: WeldRow[]; totalWeight: number }
 
 const num = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true });
@@ -44,8 +44,8 @@ export function computeBom(d: DerivedModel, fab: Fabrication): Bom {
       r.qty++; r.nuts += b.head ? 2 : 1; r.washers += anchor ? 1 : 2; bolts.set(k, r);
     }
     for (const w of c.welds) {
-      const k = `${w.a}|${w.location}`;
-      const r = welds.get(k) ?? { a: w.a, location: w.location, count: 0, length: 0 };
+      const k = `${w.a}|${w.location}|${w.type}`;
+      const r = welds.get(k) ?? { a: w.a, location: w.location, count: 0, length: 0, ...(w.type === 'butt' ? { butt: true } : {}) };
       r.count++; r.length += w.length; welds.set(k, r);
     }
   }

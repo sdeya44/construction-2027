@@ -1,0 +1,69 @@
+/**
+ * מחולל המחברים מתוך התוכנה, בדפדפן: בחירה, חישוב, שינוי, עריכה בחלון המחולל וחזרה, התאמה לכוחות, שמירה ופתיחה בלי המחולל.
+ * דורש engine/connector, את סביבת engine ו-dist-single. PY=<python>, SHOTS=<תיקייה>.
+ */
+import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const { chromium } = createRequire(import.meta.url)('playwright'), tmp = mkdtempSync(join(tmpdir(), 'k27c-')), errors = [], py = process.env.PY ?? 'engine/.venv/bin/python';
+const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'], ...(process.env.CHROME ? { executablePath: process.env.CHROME } : {}) }), ctx = await browser.newContext({ viewport: { width: 1500, height: 900 }, acceptDownloads: true });
+await ctx.addInitScript(() => { delete window.showSaveFilePicker; delete window.showOpenFilePicker; });
+const pg = await ctx.newPage(); pg.setDefaultTimeout(15000);
+const watch = (p, n) => { p.on('pageerror', (e) => errors.push(`${n}: ${e.message}`)); p.on('console', (m) => m.type() === 'error' && errors.push(`${n}: ${m.text()}`)); p.on('dialog', (d) => d.accept()); }; watch(pg, 'תוכנה');
+const ok = (c, t) => { if (!c) throw new Error(`נכשל: ${t}`); }, shot = async (n, p = pg) => { if (process.env.SHOTS) await p.screenshot({ path: join(process.env.SHOTS, `${n}.png`) }); };
+const idle = async () => { await pg.waitForTimeout(200); await pg.waitForFunction(() => !document.querySelector('.busy')); }, btn = (n, exact = true) => pg.getByRole('button', { name: n, exact }).first(), quiet = async () => { await pg.waitForTimeout(250); await pg.waitForFunction(() => !/המחולל מחשב את הפרט/.test(document.body.innerText), null, { timeout: 120000 }); await idle(); };
+const part = async (n) => { await pg.locator('.panel .seg').first().getByText(n, { exact: true }).click(); await pg.waitForTimeout(80); };
+const joints = async () => { const t = pg.getByRole('tab', { name: 'מחברים' }); await ((await t.count()) ? t.first() : btn('מחברים')).click(); };
+const pick = async () => { for (const g of ['קורה לעמוד', 'ראש עמוד']) { const b = pg.getByRole('button', { name: new RegExp(`^${g}`) }).first(); if (await b.count() && await b.getAttribute('aria-expanded') !== 'true') await b.click(); } await pg.waitForTimeout(200); await shot('list'); await pg.locator('.list button', { hasText: 'IPE330' }).first().click(); };
+const save = async () => { const [d] = await Promise.all([pg.waitForEvent('download'), btn('שמירה').click()]), f = join(tmp, 'p.k27'); await d.saveAs(f); return JSON.parse(readFileSync(f, 'utf8')); };
+const open = async (o) => { const f = join(tmp, 'in.k27'); writeFileSync(f, JSON.stringify(o)); const [c] = await Promise.all([pg.waitForEvent('filechooser'), btn('פתיחה').click()]); await c.setFiles(f); await idle(); };
+let done = 0; const only = process.env.ONLY; const step = async (n, f) => { if (only && !n.includes(only)) return; try { await f(); ok(!errors.length, errors.join(' | ')); done++; console.log(`✓ ${n}`); } catch (e) { await shot('failed'); console.error(`✗ ${n}\n${e.stack}`); srv.kill(); await browser.close(); process.exit(1); } };
+
+const srv = spawn(py, ['engine/server.py', '--no-browser', '--port', '0'], { env: { ...process.env, PYTHONUNBUFFERED: '1', PYTHONUTF8: '1' } });
+const at = await new Promise((res, rej) => { let t = ''; srv.stdout.on('data', (d) => { t += d; const m = t.match(/http:\/\/127[^\s]+/); if (m) res(m[0]); }); setTimeout(() => rej(new Error('השירות לא עלה בזמן')), 60000); });
+const col = (id, x) => ({ id, role: 'column', profile: 'HEB260', a: { x, y: 0, z: 0 }, b: { x, y: 0, z: 4000 } }), raf = (id, x) => ({ id, role: 'rafter', profile: 'IPE330', a: { x, y: 0, z: 3900 }, b: { x: x + 6000, y: 0, z: 4500 } }), L = { V: 40, T: 0, C: 20, M: 70, Mr: 20 };
+const project = { schemaVersion: 1, app: 'construction-2027', id: 'prj-conn', meta: { name: 'בדיקת מחולל' }, elements: [col('A', 0), raf('B', 0), col('C', 20000), raf('D', 20000)], loads: { 'B:a': L, 'D:a': L } };
+const box = pg.locator('section, details, .sec', { hasText: 'ממחולל המחברים' }).last(), detail = (p, id = 'B:a') => Object.values(p.details ?? {}).filter((d) => d && p.joints[id]), chosen = (p, id = 'B:a') => p.joints[id];
+let first;
+await step('בחירת ברך מהמחולל וחישוב', async () => {
+  await pg.goto(at); await pg.waitForTimeout(600); await open(project); await joints(); await idle();
+  await pick(); await idle(); await shot('c0');
+  const head = pg.getByText('ממחולל המחברים').first(); await head.click(); await pg.getByText('מחובר', { exact: true }).waitFor(); await shot('c1');
+  await pg.locator('.types button', { hasText: 'ברך מהמחולל' }).click(); await quiet(); await shot('c2');
+  const p = await save(); first = Object.keys(p.joints)[0]; ok(p.joints[first].type === 's.knee', 'הסוג נשמר'); const d = Object.values(p.details); ok(d.length === 1 && d[0].bolts.length >= 6, 'הפרט נשמר בפרויקט'); ok(Object.keys(d[0].strength.cases).length > 0, 'החוזק חושב');
+});
+await step('חוזק: שתי הבדיקות מוצגות', async () => { await part('חוזק'); await idle(); const t = await pg.locator('.panel').innerText(); ok(/כושר מומנט של המחבר/.test(t), 'שורת המחולל'); ok(/חישוב התוכנה/.test(t), 'שורת התוכנה'); await shot('c3'); });
+await step('שינוי כוח: מתבקש חישוב, והתיקון מחשב', async () => {
+  await pg.getByLabel('מומנט M').fill('90'); await pg.keyboard.press('Enter'); await idle(); await pg.waitForTimeout(400); await shot('c4'); const before = (await save()); ok(Object.values(before.details).every((d) => Object.keys(d.strength.cases).length === 1), 'עוד לא חושב');
+  await part('פרט'); await btn('חישוב מחדש').click(); await quiet(); const p = await save(); ok(Object.values(p.details).some((d) => Object.keys(d.strength.cases).length === 2), 'נוסף מצב עומס');
+});
+await step('שינוי מידה מהפאנל', async () => { const s = pg.getByLabel('קוטר', { exact: true }).last(); await s.waitFor(); const was = Object.values((await save()).details).at(-1).bolts[0].d; await s.selectOption('24'); await quiet(); const p = await save(); ok(p.joints[first].studio.params.d === 24 && was !== 24, 'הכוונה נשמרה'); ok(Object.values(p.details).some((d) => d.bolts[0].d === 24), 'הפרט חושב'); await shot('c5'); });
+await step('עריכה מלאה במחולל וחזרה', async () => {
+  const [ed] = await Promise.all([ctx.waitForEvent('page'), btn('עריכה מלאה במחולל').click()]); watch(ed, 'מחולל'); ed.setDefaultTimeout(60000); await ed.waitForFunction(() => { const b = document.getElementById('k27Back'); return b && !b.disabled; }); await shot('e1', ed);
+  ok(/IPE330/.test(await ed.locator('#k27').innerText()), 'פרטי הצומת'); const v = await ed.evaluate(() => ({ d: cur.params.d.v, host: Object.keys(cur.params).filter((k) => cur.params[k].host) })); ok(v.d === 24, 'המידה מהתוכנה הגיעה'); ok(v.host.includes('beam') && v.host.includes('col'), 'חתכים נעולים');
+  await ed.evaluate(() => { const n = clone(cur); n.params.tep.v = 28; n.params.hh.v = 260; commit(n); }); await ed.waitForFunction(() => { const b = document.getElementById('k27Back'); return cur.params.tep.v === 28 && !b.disabled; }, null, { timeout: 60000 }); await shot('e2', ed);
+  await Promise.all([ed.waitForEvent('close'), ed.locator('#k27Back').click().catch((e) => { if (!ed.isClosed()) throw e; })]); await quiet(); const p = await save(), i = p.joints[first].studio; ok(i.params.tep === 28 && i.params.hh === 260 && i.params.d === 24, `הכוונה חזרה ${JSON.stringify(i.params)}`); ok(Object.values(p.details).some((d) => d.plates.some((q) => q.t === 28)), 'הפרט מהעריכה חושב כאן'); await shot('c6');
+});
+await step('התאמה לכוחות', async () => {
+  await part('חוזק'); await pg.getByLabel('מומנט M').fill('190'); await pg.keyboard.press('Enter'); await idle(); await part('פרט'); await btn('איפוס', false).count(); await btn('חישוב מחדש').click(); await quiet(); await btn('התאמה לכוחות').click(); await pg.getByText(/הפרט הותאם לכוחות|לא נמצא פרט/).first().waitFor({ timeout: 240000 }); await shot('c7'); ok(await pg.getByText(/הפרט הותאם לכוחות/).count() > 0, 'נמצא פרט');
+});
+await step('החלה על צומת זהה, והשלמת החישוב שלו', async () => {
+  await part('החלה'); await pg.locator('.panel').getByRole('button', { name: /^החלה על/ }).click(); await idle(); let p = await save(); ok(Object.values(p.joints).filter((j) => j.studio).length === 2, 'שני צמתים עם אותה כוונה'); const n = Object.keys(p.details).length;
+  await pg.getByText('כל המחברים').first().click(); await idle(); await shot('c8'); await pg.getByRole('button', { name: 'חישוב כולם במחולל' }).first().click(); await quiet(); await pg.waitForTimeout(500); p = await save(); ok(Object.keys(p.details).length === n, 'צמתים זהים חולקים פרט אחד'); ok(Object.values(p.details).some((d) => Object.keys(d.strength.cases).length > 1), 'שני מצבי העומס באותו פרט'); await shot('c8b');
+});
+await step('פתיחה בלי השירות: הפרט מוצג, וחישוב אינו זמין', async () => {
+  const p = await save(); await pg.goto(pathToFileURL('dist-single/index.html').href); await pg.waitForTimeout(500); await open(p); const q = await save(); ok(JSON.stringify(q.details) === JSON.stringify(p.details), 'הפרטים נשמרו'); await joints(); await idle(); await pick(); await idle(); ok(await pg.getByText('לא מחובר').count() > 0, 'מצב הקשר'); ok(await btn('עריכה מלאה במחולל').isDisabled(), 'עריכה חסומה'); await shot('c9');
+});
+await step('סככה עם כלל לתושבות מהמחולל: אנליזה, חישוב הכוחות וחיזוק מרוכז', async () => {
+  await pg.goto(at); await pg.waitForTimeout(600); const seat = { type: 's.purlin', studio: { family: 'purlin', params: {}, options: {} } };
+  await open({ schemaVersion: 1, app: 'construction-2027', id: 'prj-shed', meta: { name: 'סככה' }, objects: [{ id: 'S1', gen: 'shed', name: 'סככה', origin: { x: 0, y: 0, z: 0 }, rot: 0, params: { bays: [6000, 6000] } }], rules: { seat } });
+  await joints(); await idle(); await pg.getByRole('button', { name: 'חישוב כולם במחולל' }).click(); await pg.getByRole('button', { name: 'חישוב כולם במחולל' }).waitFor({ state: 'detached', timeout: 120000 }); await idle(); let p = await save(); const n0 = Object.keys(p.details).length; ok(n0 > 0, 'הגאומטריה חושבה'); await shot('d1');
+  await pg.getByRole('button', { name: 'בדיקה', exact: true }).or(pg.getByRole('tab', { name: 'בדיקה' })).first().click(); await idle(); await pg.getByRole('button', { name: /^הפעלת / }).click(); for (let i = 0; i < 40; i++) { await pg.waitForTimeout(6000); await shot('d2'); const t = await pg.locator('.panel').innerText(); if (/בעיות חוסמות ייצור|אין בעיות חוסמות/.test(t)) break; }
+  p = await save(); const cases = Object.values(p.details).reduce((a, d) => a + Object.keys(d.strength.cases).length, 0); ok(cases > 10, `החוזק חושב אחרי האנליזה, ${cases}`); console.log('  פרטים', Object.keys(p.details).length, 'מצבי עומס', cases);
+  const fix = pg.getByRole('button', { name: /^חיזוק אוטומטי של/ }); if (await fix.count()) { await fix.click(); await pg.getByText(/מחברים חוזקו|לא נמצא חיזוק/).first().waitFor({ timeout: 1500000 }); await pg.waitForTimeout(1500); await idle(); } p = await save(); const s = Object.values(p.joints).filter((j) => j.type === 's.purlin' && j.studio.options?.nb === 4).length; console.log('  תושבות שהוגדלו:', s); ok(s > 0, 'המחולל הגדיל תושבות'); await shot('d3');
+});
+srv.kill(); await browser.close(); console.log(`${done} שלבים עברו`);

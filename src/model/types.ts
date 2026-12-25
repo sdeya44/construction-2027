@@ -130,6 +130,23 @@ export interface ConnChoice {
   /** רכיבים שהמשתמש הוסיף מעל הסוג */
   comps?: JointComp[];
   vars?: JointVar[];
+  /** פרט ממחולל המחברים: מה המשתמש קבע. התוצאה המחושבת נמצאת ב-details */
+  studio?: StudioIntent;
+}
+/** options, params: רק מה ששונה מברירת המחדל. model: מבנה שנערך ידנית במחולל. design: נתונים לחישוב, כמו מקדם קריסה */
+export interface StudioIntent { family: string; options?: Record<string, ParamValue>; params?: Record<string, ParamValue>; design?: Record<string, ParamValue>; model?: Record<string, unknown> }
+type V3 = [number, number, number];
+/** r: [בדיקה, Ed, Rd]. b: חסמים. x: המלצות שלא מתקיימות. m: כוחות חסרים */
+export type StudioCases = Record<string, { r?: [number, number, number][]; b?: number[]; x?: number[]; m?: string[] }>;
+/** פרט שחושב במחולל, בצירי הצומת, מ"מ. המפתח ב-details הוא חתימת הצומת והכוונה */
+export interface StudioDetail {
+  format: 'k27-detail/1'; engine: string; skill: string; id: string; family: string; name: string; problems: string[]; warnings: string[]; notes: string[]; offset: number;
+  /** מידות לקשיחות ולבדיקת ההאנץ׳ */ num: Record<string, number>;
+  plates: { k: string; d: string; o: V3; x: V3; y: V3; t: Mm; c: number[][] }[];
+  bolts: { k: string; p: V3; x: V3; d: Mm; h: Mm; g: Mm; on: string[]; emb?: Mm; grout?: Mm; gr?: string }[];
+  welds: { a: string; b: string; t: Mm; L: Mm; f: V3; e: V3; butt?: 1; flare?: 1 }[];
+  cuts: { m: 'sec' | 'main'; p: V3; n: V3 }[]; slots: { m: 'sec' | 'main'; p: V3; a: V3; n: V3; L: Mm; w: Mm }[]; copes: { m: 'sec' | 'main'; up: V3; c: Mm; d: Mm }[];
+  strength: { names: [string, string, string, string][]; blocks: string[]; rules: [string, string, string][]; open: string[]; cases: StudioCases };
 }
 
 /** כוחות תכן בצומת, ערכים חיוביים. חסר = לא נבדק חוזק (לעולם לא מניחים 0). */
@@ -295,6 +312,7 @@ export interface Project {
   /** הערכים ההנדסיים שקבע המתכנן */ basis: DesignBasis;
   /** התנהגות שהמשתמש קבע לצומת. חסר = לפי סוג המחבר */
   fixity: Record<string, Fixity>;
+  /** פרטים שחושבו במחולל, לפי חתימה */ details?: Record<string, StudioDetail>;
   library: LibraryItem[];
   surfaces: Record<string, SurfaceSetting>;
   /** חיבורי המשך יזומים באלמנט: מרחקים מתחילתו */
@@ -367,7 +385,7 @@ export interface BoltInfo {
 export interface WeldInfo {
   id: string;
   connId: string;
-  type: 'fillet';
+  type: 'fillet' | 'butt';
   a: Mm;
   length: Mm;
   location: 'shop' | 'site';
@@ -423,6 +441,7 @@ export type IssueFix =
   | { kind: 'connect'; label: string }
   | { kind: 'purge'; label: string }
   | { kind: 'forces'; label: string }
+  | { kind: 'studio'; label: string; jointIds: string[] }
   | { kind: 'split'; label: string; elementId: string; at: Mm };
 
 export interface GridLine { dir: 'X' | 'Y'; label: string; pos: Mm }
