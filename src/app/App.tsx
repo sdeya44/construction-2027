@@ -70,7 +70,7 @@ export function App() {
     <main className={panel ? '' : 'wide'}>
       {panel && <div className="side"><aside className="panel" aria-label="הגדרות">{ui.ws === 'model' ? <ModelPanel /> : ui.ws === 'joints' ? <JointPanel /> : ui.ws === 'analysis' ? <AnalysisPanel /> : ui.ws === 'envelope' ? <EnvelopePanel /> : ui.ws === 'check' ? <CheckPanel /> : <MakePanel />}</aside>{!empty && flow.next && <div className="next" role="status"><small>הצעד הבא</small><p>{flow.next.text}</p>{flow.next.label && <Btn small kind="main" onClick={flow.next.go}>{flow.next.label}</Btn>}</div>}</div>}
       <div className="stage"><Viewport readOnly={false} /><button type="button" className="fold" onClick={() => setPanel(!panel)} aria-label={panel ? 'הסתרת החלונית' : 'הצגת החלונית'} title={panel ? 'הסתרת החלונית' : 'הצגת החלונית'}><i className={panel ? 'chev r' : 'chev'} /></button>
-        <ViewBar /><Tools /><PlateEditor />{ui.jointId && !ui.partId && !ui.lib && <AltStrip id={ui.jointId} />}
+        <ViewBar /><Tools />{ui.build !== 'move' && <PlateEditor />}{ui.jointId && !ui.partId && !ui.lib && !ui.build && <AltStrip id={ui.jointId} />}
         <Stale />
         {ui.solo && <div className="banner">מוצגים רק {ui.solo.length} אלמנטים<Btn small onClick={() => setUi({ solo: null })}>הצגת הכול</Btn></div>}
         {empty && <div className="start"><div><h1>מה בונים?</h1><p>בוחרים מבנה ומשנים מידות, או מציירים חופשי. המחברים, השרטוטים וקובצי החיתוך נוצרים מהמודל.</p><GenGrid /><p className="alt"><button type="button" className="lnk" onClick={open}>פתיחת פרויקט קיים</button></p><Backups /></div></div>}

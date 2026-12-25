@@ -3,8 +3,8 @@ import { applySizes, type Suggestion } from '../checks/sizing';
 import { getUserCatalog } from '../profiles/userCatalog';
 import type { Project } from '../model/types';
 import { startSize } from './altRun';
-import { runChecks } from './checks';
-import { service } from './analysis';
+import { checksDone, runChecks } from './checks';
+import { runDone, service } from './analysis';
 import { commit, get, settled, toast } from './store';
 
 /*
@@ -32,7 +32,7 @@ const failing = () => { const m = get().m; return [...m.memberReports.values()].
 /** מחיל את מה שסומן, ומריץ אנליזה ובדיקות עד שהפרופילים עומדים */
 export async function applyAndRun(picked: Suggestion[]): Promise<void> {
   if (!(await service())) { toast('מנוע החישוב אינו פועל, ולכן אי אפשר לאמת את הפרופילים', true); return; }
-  let l = picked.filter((x) => x.to);
+  let l = picked.filter((x) => x.to); if (!l.length) return; set({ state: 'applying', round: 1, list: null }); await runDone(); await checksDone(); await settled();
   for (let round = 1; l.length && round <= 4; round++) {
     set({ state: 'applying', round, list: null }); commit((p) => applySizes(p, l)); await settled(); if (get().failed) break;
     await runChecks(['analysis', 'members', 'thin', 'deflection', 'connections']); await settled(); if (get().m.forces.state !== 'complete') { set({ state: 'idle', round: 0 }); toast('הפרופילים הוחלו, והאנליזה לא הושלמה. הפירוט במסך האנליזה', true, true); return; }

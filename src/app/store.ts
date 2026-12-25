@@ -6,9 +6,10 @@ import type { Vec3 } from '../core/vec';
 import { buildEnvelope, type Envelope } from '../envelope';
 import { computeFabrication, type Fabrication } from '../fab/marks';
 import { newProject } from '../model/defaults';
-import type { Family, Project, Role, ValidationIssue } from '../model/types';
+import type { ConnChoice, Family, Project, Role, ValidationIssue } from '../model/types';
 import { refusals, type Refusal, type ReleaseKind } from '../release';
 import { autosave } from './files';
+import type { PutKind } from '../connect/place';
 
 export type Workspace = 'model' | 'joints' | 'analysis' | 'envelope' | 'check' | 'make';
 export type ViewKind = { k: '3d' } | { k: 'plan'; z: number } | { k: 'x'; at: number } | { k: 'y'; at: number };
@@ -32,6 +33,9 @@ export interface Ui {
   partId: string | null;
   /** מספרי החלקים על הצומת, ורצועת החלופות מתחתיו */
   pins: boolean; strip: boolean;
+  /** החלק שמניחים בלחיצה הבאה על המודל */ put: PutKind | null;
+  /** לשונית הבנייה פתוחה: גרירת חלק מזיזה אותו. holes: עורך הקדחים והפינות פתוח */ build: false | 'move' | 'holes';
+  /** בניית פרט חדש לספרייה: על איזה צומת, ומה היה בו קודם */ making: { id: string; before: ConnChoice | null } | null;
   /** האלמנטים שקופים, כדי לראות את המחבר */
   xray: boolean;
   family: Family | null;
@@ -50,7 +54,7 @@ export interface Ui {
 /** failed: למה החישוב של p לא הושלם. כל עוד הוא קיים, m ו-env שייכים לקלט אחר ומשמשים לצפייה בלבד. */
 export interface State { p: Project; m: Model; env: Envelope; failed: string | null; busy: boolean; canUndo: boolean; canRedo: boolean; dirty: boolean; ui: Ui; fileName: string | null }
 
-const ui0: Ui = { ws: 'model', sel: [], objId: null, jointId: null, surfaceId: null, partId: null, pins: true, strip: true, xray: false, family: null, tool: null, level: 0, view: { k: '3d' }, show: { bolts: true, plates: true, clad: false, edges: true, grid: true }, solo: null, dialog: null, sheetId: null, lib: null, toast: null };
+const ui0: Ui = { ws: 'model', sel: [], objId: null, jointId: null, surfaceId: null, partId: null, pins: true, strip: true, put: null, making: null, build: false, xray: false, family: null, tool: null, level: 0, view: { k: '3d' }, show: { bolts: true, plates: true, clad: false, edges: true, grid: true }, solo: null, dialog: null, sheetId: null, lib: null, toast: null };
 const calc = (p: Project) => { const m = derive(p); return { m, env: buildEnvelope(p, m.surfaces) }; };
 /** חישוב בפתיחת קובץ. קובץ שהחישוב שלו נכשל עדיין נפתח: מוצגים האלמנטים בלי מחברים, כדי שאפשר יהיה לתקן ולשמור. */
 function calcOpen(p: Project): ReturnType<typeof calc> & { failed: string | null } {
@@ -108,8 +112,8 @@ export function setUi(u: Partial<Ui>) { emit({ ui: { ...S.ui, ...u } }); }
 let tt: ReturnType<typeof setTimeout> | undefined;
 export function toast(text: string, bad = false, undoable = false) { clearTimeout(tt); setUi({ toast: { text, bad, undo: undoable } }); tt = setTimeout(() => setUi({ toast: null }), bad ? 8000 : 4500); }
 
-export function goto(ws: Workspace) { const u = S.ui; setUi({ ws, lib: null, tool: null, jointId: null, partId: null, surfaceId: null, solo: null, family: null, ...(ws === 'model' ? {} : { sel: [], objId: null }), show: { ...u.show, clad: ws === 'envelope' ? true : ws === u.ws ? u.show.clad : false }, ...(ws === 'envelope' ? { view: { k: '3d' } as ViewKind } : {}) }); }
-export const openJoint = (id: string) => setUi({ ws: 'joints', lib: null, jointId: id, partId: null, sel: [], objId: null, tool: null, solo: null, view: { k: '3d' } });
+export function goto(ws: Workspace) { const u = S.ui; setUi({ ws, lib: null, tool: null, jointId: null, partId: null, put: null, making: null, surfaceId: null, solo: null, family: null, ...(ws === 'model' ? {} : { sel: [], objId: null }), show: { ...u.show, clad: ws === 'envelope' ? true : ws === u.ws ? u.show.clad : false }, ...(ws === 'envelope' ? { view: { k: '3d' } as ViewKind } : {}) }); }
+export const openJoint = (id: string) => setUi({ ws: 'joints', lib: null, jointId: id, partId: null, put: null, making: null, sel: [], objId: null, tool: null, solo: null, view: { k: '3d' } });
 export const select = (sel: string[], objId: string | null = null) => setUi({ sel, objId });
 export function focusIssue(i: ValidationIssue) {
   if (i.jointId && S.m.joints.has(i.jointId)) openJoint(i.jointId);

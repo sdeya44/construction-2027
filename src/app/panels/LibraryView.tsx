@@ -57,10 +57,18 @@ export function LibraryView({ v }: { v: LibView }) {
       <header><h2>{good.length === 0 ? 'אין פרטים מתאימים' : good.length === 1 ? 'פרט אחד מתאים' : `${good.length} פרטים מתאימים`}</h2><p>{KIND_LABEL[r.a]} אל {KIND_LABEL[r.b]}, {r.name}{v.jointId ? base.loaded ? '. הניצול לפי הכוחות של הצומת שנבחר' : '. לצומת הזה אין עדיין כוחות' : ''}</p></header>
       {good.length > 0 ? <div className="cards">{good.map((x) => <Card key={x.key} x={x} local={local} id={id!} choice={choiceOf(x)} on={x.key === cur?.key} now={x.key === now} alt={drafts[x.key] ? undefined : alts.get(x.key)} loaded={base.loaded} edited={!!drafts[x.key]} pick={() => setSel(x.key)} />)}</div>
         : <div className="lib-none"><b>{r.family && joint ? 'אף פרט אינו מתאים לפרופילים האלה' : 'אין עדיין פרט מוכן לסידור הזה'}</b><p>{r.family && joint ? 'הסיבות מופיעות למטה. אפשר להחליף פרופיל או צורת מפגש.' : r.family ? 'עם הפרופילים האלה התוכנה אינה מזהה חיבור. אפשר להחליף פרופיל.' : 'הסידור הזה עוד לא נבנה בתוכנה.'}</p></div>}
+      {joint && <NewDetail v={v} at={v.jointId ?? sameAs(m.joints.values(), r, v.pa, v.pb)[0] ?? null} cur={cur} choice={cur ? choiceOf(cur) : null} />}
       {bad.length > 0 && <><h3>לא מתאימים כאן</h3><ul className="unfits">{bad.map((x) => <li key={x.key}><b>{x.name}</b><span>{x.why}</span></li>)}</ul></>}
     </div>
     {cur && id && joint ? <Detail key={`${scope}|${cur.key}`} x={cur} v={v} local={local} id={id} choice={choiceOf(cur)} draft={!!drafts[cur.key]} library={library} same={v.jointId ? [] : sameAs(m.joints.values(), r, v.pa, v.pb)} setDraft={(c) => setDrafts((d) => { const n = { ...d }; if (c) n[cur.key] = c; else delete n[cur.key]; return n; })} /> : <aside className="lib-d" />}
   </section>;
+}
+
+/** התחלה של פרט חדש: מפרט דומה, או מאלמנטים נקיים */
+function NewDetail({ v, at, cur, choice }: { v: LibView; at: string | null; cur: Fit | undefined; choice: ConnChoice | null }) {
+  const start = (c: ConnChoice) => { const before = get().p.joints[at!] ?? null, q = get().m.joints.get(at!), { label: _, ...clean } = structuredClone(c); A.setJoint([at!], q ? onSite(q, clean) : clean); openJoint(at!); setUi({ making: { id: at!, before } }); };
+  return <section className="lib-new" aria-label="פרט חדש"><div><h3>אין פרט שמתאים בדיוק?</h3><p>{at ? 'בונים אחד: בוחרים חלק, לוחצים על המודל, וגוררים למקום. בלי נוסחאות.' : `פרט חדש נבנה על חיבור אמיתי, ואין בפרויקט חיבור כזה עם ${v.pa}${v.pb ? ` ו-${v.pb}` : ''}.`}</p></div>
+    {cur && choice && <Btn disabled={!at} onClick={() => start(choice)}>שינוי של {cur.name}</Btn>}<Btn disabled={!at} onClick={() => start({ type: 'custom' })}>פרט חדש מאפס</Btn></section>;
 }
 
 function Card({ x, local, id, choice, on, now, alt, loaded, edited, pick }: { x: Fit; local: Project; id: string; choice: ConnChoice; on: boolean; now: boolean; alt: Alternative | undefined; loaded: boolean; edited: boolean; pick: () => void }) {

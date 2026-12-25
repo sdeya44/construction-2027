@@ -13,6 +13,7 @@ import { activeChecks, annotate, commit, get, setUi, settled, subscribe, toast }
 let blocked: Partial<Record<CheckId, string>> = {}, running = false;
 const subs = new Set<() => void>(), tell = () => subs.forEach((f) => f());
 let snap = { blocked, running }; const set = (b: typeof blocked, r: boolean) => { blocked = b; running = r; snap = { blocked, running }; tell(); };
+export async function checksDone(): Promise<void> { while (running) await new Promise((r) => setTimeout(r, 100)); }
 export const useCheckRun = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => snap);
 
 const mark = (ids: RunId[]) => annotate((p) => ({ ...p, checks: record(p, get().m, get().env, ids, new Date().toISOString()) }));
