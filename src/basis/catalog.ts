@@ -30,7 +30,7 @@ export const GROUPS: { id: GroupId; name: string }[] = [
 ];
 export const STANDARDS = [
   { part: 'EN 1990:2002+A1', topic: 'צירופי עומסים' }, { part: 'EN 1991-1-1, 1991-1-3, 1991-1-4', topic: 'עומסים קבועים, שימושיים, שלג ורוח' },
-  { part: 'EN 1993-1-1:2005', topic: 'יציבות, סטיות ומקדמי חתך' }, { part: 'EN 1993-1-3:2006, 1993-1-5:2006', topic: 'פטות דקות דופן' }, { part: 'EN 1993-1-8:2005', topic: 'מחברים' }, { part: 'EN 1992-1-1', topic: 'לחץ על הבטון בבסיסים' },
+  { part: 'EN 1993-1-1:2005', topic: 'יציבות, סטיות ומקדמי חתך' }, { part: 'EN 1993-1-3:2006, 1993-1-5:2006', topic: 'פטות דקות דופן' }, { part: 'EN 1993-1-8:2005', topic: 'מחברים' }, { part: 'EN 1992-1-1, 1992-4', topic: 'לחץ על הבטון ועיגון' }, { part: 'EN 1997-1:2004', topic: 'יסוד בודד' },
 ];
 const YES = [{ v: 'open', label: 'לא הוחלט' }, { v: 'yes', label: 'חל' }, { v: 'no', label: 'לא חל' }];
 const TERRAIN = [{ v: '0', label: '0: ים או חוף פתוח' }, { v: 'I', label: 'I: שטח מישורי חשוף' }, { v: 'II', label: 'II: שטח פתוח, מכשולים בודדים' }, { v: 'III', label: 'III: פרברים, יער, כפר' }, { v: 'IV', label: 'IV: עירוני צפוף' }];
@@ -40,7 +40,7 @@ const applies = (id: string, label: string): Item => ({ id, group: 'applies', la
 const gM = (id: string, label: string, value: number, ref: string, evidence: Evidence): Item => ({ id, group: 'resistance', label, unit: '', value, min: 1, max: 3, step: 0.05, ref, evidence, affects: 'joints', strict: true });
 const comb = (id: string, label: string, value: number, min: number, max: number, ref: string): Item => ({ id, group: 'combos', label, unit: '', value, min, max, step: 0.05, ref, evidence: 'library', affects: 'analysis', strict: true });
 const clad = (id: string, label: string, unit: string, max: number, step: number, ref: string, hint: string): Item => ({ id, group: 'thin', label, unit, value: null, min: 0, max, step, ref, hint, evidence: 'start', affects: 'thin', strict: true, auto: 'מחושב מהפח' });
-const ground = (id: string, label: string, unit: string, value: number, min: number, max: number, step: number, ref: string, hint: string): Item => ({ id, group: 'ground', label, unit, value, min, max, step, ref, hint, evidence: 'start', affects: 'joints' });
+const ground = (id: string, label: string, unit: string, value: number, min: number, max: number, step: number, ref: string, hint: string): Item => ({ id, group: 'ground', label, unit, value, min, max, step, ref, ...(hint ? { hint } : {}), evidence: 'start', affects: 'joints' });
 const sheet = (id: string, label: string, unit: string, value: number, min: number, max: number, step: number, ref: string, hint = ''): Item => ({ id, group: 'thin', label, unit, value, min, max, step, ref, ...(hint ? { hint } : {}), evidence: 'start', affects: 'thin' });
 const CS = 'EN 1993-1-3 10.1.1(6). מיצרן החיפוי, לפי ההברגה בפועל', CC = 'EN 1993-1-3 10.1.5.2. מיצרן החיפוי, מחישוב או מניסוי', HS = 'S, החלק ששייך לפטה אחת', HC = 'CD, מומנט למטר פטה ולרדיאן';
 /** EN 1993-1-1 7.2 משאיר את הגבולות לנספח הלאומי וללקוח */
@@ -76,7 +76,11 @@ export const ITEMS = [
   gM('M5', 'γM5, צינורות', 1, 'EN 1993-1-8 טבלה 2.1, ערך מומלץ', 'read'), gM('c', 'γc, בטון', 1.5, 'EN 1992-1-1 2.4.2.4, ערך מומלץ', 'library'),
   { id: 'fck', group: 'resistance', label: 'חוזק בטון ליסודות, fck', unit: 'MPa', value: 25, min: 12, max: 90, step: 5, ref: 'ב-30: 30 MPa בקובייה, C25/30. נמסר לפרויקט', hint: 'חוזק גליל, ולא חוזק קובייה', evidence: 'start', affects: 'joints' },
 
-  ground('footL', 'יסוד: אורך', 'מ״מ', 1000, 0, 10000, 50, 'נמסר לפרויקט', 'בכיוון גובה העמוד. 0: לא ידוע'), ground('footW', 'יסוד: רוחב', 'מ״מ', 1000, 0, 10000, 50, 'נמסר לפרויקט', '0: לא ידוע'), ground('footH', 'יסוד: גובה', 'מ״מ', 1000, 0, 5000, 50, 'נמסר לפרויקט', '0: לא ידוע'),
+  { ...ground('footL', 'יסוד: אורך', 'מ״מ', 1000, 0, 10000, 50, 'נמסר לפרויקט', 'בכיוון גובה העמוד. 0: לא ידוע'), affects: 'analysis' }, { ...ground('footW', 'יסוד: רוחב', 'מ״מ', 1000, 0, 10000, 50, 'נמסר לפרויקט', '0: לא ידוע'), affects: 'analysis' }, ground('footH', 'יסוד: גובה', 'מ״מ', 1000, 0, 5000, 50, 'נמסר לפרויקט', '0: לא ידוע'),
+  { ...ground('soilE', 'קרקע: מודול אלסטיות', 'MPa', 25, 0, 500, 5, 'ערך מקובל לחרסית קשה, בצד הגבוה. לפי דוח הקרקע', '0: בסיס שאינו מסתובב, למשל על כלונסאות או רפסודה. ערך גבוה נותן מומנט גדול יותר בבסיס'), affects: 'analysis' }, { ...ground('soilNu', 'קרקע: מקדם פואסון', '', 0.5, 0, 0.5, 0.05, 'חרסית רוויה, עומס קצר', ''), affects: 'analysis' },
+  ground('soilQ', 'קרקע: מאמץ מגע מותר', 'kPa', 100, 10, 2000, 5, 'ערך מקובל לחרסית: 50 עד 150. לפי דוח הקרקע', 'מותר, בלי מקדמים. 100 kPa הם 1 ק״ג לסמ״ר'), ground('soilC', 'קרקע: חוזק גזירה לא מנוקז, cu', 'kPa', 50, 5, 500, 5, 'ערך מקובל לחרסית בינונית. לפי דוח הקרקע', 'להחלקה'), ground('soilMu', 'קרקע: מקדם חיכוך מתחת ליסוד', '', 0.35, 0.1, 0.8, 0.05, 'ערך מקובל לחרסית. לפי דוח הקרקע', 'להחלקה'),
+  { id: 'footTie', group: 'ground', label: 'רצפה או קורת קשר נושאת את הכוח האופקי', unit: '', value: 'no', options: [{ v: 'no', label: 'לא' }, { v: 'yes', label: 'כן' }], ref: 'החלטת המתכנן', hint: 'כן: בלי החלקה, ובלי המומנט של הכוח האופקי ביסוד. הקשר עצמו אינו נבדק', evidence: 'start', affects: 'joints' },
+  { ...ground('rhoC', 'משקל מרחבי של בטון', 'kN/m³', 25, 20, 27, 0.5, 'EN 1991-1-1 טבלה A.1: 24, ועוד 1 לזיון', ''), evidence: 'memory', strict: true }, { ...ground('Gstb', 'γG,stb, קבוע מייצב', '', 0.9, 0.5, 1, 0.05, 'EN 1997-1 טבלה A.1, ערך מומלץ', ''), evidence: 'library', strict: true }, { ...ground('gRh', 'γR;h, החלקה', '', 1.1, 1, 2, 0.05, 'EN 1997-1 טבלה A.5, R2, ערך מומלץ', ''), evidence: 'library', strict: true },
 
   limit('driftLimit', 'היסט ראש עמוד', 'H /', 150, 'מסגרת בלי עגורן', 'יחסית לבסיס. קבוע ומשתנה יחד'), limit('beamLimit', 'שקיעת קורה', 'L /', 200, 'גגות', 'קורות וקורות גג. הרכיב האנכי, בין התמיכות'),
   limit('purlinLimit', 'שקיעת פטת גג', 'L /', 200, 'גגות', 'השקול בשני הצירים. יצרן החיפוי עשוי לדרוש גבול אחר'), limit('girtLimit', 'שקיעת פטת קיר', 'L /', 150, 'פטה שנושאת חיפוי מתכת', 'השקול בשני הצירים'), limit('postLimit', 'כיפוף עמוד', 'L /', 150, 'עמוד שנושא חיפוי מתכת', 'גם עמוד חזית. יחסית לקו שבין הבסיס לראש'),

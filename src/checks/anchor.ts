@@ -68,15 +68,15 @@ export const together = (n: number, v: number) => (n > 1 || v > 1 ? Math.max(n, 
 
 export interface AnchorRow { name: string; Ed: number; Rd: number; ref: string; unit: 'kN' | ''; note?: string }
 /** כל מצבי הכשל בבטון למצב עומס אחד. T: מתיחה על כל הקבוצה, V: גזירה */
-export function concreteRows(a: Cast, p: XY[], b: Block, T: number, V: number): AnchorRow[] {
-  const g = GAMMA.c, out: AnchorRow[] = [], n = p.length, C = cone(a, p, b), ns: number[] = [0], vs: number[] = [0], add = (l: number[], name: string, Ed: number, Rk: number, ref: string, note?: string) => { l.push(Ed / (Rk / g)); out.push({ name, Ed, Rd: Rk / g, ref, unit: 'kN', ...(note ? { note } : {}) }); };
+export function concreteRows(a: Cast, p: XY[], b: Block, T: number, V: number, /** העוגנים המתוחים, והאקסצנטריות של המתיחה ביניהם */ pull: { p: XY[]; e: number } = { p, e: 0 }): AnchorRow[] {
+  const g = GAMMA.c, out: AnchorRow[] = [], n = pull.p.length, C = cone(a, pull.p, b), psiE = 1 / (1 + (2 * pull.e) / (3 * C.hef)), top = (T / n) * (pull.e ? 2 : 1), all = pull.p === p ? C : cone(a, p, b), ns: number[] = [0], vs: number[] = [0], add = (l: number[], name: string, Ed: number, Rk: number, ref: string, note?: string) => { l.push(Ed / (Rk / g)); out.push({ name, Ed, Rd: Rk / g, ref, unit: 'kN', ...(note ? { note } : {}) }); };
   if (T > 0) {
-    add(ns, 'בטון: עקירת חרוט', T, C.N, 'EN 1992-4 7.2.1.4', `hef=${a.hef.toFixed(0)}${C.hef < a.hef - 0.5 ? `, ביסוד צר ${C.hef.toFixed(0)}` : ''} מ"מ, Ac/Ac0=${C.area.toFixed(2)}, ψ=${C.psi.toFixed(2)}`);
-    add(ns, 'בטון: שליפת העוגן', T / n, pullout(a), 'EN 1992-4 7.2.1.5', `ראש בקוטר ${a.dh} מ"מ`);
-    const q = blowout(a, p, b); if (q) add(ns, 'בטון: התפרצות צד', (T / n) * q.n, q.N, 'EN 1992-4 7.2.1.8', `מרחק מהשפה ${q.c1.toFixed(0)} מ"מ`);
+    add(ns, 'בטון: עקירת חרוט', T, C.N * psiE, 'EN 1992-4 7.2.1.4', `hef=${a.hef.toFixed(0)}${C.hef < a.hef - 0.5 ? `, ביסוד צר ${C.hef.toFixed(0)}` : ''} מ"מ, Ac/Ac0=${C.area.toFixed(2)}, ψ=${(C.psi * psiE).toFixed(2)}${pull.p !== p ? `, ${n} עוגנים מתוחים` : ''}`);
+    add(ns, 'בטון: שליפת העוגן', top, pullout(a), 'EN 1992-4 7.2.1.5', `ראש בקוטר ${a.dh} מ"מ`);
+    const q = blowout(a, pull.p, b); if (q) add(ns, 'בטון: התפרצות צד', top * q.n, q.N, 'EN 1992-4 7.2.1.8', `מרחק מהשפה ${q.c1.toFixed(0)} מ"מ`);
   }
   if (V > 0) {
-    add(vs, 'בטון: התפרצות לאחור', V, pryout(a, C.N), 'EN 1992-4 7.2.2.4'); const e = edgeShear(a, p, b); if (e) add(vs, 'בטון: שבירת השפה', V, e.V, 'EN 1992-4 7.2.2.5', `מרחק מהשפה ${e.c1.toFixed(0)} מ"מ. כל הגזירה על השורה הקרובה, לכיוון השפה החלשה`);
+    add(vs, 'בטון: התפרצות לאחור', V, pryout(a, all.N), 'EN 1992-4 7.2.2.4'); const e = edgeShear(a, p, b); if (e) add(vs, 'בטון: שבירת השפה', V, e.V, 'EN 1992-4 7.2.2.5', `מרחק מהשפה ${e.c1.toFixed(0)} מ"מ. כל הגזירה על השורה הקרובה, לכיוון השפה החלשה`);
   }
   if (T > 0 && V > 0) out.push({ name: 'בטון: מתיחה עם גזירה', Ed: together(Math.max(...ns), Math.max(...vs)), Rd: 1, ref: 'EN 1992-4 7.2.3.1', unit: '' });
   return out;

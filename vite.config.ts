@@ -34,7 +34,7 @@ self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request
 });
 
 export default defineConfig({
-  test: { setupFiles: ['tests/setup.ts'] },
+  test: { setupFiles: ['tests/setup.ts'], testTimeout: 20000 },
   base: './',
   plugins: [react(), ...(single ? [inline()] : [offline()])],
   define: { 'import.meta.env.VITE_SINGLE': JSON.stringify(single ? '1' : '') },

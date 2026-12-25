@@ -36,6 +36,7 @@ export interface AnalysisModel {
   /** קשר קשיח בין צירים שאינם נפגשים */
   links: { id: string; i: string; j: string; web: Axis; relJ: string; joint: string }[];
   supports: { node: string; joint: string; fix: [number, number, number, number, number, number] }[];
+  /** קפיץ בבסיס, לצירופים שבהם הבסיס אינו פרק. profile: החתך של הקטע הקצר שלידו */ bases: { joint: string; node: string; element: string; at: 'i' | 'j'; profile: string }[];
   /** איפה קוראים את הכוחות של כל מחבר. element ריק: האלמנט רציף מעל הסמך, והכוח נקרא מהקשר. */
   ends: { joint: string; member: string; element?: string; at: 'i' | 'j'; link?: string }[];
   /** האלמנטים שלאורכם נדרשים כוחות פנימיים, לתכן האלמנט */ track: string[];
@@ -100,7 +101,7 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
   const alias = new Map<string, string>(), find = (n: string): string => (alias.has(n) ? find(alias.get(n)!) : n);
   const nodeAt = (q: Member, t: number): string => { const l = cuts.get(q.id)!, h = l.find((c) => Math.abs(c.t - t) < 1); if (h) return h.node; const id = `N${++nn}`; nodes.set(id, at(q, t)); l.push({ t, node: id }); return id; };
   const links: AnalysisModel['links'] = [], supports: AnalysisModel['supports'] = [], ends: (AnalysisModel['ends'][number] & { end?: 'a' | 'b' })[] = [], stubs: AnalysisModel['stubs'] = [], rel = new Set<string>(), held = new Map<string, number[]>(), hold = (q: Member, t: number) => { (held.get(q.id) ?? held.set(q.id, []).get(q.id)!).push(t); }, trim = new Map(mem.map((q) => [q.id, [0, L(q)] as [number, number]]));
-  const springs = new Map<string, { a: number; b: number; I: number; key: string }[]>(), relZ = new Set<string>(), seats: Seat[] = [], undecided: string[] = [], semi: string[] = [], propped = new Set<string>();
+  const rock: { joint: string; node: string; q: Member; S: number }[] = [], springs = new Map<string, { a: number; b: number; I: number; key: string }[]>(), relZ = new Set<string>(), seats: Seat[] = [], undecided: string[] = [], semi: string[] = [], propped = new Set<string>();
 
   /**
    * קפיץ סיבובי בציר החזק: קטע קצר של הקורה, באורך l, עם EI = S·l. סיבובו תחת מומנט אחיד הוא M/S. שני המנועים מקבלים אותו בלי רכיב מיוחד.
@@ -120,7 +121,7 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
     const soft = typeof J.fixity === 'object' ? J.fixity.sj * 1e6 : 0; if (soft && !['base', 'beamColumn', 'apex', 'splice'].includes(J.family)) { semi.push(J.id); continue; }
     const pinned = J.fixity === 'pinned';
     if (J.family === 'base') {
-      const node = nodeAt(s.sec, s.end === 'a' ? 0 : L(s.sec)); if (soft) { spring(s.sec, s.end === 'a' ? 0 : L(s.sec), 100, soft); relZ.add(`${s.sec.id}:${s.end}`); } supports.push({ node, joint: J.id, fix: pinned ? [1, 1, 1, 0, 0, 1] : [1, 1, 1, 1, 1, 1] }); ends.push({ joint: J.id, member: s.sec.id, at: s.end === 'a' ? 'i' : 'j', end: s.end }); continue;
+      const node = nodeAt(s.sec, s.end === 'a' ? 0 : L(s.sec)); if (soft) { spring(s.sec, s.end === 'a' ? 0 : L(s.sec), 100, soft); relZ.add(`${s.sec.id}:${s.end}`); } supports.push({ node, joint: J.id, fix: pinned ? [1, 1, 1, 0, 0, 1] : [1, 1, 1, 1, 1, 1] }); if (pinned && J.stiff && p.fixity[J.id] === undefined) { nodeAt(s.sec, s.end === 'a' ? 100 : L(s.sec) - 100); rock.push({ joint: J.id, node, q: s.sec, S: J.stiff.sj * 1e6 }); } ends.push({ joint: J.id, member: s.sec.id, at: s.end === 'a' ? 'i' : 'j', end: s.end }); continue;
     }
     if (J.family === 'fly') {
       // ציר הזוויתן מוסט לצד בחצי רוחב הרגל. במודל הוא במישור שעובר בציר הפטה: קשר קשיח של כ-27 מ"מ מקלקל את הדיוק של המשוואות בסדר שני
@@ -176,6 +177,8 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
   if (approx.size) notes.push(`בפרופילים ${[...approx].join(', ')} הוזנחה מכפלת האינרציה: הכיפוף חושב בצירי הגוף והאגף`);
   const of = new Map<string, AnalysisModel['elements']>(); for (const e of elements) (of.get(e.member) ?? of.set(e.member, []).get(e.member)!).push(e);
 
+  const bases = rock.map(({ joint, node, q, S }): AnalysisModel['bases'][number] => { const e = of.get(q.id)!.find((x) => x.i === node || x.j === node)!, l = e.x1 - e.x0, profile = `${q.profile}~b${Math.round(S / 1e6)}/${Math.round(l)}`; sections[profile] = { ...sections[q.profile]!, Iy: (S * l) / 210000 }; return { joint, node, element: e.id, at: e.i === node ? 'i' : 'j', profile }; });
+
   // רצועות העמסה
   const D = resolve(p.basis), open: (AnalysisModel['shapes'][number] & { canopy: Canopy })[] = [], dirs = new Map<string, { ax: Axis; ay: Axis }>(), areas: AnalysisModel['areas'] = [], shapes: AnalysisModel['shapes'] = [], noWind: string[] = [];
   const wind = (o: Project['objects'][number], all: Surface[], loc: (q: Vec3) => Axis, ax: Axis, ay: Axis) => {
@@ -218,9 +221,9 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
   const columns = mem.filter((q) => q.role === 'column' && Math.abs(F.get(q.id)!.ex.z) > 0.9 && supports.some((s) => cuts.get(q.id)!.some((c) => find(c.node) === find(s.node)))).map((q) => { const l = of.get(q.id)!, a = nodes.get(l[0]!.i)!, b = nodes.get(l[l.length - 1]!.j)!, flip = a.z > b.z; return { member: q.id, top: find(flip ? l[0]!.i : l[l.length - 1]!.j), bottom: find(flip ? l[l.length - 1]!.j : l[0]!.i), height: Math.abs(a.z - b.z), ...(dirs.get(q.objId ?? '') ?? { ax: [1, 0, 0] as Axis, ay: [0, 1, 0] as Axis }) }; });
   const used = new Set([...elements, ...links].flatMap((e) => [find(e.i), find(e.j)]));
   const M: Omit<AnalysisModel, 'inputKey'> = {
-    format: 'k27-model/5', units: { length: 'mm', force: 'N' }, modelKey: m.analysisKey, loadsKey: loadsKey(p), combos: plan(D.actions, D.factors, shapes, noWind), actions: D.actions, factors: D.factors,
+    format: 'k27-model/5', units: { length: 'mm', force: 'N' }, modelKey: m.analysisKey, loadsKey: loadsKey(p), combos: plan(D.actions, D.factors, shapes, noWind, bases.length > 0), actions: D.actions, factors: D.factors,
     nodes: Object.fromEntries([...nodes].filter(([k]) => used.has(k)).map(([k, q]) => [k, v3(q)])), sections,
-    elements: elements.map((e) => ({ ...e, i: find(e.i), j: find(e.j) })), links: links.map((l) => ({ ...l, i: find(l.i), j: find(l.j) })), supports: supports.map((s) => ({ ...s, node: find(s.node) })),
+    elements: elements.map((e) => ({ ...e, i: find(e.i), j: find(e.j) })), links: links.map((l) => ({ ...l, i: find(l.i), j: find(l.j) })), supports: supports.map((s) => ({ ...s, node: find(s.node) })), bases: bases.map((x) => ({ ...x, node: find(x.node) })),
     ends: ends.map(({ end, ...e }) => { if (e.link) return e; const l = of.get(e.member)!; return { ...e, element: (end === 'a' ? l[0]! : l[l.length - 1]!).id }; }),
     track: mem.map((q) => q.id), spans: spansOf(mem, m.joints.values(), of, held, at), stays: staysOf(mem, m.joints.values(), of, seats, (id) => F.get(id)!.ex).map((s) => ({ ...s, pts: s.pts.map((q) => ({ ...q, node: find(q.node) })), ends: s.ends.map(find) as [string, string] })), stubs: stubs.map((s) => ({ ...s, node: find(s.node) })), areas, shapes, noWind, columns,
   };
@@ -232,7 +235,7 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
 /** בנייה שאינה נכשלת: תקלה בתרגום נרשמת כבעיה, והמודל אינו מוכן להרצה */
 export function tryBuild(p: Project, m: Source): Built {
   try { return buildAnalysisModel(p, m); } catch (e) {
-    const M = { format: 'k27-model/5', modelKey: m.analysisKey, loadsKey: loadsKey(p), inputKey: '', combos: null, ends: [], track: [], spans: [], stays: [], shapes: [], noWind: [] } as unknown as AnalysisModel;
+    const M = { format: 'k27-model/5', modelKey: m.analysisKey, loadsKey: loadsKey(p), inputKey: '', combos: null, bases: [], ends: [], track: [], spans: [], stays: [], shapes: [], noWind: [] } as unknown as AnalysisModel;
     return { model: M, problems: [`המודל החישובי לא נבנה: ${(e as Error).message}`], notes: [] };
   }
 }

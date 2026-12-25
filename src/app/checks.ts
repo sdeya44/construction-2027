@@ -46,8 +46,8 @@ const weak = () => { const m = get().m, soft = new Set(m.issues.filter((i) => i.
 export async function strengthenAll(): Promise<void> {
   for (let round = 0; round < 3; round++) {
     if (!(await strengthenOnce())) return; await settled(); if (get().m.forces.state !== 'stale') return;
-    if (!(await service())) { toast('חיזוק הברך שינה את הקשיחות שלה, והכוחות הקודמים אינם תקפים. יש להריץ את האנליזה שוב', true); return; }
-    setUi({ toast: { text: 'הקשיחות של הברך השתנתה. מריץ את האנליזה שוב…' } }); await runChecks([...RUNS]); await settled(); if (get().m.forces.state !== 'complete') return;
+    if (!(await service())) { toast('החיזוק שינה את הקשיחות של ברך או בסיס, והכוחות הקודמים אינם תקפים. יש להריץ את האנליזה שוב', true); return; }
+    setUi({ toast: { text: 'הקשיחות של ברך או בסיס השתנתה. מריץ את האנליזה שוב…' } }); await runChecks([...RUNS]); await settled(); if (get().m.forces.state !== 'complete') return;
     if (!weak().length) { toast('המחברים חוזקו, והאנליזה רצה שוב עם הקשיחות החדשה'); return; }
   }
 }

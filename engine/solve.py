@@ -265,6 +265,14 @@ def part(M, only):
             'supports': [dict(node=k, joint='', fix=[1] * 6) for k in sorted(held)] + [dict(node=k, joint='', fix=f) for k, f in own.items() if k not in held]}
 
 
+def stiff_bases(M):
+    """אותו מודל, עם קפיץ בבסיס במקום פרק: הקטע הקצר שליד הבסיס מקבל את החתך של הקפיץ, והסמך רתום. בציר החלש נשאר פרק."""
+    B = {b['element']: b for b in M['bases']}
+    held = {b['node'] for b in M['bases']}
+    el = [{**{k: v for k, v in e.items() if k != '_ax'}, 'profile': B[e['id']]['profile'], 'rel' + B[e['id']]['at'].upper(): 'Mz'} if e['id'] in B else e for e in M['elements']]
+    return {**M, 'elements': el, 'supports': [{**s, 'fix': [1] * 6} if s['node'] in held else s for s in M['supports']]}
+
+
 def check_plan(M, jobs):
     """הצירופים נקבעו בתוכנה לפני החישוב. המנוע בנה אותם לבדו, וכל פער עוצר את ההרצה."""
     want = {c['id']: c for c in M.get('combos') or []}
@@ -276,7 +284,7 @@ def check_plan(M, jobs):
         raise LD.LoadError(f'רשימת הצירופים במודל שונה מזו של המנוע: {", ".join(d[:6])}')
     for n, c in got.items():
         a, b = want[n]['factors'], c['factors']
-        if want[n]['kind'] != c['kind'] or want[n].get('only') != c['only'] or set(a) != set(b) or any(abs(a[k] - b[k]) > 1e-9 for k in a):
+        if want[n]['kind'] != c['kind'] or want[n].get('only') != c['only'] or bool(want[n].get('base')) != c['base'] or set(a) != set(b) or any(abs(a[k] - b[k]) > 1e-9 for k in a):
             raise LD.LoadError(f'המקדמים של צירוף {n} שונים בין התוכנה למנוע')
 
 
@@ -285,6 +293,7 @@ def run(M, progress=lambda done, total: None, cancelled=lambda: False, main=adap
     cases, combos, facts, notes = LD.build(M)
     rows, ends, reasons, status, mem, defl = [], [], [], 'ok', {}, {}
     whole, parts = M, {}
+    rocked = stiff_bases(M) if M.get('bases') else None
     jobs = expand(combos)
     check_plan(M, jobs)
     for i, (name, c, d) in enumerate(jobs):
@@ -296,7 +305,7 @@ def run(M, progress=lambda done, total: None, cancelled=lambda: False, main=adap
             row['only'] = c['only']
         rows.append(row)
         W = factored(cases, c['factors'])
-        M = whole
+        M = rocked if c['base'] else whole
         if c['only']:
             M = parts[c['only']] = parts.get(c['only']) or part(whole, c['only'])
             W = {e['id']: W[e['id']] for e in M['elements'] if e['id'] in W}

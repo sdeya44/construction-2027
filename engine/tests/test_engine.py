@@ -916,6 +916,39 @@ class Hang(unittest.TestCase):
         self.assertAlmostEqual(V / (n * .625 * 6000), 1, delta=.07)
 
 
+class Bases(unittest.TestCase):
+    """בסיס שאינו פרק: קפיץ בכל בסיס, בצירופים שמסומנים r"""
+
+    def test_hand(self):
+        """עמוד עם קפיץ S בבסיס וסמך צידי בראש, עומס אחיד w: M = (wL²/8)/(1+3EI/SL). הקצה הראשון משמש כקטע הקפיץ"""
+        S, L, w, l = 2e10, 6000., 5., 10.
+        M = model({'a': [0, 0, 0], 'm': [0, 0, l], 'b': [0, 0, L]}, [('1', 'B', 'a', 'm', [1, 0, 0], '', '', 'frame'), ('2', 'B', 'm', 'b', [1, 0, 0], '', '', 'frame')], [('a', [1, 1, 1, 0, 0, 1]), ('b', [1, 1, 0, 0, 0, 0])])
+        M['sections'] = {**SEC, 'B~b': {**SEC['B'], 'Iy': S * l / A.E}}
+        M['bases'] = [dict(joint='a', node='a', element='1', at='i', profile='B~b')]
+        W = {'1': np.array([w, 0, 0]), '2': np.array([w, 0, 0])}
+        R = solve.stiff_bases(M)
+        exact = w * L**2 / 8 / (1 + 3 * A.E * SEC['B']['Iy'] / (S * L))
+        for n, e in ENGINES.items():
+            with self.subTest(n):
+                self.assertAlmostEqual(abs(e(R, W, {}, False, None)['f']['1'][4]) / exact, 1, delta=.01)
+                self.assertAlmostEqual(e(M, W, {}, False, None)['f']['1'][4], 0, delta=1)
+        self.assertEqual(M['supports'][0]['fix'], [1, 1, 1, 0, 0, 1])
+
+    def test_shed(self):
+        """בסככה: הבסיס מקבל מומנט רק בצירופי r. בכבידה גם המומנט בברך גדל, ולכן פרק לבדו אינו חסם"""
+        M = shed()
+        cases, J, _, _ = LD.build(M)
+        self.assertEqual(sum(c['base'] for c in J.values()), sum(c['kind'] == 'uls' and not c['only'] and not c['base'] for c in J.values()))
+        W = solve.factored(cases, J['U1']['factors'])
+        P = solve.stub_points(M, W)
+        pin, rock = (A.opensees(m, W, P, True, None) for m in (M, solve.stiff_bases(M)))
+        base, knee = ([e for e in M['ends'] if t(e)] for t in (lambda e: e['joint'] == 'S1/F2.C0:a', lambda e: e['joint'] == 'S1/F2.RL0:a'))
+        m = [abs(solve.end_forces({**M, 'ends': k}, r)[0]['My']) for k in (base, knee) for r in (pin, rock)]
+        self.assertLess(m[0], .01)
+        self.assertGreater(m[1], 5)
+        self.assertGreater(m[3], m[2])
+
+
 class Run(unittest.TestCase):
     def calm(self):
         M = shed()

@@ -243,8 +243,8 @@ def build(M):
     G, Q, Qs, Qw = num(g['Gsup']), num(g['Q']), g['Q'] * g['psiS'], g['Q'] * g['psiW']
     live = [(k, t) for k, t, v in (('Q', 'שימושי', A['live']), ('S', 'שלג', A['snow'])) if v]
 
-    def put(name, kind, f, text, wind=None, only=None):
-        C[name] = dict(kind=kind, factors=f, text=text, wind=wind, only=only)
+    def put(name, kind, f, text, wind=None, only=None, base=False):
+        C[name] = dict(kind=kind, factors=f, text=text, wind=wind, only=only, base=base)
     n = 0
     if not live and not label:
         put('U1', 'uls', {'G': g['Gsup']}, f'{G}G')
@@ -266,6 +266,10 @@ def build(M):
     for w, l in label.items():
         m += 1
         put(f'S{m}', 'sls', {'G': 1.0, w: 1.0}, f'G + W. {l["text"]}', (l['axis'], l['sign']), l.get('only'))
+    if M.get('bases'):  # הבסיס בין פרק לקפיץ: כל צירוף של השלד נבדק בשני הקצוות
+        for k, c in [(k, c) for k, c in C.items() if c['kind'] == 'uls' and not c['only']]:
+            put(k + 'r', 'uls', c['factors'], c['text'] + '. בסיסים עם קפיץ', c['wind'], base=True)
+        notes.append('כל צירוף הרס של השלד מחושב פעמיים: עם בסיסים פרקיים, ועם הקשיחות המחושבת של הבסיס והקרקע (צירופים עם r). השירות מחושב עם פרק')
     if A['live'] and label:
         notes.append('עומס שימושי בגג אינו משולב עם רוח או שלג (EN 1991-1-1 3.3.2)')
     notes.append('רעידת אדמה, עגורנים, טמפרטורה והתנגשות לא נכללו')

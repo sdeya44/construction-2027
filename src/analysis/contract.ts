@@ -15,14 +15,14 @@ export function localRoles(M: Pick<AnalysisModel, 'elements'>): [string, string]
 /** האם הצירוף המקומי נדרש לאלמנט מהתפקיד הזה. clad: פטות הגג והקיר, התלייה ומוטות התמיכה שנשענים עליהן */
 export type Local = 'purlin' | 'clad';
 export const asksLocal = (only: Local, role: string | undefined) => (only === 'purlin' ? role === 'purlin' : role === 'purlin' || role === 'girt' || role === 'hang');
-export interface Combo { id: string; kind: 'uls' | 'sls'; factors: Record<string, number>; /** הלחץ המקומי בצירוף תקף לתפקיד הזה בלבד. תוצאות של אלמנטים אחרים אינן נמסרות */ only?: Local }
+export interface Combo { id: string; kind: 'uls' | 'sls'; factors: Record<string, number>; /** הלחץ המקומי בצירוף תקף לתפקיד הזה בלבד. תוצאות של אלמנטים אחרים אינן נמסרות */ only?: Local; /** הבסיסים בקשיחות המחושבת שלהם במקום פרק */ base?: true }
 type Shape = AnalysisModel['shapes'][number];
 
 /**
  * כל הצירופים הנדרשים, לפי העומסים וצורת הגג. null: אי אפשר לקבוע רשימה.
  * המנוע בונה את הצירופים בעצמו ומשווה לרשימה הזו. פער עוצר את ההרצה.
  */
-export function plan(a: Design['actions'], f: Design['factors'], shapes: Shape[], noWind: string[]): Combo[] | null {
+export function plan(a: Design['actions'], f: Design['factors'], shapes: Shape[], noWind: string[], bases = false): Combo[] | null {
   const G = f.Gsup, Q = f.Q, out: Combo[] = [], live = [...(a.live ? ['Q'] : []), ...(a.snow ? ['S'] : [])], wind: string[] = [];
   if (a.wind) {
     if (!shapes.length || noWind.length || shapes.some((s) => !(s.slope >= 0 && s.slope <= (s.canopy ? 30 : 45)))) return null;
@@ -42,6 +42,8 @@ export function plan(a: Design['actions'], f: Design['factors'], shapes: Shape[]
   for (const k of live) still({ G, [k]: Q });
   for (const w of wind) { blow({ G: f.Ginf, [w]: Q }, w); blow({ G, [w]: Q, ...(a.snow ? { S: Q * f.psiS } : {}) }, w); if (a.snow) blow({ G, S: Q, [w]: Q * f.psiW }, w); }
   [...live, ...wind].forEach((k, i) => out.push({ id: `S${i + 1}`, kind: 'sls', factors: { G: 1, [k]: 1 }, ...part(k) }));
+  // הבסיס בין פרק לקפיץ: כל צירוף של השלד נבדק בשני הקצוות. אחרי כל האחרים, כדי ששמות הצירופים לא ישתנו
+  if (bases) out.push(...out.filter((c) => c.kind === 'uls' && !c.only).map((c): Combo => ({ ...c, id: c.id.replace(/^U\d+/, '$&r'), base: true })));
   return out;
 }
 

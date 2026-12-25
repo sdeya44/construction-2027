@@ -66,7 +66,7 @@ export function onSite(j: JointState, c: ConnChoice): ConnChoice {
 export interface Sized { choice: ConnChoice; report: StrengthReport; state: JointState }
 
 /** 6.3.1: כשהקשיחות של המחבר נכנסה לאנליזה, המומנט חייב להישאר עד 2/3 מההתנגדות. אחרת הפרט החדש שומר על חוזק ומפר את המודל */
-const inRange = (p: Project, id: string, t: ConnType, r: StrengthReport) => !t.stiff || p.fixity[id] !== undefined || r.rows.every((x) => !x.name.startsWith('מומנט: קבוצות') || x.util <= 2 / 3 + 1e-9);
+const inRange = (p: Project, id: string, t: ConnType, r: StrengthReport) => !t.stiff || t.families.includes('base') || p.fixity[id] !== undefined || r.rows.every((x) => !x.name.startsWith('מומנט: קבוצות') || x.util <= 2 / 3 + 1e-9);
 /** מתאים בחירה אחת לכוחות, או null אם לא נמצא פרט שעובר גם חוזק וגם גאומטריה */
 function sizeChoice(p: Project, j0: JointState, t: ConnType, choice: ConnChoice, limit: number): Sized | null {
   const id = j0.id, cases = casesOf(p, j0.site, t, choice, true), base = { ...t.defaults(j0.site), ...choice.params }, tryIt = (c: ConnChoice): Sized | null => { const j = derive({ ...p, joints: { ...p.joints, [id]: c } }, true).joints.get(id); return j && !j.problems.length && holds(j.report) && inRange(p, id, t, j.report) ? { choice: c, report: j.report, state: j } : null; };
