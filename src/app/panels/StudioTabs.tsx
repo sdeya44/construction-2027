@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { BOLT_SIZES } from '../../connect/builder';
 import { allVars, compVars, surfaces, VAR_HELP } from '../../connect/comps';
-import { aroundJoint, candidatesFor, evaluate, type Alternative } from '../../connect/design';
+import { candidatesFor, evaluateAll, hasForces, placesOf, type Alternative, type Place } from '../../connect/design';
 import type { JointState } from '../../connect/engine';
 import { evalExpr, type Vars } from '../../core/expr';
 import type { CompBolts, CompPlate, ConnChoice, JointComp, JointVar, Val } from '../../model/types';
@@ -82,18 +82,24 @@ function CompForm({ j, ed, q, v, surf, err, onDone }: { j: JointState; ed: A.Edi
 }
 
 const SORT = [{ v: 'util', label: 'ניצול' }, { v: 'plateKg', label: 'משקל פלטות' }, { v: 'bolts', label: 'מספר ברגים' }, { v: 'weldM', label: 'אורך ריתוך' }] as const;
-/** כל החלופות לצומת, מותאמות לכוחות. מחושבות אחת אחת כדי שהמסך יישאר פעיל. */
-export function CompareTab({ j }: { j: JointState }) {
-  const p = useStore((s) => s.p), loads = p.loads[j.id], valid = useStore((s) => s.m.forcesValid), forces = valid ? p.forces?.joints[j.id] : undefined, loaded = !!forces?.length || (!!loads && Object.values(loads).some((x) => !!x)), [rows, setRows] = useState<Alternative[]>([]), [left, setLeft] = useState(0), [sort, setSort] = useState<(typeof SORT)[number]['v']>('plateKg'), [bad, setBad] = useState(false);
-  const key = JSON.stringify([loads, forces, p.basis, j.site.sec.profile, j.site.main?.profile, p.settings.steel, p.settings.boltGrade]);
+export type Alt = Alternative & { at?: string };
+/** כל החלופות לצומת, מותאמות לכוחות שלו ושל הצמתים הזהים. מחושבות אחת אחת כדי שהמסך יישאר פעיל. */
+export function useAlternatives(j: JointState | undefined, on = true): { rows: Alt[]; left: number; loaded: boolean; group: number } {
+  const p = useStore((s) => s.p), m = useStore((s) => s.m), valid = m.forcesValid, id = j?.id ?? '', same = useMemo(() => (id ? A.similar(id) : []), [m, id]), loaded = !!j && hasForces(p, id, valid), [rows, setRows] = useState<Alt[]>([]), [left, setLeft] = useState(0);
+  const key = useMemo(() => JSON.stringify([id, on, valid && p.forces?.at, [id, ...same].map((x) => p.loads[x] ?? 0), p.basis, j?.site.sec.profile, j?.site.main?.profile, p.settings.steel, p.settings.boltGrade, p.library.length, shared().length]), [p, m, id, on]), group = same.filter((x) => hasForces(p, x, valid)).length;
   useEffect(() => {
-    let live = true; const s = get(), jj = s.m.joints.get(j.id) ?? j, list = candidatesFor(s.p, jj, shared()), local = aroundJoint(s.m.forcesValid ? s.p : { ...s.p, forces: null }, jj); setRows([]); setLeft(list.length);
-    const next = (i: number) => { if (!live) return; const c = list[i]; if (!c) { setLeft(0); return; } let r: Alternative | null = null; try { r = evaluate(local, jj, c); } catch (e) { r = { ...c, state: 'fail', util: null, note: `לא חושב: ${(e as Error).message}`, bolts: 0, sizes: '', plateKg: 0, weldM: 0, parts: 0, current: false }; } if (!live) return; setRows((o) => [...o, r!]); setLeft(list.length - i - 1); setTimeout(() => next(i + 1), 0); };
+    if (!on || !j) return; let live = true; const s = get(), jj = s.m.joints.get(id) ?? j, list = candidatesFor(s.p, jj, shared()); setRows([]); setLeft(list.length); let at: Place[] | null = null;
+    const next = (i: number) => { if (!live) return; const c = list[i]; if (!c) { setLeft(0); return; } let r: Alt; try { at ??= placesOf(s.p, s.m.joints, jj.id, same, s.m.forcesValid); r = evaluateAll(at, c); } catch (e) { r = { ...c, state: 'fail', util: null, note: `לא חושב: ${(e as Error).message}`, bolts: 0, sizes: '', plateKg: 0, weldM: 0, parts: 0, current: false }; } if (!live) return; setRows((o) => [...o, r]); setLeft(list.length - i - 1); setTimeout(() => next(i + 1), 0); };
     const t = setTimeout(() => next(0), 30); return () => { live = false; clearTimeout(t); };
   }, [key]);
+  return { rows, left, loaded, group };
+}
+export function CompareTab({ j }: { j: JointState }) {
+  const { rows, left, loaded, group } = useAlternatives(j), [sort, setSort] = useState<(typeof SORT)[number]['v']>('plateKg'), [bad, setBad] = useState(false);
   const rank = { ok: 0, open: 1, fail: 2 }, num = (r: Alternative) => (sort === 'util' ? -(r.util ?? -1) : r[sort]), good = rows.filter((r) => r.state !== 'fail').sort((a, b) => rank[a.state] - rank[b.state] || num(a) - num(b)), fail = rows.filter((r) => r.state === 'fail');
   return <Section title="השוואת חלופות">
     {!loaded && <p className="note">בלי כוחות משווים כמויות בלבד. אחרי הזנת כוחות בלשונית חוזק כל חלופה מותאמת אליהם.</p>}
+    {loaded && group > 0 && <p className="note">כל חלופה מותאמת גם לכוחות של {group} הצמתים הזהים, והניצול הוא הגבוה מביניהם.</p>}
     <Select label="מיון לפי" value={sort} options={[...SORT]} onChange={setSort} />
     {left > 0 && <p className="note" role="status">מחשב, נותרו {left}…</p>}
     <ul className="alts">{good.map((r) => <li key={r.key} className={r.current ? 'cur' : ''}><div><b>{r.name}</b>{r.current && <span className="tag">הנוכחי</span>}{r.util !== null ? <em className={r.util > 0.9 ? 'hot' : ''}>{pct(r.util)}</em> : <em className="na">{loaded ? 'אין מסקנה' : ''}</em>}</div>

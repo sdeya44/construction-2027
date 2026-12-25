@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { fitsAt, KIND_LABEL, PROFILES, relation, relationAt, relationsOf, RELATIONS, sameAs, sample, targetsOf, type Fit, type Kind, type Target } from '../../connect/arrange';
-import { aroundJoint, candidatesFor, evaluate, hasForces, onSite, quantities, type Alternative } from '../../connect/design';
+import { aroundJoint, hasForces, onSite, quantities, type Alternative } from '../../connect/design';
 import { derive, type JointState } from '../../connect/engine';
 import { partRows } from '../../connect/parts';
 import { uid } from '../../core/ids';
@@ -11,7 +11,7 @@ import { Btn, ProfilePick, Seg } from '../ui/kit';
 import { pct } from '../ui/text';
 import { ParamFields, useLibrary } from './JointPanel';
 import { DetailPic } from './DetailPic';
-import { CompsTab } from './StudioTabs';
+import { CompsTab, useAlternatives } from './StudioTabs';
 
 /** פתיחת הספרייה. מצומת בפרויקט: כל הבחירות כבר מלאות, והפרטים נבדקים עם הכוחות שלו */
 export function openLibrary(jointId: string | null = null) {
@@ -37,8 +37,8 @@ function useBase(v: LibView): Base {
 }
 
 export function LibraryView({ v }: { v: LibView }) {
-  const m = useStore((s) => s.m), library = useLibrary(), base = useBase(v), { local, id, joint } = base, r = relation(v.rel), [sel, setSel] = useState<string | null>(null), [drafts, setDrafts] = useState<Record<string, ConnChoice>>({});
-  const fits = useMemo(() => (joint ? fitsAt(joint.site, library) : []), [joint, library]), good = fits.filter((x) => !x.why), bad = fits.filter((x) => x.why), alts = useSized(base, library), scope = `${v.rel}|${v.pa}|${v.pb}|${v.jointId ?? ''}`;
+  const m = useStore((s) => s.m), library = useLibrary(), base = useBase(v), own = v.jointId ? m.joints.get(v.jointId) : undefined, { local, id, joint } = base, r = relation(v.rel), [sel, setSel] = useState<string | null>(null), [drafts, setDrafts] = useState<Record<string, ConnChoice>>({});
+  const fits = useMemo(() => (joint ? fitsAt(joint.site, library) : []), [joint, library]), good = fits.filter((x) => !x.why), bad = fits.filter((x) => x.why), { rows } = useAlternatives(own, base.loaded), alts = useMemo(() => new Map(own ? rows.map((x) => [x.key, x]) : []), [rows, own]), scope = `${v.rel}|${v.pa}|${v.pb}|${v.jointId ?? ''}`;
   useEffect(() => { setSel(null); setDrafts({}); }, [scope]);
   /** מה שבצומת עכשיו מוצג ראשון כשנכנסים ממנו */
   const now = v.jointId && joint?.type ? (joint.choice?.label ? good.find((x) => x.name === joint.choice!.label) : good.find((x) => x.key === joint.type!.key))?.key : undefined;
@@ -91,15 +91,4 @@ function Detail({ x, v, local, id, choice, draft, setDraft, library, same }: { x
         {mine && !draft && <Btn kind="danger" onClick={() => A.deleteLibrary(mine.id)}>מחיקה מהספרייה</Btn>}
       </div></div>
   </aside>;
-}
-
-/** בצומת עם כוחות כל פרט מותאם אליהם. מחושב אחד אחד, כדי שהמסך יישאר פעיל */
-export function useSized(b: Base, library: LibraryItem[]): Map<string, Alternative> {
-  const [rows, setRows] = useState<Map<string, Alternative>>(new Map());
-  useEffect(() => {
-    setRows(new Map()); if (!b.loaded || !b.joint) return; let live = true; const j = b.joint, list = candidatesFor(b.local, j, library);
-    const next = (i: number) => { const c = list[i]; if (!live || !c) return; let r: Alternative; try { r = evaluate(b.local, j, c); } catch (e) { r = { ...c, state: 'fail', util: null, note: `לא חושב: ${(e as Error).message}`, bolts: 0, sizes: '', plateKg: 0, weldM: 0, parts: 0, current: false }; } if (!live) return; setRows((o) => new Map(o).set(c.key, r)); setTimeout(() => next(i + 1), 0); };
-    const t = setTimeout(() => next(0), 30); return () => { live = false; clearTimeout(t); };
-  }, [b, library]);
-  return rows;
 }

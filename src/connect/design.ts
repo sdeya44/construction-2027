@@ -153,3 +153,30 @@ function evaluate0(local: Project, j: JointState, c: ReturnType<typeof candidate
   if (r?.status === 'none') return pack('open', x, c.choice, r.uncovered ? `לא נבדק: ${r.uncovered.join(', ')}` : `חסר: ${r.missing.join(', ')}`);
   return pack('fail', x, c.choice, r?.governing ? `לא עומד: ${r.governing}` : 'לא נמצא פרט שעומד בכוחות');
 }
+
+/*
+ * פרט אחד לכל הצמתים הזהים. הכוחות שונים ממסגרת למסגרת, ולכן פרט שהותאם לצומת אחד נבדק גם בצמתים הקובעים האחרים.
+ */
+export interface Place { local: Project; j: JointState }
+const COMP = ['N', 'Vy', 'Vz', 'Mx', 'My', 'Mz'] as const;
+/** הצומת עצמו, ומכל האחרים רק אלה שבהם אחד מרכיבי הכוח הוא הגדול או הקטן ביותר */
+export function placesOf(p0: Project, joints: ReadonlyMap<string, JointState>, id: string, same: string[], valid: boolean): Place[] {
+  const j = joints.get(id); if (!j) return []; const p = valid ? p0 : { ...p0, forces: null }, pick = new Set<string>();
+  const list = same.filter((x) => hasForces(p0, x, valid));
+  for (const c of COMP) for (const sg of [1, -1]) { let best = '', top = 0; for (const x of list) for (const e of p.forces?.joints[x] ?? []) { const v = sg * e[c]; if (v > top) { top = v; best = x; } } if (best) pick.add(best); }
+  for (const c of ['V', 'T', 'C', 'M', 'Mr'] as const) { let best = '', top = 0; for (const x of list) { const v = p.loads[x]?.[c] ?? 0; if (v > top) { top = v; best = x; } } if (best) pick.add(best); }
+  { let best = '', top = 0; for (const x of list) { const v = joints.get(x)?.hold?.N ?? 0; if (v > top) { top = v; best = x; } } if (best) pick.add(best); }
+  return [j, ...[...pick].map((x) => joints.get(x)!)].map((q) => ({ local: aroundJoint(p, q), j: q }));
+}
+/** מתאים פרט לכל המקומות יחד. הניצול הוא הגבוה מביניהם, ו-at הוא הצומת שקובע אותו */
+export function evaluateAll(at: Place[], c: ReturnType<typeof candidatesFor>[number]): Alternative & { at?: string } {
+  const [first, ...rest] = at; let r = evaluate(first!.local, first!.j, c), lead = ''; if (r.state === 'fail' || !rest.length) return r;
+  const look = (q: Place, choice: ConnChoice): JointState | null => withBasis(q.local.basis, () => derive({ ...q.local, joints: { ...q.local.joints, [q.j.id]: onSite(q.j, choice) } }, true).joints.get(q.j.id) ?? null);
+  for (let round = 0; round < 4; round++) {
+    const seen = rest.map((q) => ({ q, x: look(q, r.choice) })), bad = seen.filter(({ x }) => x?.report && !x.problems.length && x.report.status === 'fail').sort((a, b) => b.x!.report!.maxUtil - a.x!.report!.maxUtil)[0];
+    if (!bad) { let util = r.util, w = lead; for (const { q, x } of seen) { const u = x?.report && x.report.status !== 'none' && !x.problems.length ? x.report.maxUtil : 0; if (u > (util ?? 0)) { util = u; w = q.j.id; } } return { ...r, util, ...(w ? { at: w } : {}) }; }
+    const n = evaluate(bad.q.local, bad.q.j, { ...c, choice: r.choice }); r = { ...n, current: r.current }; lead = bad.q.j.id;
+    if (n.state === 'fail') return { ...r, util: bad.x!.report!.maxUtil, at: bad.q.j.id, note: `לא עומד בצומת זהה אחר: ${bad.x!.report!.governing ?? ''}` };
+  }
+  return { ...r, state: 'fail', note: 'לא נמצא פרט אחד שעומד בכל הצמתים הזהים' };
+}

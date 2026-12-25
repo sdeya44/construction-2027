@@ -30,6 +30,8 @@ export interface Ui {
   surfaceId: string | null;
   /** החלק שנבחר בתוך הצומת: פלטה, זוויתן או בורג */
   partId: string | null;
+  /** מספרי החלקים על הצומת, ורצועת החלופות מתחתיו */
+  pins: boolean; strip: boolean;
   /** האלמנטים שקופים, כדי לראות את המחבר */
   xray: boolean;
   family: Family | null;
@@ -48,7 +50,7 @@ export interface Ui {
 /** failed: למה החישוב של p לא הושלם. כל עוד הוא קיים, m ו-env שייכים לקלט אחר ומשמשים לצפייה בלבד. */
 export interface State { p: Project; m: Model; env: Envelope; failed: string | null; busy: boolean; canUndo: boolean; canRedo: boolean; dirty: boolean; ui: Ui; fileName: string | null }
 
-const ui0: Ui = { ws: 'model', sel: [], objId: null, jointId: null, surfaceId: null, partId: null, xray: false, family: null, tool: null, level: 0, view: { k: '3d' }, show: { bolts: true, plates: true, clad: false, edges: true, grid: true }, solo: null, dialog: null, sheetId: null, lib: null, toast: null };
+const ui0: Ui = { ws: 'model', sel: [], objId: null, jointId: null, surfaceId: null, partId: null, pins: true, strip: true, xray: false, family: null, tool: null, level: 0, view: { k: '3d' }, show: { bolts: true, plates: true, clad: false, edges: true, grid: true }, solo: null, dialog: null, sheetId: null, lib: null, toast: null };
 const calc = (p: Project) => { const m = derive(p); return { m, env: buildEnvelope(p, m.surfaces) }; };
 /** חישוב בפתיחת קובץ. קובץ שהחישוב שלו נכשל עדיין נפתח: מוצגים האלמנטים בלי מחברים, כדי שאפשר יהיה לתקן ולשמור. */
 function calcOpen(p: Project): ReturnType<typeof calc> & { failed: string | null } {
@@ -99,7 +101,7 @@ export function annotate(f: (p: Project) => Project) {
 export const settled = (): Promise<void> => new Promise((ok) => { const f = () => { if (!S.busy) { subs.delete(f); ok(); } }; subs.add(f); f(); });
 export function undo() { const p = past.pop(); if (!p) return; future.push(S.p); lastKey = ''; emit({ p, busy: true, dirty: true, canUndo: past.length > 0, canRedo: true }); autosave(p); recompute(); }
 export function redo() { const p = future.pop(); if (!p) return; past.push(S.p); lastKey = ''; emit({ p, busy: true, dirty: true, canUndo: true, canRedo: future.length > 0 }); autosave(p); recompute(); }
-export function load(p: Project, fileName: string | null = null) { past = []; future = []; lastKey = ''; emit({ p, ...calcOpen(p), busy: false, dirty: false, canUndo: false, canRedo: false, fileName, ui: { ...ui0, show: S.ui.show } }); autosave(p); }
+export function load(p: Project, fileName: string | null = null) { past = []; future = []; lastKey = ''; emit({ p, ...calcOpen(p), busy: false, dirty: false, canUndo: false, canRedo: false, fileName, ui: { ...ui0, show: S.ui.show, pins: S.ui.pins, strip: S.ui.strip } }); autosave(p); }
 export const saved = (fileName: string) => emit({ dirty: false, fileName });
 
 export function setUi(u: Partial<Ui>) { emit({ ui: { ...S.ui, ...u } }); }

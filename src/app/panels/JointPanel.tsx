@@ -1,14 +1,15 @@
 import { useMemo, useState } from 'react';
 import { jointName, type JointState } from '../../connect/engine';
 import { BOLT_SIZES } from '../../connect/builder';
-import { typeFixity } from '../../connect/forces';
+import { casesOf, typeFixity } from '../../connect/forces';
+import { partRows } from '../../connect/parts';
 import { FAMILY_NAME, typesFor } from '../../connect/registry';
 import { TEMPLATES } from '../../connect/templates';
 import { sheetSet } from '../../drawing/set';
 import type { ConnChoice, Family } from '../../model/types';
 import type { StrengthReport } from '../../checks/report';
 import * as A from '../actions';
-import { onSite } from '../../connect/design';
+import { hasForces, onSite } from '../../connect/design';
 import { suggestPad, suggestPile } from '../../connect/foot';
 import { exportLibrary, importLibrary, useShared } from '../library';
 import { jointDot } from '../../checks/centre';
@@ -60,6 +61,7 @@ function Studio({ j }: { j: JointState }) {
   const idx = sim.length ? [j.id, ...sim].sort() : [], next = idx.length ? idx[(idx.indexOf(j.id) + 1) % idx.length]! : null;
   return <>
     <header className="ph back"><button type="button" onClick={() => setUi({ jointId: null, partId: null })}>כל המחברים</button><h2>{FAMILY_NAME[j.family]}</h2><p><span dir="ltr">{s.sec.profile}{s.main ? ` → ${s.main.profile}` : ''}</span>{next && <>. עוד {sim.length} זהים, <button type="button" className="lnk" onClick={() => openJoint(next)}>לצומת הבא</button></>}</p></header>
+    <Verdict j={j} />
     <Seg label="חלקי הסטודיו" value={tab} onChange={setTab} options={[{ v: 'detail', label: 'פרט' }, { v: 'comps', label: 'רכיבים' }, { v: 'loads', label: 'חוזק' }, { v: 'compare', label: 'השוואה' }, { v: 'apply', label: 'החלה' }]} />
     {j.problems.length > 0 && <div className="alert bad" role="alert"><b>הפרט אינו תקין</b>{j.problems.slice(0, 5).map((t) => <p key={t}>{t}</p>)}</div>}
     {j.report?.status === 'fail' && (tab === 'loads' || on.has('connections')) && <div className="alert bad"><b>הפרט אינו עומד בכוחות: {j.report.governing}{Number.isFinite(j.report.maxUtil) ? `, ${pct(j.report.maxUtil)}` : ''}</b><Btn small kind="main" onClick={() => A.autoStrengthen(j.id)}>חיזוק אוטומטי</Btn></div>}
@@ -67,10 +69,23 @@ function Studio({ j }: { j: JointState }) {
   </>;
 }
 
+/** הכוח הקובע והניצול, תמיד גלויים כשיש כוחות */
+function Verdict({ j }: { j: JointState }) {
+  const p = useStore((s) => s.p), valid = useStore((s) => s.m.forcesValid), r = j.report; if (!r || !j.type || !hasForces(p, j.id, valid)) return null;
+  const top = [...r.rows].sort((a, b) => b.util - a.util)[0], c = top?.combo ? casesOf(p, j.site, j.type, j.choice, valid).find((x) => x.name === top.combo) : undefined, f = (c?.loads ?? p.loads[j.id] ?? {}) as Record<string, number | undefined>, show = ([['M', 'M', 'kNm', ''], ['Mr', 'M', 'kNm', ' הפוך'], ['V', 'V', 'kN', ''], ['T', 'N', 'kN', ' מתיחה'], ['C', 'N', 'kN', ' לחיצה']] as const).filter(([k]) => (f[k] ?? 0) > 0.5);
+  return <div className={`vd ${r.status === 'fail' ? 'bad' : ''}`}><div><b>{r.status === 'fail' ? 'לא עומד' : r.status === 'none' ? 'אין מסקנת חוזק' : 'עומד במה שנבדק'}</b><small>{top ? <>{top.name}{top.combo ? <>, <bdi>{top.combo}</bdi></> : ''}</> : ''}</small><small>{show.map(([k, l, u, w], i) => <span key={k}>{i ? ', ' : ''}<bdi dir="ltr">{l} {Math.round(f[k]!)} {u}</bdi>{w}</span>)}</small></div>{r.status !== 'none' && <strong>{Number.isFinite(r.maxUtil) ? pct(r.maxUtil) : '∞'}</strong>}</div>;
+}
+
 function DetailTab({ j }: { j: JointState }) {
-  const own = useStore((s) => s.p.joints[j.id]), partId = useStore((s) => s.ui.partId), s = j.site, types = typesFor(j.family).filter((t) => t.key !== 'custom'), free = typesFor(j.family).find((t) => t.key === 'custom'), tpls = TEMPLATES.filter((t) => t.families.includes(j.family)), lib = useLibrary().filter((x) => x.family === j.family), edited = A.current(j.id);
+  const own = useStore((s) => s.p.joints[j.id]), s = j.site, types = typesFor(j.family).filter((t) => t.key !== 'custom'), free = typesFor(j.family).find((t) => t.key === 'custom'), tpls = TEMPLATES.filter((t) => t.families.includes(j.family)), lib = useLibrary().filter((x) => x.family === j.family), edited = A.current(j.id);
   const fit = <T extends { fits: (x: typeof s) => string | null }>(l: T[]) => l.filter((t) => !t.fits(s)), unfit = [...types, ...tpls].filter((t) => t.fits(s));
   return <>
+    <Composition j={j} edited={edited} />
+    {j.type && <Section title="מידות">
+      {j.tuned && <p className="note">התוכנה שינתה {Object.keys(j.tuned).map((k) => j.type!.params.find((d) => d.key === k)?.label ?? k).join(', ')} כדי למנוע התנגשות.</p>}
+      <ParamFields j={j} ed={A.jointEditor(j.id)} own={own} />
+      {j.notes.map((n) => <p className="note" key={n}>{n}</p>)}
+    </Section>}
     <Section title="סוג המחבר" extra={<span className="tag">{{ joint: 'נקבע לצומת הזה', rule: 'לפי כלל המשפחה', auto: 'נבחר אוטומטית', none: 'ללא מחבר' }[j.from]}</span>}>
       <Btn onClick={() => openLibrary(j.id)}>בחירה מהספרייה, עם תמונות</Btn>
       <div className="types">{fit(types).map((t) => { const on = j.type?.key === t.key; return <button type="button" key={t.key} aria-pressed={on && !edited?.label} title={t.desc} onClick={() => (!on || edited?.label) && A.setJoint([j.id], onSite(j, { type: t.key }))}><TypeIcon k={t.key} /><b>{t.name}</b><small>{t.desc}</small></button>; })}</div>
@@ -81,16 +96,15 @@ function DetailTab({ j }: { j: JointState }) {
       {lib.length > 0 && <Select label="מהספרייה" value="" options={[{ v: '', label: 'בחירה…' }, ...lib.map((x) => ({ v: x.id, label: x.name }))]} onChange={(v) => { const x = lib.find((q) => q.id === v); if (x) A.applyLibrary(j.id, x); }} />}
       <div className="chips">{own && <Btn small onClick={() => A.setJoint([j.id], null)}>חזרה לאוטומטי</Btn>}{j.from !== 'none' && <Btn small kind="ghost" onClick={() => A.setJoint([j.id], { type: 'none' })}>ללא מחבר בצומת</Btn>}</div>
     </Section>
-    {j.type && <Section title="מידות">
-      {j.tuned && <p className="note">התוכנה שינתה {Object.keys(j.tuned).map((k) => j.type!.params.find((d) => d.key === k)?.label ?? k).join(', ')} כדי למנוע התנגשות.</p>}
-      <ParamFields j={j} ed={A.jointEditor(j.id)} own={own} />
-      {j.notes.map((n) => <p className="note" key={n}>{n}</p>)}
-    </Section>}
-    {j.plates.length > 0 && <Section title="עריכת פלטות"><p className="note">לוחצים על פלטה כאן או במודל, וגוררים ברגים ופינות.</p>
-      <ul className="list plates">{j.plates.map((x) => { const e = !!edited?.edits?.[x.key] || x.holes.some((h) => h.bolt && edited?.bolts?.[h.bolt]), w = x.contour.map((q) => q[0]), h = x.contour.map((q) => q[1]); return <li key={x.key} className={partId === x.id ? 'cur' : ''}><button type="button" aria-pressed={partId === x.id} onClick={() => setUi({ partId: partId === x.id ? null : x.id })}><b>{x.desc}</b><small dir="ltr">{Math.round(Math.max(...w) - Math.min(...w))}×{Math.round(Math.max(...h) - Math.min(...h))}×{x.t}</small>{e && <em>נערכה</em>}</button></li>; })}</ul></Section>}
   </>;
 }
 
+/** ממה הפרט מורכב. המספרים זהים לאלה שעל המודל, ולחיצה פותחת את החלק */
+function Composition({ j, edited }: { j: JointState; edited: ConnChoice | null }) {
+  const partId = useStore((s) => s.ui.partId), rows = useMemo(() => partRows(j), [j]); if (!rows.length) return null;
+  const plate = new Map(j.plates.map((x) => [x.id, x])), touched = (id: string) => { const x = plate.get(id); return !!x && (!!edited?.edits?.[x.key] || x.holes.some((h) => h.bolt && edited?.bolts?.[h.bolt])); };
+  return <Section title="הרכב הפרט"><ul className="parts plates">{rows.map((r) => { const k = partId ? r.ids.indexOf(partId) : -1, body = <><i className={r.at ? 'pin' : 'pin off'}>{r.at ? r.n : ''}</i><b>{r.kind !== 'weld' && r.count > 1 ? `${r.count} × ` : ''}{r.name}{r.ids.some(touched) && <em>נערכה</em>}</b><bdi dir="ltr">{r.dim}</bdi></>; return <li key={r.n} className={k >= 0 ? 'cur' : ''}>{r.ids.length ? <button type="button" aria-pressed={k >= 0} title={r.count > 1 ? 'לחיצה נוספת עוברת לחלק הבא' : ''} onClick={() => setUi({ partId: k + 1 < r.ids.length ? r.ids[k + 1]! : null })}>{body}</button> : body}</li>; })}</ul><p className="note">לוחצים על פלטה או על בורג, כאן או במודל, ועורכים מידות, קדחים ופינות.</p></Section>;
+}
 /** המידות של הפרט, עם סימון של מה ששונה מברירת המחדל */
 export function ParamFields({ j, ed, own }: { j: JointState; ed: A.Editor; own: ConnChoice | undefined }) {
   const def = useMemo(() => { try { return j.type?.defaults(j.site) ?? {}; } catch { return {}; } }, [j]); if (!j.type) return null;
