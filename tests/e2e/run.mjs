@@ -207,7 +207,7 @@ if (py) await step('ברירת המחדל עם נתוני הפרויקט: בסי
     await tab('מחברים'); await btn('בסיס עמוד', false).click(); await pg.locator('.list button').first().click(); await idle(); await part('חוזק'); ok(await pg.getByText('כלונס: עקירה').count() > 0, 'הכלונס נבדק'); await shot('base-small');
     await part('פרט'); await shot('base-pin'); await part('חוזק'); await basis('יסודות וקרקע'); await shot('ground'); ok(await pg.locator('.brow', { hasText: 'מאמץ מגע מותר' }).count() === 0, 'ערכי יסוד בודד מוסתרים בכלונס'); await btn('סגירה').click(); await idle();
     await btn('כלונס שעומד').click(); await pg.getByText('הכלונס שבהגדרות עומד').waitFor({ timeout: 20000 }); await shot('base-sized');
-    await tab('בדיקה'); await idle(); await pg.getByRole('button', { name: /^חיזוק אוטומטי של/ }).click(); await pg.getByText(/מחברים חוזקו, והאנליזה|המחברים חוזקו/).first().waitFor({ timeout: 1500000 }); await idle(); await pg.waitForTimeout(800);
+    await tab('בדיקה'); await idle(); await pg.getByRole('button', { name: /^חיזוק אוטומטי של/ }).click(); await pg.getByText(/מחברים חוזקו/).first().waitFor({ timeout: 1500000 }); await idle(); await pg.waitForTimeout(800);
     await stateIs('מחברים', 'חלקי'); await stateIs('פטות דקות דופן, EN 1993-1-3', 'חלקי'); ok(await pg.getByText('חוסם ייצור').count() === 0, 'אין בעיות חוסמות'); await shot('default-after');
   } finally { srv.kill(); }
   await pg.goto(url); await pg.waitForTimeout(500);

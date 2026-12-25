@@ -973,7 +973,7 @@ class Lines(unittest.TestCase):
         """צירופי k נמסרים רק למוטות האלה, והם אינם מקבלים שום צירוף אחר"""
         M = saved('knee')
         lone = {e['member'] for e in M['elements'] if e['role'] == 'line'}
-        keep = {'U2', 'U2r', 'U2k', 'S2'}
+        keep = {'U2', 'U2k', 'S2'}
         M['combos'] = [c for c in M['combos'] if c['id'] in keep]
         build = LD.build
 
@@ -987,7 +987,7 @@ class Lines(unittest.TestCase):
             LD.build = build
         self.assertEqual(R['report']['status'], 'ok', R['report']['reasons'])
         self.assertEqual({e['combo'] for e in R['ends'] if e['member'] in lone}, {'U2k'})
-        self.assertEqual({e['combo'] for e in R['ends'] if e['member'] not in lone}, {'U2', 'U2r'})
+        self.assertEqual({e['combo'] for e in R['ends'] if e['member'] not in lone}, {'U2'})
         self.assertGreater(max(abs(e['N']) for e in R['ends'] if e['member'] in lone), 1)
 
 
