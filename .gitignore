@@ -6,3 +6,4 @@ test-results
 .venv
 __pycache__
 .pytest_cache
+engine/connector/

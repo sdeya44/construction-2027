@@ -4,7 +4,7 @@ import * as C from '../../checks/ec3';
 import { endPlateResistance, type EndPlateInput } from '../../checks/endplate';
 import { endPlateStiffness } from '../../checks/stiffness';
 import { tipRule } from '../../checks/member/haunch';
-import { Report } from '../../checks/report';
+import { Report, type StrengthReport } from '../../checks/report';
 import { clearWeb, type Sec } from '../../profiles/sec';
 import { down5, rect, spread, type JointBuilder, type PlateRef, type Pt } from '../builder';
 import { bolt, clamp, edgeFor, faceJoint, flag, gap, gaugeRange, HW, holeD, mm, P, pitch, pitchFor, rows, thick, throat, up5, wrench, type CheckCtx, type ConnType, type FaceJoint } from '../conntype';
@@ -363,6 +363,18 @@ const pairFits = (s: Site): string | null => {
 function pairEnd(site: Site, p: P, steel: string, grade: string, tensionTop: boolean): Omit<EndIn, 'loads'> {
   const L = pairLayout(site, p), side = (top: boolean): Side => ({ rowsY: L.rows.map((y) => (top ? y : -y) + L.h / 2 - L.tf / 2), axis: L.h / 2 - L.tf / 2, proj: top ? -L.h / 2 - L.y0 : L.y1 - L.h / 2 });
   return { S: L.S, col: null, tp: L.t, bp: Math.max(p.n('bp'), L.g + 2.4 * holeD(L.d)), g: L.g, d: L.d, grade, steel, hTot: L.S.h, ex: edgeFor(L.d), aF: p.n('aF'), aW: p.n('aW'), stiff: true, norm: side(tensionTop), rev: side(!tensionTop) };
+}
+/** ברך ורכס מהמחולל כפלטת קצה של התוכנה. המידות מגיעות מהפרט המחושב */
+function studioEnd(site: Site, p: P, steel: string, grade: string): Omit<EndIn, 'loads'> | null {
+  const n = (k: string) => Number(p.v[k] ?? 0), pair = site.family === 'apex', S = secOf(site.sec.profile), j = pair ? null : faceJoint(site), hH = n('hH'), hT = n('hT'), hB = n('hB'), tf = n('tf'), rows = Array.from({ length: n('rows') }, (_, i) => n(`r${i + 1}`));
+  if (!S.isI || (j && !j.m.s.isI)) return null; const mid = (hT + hB) / 2, low = hB - hH + tf / 2, topC = hT - tf / 2, near = pair ? null : nearEnd(site, 700);
+  const a: Side = { rowsY: rows.map((y) => y - low), axis: mid - low, proj: hB - hH - n('y0') }, b: Side = { rowsY: rows.map((y) => topC - y), axis: topC - mid, proj: n('y1') - hT, ...(near ? { toEnd: n('y1') + 5 - topC } : {}) };
+  return { S, col: j ? C.iSec(j.m.s) : null, tp: n('tp'), bp: n('bp'), g: n('g'), d: n('d'), grade, steel, hTot: S.h + hH, ex: n('ex'), aF: n('aF'), aW: n('aF'), stiff: pair || !!n('stiff'), norm: pair ? b : a, rev: pair ? a : b };
+}
+export const studioStiffness = (site: Site, p: P, steel: string, grade: string): ReturnType<typeof stiffOf> | null => { const e = studioEnd(site, p, steel, grade); return e && stiffOf(e); };
+/** בדיקה שנייה של אותו פרט, בחישוב של התוכנה. היא מכסה גם כוח צירי, פיתול וכוחות מחוץ למישור, שמנוע המחולל אינו מכסה */
+export function studioSecond(site: Site, p: P, loads: JointLoads, steel: string, grade: string): StrengthReport | null {
+  const e = studioEnd(site, p, steel, grade); if (!e || loads.V === undefined || (loads.M === undefined && loads.Mr === undefined)) return null; const r = new Report(); endCheck(r, { ...e, loads }); return r.done();
 }
 const pairStiff = (tensionTop: boolean): NonNullable<ConnType['stiff']> => ({ site, p, steel, grade }) => (secOf(site.sec.profile).isI ? stiffOf(pairEnd(site, p, steel, grade, tensionTop)) : null);
 const pairCheck = (tensionTop: boolean) => ({ site, p, loads, steel, grade }: CheckCtx) => {

@@ -19,7 +19,7 @@ export function bomTables(bom: Bom, plans: CutPlan[]): Table[] {
     { name: 'חלקים', headers: ['סימון', 'תיאור', 'חתך', 'חומר', 'אורך (מ"מ)', 'כמות', 'משקל יח\' (ק"ג)', 'משקל (ק"ג)', 'חורים', 'סטטוס סימון', 'חריצים'], rows: bom.parts.map((r) => [r.mark, r.desc, r.profile, r.material, Math.round(r.length), r.qty, f1(r.unitWeight), f1(r.weight), r.holes, r.provisional ? 'זמני' : 'ממוספר', r.slots]) },
     { name: 'מכלולים', headers: ['סימון', 'חלק ראשי', 'כמות', 'חלקים במכלול', 'משקל יח\' (ק"ג)', 'משקל (ק"ג)'], rows: bom.assemblies.map((r) => [r.mark, r.main, r.qty, r.parts, f1(r.unitWeight), f1(r.weight)]) },
     { name: 'ברגים', headers: ['תיאור', 'קוטר', 'אורך', 'דרגה', 'תקן', 'מקום', 'כמות', 'אומים', 'דיסקיות'], rows: bom.bolts.map((r) => [r.desc, r.d, r.length, r.grade, r.standard, r.location === 'site' ? 'שטח' : 'מסגריה', r.qty, r.nuts, r.washers]) },
-    { name: 'ריתוכים', headers: ['a (מ"מ)', 'מקום', 'מספר', 'אורך כולל (מ\')'], rows: bom.welds.map((r) => [r.a, r.location === 'site' ? 'שטח' : 'מסגריה', r.count, f1(r.length / 1000)]) },
+    { name: 'ריתוכים', headers: ['a (מ"מ)', 'מקום', 'מספר', 'אורך כולל (מ\')'], rows: bom.welds.map((r) => [r.butt ? `השקה ${r.a}` : r.a, r.location === 'site' ? 'שטח' : 'מסגריה', r.count, f1(r.length / 1000)]) },
     {
       name: 'חיתוך', headers: ['חתך', 'חומר', 'מוט', 'אורך מוט', 'חלקים', 'שארית (מ"מ)', 'חריצים'],
       rows: plans.flatMap((p) => [

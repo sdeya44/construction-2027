@@ -6,6 +6,8 @@ import { onSite, strengthen } from '../connect/design';
 import type { ForcesStatus } from '../analysis/contract';
 import { derive, orphans, statusOf } from '../connect/engine';
 import { FAMILY_NAME } from '../connect/registry';
+import { isStudio } from '../connect/studio';
+import { applyStudio, compute, computeStale, sizeStudio } from './connector';
 import { uid } from '../core/ids';
 import { add, dist, norm, scale, sub, type Vec3 } from '../core/vec';
 import { parseForces } from '../connect/forces';
@@ -178,6 +180,7 @@ export function similar(id: string): string[] { const { m } = get(), j = m.joint
 /** החלה על צמתים זהים. צומת שהפרט יוצר בו בעיה גאומטרית חדשה (למשל אלכסון שכן) נשאר כפי שהיה, והמשתמש מקבל על כך הודעה. */
 export function applySimilar(id: string) {
   const c = current(id), s = similar(id), before = get(); if (!c) return;
+  if (isStudio(c.type)) { void applyStudio(s, c); return; }
   const bad = (m: typeof before.m, x: string) => { const j = m.joints.get(x); return !j || !!j.error || j.problems.length > 0; };
   const joints = (skip: Set<string>) => { const o = { ...before.p.joints }; for (const x of s) if (!skip.has(x)) o[x] = structuredClone(c); return o; };
   const skip = new Set<string>();
@@ -188,7 +191,7 @@ export function applySimilar(id: string) {
   toast(`הוחל על עוד ${n} צמתים${skip.size ? `. ב-${skip.size} צמתים הפרט מתנגש בחלק שכן, והם נשארו כפי שהיו` : ''}`, false, true);
 }
 export function setRule(f: Family, c: ConnChoice | null) { commit((p) => { const r = { ...p.rules }; if (c) r[f] = c; else delete r[f]; return { ...p, rules: r }; }); }
-export function applyRule(id: string) { const j = get().m.joints.get(id), c = current(id); if (!j || !c) return; setRule(j.family, c); toast(`נקבע ככלל לכל הצמתים מסוג ${FAMILY_NAME[j.family]}. צומת שלא מתאים לו נשאר בבחירה אוטומטית.`, false, true); }
+export function applyRule(id: string) { const j = get().m.joints.get(id), c = current(id); if (!j || !c) return; setRule(j.family, c); if (isStudio(c.type)) void computeStale(); toast(`נקבע ככלל לכל הצמתים מסוג ${FAMILY_NAME[j.family]}. צומת שלא מתאים לו נשאר בבחירה אוטומטית.`, false, true); }
 /** שמירה בפרויקט ובספרייה של המחשב, כדי שהפרט יהיה זמין גם בפרויקט הבא */
 export function saveLibrary(id: string, name: string) {
   const j = get().m.joints.get(id), c = current(id); if (!j?.type || !c) return;
@@ -198,6 +201,7 @@ export function saveLibrary(id: string, name: string) {
 export function deleteLibrary(id: string) { dropShared(id); if (get().p.library.some((x) => x.id === id)) commit((p) => ({ ...p, library: p.library.filter((x) => x.id !== id) })); }
 export const applyLibrary = (id: string, { id: _, name, family: _f, ...c }: LibraryItem) => { const j = get().m.joints.get(id), x: ConnChoice = { ...structuredClone(c), label: name }; setJoint([id], j ? onSite(j, x) : x); };
 export function autoStrengthen(id: string) {
+  if (isStudio(get().m.joints.get(id)?.type?.key)) { void sizeStudio(id); return; }
   setUi({ toast: { text: 'מחפש פרט שעומד בכוחות…' } });
   setTimeout(() => {
     const was = get().m.joints.get(id)?.type?.name, r = strengthen(get().p, id);
@@ -213,6 +217,7 @@ export const patchSurface = (ids: string[], s: SurfaceSetting, key = '') => comm
 export function applyFix(f: IssueFix) {
   if (f.kind === 'purge') { const l = orphans(get().p, undefined, new Set(get().m.sites.keys())); commit((p) => l.reduce((q, x) => ({ ...q, [x.book]: dropKeys(q[x.book] as Record<string, unknown>, (k) => k === x.key) }), p)); return; }
   if (f.kind === 'forces') { clearForces(); return; }
+  if (f.kind === 'studio') { void compute(f.jointIds); return; }
   if (f.kind === 'connect') { commit((p) => ({ ...p, autoConnect: true })); return; }
   if (f.kind === 'splice') { setSplices(f.elementId, f.at); return; }
   if (f.kind === 'split') { splitElement(f.elementId, f.at); return; }

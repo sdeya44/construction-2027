@@ -6,7 +6,7 @@ import { getProfile } from '../profiles/library';
 import type { Fabrication, MarkedPart } from '../fab/marks';
 import { ventHoles } from '../fab/marks';
 import type { DerivedModel, Member } from '../model/types';
-import { cachedSolidPure, silhouetteEdges } from './solidCache';
+import { cachedSolidPure, prismsOf, silhouetteEdges } from './solidCache';
 import { MIN_TEXT_H, drawArea, fitScale, revBandH, type P, type Sheet } from './sheet';
 
 /**
@@ -385,7 +385,7 @@ export function assemblySheet(sh: Sheet, fab: Fabrication, d: DerivedModel, mark
         if (usedMk.has(pt.mark)) continue;
         const c = cen(pt);
         if (c.t < t0 || c.t > t1) continue;
-        const w = shopWelds.find((x) => x.between.includes(memOf(pt).id));
+        const w = shopWelds.find((x) => x.type !== 'butt' && x.between.includes(memOf(pt).id));
         if (!w) continue;
         usedMk.add(pt.mark);
         const anchor = P2(c.t, c.vmax);
@@ -479,8 +479,9 @@ export function assemblySheet(sh: Sheet, fab: Fabrication, d: DerivedModel, mark
   { let x = tx1; for (let i = 0; i <= cols.length; i++) { line({ x, y: tableTop }, { x, y: yy }, 'THIN'); if (i < cols.length) x -= cols[i][1] * scaleW; } }
   // הערות ייצור
   const weld = d.connections.flatMap((c) => c.welds).filter((w) => w.location === 'shop' && ms.some((m) => m.id === w.between[0]) && ms.some((m) => m.id === w.between[1]));
-  const aSizes = [...new Set(weld.map((w) => w.a))].sort((a, b) => a - b);
+  const aSizes = [...new Set(weld.filter((w) => w.type !== 'butt').map((w) => w.a))].sort((a, b) => a - b);
   const notes = [
+    ...(weld.some((w) => w.type === 'butt') ? [`ריתוך השקה מלא t=${[...new Set(weld.filter((w) => w.type === 'butt').map((w) => w.a))].join('/')} מ"מ, עם הכנת פאזה`] : []),
     aSizes.length ? `ריתוך פינתי במסגריה a=${aSizes.join('/')} מ"מ, היקפי, לפני גלוון` : 'ללא ריתוך במכלול',
     'גלוון חם לאחר ייצור; הרכבה בשטח בברגים בלבד',
     ...(vents.length ? [`חורי אוורור/ניקוז לגלוון ${vents.length}×Ø${[...new Set(vents.map((v) => v.d))].join('/')} בפינות נגדיות — לאישור המגלוון`] : []),
@@ -550,8 +551,7 @@ export function renderIso(sh: Sheet, ms: Member[], marks: string[], box: { x0: n
   const faces: Face[] = [];
   const shown: Vec3[] = [];
   const shownByMark = new Map<string, Vec3[]>();
-  ms.forEach((m, mi) => {
-    const s = cachedSolidPure(m);
+  ms.forEach((m, mi) => prismsOf(m).forEach((s) => {
     const n = s.startRing.length;
     const tA = loc(s.startRing[0]).t, tB = loc(s.endRing[0]).t;
     // תחום k (0..1) של האלמנט שבתוך החיתוך
@@ -606,7 +606,7 @@ export function renderIso(sh: Sheet, ms: Member[], marks: string[], box: { x0: n
       if (back(kk < 0.5 ? { x: -ax.x, y: -ax.y, z: -ax.z } : ax)) continue;
       faces.push({ poly: ring, edges: ring.map((q, i) => [q, ring[(i + 1) % n]] as [Vec3, Vec3]), z: ring.reduce((acc, q) => acc + depth(q), 0) / n + bias, tone: cut ? 0.35 : base + 0.35 * Math.abs(dot(nn, Ldir)) - 0.2 });
     }
-  });
+  }));
   if (!shown.length) return;
   // חורים בפלטות: דיסקה כהה בשני פני חבילת הפלטות (מעט לפני הפאה שעליה היא יושבת)
   for (const h of holes) {
@@ -677,7 +677,7 @@ export function assemblyListSheet(sh: Sheet, fab: Fabrication, d: DerivedModel, 
   const m0 = d.byId.get(mainPart.memberId)!;
   renderIso(sh, ms, parts.map((x) => x.mark), { x0: area.x0 + 4, x1: tx0 - 10, y0: area.y0 + 10, y1: area.y1 - 10 }, null, (q) => ({ t: dot(sub(q, m0.start), localFrame(m0).ex), u: 0, v: 0 }), 'מבט תלת־ממדי — המכלול (ללא קנ"מ)');
   const weld = d.connections.flatMap((c) => c.welds).filter((w) => w.location === 'shop' && ms.some((m) => m.id === w.between[0]) && ms.some((m) => m.id === w.between[1]));
-  const aS = [...new Set(weld.map((w) => w.a))].sort((a, b) => a - b);
+  const aS = [...new Set(weld.filter((w) => w.type !== 'butt').map((w) => w.a))].sort((a, b) => a - b);
   const notes = [aS.length ? `ריתוך פינתי במסגריה a=${aS.join('/')} מ"מ, היקפי, לפני גלוון` : 'ללא ריתוך במכלול', 'גלוון חם לאחר ייצור; הרכבה בשטח בברגים בלבד', `מבטים ומידות — בגיליון A-${asm.mark}`];
   y -= 8;
   notes.forEach((n2, i) => text({ x: tx1, y: y - i * 4 }, `${i + 1}. ${n2}`, 2.6));

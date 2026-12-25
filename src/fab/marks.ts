@@ -380,7 +380,7 @@ export function computeFabrication(project: Project, d: DerivedModel): Fabricati
   for (const c of d.connections) for (const w of c.welds) {
     if (w.location !== 'shop') continue;
     const a = partAt(w.between[0], w.from), b = partAt(w.between[1], w.from);
-    if (a && b) { union(a, b); shopWelds.push({ a, b, sig: `${w.a}/${Math.round(w.length)}` }); }
+    if (a && b) { union(a, b); shopWelds.push({ a, b, sig: `${w.type === 'butt' ? 'b' : ''}${w.a}/${Math.round(w.length)}` }); }
   }
   const groups = new Map<string, MarkedPart[]>();
   for (const x of parts) { const r = find(x.id); groups.set(r, [...(groups.get(r) ?? []), x]); }

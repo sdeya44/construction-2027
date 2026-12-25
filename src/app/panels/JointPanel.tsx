@@ -16,6 +16,8 @@ import { activeChecks, commit, fabrication, get, openJoint, setUi, shownInput, t
 import { Btn, Check, Num, ProfilePick, Section, Seg, Select, Status } from '../ui/kit';
 import { he, pct } from '../ui/text';
 import { CompareTab, CompsTab } from './StudioTabs';
+import { ConnectorBox, StudioStale } from './ConnectorBox';
+import { isStudio } from '../../connect/studio';
 
 const useDots = () => { const on = useStore(activeChecks); return { on, stateOf: (j: JointState) => jointDot(j, on) }; };
 
@@ -31,9 +33,10 @@ function JointList() {
   return <>
     <header className="ph"><h2>מחברים</h2><p>{all.length ? `${he(all.length)} צמתים זוהו לפי הגאומטריה` : 'אין צמתים. מוסיפים מבנה או מציירים אלמנטים שנפגשים.'}</p></header>
     <div className="stats">{on.has('connections') && <><span><Status s="ok" />{all.filter((j) => stateOf(j) === 'ok').length} עומדים במה שנבדק</span><span><Status s="warn" />{all.filter((j) => stateOf(j) === 'warn').length} בלי מסקנה</span></>}{(on.size > 0 || bad > 0) && <span><Status s="bad" />{bad} עם בעיה</span>}</div>
+    <StudioStale />
     <Check label="לחבר אוטומטית כל צומת" value={p.autoConnect} onChange={(v) => commit((q) => ({ ...q, autoConnect: v }))} hint="התוכנה בוחרת מחבר לפי סוג המפגש, הפרופילים והזווית" />
     {[...groups].map(([f, g]) => { const rule = p.rules[f], n = [...g.values()].reduce((a, l) => a + l.length, 0); return <Section key={f} title={`${FAMILY_NAME[f]} (${n})`} open={groups.size < 5} extra={<button type="button" className="lnk" aria-pressed={ui.family === f} onClick={() => setUi({ family: ui.family === f ? null : f })}>{ui.family === f ? 'הצגת הכול' : 'סימון במודל'}</button>}>
-      <Select label="כלל לכל המשפחה" value={rule?.type ?? 'auto'} options={[{ v: 'auto', label: 'אוטומטי' }, ...typesFor(f).filter((t) => t.key !== 'custom' || rule?.type === 'custom').map((t) => ({ v: t.key, label: t.key === 'custom' ? 'פרט מורכב שנקבע ככלל' : t.name })), { v: 'none', label: 'ללא מחבר' }]} onChange={(v) => v !== rule?.type && A.setRule(f, v === 'auto' ? null : { type: v })} />
+      <Select label="כלל לכל המשפחה" value={rule?.type ?? 'auto'} options={[{ v: 'auto', label: 'אוטומטי' }, ...typesFor(f).filter((t) => (t.key !== 'custom' && !isStudio(t.key)) || rule?.type === t.key).map((t) => ({ v: t.key, label: t.key === 'custom' ? 'פרט מורכב שנקבע ככלל' : t.name })), { v: 'none', label: 'ללא מחבר' }]} onChange={(v) => v !== rule?.type && A.setRule(f, v === 'auto' ? null : { type: v })} />
       <ul className="list">{[...g].map(([k, l]) => { const j = l.find((x) => stateOf(x) === 'bad') ?? l[0]!, [name, a, b] = k.split('|'); return <li key={k}><button type="button" onClick={() => openJoint(j.id)}><Status s={stateOf(j)} /><b>{name}</b><small><span dir="ltr">{a}{b ? ` / ${b}` : ''}</span></small><em>{l.length}</em></button></li>; })}</ul>
     </Section>; })}
     <Library />
@@ -66,7 +69,7 @@ function Studio({ j }: { j: JointState }) {
 }
 
 function DetailTab({ j }: { j: JointState }) {
-  const own = useStore((s) => s.p.joints[j.id]), partId = useStore((s) => s.ui.partId), s = j.site, types = typesFor(j.family).filter((t) => t.key !== 'custom'), free = typesFor(j.family).find((t) => t.key === 'custom'), tpls = TEMPLATES.filter((t) => t.families.includes(j.family)), lib = useLibrary().filter((x) => x.family === j.family), edited = A.current(j.id);
+  const own = useStore((s) => s.p.joints[j.id]), partId = useStore((s) => s.ui.partId), s = j.site, types = typesFor(j.family).filter((t) => t.key !== 'custom' && !isStudio(t.key)), free = typesFor(j.family).find((t) => t.key === 'custom'), tpls = TEMPLATES.filter((t) => t.families.includes(j.family)), lib = useLibrary().filter((x) => x.family === j.family), edited = A.current(j.id);
   const fit = <T extends { fits: (x: typeof s) => string | null }>(l: T[]) => l.filter((t) => !t.fits(s)), unfit = [...types, ...tpls].filter((t) => t.fits(s));
   const def = useMemo(() => { try { return j.type?.defaults(s) ?? {}; } catch { return {}; } }, [j]);
   return <>
@@ -79,7 +82,8 @@ function DetailTab({ j }: { j: JointState }) {
       {lib.length > 0 && <Select label="מהספרייה" value="" options={[{ v: '', label: 'בחירה…' }, ...lib.map((x) => ({ v: x.id, label: x.name }))]} onChange={(v) => { const x = lib.find((q) => q.id === v); if (x) A.applyLibrary(j.id, x); }} />}
       <div className="chips">{own && <Btn small onClick={() => A.setJoint([j.id], null)}>חזרה לאוטומטי</Btn>}{j.from !== 'none' && <Btn small kind="ghost" onClick={() => A.setJoint([j.id], { type: 'none' })}>ללא מחבר בצומת</Btn>}</div>
     </Section>
-    {j.type && <Section title="מידות">
+    <ConnectorBox j={j} />
+    {j.type && !isStudio(j.type.key) && <Section title="מידות">
       {j.tuned && <p className="note">התוכנה שינתה {Object.keys(j.tuned).map((k) => j.type!.params.find((d) => d.key === k)?.label ?? k).join(', ')} כדי למנוע התנגשות.</p>}
       {j.type.params.map((d) => { const v = j.params[d.key], ch = own?.params?.[d.key] !== undefined && own.params[d.key] !== def[d.key], c = { changed: ch, onReset: () => A.setJointParam(j.id, d.key, undefined), ...(d.hint ? { hint: d.hint } : {}) }, put = (x: number | string | boolean) => A.setJointParam(j.id, d.key, x);
         if (d.kind === 'bool') return <Check key={d.key} label={d.label} value={v === true} onChange={put} {...(d.hint ? { hint: d.hint } : {})} />;
