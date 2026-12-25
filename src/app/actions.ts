@@ -1,5 +1,6 @@
 import { setValue, valueOf, type Value } from '../basis';
 import { makeApproval } from '../approval';
+import { makeExternal, type NewExternal } from '../external';
 import { record, statuses } from '../checks/centre';
 import { onSite, strengthen } from '../connect/design';
 import type { ForcesStatus } from '../analysis/contract';
@@ -143,6 +144,14 @@ export function approve(who: { by: string; license: string; ref: string }) {
   // הגאומטריה נבדקה עכשיו בשער השחרור, ולכן נרשמת כבדיקה שהופעלה
   const q = { ...s.p, checks: record(s.p, s.m, s.env, ['geometry'], new Date().toISOString()) }, a = makeApproval(q, who, statuses(q, s.m, s.env)); commit(() => ({ ...q, approval: a }));
 }
+/** רישום חישוב חיצוני עם הקובץ עצמו. נשמר בתוך הפרויקט ונכנס לחבילת הייצור */
+export const MAX_DOC = 6e6;
+export async function addExternal(x: Omit<NewExternal, 'file'>, file: File): Promise<void> {
+  if (file.size > MAX_DOC) throw new Error(`הקובץ גדול מ-${MAX_DOC / 1e6}MB. מצרפים קובץ מוקטן, או מפצלים אותו`); if (!file.size) throw new Error('הקובץ ריק');
+  const raw = new Uint8Array(await file.arrayBuffer()), sum = new Uint8Array(await crypto.subtle.digest('SHA-256', raw)); let s = ''; for (let i = 0; i < raw.length; i += 8192) s += String.fromCharCode(...raw.subarray(i, i + 8192));
+  const g = get(); if (g.busy || g.failed) throw new Error('המודל עדיין מחושב'); const r = makeExternal(g.p, g.m, { ...x, file: { name: file.name, size: file.size, sha256: [...sum].map((b) => b.toString(16).padStart(2, '0')).join(''), data: btoa(s) } }); commit((p) => ({ ...p, external: [...p.external, r] }));
+}
+export const dropExternal = (id: string) => commit((p) => ({ ...p, external: p.external.filter((x) => x.id !== id) }));
 export const revokeApproval = () => commit((p) => ({ ...p, approval: null }));
 export const clearForces = () => commit((p) => ({ ...p, forces: null }));
 export const setFixity = (id: string, v: Fixity | null) => commit((p) => ({ ...p, fixity: v === null ? dropKeys(p.fixity, (k) => k === id) : { ...p.fixity, [id]: v } }), `fix-${id}`);

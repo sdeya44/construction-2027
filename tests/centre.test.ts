@@ -8,7 +8,7 @@ import { jointDot, needs, ownerOf, parseChecks, statuses } from '../src/checks/c
 import type { CheckId } from '../src/checks/coverage';
 import type { Project } from '../src/model/types';
 import { GENERATORS } from '../src/structures';
-import { proj, resultsFor, withValues } from './results';
+import { closed, proj, resultsFor, withValues } from './results';
 
 const st = (id: CheckId) => { const s = get(); return statuses(s.p, s.m, s.env).find((c) => c.id === id)!; }, state = (id: CheckId) => st(id).state;
 const clashing = (): Project => ({ ...proj('shed'), elements: [{ id: 'x1', role: 'beam', profile: 'HEB200', a: { x: 40000, y: 0, z: 3000 }, b: { x: 43000, y: 0, z: 3000 } }, { id: 'x2', role: 'beam', profile: 'CHS42.4x3', a: { x: 41300, y: -2000, z: 3000 }, b: { x: 41300, y: 2000, z: 3000 } }] });
@@ -61,7 +61,7 @@ describe('מה הופעל, מה התיישן ומה נדחה', () => {
 
 describe('רישום, אישור וקובץ', () => {
   it('הפעלה ודחייה אינן מבטלות אישור, ודחייה נרשמת בו', async () => {
-    load(proj('shed')); deferCheck('fabrication', 'מחר'); A.approve({ by: 'מתכנן', license: '', ref: 'חישוב' }); await settled(); expect(approvalOf(get().p)).not.toBeNull(); expect(get().p.approval!.open.map((o) => `${o.id}:${o.state}`)).toEqual(expect.arrayContaining(['fabrication:deferred', 'connections:not-run'])); expect(get().p.approval!.open.some((o) => o.id === 'geometry')).toBe(false); expect(state('geometry')).toBe('pass');
+    load(proj('shed')); deferCheck('fabrication', 'מחר'); await settled(); expect(releaseRefusals(get(), 'production')[0]!.code).toBe('OPEN_CHECKS'); commit((p) => closed(p)); await settled(); A.approve({ by: 'מתכנן', license: '', ref: 'חישוב' }); await settled(); expect(approvalOf(get().p)).not.toBeNull(); expect(get().p.approval!.open.map((o) => `${o.id}:${o.state}`)).toEqual(expect.arrayContaining(['fabrication:deferred', 'connections:not-run'])); expect(get().p.approval!.open.some((o) => o.id === 'geometry')).toBe(false); expect(state('geometry')).toBe('pass');
     await runChecks(['fabrication']); expect(approvalOf(get().p)).not.toBeNull(); expect(releaseRefusals(get(), 'production')).toEqual([]);
   });
   it('נשמר בקובץ ונשאר בתוקף אחרי פתיחה, ורישום פגום או מזויף אינו נחשב', async () => {

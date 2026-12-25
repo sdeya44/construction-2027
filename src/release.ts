@@ -1,5 +1,6 @@
 import { approvalOf } from './approval';
-import { isDesign } from './checks/coverage';
+import { coverage, isDesign } from './checks/coverage';
+import { openChecks } from './external';
 import type { Model } from './connect/engine';
 import { sourceOf } from './core/source';
 import type { Envelope } from './envelope';
@@ -10,10 +11,10 @@ import type { Project } from './model/types';
  * שער השחרור. כל קובץ שיוצא מהתוכנה נכתב מאישור הפקה (Release), ואישור נוצר רק כאן.
  * האישור מבטיח שהמודל, המעטפת והסימון חושבו כולם מאותו קלט, ושאין בעיה חוסמת.
  * draft: שרטוטים, רשימות ו-IFC לעבודה מול המתכנן. קובצי חיתוך אינם נכתבים ממנו.
- * production: כל הקבצים. נדרש אישור הנדסי תקף למהדורה, ואין בעיה חוסמת כלשהי.
+ * production: כל הקבצים. נדרש אישור הנדסי תקף למהדורה, אין בעיה חוסמת, וכל בדיקה שהתוכנה לא השלימה נסגרה בחישוב חיצוני מצורף ובתוקף.
  * הכותבים עצמם בודקים את האישור, ולכן גם קריאה ישירה לפונקציה בלי אישור נדחית.
  */
-export type ReleaseCode = 'INVALID_MODEL' | 'STALE_MODEL' | 'RELEASE_BLOCKED' | 'NOT_APPROVED';
+export type ReleaseCode = 'INVALID_MODEL' | 'STALE_MODEL' | 'RELEASE_BLOCKED' | 'OPEN_CHECKS' | 'NOT_APPROVED';
 export type ReleaseKind = 'draft' | 'production';
 export interface Refusal { code: ReleaseCode; message: string }
 export class ReleaseError extends Error {
@@ -40,6 +41,8 @@ export function refusals({ kind, p, m, env, current, failed, fab }: ReleaseInput
   if (current() !== p || sourceOf(m) !== p || sourceOf(env) !== p || (fab && sourceOf(fab) !== p)) return [{ code: 'STALE_MODEL', message: 'המודל המחושב אינו תואם לקלט הנוכחי' }];
   const n = [...m.issues, ...env.issues].filter((i) => i.severity === 'error' && !(kind === 'draft' && isDesign(i))).length, what = kind === 'draft' ? 'טיוטה' : 'הוצאה לייצור';
   if (n) return [{ code: 'RELEASE_BLOCKED', message: n === 1 ? `בעיה אחת חוסמת ${what}` : `${n} בעיות חוסמות ${what}` }];
+  const open = kind === 'production' ? openChecks(p, m, coverage(m, env)) : [];
+  if (open.length) return [{ code: 'OPEN_CHECKS', message: `${open.length === 1 ? 'בדיקה אחת לא הושלמה, ואין לה' : `${open.length} בדיקות לא הושלמו, ואין להן`} חישוב חיצוני בתוקף: ${open.map((c) => c.name).join(', ')}` }];
   if (kind === 'production' && !approvalOf(p)) return [{ code: 'NOT_APPROVED', message: p.approval ? `התוכן השתנה אחרי האישור של ${p.approval.by}. נדרש אישור חדש למהדורה` : 'למהדורה הזו אין אישור הנדסי' }];
   return [];
 }

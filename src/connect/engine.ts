@@ -24,6 +24,7 @@ import { tryBuild, type Source } from '../analysis/model';
 import { casesOf, checkCases, modelKey, typeFixity } from './forces';
 import { classify } from '../checks/stiffness';
 import { handEdited } from './check';
+import { applyExternal } from '../external';
 import { faceJoint, P, type ConnType } from './conntype';
 import { nearEnd } from './types/endplates';
 import { detect } from './detect';
@@ -485,8 +486,9 @@ function compute(p: Project, trustForces: boolean): Model {
   const g = effectiveGrid(p);
   const rank = { error: 0, warning: 1, info: 2 };
   issues.sort((a, b) => rank[a.severity] - rank[b.severity]);
+  const jmap = new Map([...sel].map(([k, x]) => [k, x.st] as const)), told = trustForces ? issues : applyExternal(p, { byId: st.byId, joints: jmap }, issues); told.sort((a, b) => rank[a.severity] - rank[b.severity]);
   return stamp({
     grid: [...g.x.map((a) => ({ dir: 'X' as const, ...a })), ...g.y.map((a) => ({ dir: 'Y' as const, ...a }))], elems, surfaces, members: st.members, byId: st.byId, parts, connections: st.conns, connById: new Map(st.conns.map((c) => [c.id, c])),
-    memberReports: memberChecks, design: design(), gaps: gaps(p.basis), issues, analysisKey, forces, forcesValid, drift, defl, sites, joints: new Map([...sel].map(([k, x]) => [k, x.st])),
+    memberReports: memberChecks, design: design(), gaps: gaps(p.basis), issues: told, analysisKey, forces, forcesValid, drift, defl, sites, joints: jmap,
   }, p);
 }

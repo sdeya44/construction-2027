@@ -3,6 +3,7 @@ import { cross, dot, norm, sub, type Vec3 } from '../core/vec';
 import type { Model } from '../connect/engine';
 import { stamp } from '../core/source';
 import { approvalOf } from '../approval';
+import { externalState } from '../external';
 import { statuses } from '../checks/centre';
 import { STATE_NAME } from '../checks/coverage';
 import { assertRelease, type Release } from '../release';
@@ -211,6 +212,8 @@ export async function productionZip(r: Release, want: PackParts, step: (s: strin
   assertRelease(r);
   // טיוטה: בלי קובצי חיתוך, גם אם התבקשו
   if (r.kind === 'draft') want = { ...want, plates: false, profiles: false, nest: false, gutters: false };
+  // החישובים שהאישור נשען עליהם יוצאים יחד עם הקבצים
+  const docs = Object.fromEntries((r.kind === 'production' ? r.p.external.filter((x) => externalState(r.p, r.m, x) === 'valid') : []).map((x) => [`${x.id}-${x.file.name.replace(/[^\p{L}\p{N}._ -]+/gu, '-')}`, Uint8Array.from(atob(x.file.data), (c) => c.charCodeAt(0))]));
   const ok = approvalOf(r.p), { p, m: d, fab, env: e } = r, files: Record<string, Uint8Array> = {}, put = (dir: string, q: Record<string, Uint8Array>) => { for (const [k, v] of Object.entries(q)) files[`${dir}/${k}`] = v; }, wait = () => new Promise((r) => setTimeout(r, 0));
   const np = nestParts(d, fab);
   if (want.plates) { step('קובצי פלטות'); await wait(); put('01-plates-dxf', toBytes(Object.fromEntries(np.map((n) => [plateFile(n), plateDxf(r, n)])))); }
@@ -225,6 +228,7 @@ export async function productionZip(r: Release, want: PackParts, step: (s: strin
   }
   if (want.ifc) files['07-model/model.ifc'] = strToU8(projectToIfc(r));
   files['README.txt'] = strToU8(`${p.meta.name}, מהדורה ${p.revision.current}\r\n${r.kind === 'draft' || !ok ? 'טיוטה - לא לייצור. טרום-תכן, לאשר מול מהנדס' : `אושר לייצור: ${ok.by}${ok.license ? `, רישיון ${ok.license}` : ''}, אסמכתא: ${ok.ref}, ${ok.at.slice(0, 10)}`}\r\nמצב הבדיקות בתוכנה:\r\n${statuses(p, d, e).map((c) => `- ${c.name}: ${STATE_NAME[c.state]}${c.why.length ? `. ${c.why.join('. ')}` : ''}`).join('\r\n')}\r\nיחידות: מ"מ, 1:1\r\nשכבות DXF: CUT חיתוך, HOLE קדחים, THIN כיפוף או קו עזר (לא לחיתוך), MARK סימון\r\nשם קובץ פלטה: סימון_פלדה_עובי_כמות\r\n`);
+  put('00-external-calculations', docs);
   step('אריזה'); await wait();
   // עריכה בזמן ההפקה: החבילה לא נמסרת
   assertRelease(r);

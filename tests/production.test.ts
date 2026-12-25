@@ -8,6 +8,7 @@ import { computeFabrication, type Fabrication } from '../src/fab/marks';
 import { nestParts } from '../src/fab/nesting';
 import { newProject } from '../src/model/defaults';
 import { makeApproval } from '../src/approval';
+import { closed } from './results';
 import { openRelease } from '../src/release';
 import type { Project } from '../src/model/types';
 import { defaultParams, GENERATORS } from '../src/structures';
@@ -15,7 +16,7 @@ import { defaultParams, GENERATORS } from '../src/structures';
 const make = (gen: string, params = {}): { p: Project; d: Model; fab: Fabrication; e: Envelope } => {
   const g = GENERATORS.find((x) => x.key === gen)!, p = newProject('בדיקה');
   p.objects.push({ id: 'o', gen, name: g.name, origin: { x: 0, y: 0, z: 0 }, rot: 0, params: { ...defaultParams(g), ...params } });
-  p.approval = makeApproval(p, { by: 'מתכנן', license: '', ref: 'בדיקה' }, []); const d = derive(p); return { p, d, fab: computeFabrication(p, d), e: buildEnvelope(p, d.surfaces) };
+  Object.assign(p, { external: closed(p).external }); p.approval = makeApproval(p, { by: 'מתכנן', license: '', ref: 'בדיקה' }, []); const d = derive(p); return { p, d, fab: computeFabrication(p, d), e: buildEnvelope(p, d.surfaces) };
 };
 /** קורא DXF: ישויות לפי שכבה */
 const read = (s: string) => { const l = s.split(/\r?\n/), out: { type: string; layer: string; v: Record<string, number[]> }[] = []; let on = false; for (let i = 0; i < l.length - 1; i += 2) { const c = l[i]!.trim(), v = l[i + 1]!; if (c === '2' && v === 'ENTITIES') on = true; if (!on) continue; if (c === '0') out.push({ type: v, layer: '', v: {} }); else if (out.length) { const e = out[out.length - 1]!; if (c === '8') e.layer = v; else (e.v[c] ??= []).push(Number(v)); } } return out; };
