@@ -6,6 +6,7 @@ import { computeBom } from '../src/fab/bom';
 import { computeFabrication } from '../src/fab/marks';
 import { candidatesFor, strengthen } from '../src/connect/design';
 import type { ConnParams, JointLoads, Project } from '../src/model/types';
+import { withValues } from './results';
 import skill from './fixtures/anchor-skill.json';
 
 const one: XY[] = [[0, 0]], a = (f: Partial<Cast> = {}): Cast => ({ d: 22, dh: 60, hef: 200, fck: 30, cracked: false, ...f }), kN = (x: number) => x / 1e3;
@@ -35,7 +36,7 @@ describe('הגיון', () => {
   it('פלטת הראש עבה מספיק: dh ≤ 6t+d', () => { for (const [d, dh] of [[16, 50], [24, 75], [30, 120]] as const) expect(6 * headT(d, dh) + d).toBeGreaterThanOrEqual(dh); });
 });
 describe('בסיס עמוד', () => {
-  const id = 'E0:a', base = (params: ConnParams = {}, loads: JointLoads = { C: 0, V: 20, T: 60 }): Project => { const p = newProject(); p.elements = [{ id: 'E0', role: 'column', profile: 'IPE500', a: { x: 0, y: 0, z: 0 }, b: { x: 0, y: 0, z: 5000 } }]; p.loads[id] = loads; p.joints[id] = { type: 'base4', params }; return p; }, J = (p: Project) => derive(p).joints.get(id)!, names = (p: Project) => J(p).report!.rows.map((r) => r.name);
+  const id = 'E0:a', base = (params: ConnParams = {}, loads: JointLoads = { C: 0, V: 20, T: 60 }): Project => { const p = newProject(); p.basis = withValues(p.basis, { footL: 0, footW: 0, footH: 0 }); p.elements = [{ id: 'E0', role: 'column', profile: 'IPE500', a: { x: 0, y: 0, z: 0 }, b: { x: 0, y: 0, z: 5000 } }]; p.loads[id] = loads; p.joints[id] = { type: 'base4', params }; return p; }, J = (p: Project) => derive(p).joints.get(id)!, names = (p: Project) => J(p).report!.rows.map((r) => r.name);
   const foot = { fL: 1200, fW: 900, fH: 700 };
   it('בלי מידות יסוד: נבדק בבטון רחב, והחוסר נרשם', () => { const r = J(base()).report!; expect(names(base())).toContain('בטון: עקירת חרוט'); expect(names(base()).join()).not.toContain('השפה'); expect(r.open.join()).toMatch(/מידות היסוד לא נמסרו \(אורך, רוחב, גובה\)/); expect(r.status).toBe('partial'); });
   it('עם מידות: גם שבירת שפה, ובלי הערת החוסר', () => { const r = J(base(foot)).report!; expect(names(base(foot))).toContain('בטון: שבירת השפה'); expect(r.open.join()).not.toMatch(/לא נמסרו/); expect(r.open.join()).toMatch(/splitting/); });
@@ -47,5 +48,6 @@ describe('בסיס עמוד', () => {
   });
   it('סימון זיון ביסוד מוריד את החרוט והשפה מהבדיקה, ורושם אותם כפתוחים. שליפה עדיין נבדקת', () => { const p = base({ ...foot, rebar: true }); expect(names(p).join()).not.toMatch(/חרוט|השפה/); expect(names(p)).toContain('בטון: שליפת העוגן'); expect(J(p).report!.open.join()).toMatch(/באחריות מתכנן היסוד/); });
   it('לחיצה בלבד: אין שורות מתיחה בבטון', () => { expect(names(base(foot, { C: 200, V: 0, T: 0 })).join()).not.toContain('בטון: '); });
+  it('מידות מההגדרות ההנדסיות חלות על כל הבסיסים, ומידה של צומת גוברת', () => { const p = base(), q = { ...p, basis: withValues(p.basis, { footL: 1200, footW: 900, footH: 700 }) }; expect(names(q)).toEqual(names(base(foot))); expect(J(q).report!.maxUtil).toBeCloseTo(J(base(foot)).report!.maxUtil, 9); const own = base({ ...foot, fW: 600 }); expect(J({ ...own, basis: q.basis }).report!.maxUtil).toBeCloseTo(J(own).report!.maxUtil, 9); });
   it('לעוגן יש ראש בגוף, ברשימת הברגים ובאורך', () => { const p = base(), m = derive(p), j = m.connections.find((c) => c.id === id)!, b = j.bolts[0]!; expect(b.head).toEqual({ dh: 75, t: 9 }); expect(m.members.filter((x) => x.id.endsWith('.H')).length).toBe(j.bolts.length); expect(JSON.stringify(computeBom(m, computeFabrication(p, m)))).toContain('פלטת ראש ⌀75×9'); });
 });

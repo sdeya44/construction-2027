@@ -1,3 +1,5 @@
+import { newBasis, resolve } from '../src/basis';
+import { connection, flexural, rotational, shearS } from '../src/checks/member/sheeting';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildAnalysisModel } from '../src/analysis/model';
@@ -92,16 +94,26 @@ describe('בסככה', () => {
   const p = proj('shed'), id = 'S1/PL0.2.1', rep = (q: Project, k = id) => derive(q).memberReports.get(k)!, W = Math.min(...modes('Z200x80x20x2', G('Z200x80x20x2'), 275).My.Wv), cap = (W * 275) / 1e6;
   it('כוחות נדרשים גם לאורך הפטות', () => { const M = buildAnalysisModel(p, derive(p)).model; expect(M.track).toContain(id); expect(new Set(M.track)).toEqual(new Set(M.elements.map((e) => e.member))); });
   const clad = (q: Project, S = 1e6, C = 3000): Project => ({ ...q, basis: withValues(q.basis, { roofS: S, roofC: C }, 'יצרן') });
-  it('בלי נתוני החיפוי: אין מסקנה, גם בניצול נמוך, ונאמר מה חסר. כשל נשאר כשל', () => {
-    for (const k of [-0.3, 0.3]) { const a = rep(bent(p, id, k * cap)); expect(a.status).toBe('none'); expect(a.open[0]).toMatch(/חסרה קשיחות החיפוי של הגג.*נדרש S של \d+\.\d kN/); expect(a.rows.some((r) => r.name.includes('האגף החופשי'))).toBe(false); expect(a.open[0]!.includes('נלחץ האגף החופשי')).toBe(k > 0); }
-    const c = rep(bent(p, id, -1.1 * cap)); expect(c.status).toBe('fail'); near(c.util, 1.1, 0.01);
+  const soft = (q: Project): Project => ({ ...q, basis: withValues(q.basis, { sheetE: '2', sheetH: 100 }) });
+  it('S ו-CD מהפח, מול חישוב ידני של (10.1b), (10.16) ו-(10.17)', () => {
+    const q = resolve(newBasis()).thin.sheet; expect(q).toEqual({ t: 0.6, zinc: 0.04, h: 38, pitch: 200, every: 1, at: 'trough' });
+    // 1000·√(0.56³)=419.07; 50+10·∛12000=278.94; ·1500/38
+    near(shearS(q, 12000, 1500) / 1e3, (419.07 * 278.94 * 1500) / 38 / 1e3, 0.001); near(shearS({ ...q, every: 2 }, 12000, 1500), 0.2 * shearS(q, 12000, 1500), 1e-9);
+    // 2600·0.67²·0.8^1.5·(185/200)
+    near(connection(q, 67)!, 2600 * 0.4489 * 0.71554 * 0.925, 0.001); near(connection({ ...q, every: 2 }, 67)! / connection(q, 67)!, 17 / 26, 1e-9); expect(connection({ ...q, at: 'crest' }, 67)).toBeNull(); expect(rotational({ ...q, at: 'crest' }, 67, 1500)).toBeNull();
+    near(1 / rotational(q, 67, 1500)!, 1 / connection(q, 67)! + 1 / flexural(q, 1500), 1e-9);
+  });
+  it('בלי ערך מהיצרן: בעילוי נלקח CD מהטבלה, ובכבידה אפס, כי הנוסחה אינה תקפה לפח דק', () => { const a = rep(bent(p, id, 0.3 * cap)), t = a.rows.find((r) => r.name.includes('האגף החופשי'))!.detail; expect(t).toMatch(/CD=[1-9]/); expect(a.status).not.toBe('none'); expect(a.open.join()).toContain('עוד לא אושר מול היצרן'); });
+  it('חיפוי רך מהנדרש, לפי הפח שבהגדרות: אין מסקנה, גם בניצול נמוך, ונאמר מה חסר. כשל נשאר כשל', () => {
+    for (const k of [-0.3, 0.3]) { const a = rep(soft(bent(p, id, k * cap))); expect(a.status).toBe('none'); expect(a.open[0]).toMatch(/קשיחות הגזירה של חיפוי הגג, \d+\.\d kN לפי הפח.*קטנה מהנדרש, \d+\.\d kN/); expect(a.rows.some((r) => r.name.includes('האגף החופשי'))).toBe(false); expect(a.open[0]!.includes('נלחץ האגף החופשי')).toBe(k > 0); }
+    const c = rep(soft(bent(p, id, -1.1 * cap))); expect(c.status).toBe('fail'); near(c.util, 1.1, 0.01);
   });
   it('עם נתונים: כבידה נשארת בחוזק החתך, עילוי נבדק באגף החופשי. חיפוי רך מדי: אין מסקנה', () => {
     const dn = rep(clad(bent(p, id, -0.5 * cap))), up = rep(clad(bent(p, id, 0.5 * cap))), soft = rep(clad(bent(p, id, 0.3 * cap), 1)); near(dn.util, 0.5, 0.01); expect(dn.status).toBe('partial'); expect(dn.rows.some((r) => r.name.includes('האגף החופשי'))).toBe(false);
     const w = up.rows[0]!; expect(w.name).toContain('האגף החופשי'); const g = G('Z200x80x20x2'), m = modes('Z200x80x20x2', g, 275); near(w.util, freeCheck(g, m, 275, one, { Mf: 0.5 * cap * 1e6, C: 0, q: (8 * 0.5 * cap * 1e6) / 36e6, la: 6000, simple: true, CD: 3000, a: 0.5 * g.bp }).util, 0.005); expect(w.util).toBeGreaterThan(0.5);
     expect(soft.status).toBe('none'); expect(soft.open[0]).toContain('קטנה מהנדרש'); expect(up.open.join()).toContain('לפי נתוני המתכנן');
   });
-  it('נתוני הגג אינם מחזיקים את פטות הקיר', () => { const q = proj('shed'), w = 'S1/W0.0.1', r = rep(clad(bent(q, w, 0.1)), w); expect(r.status).toBe('none'); expect(r.open[0]).toContain('של הקיר'); });
+  it('נתוני הגג אינם מחזיקים את פטות הקיר', () => { const q = proj('shed'), w = 'S1/W0.0.1', r = rep(clad(soft(bent(q, w, 0.1))), w); expect(r.status).toBe('none'); expect(r.open[0]).toContain('חיפוי הקיר'); });
   it('כבידה עם לחיצה: קריסה בציר החזק, והאגף החופשי נבדק רק היכן שהוא לחוץ', () => { const q = bent(p, id, -0.2 * cap), F = q.forces!.members![id]!; for (const a of Object.values(F.f)) for (let i = 0; i < a.length; i += 6) if (a[i + 4]! || i === 0) a[i] = -10; const r = rep(clad(q)); expect(r.rows.map((x) => x.name).join()).toContain('קריסה בציר החזק'); expect(r.rows.find((x) => x.name.includes('האגף החופשי'))!.detail).toContain('N=-10.0 kN'); });
   it('פטה רציפה: המומנט המרבי במפתח מחושב גם כשהוא נופל בין התחנות', () => {
     // שני מפתחים של 5 מ', q=1: שיא של 9qL²/128 ב-3L/8. התחנות הן התחלה, אמצע וסוף

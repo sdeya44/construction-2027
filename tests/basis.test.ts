@@ -42,7 +42,7 @@ describe('הערכים מגיעים לחישוב רק מבסיס התכן', () =
   it.each(ITEMS.filter((i) => !i.fixed && !i.only).map((i) => [i.id, i] as const))('%s: השינוי מגיע לחישוב, ופוסל רק את מה שתלוי בו', (id, i) => {
     const b = withValues(base, { [id]: id === 'snow' ? 0.6 : other(i) }), D = resolve(b), D0 = resolve(base);
     if (i.affects !== 'none') expect(D).not.toEqual(D0); expect(key(b) !== k1).toBe(i.affects === 'analysis' || id === 'snowOn' && valueOf(b, id) === 'no');
-    if (i.affects === 'joints') expect([D.gamma, D.fck, D.minor]).not.toEqual([D0.gamma, D0.fck, D0.minor]); if (i.affects === 'thin') expect(D.thin).not.toEqual(D0.thin); if (i.affects === 'geometry') expect([D.clash, D.contact]).not.toEqual([D0.clash, D0.contact]);
+    if (i.affects === 'joints') expect([D.gamma, D.fck, D.minor, D.foot]).not.toEqual([D0.gamma, D0.fck, D0.minor, D0.foot]); if (i.affects === 'thin') expect(D.thin).not.toEqual(D0.thin); if (i.affects === 'geometry') expect([D.clash, D.contact]).not.toEqual([D0.clash, D0.contact]);
     expect(contentKey({ ...p, basis: b })).not.toBe(contentKey({ ...p, basis: base }));
   });
   it('מקור והערה אינם פוסלים אנליזה', () => expect(key({ ...setValue(p.basis, 'vb', 30, 'ת"י 414, אזור ב', 'א', ''), annex: 'x' })).toBe(k0));
@@ -82,7 +82,7 @@ describe('קובץ', () => {
 
 describe('מה עוד לא הוכרע', () => {
   const g = (b = newBasis()) => Object.fromEntries(gaps(b).map((x) => [x.id, x.kind]));
-  it('פרויקט חדש: ערכי ההתחלה, הגבולות והפעולות רשומים כפתוחים. ערך תקני אינו פער', () => expect(g()).toEqual({ snowOn: 'decide', seismic: 'decide', temperature: 'decide', cranes: 'decide', floors: 'decide', dead: 'site', live: 'site', vb: 'site', terrain: 'site', fck: 'site', driftLimit: 'site', beamLimit: 'site', purlinLimit: 'site', girtLimit: 'site', postLimit: 'site', roofS: 'value', roofC: 'value', wallS: 'value', wallC: 'value' }));
+  it('פרויקט חדש: ערכי ההתחלה, הגבולות והפעולות רשומים כפתוחים. ערך תקני אינו פער', () => expect(g()).toEqual({ snowOn: 'decide', seismic: 'decide', temperature: 'decide', cranes: 'decide', floors: 'decide', dead: 'site', live: 'site', vb: 'site', terrain: 'site', fck: 'site', footL: 'site', footW: 'site', footH: 'site', driftLimit: 'site', beamLimit: 'site', purlinLimit: 'site', girtLimit: 'site', postLimit: 'site', sheetT: 'site', sheetH: 'site', sheetP: 'site', sheetE: 'site', sheetA: 'site' }));
   it('מקור סוגר ערך התחלה, "לא חל" דורש נימוק, ו"חל" שאינו מחושב נשאר פתוח', () => {
     expect(g(setValue(newBasis(), 'live', 0.5, 'ת"י 412', '', ''))).not.toHaveProperty('live'); expect(g(withValues(newBasis(), { cranes: 'no' }, '')).cranes).toBe('reason'); expect(g(withValues(newBasis(), { cranes: 'no' }))).not.toHaveProperty('cranes'); expect(g(withValues(newBasis(), { seismic: 'yes' })).seismic).toBe('uncovered');
     const s = withValues(newBasis(), { snowOn: 'yes' }); expect(g(s)).toMatchObject({ snow: 'value' }); expect(g(withValues(s, { snow: 0.3 }))).not.toHaveProperty('snow'); const w = g(withValues(newBasis(), { wind: false }, '')); expect(w.wind).toBe('reason'); expect(w).not.toHaveProperty('vb');

@@ -36,7 +36,7 @@ export function BasisDialog() {
 
 function Row({ p, i, gap }: { p: Project; i: Item; gap: string | undefined }) {
   const b = p.basis, e = entryOf(b, i.id), v = valueOf(b, i.id), changed = isChanged(b, i), set = (x: Value) => A.setBasis(i.id, x), back = { changed, onReset: () => A.setBasis(i.id, null, '') }, wrong = !i.fixed && v !== null && !!invalid(i, v), hint = i.hint ? { hint: i.hint } : {};
-  const src = i.strict && changed && !e?.source.trim(), state = wrong ? 'ערך לא תקין' : src ? 'חסר מקור' : gap ?? (changed || (i.evidence === 'start' && e?.source) ? 'נקבע לפרויקט' : i.only && i.evidence === 'start' ? i.only : EVIDENCE[i.evidence]);
+  const src = i.strict && changed && !e?.source.trim(), state = wrong ? 'ערך לא תקין' : src ? 'חסר מקור' : i.auto && v === null ? i.auto : gap ?? (changed || (i.evidence === 'start' && e?.source) ? 'נקבע לפרויקט' : i.only && i.evidence === 'start' ? i.only : EVIDENCE[i.evidence]);
   return <div className="brow">
     {i.fixed ? <div className="fld"><label>{i.label}</label><div className="ctl"><b dir="ltr">{String(v)} {i.unit}</b></div></div>
       : typeof i.value === 'boolean' ? <div className="fld"><label>{i.label}{i.hint && <small>{i.hint}</small>}</label><div className="ctl"><Check label={v ? 'חלה' : 'לא חלה'} value={v === true} onChange={set} /></div></div>

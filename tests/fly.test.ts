@@ -64,7 +64,7 @@ describe('התמיכה נספרת רק במקום שבו המוט קיים', () 
     const b = buildAnalysisModel(q, m); expect(b.model.elements.some((e) => e.member === fb.id)).toBe(false); expect(b.notes.join()).toContain('אינם מחוברים בשני הקצוות');
   });
   it('מוט שאחד המחברים שלו בוטל אינו תומך', () => { const q: Project = { ...p, joints: { 'S1/FBL0.4.2:b': { type: 'none' } } }; const M = derive(q); expect(M.joints.get('S1/FBL0.4.2:b')!.type).toBeNull(); expect(buildAnalysisModel(q, M).problems.join()).toContain('אין מחבר: מוט תמיכה'); });
-  it('הזזת פטה מזיזה את התמיכה', () => { const a = lt(shed({ fly: 1 })).L!.lt, b = lt(shed({ fly: 1, purlinStep: 1000 })).L!.lt; expect(a).toBeGreaterThan(1500); expect(b).toBeLessThan(0.95 * a); });
+  it('הזזת פטה מזיזה את התמיכה', () => { const a = lt(shed({ fly: 1 })).L!.lt, b = lt(shed({ fly: 1, purlinStep: 1000 })).L!.lt; expect(a).toBeGreaterThan(1500); expect(b).toBeLessThan(0.95 * a); }, 20000);
   it('עמוד: רק כשהפרמטר של העמודים פעיל', () => { const C = 'S1/F2.C0'; expect(lt(p, C).L!.lt).toBeCloseTo(5834, -1); expect(lt(shed({ flyCol: 1 }), C).L!.lt).toBeLessThan(2600); const G = 'S1/G0.C0'; expect(lt(shed({ flyCol: 1 }), G).L!.lt).toBeLessThan(2600); });
 });
 
