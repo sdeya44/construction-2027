@@ -5,6 +5,9 @@ import { derive } from '../src/connect/engine';
 import { newProject } from '../src/model/defaults';
 import type { Project, Sag } from '../src/model/types';
 import { defaultParams, generatorOf } from '../src/structures';
+import { coverage } from '../src/checks/coverage';
+import { buildEnvelope } from '../src/envelope';
+import { makeExternal } from '../src/external';
 
 /** סככה חלשה, שלא עומדת בבדיקות. הבדיקות נבנו עליה, ולכן היא קבועה ואינה תלויה בברירת המחדל של התוכנה */
 export const WEAK = { column: 'HEA240', rafter: 'IPE330', purlin: 'Z200x80x20x2', girt: 'C150x50x20x2', post: 'IPE240', flyP: 'L50x5', fly: 0, hang: false, girtTop: false };
@@ -25,3 +28,9 @@ export function resultsOf(M: AnalysisModel) {
 export const resultsFor = (p: Project) => resultsOf(buildAnalysisModel(p, derive(p)).model);
 /** ערכים שקבע המתכנן, עם מקור */
 export const withValues = (b: DesignBasis, v: Record<string, Value>, source = 'בדיקה'): DesignBasis => Object.entries(v).reduce((q, [id, x]) => setValue(q, id, x, source, 'בודק', '2026-01-01T00:00:00Z'), b);
+/** מסמך חיצוני שסוגר את כל הבדיקות שהתוכנה לא השלימה, לבדיקות של מסלול הייצור */
+export const DOC = { name: 'calc.pdf', size: 4, sha256: '00', data: 'JVBERg==' };
+export function closed(p: Project, m = derive(p)): Project {
+  const checks = coverage(m, buildEnvelope(p, m.surfaces)).filter((c) => c.state !== 'pass' && c.state !== 'na').map((c) => c.id);
+  return { ...p, external: [makeExternal({ ...p, external: [] }, m, { group: true, checks, items: [], combos: 'כל הצירופים', clause: 'הכול', edition: 'EN', by: 'מתכנן', license: '', ref: 'תיק חישובים', file: DOC })] };
+}

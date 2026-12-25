@@ -16,7 +16,7 @@ import { sheetSet } from '../src/drawing/set';
 import type { Project } from '../src/model/types';
 import { openRelease } from '../src/release';
 import { buildStructure } from '../src/structures';
-import { proj, resultsFor } from './results';
+import { closed, proj, resultsFor } from './results';
 
 const shed = (params: object = {}, f: Partial<Project> = {}): Project => { const p = proj('shed', f); p.objects[0] = { ...p.objects[0]!, params: { ...p.objects[0]!.params, ...params } }; return p; };
 const bad = (m: Model) => m.issues.filter((i) => i.severity === 'error').map((i) => `${i.elementId} ${i.message}`), flies = (m: Model) => m.elems.filter((e) => e.role === 'fly');
@@ -38,7 +38,7 @@ describe('הפרט עצמו', () => {
   it('המבנה מסובב: אותם מוטות, בלי התנגשות', () => { const p = shed({ fly: 2 }), q = shed({ fly: 2 }); q.objects[0] = { ...q.objects[0]!, rot: 37 }; const m = derive(q); expect(bad(m)).toEqual([]); expect(flies(m).length).toBe(flies(derive(p)).length); });
   it('פטה שאינה C או Z: אין פרט כזה, ולכן אין מוט', () => { expect(flies(derive(shed({ fly: 1, purlin: 'IPE120' })))).toEqual([]); });
   it('נכנס לרשימות, למספור, לשרטוטים, ל-IFC, לקובצי החיתוך ולסדר ההקמה', () => {
-    const p = shed({ fly: 2, bays: [6000, 6000] }); p.approval = makeApproval(p, { by: 'מתכנן', license: '', ref: 'בדיקה' }, []);
+    const p = shed({ fly: 2, bays: [6000, 6000] }); p.external = closed(p).external; p.approval = makeApproval(p, { by: 'מתכנן', license: '', ref: 'בדיקה' }, []);
     const d = derive(p), fab = computeFabrication(p, d), env = buildEnvelope(p, d.surfaces), n = flies(d).length, rel = openRelease({ kind: 'production', p, m: d, env, fab, current: () => p }), L = fab.parts.filter((x) => x.profile === 'L50x5');
     expect(L.length).toBe(n); expect(L.every((x) => x.holes.length === 2 && x.length > 400 && x.length < 700)).toBe(true); expect(new Set(L.map((x) => x.mark)).size).toBeLessThan(4);
     expect(JSON.stringify(computeBom(d, fab))).toContain('L50x5'); expect(cutPlans(fab, p).some((c) => c.profile === 'L50x5')).toBe(true);

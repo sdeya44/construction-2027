@@ -14,6 +14,7 @@ import { deliver } from '../deliver';
 import { commit, fabrication, get, goto, releaseRefusals, setUi, shownInput, toast, useStore, useWhy } from '../store';
 import { Btn, Check, Section, Seg, Text } from '../ui/kit';
 import { he } from '../ui/text';
+import { ExternalBox } from './ExternalBox';
 
 type Tab = 'pack' | 'lists' | 'nest';
 export function MakePanel() {
@@ -32,6 +33,7 @@ function Pack() {
       {soft ? <p className="bad-t">{soft}</p> : <p className="note">שרטוטים, רשימות ומודל IFC, מסומנים כטיוטה. בלי קובצי חיתוך.</p>}
       <Btn kind={why ? 'main' : undefined} disabled={!!soft || busy || !!step} busy={!!step} onClick={() => run('draft')}>הורדת טיוטה</Btn>
     </Section>
+    <ExternalBox />
     <ApprovalBox />
     <Section title="חבילת ייצור">
       {why && <div className="alert bad"><b>{why}</b><Btn small onClick={() => { goto('check'); void runChecks(['geometry', ...(m.forces.state === 'none' && !Object.keys(p.loads).length ? [] : ['connections' as const])]); }}>הצגת הבעיות</Btn></div>}
@@ -48,8 +50,8 @@ function ApprovalBox() {
   const [by, setBy] = useState(p.approval?.by ?? p.settings.approvedBy), [license, setLicense] = useState(p.approval?.license ?? ''), [ref, setRef] = useState('');
   if (a) return <Section title={`אישור מהדורה ${a.rev}`}><p><b>{a.by}</b>{a.license && `, רישיון ${a.license}`}</p><p className="note">{a.ref}. {new Date(a.at).toLocaleDateString('he-IL')}. כל שינוי במודל או בנתונים מבטל את האישור.</p><Btn small kind="ghost" onClick={revokeApproval}>ביטול האישור</Btn></Section>;
   return <Section title={`אישור מהדורה ${p.revision.current}`}>
-    {hard ? <p className="note">אפשר לרשום אישור אחרי שאין בעיות חוסמות.</p> : <>
-      <p>התוכנה לא השלימה את הבדיקות האלה. האישור נרשם על סמך החישובים של המתכנן:</p><ul className="dots">{open.map((c) => <li key={c.id}>{c.name}: {STATE_NAME[c.state]}</li>)}</ul>
+    {hard ? <p className="note">אפשר לרשום אישור אחרי שאין בעיות חוסמות, ואחרי שלכל בדיקה פתוחה צורף חישוב.</p> : <>
+      <p>התוכנה לא השלימה את הבדיקות האלה. הן נסגרו בחישובים שצורפו:</p><ul className="dots">{open.map((c) => <li key={c.id}>{c.name}: {STATE_NAME[c.state]}</li>)}</ul>
       <Text label="שם המתכנן" value={by} onChange={setBy} /><Text label="מספר רישיון" value={license} onChange={setLicense} /><Text label="אסמכתא" value={ref} placeholder="מסמך החישובים ותאריך" onChange={setRef} />
       <Btn disabled={busy} onClick={() => { try { approve({ by, license, ref }); toast(`האישור למהדורה ${p.revision.current} נרשם`, false, true); } catch (e) { toast((e as Error).message, true); } }}>רישום אישור המתכנן</Btn>
     </>}

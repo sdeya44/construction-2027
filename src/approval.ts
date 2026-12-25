@@ -9,7 +9,7 @@ import type { Approval, Project } from './model/types';
 const memo = new WeakMap<Project, string>();
 export function contentKey(p: Project): string {
   let k = memo.get(p);
-  if (!k) { const { approval: _a, dismissed: _d, checks: _k, forces, ...rest } = p; const { at: _t, ...f } = forces ?? { at: '' }; k = `c1-${hash53(JSON.stringify([rest, f]))}`; memo.set(p, k); }
+  if (!k) { const { approval: _a, dismissed: _d, checks: _k, forces, external, ...rest } = p, docs = external.map(({ file: { data: _x, ...f }, ...e }) => [e, f]); const { at: _t, ...f } = forces ?? { at: '' }; k = `c1-${hash53(JSON.stringify([rest, f, ...(docs.length ? [docs] : [])]))}`; memo.set(p, k); }
   return k;
 }
 /** האישור, אם הוא תקף לתוכן הנוכחי */

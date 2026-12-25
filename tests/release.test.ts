@@ -5,7 +5,7 @@ import { unzipSync, strFromU8 } from 'fflate';
 import { currentRelease } from '../src/app/deliver';
 import { approvalOf } from '../src/approval';
 import { coverage } from '../src/checks/coverage';
-import { resultsFor } from './results';
+import { closed, resultsFor } from './results';
 import { parseProject, rotate, type Backup } from '../src/app/files';
 import { addElement, approve, clearForces, importForces, setBasis, setLoads } from '../src/app/actions';
 import { allIssues, commit, fabrication, get, load, releaseRefusals, shownInput, undo } from '../src/app/store';
@@ -32,7 +32,8 @@ const idle = async () => { for (let i = 0; i < 500 && get().busy; i++) await new
 const el = (id: string, role: Elem['role'], profile: string, a: Elem['a'], b: Elem['b']): Elem => ({ id, role, profile, a, b });
 /** סככה קטנה: פלטות, פרופילים, מזחלות וברגים, כך שלכל מסלול יש מה לכתוב */
 const shed = (): Project => { const g = generatorOf('shed')!, p = newProject('שער'); p.objects = [{ id: 'S1', gen: 'shed', name: 's', origin: v(0, 0), rot: 0, params: { ...defaultParams(g), bays: [5000] } }]; return p; };
-const ok = async () => { approve({ by: 'מתכנן', license: '1', ref: 'בדיקה' }); await idle(); };
+const shut = async () => { commit((p) => closed(p)); await idle(); };
+const ok = async () => { await shut(); approve({ by: 'מתכנן', license: '1', ref: 'בדיקה' }); await idle(); };
 const breakCalc = () => commit((p) => ({ ...p, settings: { ...p.settings, stockLengths: null as unknown as number[] } }));
 const code = async (f: () => unknown): Promise<string> => { try { await f(); return 'נכתב קובץ'; } catch (e) { return e instanceof ReleaseError ? e.code : `שגיאה אחרת: ${(e as Error).message}`; } };
 
@@ -92,7 +93,7 @@ describe('כל מסלול הורדה, בקריאה ישירה', () => {
 const CUT = ['DXF של לוח גלם', 'כל הלוחות', 'פלטה', 'פרופיל', 'כל הפרופילים', 'מזחלת', 'פקק מזחלת', 'כל המזחלות'];
 describe('טיוטה, אישור מהדורה וייצור', () => {
   beforeEach(() => load(shed()));
-  it.each(names)('%s: בלי אישור הנדסי אין הוצאה לייצור', async (n) => { expect(await code(() => ROUTES[n]!(currentRelease('production'), content()))).toBe('NOT_APPROVED'); });
+  it.each(names)('%s: בלי אישור הנדסי אין הוצאה לייצור', async (n) => { expect(await code(() => ROUTES[n]!(currentRelease('production'), content()))).toBe('OPEN_CHECKS'); await shut(); expect(await code(() => ROUTES[n]!(currentRelease('production'), content()))).toBe('NOT_APPROVED'); });
   it.each(names)('%s: בטיוטה נכתבים שרטוטים, רשימות ו-IFC בלבד', async (n) => { expect(await code(() => ROUTES[n]!(currentRelease('draft'), content()))).toBe(CUT.includes(n) ? 'NOT_APPROVED' : 'נכתב קובץ'); });
   it('חבילת טיוטה: בלי קובצי חיתוך, ומסומנת', async () => {
     const z = unzipSync(await productionZip(currentRelease('draft'), { drawings: false, plates: true, profiles: true, nest: true, gutters: true, lists: true, ifc: true })), txt = strFromU8(z['README.txt']!);
@@ -104,16 +105,16 @@ describe('טיוטה, אישור מהדורה וייצור', () => {
     expect(strFromU8(unzipSync(await productionZip(r, { drawings: false, plates: false, profiles: false, nest: false, gutters: false, lists: false, ifc: false }))['README.txt']!)).toContain('אושר לייצור: מתכנן');
     const back = parseProject(JSON.stringify(get().p)); expect(approvalOf(back)).toEqual(a); load(back); expect(releaseRefusals(get(), 'production')).toEqual([]);
   });
-  it.each<[string, () => void]>([['פלדה', () => commit((p) => ({ ...p, settings: { ...p.settings, steel: 'S355' } }))], ['עומס', () => setBasis('vb', 35)], ['מהדורה', () => commit((p) => ({ ...p, revision: { ...p.revision, current: 'B' } }))], ['כוח במחבר', () => setLoads([...get().m.joints.keys()][0]!, 'V', 1)]])('שינוי אחרי האישור מבטל אותו: %s', async (_n, f) => { await ok(); f(); await idle(); expect(await code(() => currentRelease('production'))).toBe('NOT_APPROVED'); expect(releaseRefusals(get(), 'production')[0]!.message).toContain('השתנה אחרי האישור'); });
+  it.each<[string, () => void]>([['פלדה', () => commit((p) => ({ ...p, settings: { ...p.settings, steel: 'S355' } }))], ['עומס', () => setBasis('vb', 35)], ['מהדורה', () => commit((p) => ({ ...p, revision: { ...p.revision, current: 'B' } }))], ['כוח במחבר', () => setLoads([...get().m.joints.keys()][0]!, 'V', 1)]])('שינוי אחרי האישור מבטל אותו: %s', async (_n, f) => { await ok(); f(); await idle(); expect(await code(() => currentRelease('production'))).toBe('OPEN_CHECKS'); await shut(); expect(await code(() => currentRelease('production'))).toBe('NOT_APPROVED'); expect(releaseRefusals(get(), 'production')[0]!.message).toContain('השתנה אחרי האישור'); });
   it('מחיקת הכוחות מבטלת את האישור, ואינה פותחת ייצור', async () => {
     const r = resultsFor(get().p); importForces(JSON.stringify(r)); await idle(); expect(get().m.forces.state).toBe('complete'); const fails = get().m.issues.filter((i) => i.code === 'STRENGTH').length; expect(fails).toBe(0);
-    await ok(); currentRelease('production'); clearForces(); await idle(); expect(get().m.issues.filter((i) => i.severity === 'error')).toEqual([]); expect(await code(() => currentRelease('production'))).toBe('NOT_APPROVED'); undo(); await idle(); currentRelease('production');
+    await ok(); currentRelease('production'); clearForces(); await idle(); expect(get().m.issues.filter((i) => i.severity === 'error')).toEqual([]); expect(await code(() => currentRelease('production'))).toBe('OPEN_CHECKS'); undo(); await idle(); currentRelease('production');
   });
   it('כשל חוזק או כוחות חלקיים: טיוטה אפשרית, אישור וייצור לא', async () => {
     const part = resultsFor(get().p); part.ends = part.ends.filter((e) => e.combo === 'U1X+'); importForces(JSON.stringify(part)); await idle(); currentRelease('draft'); expect(() => approve({ by: 'א', license: '', ref: 'ב' })).toThrow('חוסמת'); expect(await code(() => currentRelease('production'))).toBe('RELEASE_BLOCKED');
     clearForces(); await idle(); const j = [...get().m.joints.values()].find((x) => x.family === 'base')!; setLoads(j.id, 'V', 99999); await idle(); expect(get().m.issues.some((i) => i.code === 'STRENGTH')).toBe(true); currentRelease('draft'); expect(() => approve({ by: 'א', license: '', ref: 'ב' })).toThrow('חוסמ'); expect(coverage(get().m, get().env).find((c) => c.id === 'connections')!.state).toBe('fail');
   });
-  it('אישור בלי שם או אסמכתא נדחה', () => { expect(() => approve({ by: ' ', license: '', ref: 'x' })).toThrow('חסר'); expect(() => approve({ by: 'x', license: '', ref: '' })).toThrow('חסר'); });
+  it('אישור בלי שם או אסמכתא נדחה', async () => { await shut(); expect(() => approve({ by: ' ', license: '', ref: 'x' })).toThrow('חסר'); expect(() => approve({ by: 'x', license: '', ref: '' })).toThrow('חסר'); });
 });
 
 describe('התוכן של הקובץ', () => {
