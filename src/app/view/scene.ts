@@ -37,7 +37,7 @@ export class Scene3 {
   private jointPts: { id: string; p: THREE.Vector3 }[] = [];
   private raf = 0;
   private readonly key = new THREE.DirectionalLight(0xfff6e8, 2.6);
-  private env!: THREE.Texture;
+  private env: THREE.Texture | null = null;
   private planes: THREE.Plane[] = [];
   private grid: Grid = { x: [], y: [], levels: [] };
   private model: Model | null = null;
@@ -58,13 +58,13 @@ export class Scene3 {
     this.ctl.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.PAN };
     this.ctl.addEventListener('change', () => this.draw());
     // הצללים מחושבים רק כשהמודל משתנה ולא בכל תנועה של המצלמה, ולכן הסיבוב נשאר מהיר
-    Object.assign(this.ren.shadowMap, { enabled: true, type: THREE.PCFSoftShadowMap, autoUpdate: false }); this.env = new THREE.PMREMGenerator(this.ren).fromScene(new RoomEnvironment(), 0.04).texture; this.scene.environment = this.env; this.scene.environmentIntensity = 0.45;
-    const fill = new THREE.DirectionalLight(0xdfe9f5, 0.7); fill.position.set(1, 0.7, 0.4); this.key.castShadow = true; this.key.shadow.mapSize.set(4096, 4096);
+    Object.assign(this.ren.shadowMap, { enabled: true, type: THREE.PCFSoftShadowMap, autoUpdate: false });
+    const fill = new THREE.DirectionalLight(0xdfe9f5, 0.7); fill.position.set(1, 0.7, 0.4); this.key.castShadow = false; this.key.shadow.mapSize.set(4096, 4096);
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0xb4bcc4, 1.35), this.key, this.key.target, fill, this.grp, this.temp);
     this.palette(pal);
   }
   palette(p: Palette) { this.pal = p; this.scene.background = new THREE.Color(p.bg); }
-  dispose() { cancelAnimationFrame(this.raf); this.ctl.dispose(); this.clear(this.grp); this.clear(this.temp); this.env.dispose(); this.key.shadow.map?.dispose(); this.ren.dispose(); }
+  dispose() { cancelAnimationFrame(this.raf); this.ctl.dispose(); this.clear(this.grp); this.clear(this.temp); this.env?.dispose(); this.key.shadow.map?.dispose(); this.ren.dispose(); }
   private lift = 0;
   /** מרים את מרכז התצוגה מעל עורך הפלטה, כדי שהצומת לא יוסתר */
   setLift(px: number) { if (px === this.lift) return; this.lift = px; this.offset(); this.draw(); }
@@ -89,10 +89,13 @@ export class Scene3 {
     if (ui.show.clad && !joint) this.clad(env, ui, p);
     if (ui.show.grid && !joint) this.gridLines(ui);
     if (!joint && (ui.ws === 'joints' || ui.ws === 'check')) this.markers(m, ui);
-    this.sun(!!joint); this.draw();
+    this.sun(!!joint, visible.length > 0 || this.surfaces.length > 0); this.draw();
   }
   /** האור מכסה בדיוק את מה שמוצג, כדי שהצל יהיה חד גם בצומת וגם בסככה שלמה */
-  private sun(joint: boolean) {
+  private sun(joint: boolean, any: boolean) {
+    // מסך הפתיחה ריק. התאורה והצל מוכנים רק כשיש מה להאיר, אחרת הם מאטים את העלייה
+    this.key.castShadow = any; if (!any) return;
+    if (!this.env) { const g = new THREE.PMREMGenerator(this.ren); this.env = g.fromScene(new RoomEnvironment(), 0.04).texture; g.dispose(); this.scene.environment = this.env; this.scene.environmentIntensity = 0.45; }
     const b = this.bounds(), c = b.getCenter(new THREE.Vector3()), r = Math.max(400, b.getSize(new THREE.Vector3()).length() / 2), k = this.key.shadow, cam = k.camera; this.key.position.copy(c).add(new THREE.Vector3(-0.45, -0.75, 1.1).normalize().multiplyScalar(r * 2)); this.key.target.position.copy(c);
     Object.assign(cam, { left: -r, right: r, top: r, bottom: -r, near: r * 0.5, far: r * 3.5 }); cam.updateProjectionMatrix(); k.bias = -0.0004; k.normalBias = joint ? 1.5 : Math.max(2, r / 1600); this.ren.shadowMap.needsUpdate = true;
   }
