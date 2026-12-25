@@ -19,6 +19,7 @@ import { he, pct } from '../ui/text';
 import { openLibrary } from './LibraryView';
 import { CompareTab, CompsTab } from './StudioTabs';
 import { ConnectorBox, StudioStale } from './ConnectorBox';
+import { DimRow, Flex } from './DimCard';
 import { isStudio } from '../../connect/studio';
 
 const useDots = () => { const on = useStore(activeChecks); return { on, stateOf: (j: JointState) => jointDot(j, on) }; };
@@ -100,6 +101,7 @@ function DetailTab({ j }: { j: JointState }) {
       <ParamFields j={j} ed={A.jointEditor(j.id)} own={own} />
       {j.notes.map((n) => <p className="note" key={n}>{n}</p>)}
     </Section>}
+    {(Object.keys(edited?.links ?? {}).length > 0 || Object.keys(edited?.limits ?? {}).length > 0) && <Flex j={j} />}
     <Section title="סוג המחבר" extra={<span className="tag">{{ joint: 'נקבע לצומת הזה', rule: 'לפי כלל המשפחה', auto: 'נבחר אוטומטית', none: 'ללא מחבר' }[j.from]}</span>}>
       <Btn onClick={() => openLibrary(j.id)}>בחירה מהספרייה, עם תמונות</Btn>
       <div className="types">{fit(types).map((t) => { const on = j.type?.key === t.key; return <button type="button" key={t.key} aria-pressed={on && !edited?.label} title={t.desc} onClick={() => (!on || edited?.label) && A.setJoint([j.id], onSite(j, { type: t.key }))}><TypeIcon k={t.key} /><b>{t.name}</b><small>{t.desc}</small></button>; })}</div>
@@ -127,6 +129,7 @@ export function ParamFields({ j, ed, own }: { j: JointState; ed: A.Editor; own: 
     if (d.kind === 'bool') return <Check key={d.key} label={d.label} value={v === true} onChange={put} {...(d.hint ? { hint: d.hint } : {})} />;
     if (d.kind === 'bolt') return <Select key={d.key} label={d.label} value={String(v)} options={BOLT_SIZES.map((b) => ({ v: String(b), label: `M${b}` }))} onChange={(x) => put(Number(x))} {...c} />;
     if (d.kind === 'profile') return <ProfilePick key={d.key} label={d.label} value={String(v)} onChange={put} {...(d.profiles ? { only: d.profiles } : {})} {...c} />;
+    if (d.kind === 'mm') return <DimRow key={d.key} j={j} ed={ed} d={d} value={v as number} {...c} />;
     return <Num key={d.key} label={d.label} unit={d.kind === 'int' ? '' : 'מ״מ'} value={v as number} step={d.step ?? 1} {...(d.min !== undefined ? { min: d.min } : {})} {...(d.max !== undefined ? { max: d.max } : {})} onChange={(x) => x !== undefined && put(d.kind === 'int' ? Math.round(x) : x)} {...c} />; })}</>;
 }
 

@@ -219,6 +219,7 @@ export const endplate: ConnType = {
 export const haunch: ConnType = {
   key: 'haunch', carries: 'VMTC', takes: ['Vy', 'Mx', 'Mz'], name: 'פלטת קצה עם ברך', desc: 'הגבהה משולשת מתחת לקורה בחיבור לעמוד. מתאים למסגרת קשיחה.',
   families: ['beamColumn'], params: [...epParams, mm('hH', 'גובה ברך', 60, 900), mm('hL', 'אורך ברך', 150, 4000, 50), flag('stiff', 'מקשחים בעמוד'), flag('tip', 'מקשחים בקורה בקצה הברך')], haunch: haunchGeo,
+  lines: (s, p) => { const q = main(s, p), { X, Y } = q.j.ax, at = (x: number, y: number) => add(q.j.O, add(scale(X, x), scale(Y, y))), low = q.hB - q.hH; return [{ key: 'hH', a: at(q.tp, q.hB), b: at(q.tp, low), out: X, group: 'plate' }, { key: 'hL', a: at(q.tp, low), b: at(q.tp + Math.max(p.n('hL'), q.hH), low), out: scale(Y, -1), group: 'plate' }]; },
   defaults: (s) => ({ ...mainDefaults(s, true), tip: false }), fits: (s) => mainFits(s) ?? (faceJoint(s).face.kind === 'web' ? 'ברך מתאימה לאגף העמוד בלבד' : null), build: buildMain, check: checkMain, stiff: stiffMain,
 };
 

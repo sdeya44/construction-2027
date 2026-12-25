@@ -11,11 +11,11 @@ export function Section({ title, children, open = true, extra }: { title: string
   const [o, setO] = useState(open);
   return <section className="sec"><header><button type="button" className="sec-t" aria-expanded={o} onClick={() => setO(!o)}><i className={o ? 'chev open' : 'chev'} aria-hidden />{title}</button>{extra}</header>{o && <div className="sec-b">{children}</div>}</section>;
 }
-export const Field = ({ label, children, hint, changed, onReset, id }: { label: string; children: ReactNode; hint?: string; changed?: boolean; onReset?: () => void; id?: string }) =>
-  <div className={`fld ${changed ? 'changed' : ''}`}><label htmlFor={id}>{label}{hint && <small>{hint}</small>}</label><div className="ctl">{changed && onReset && <button type="button" className="reset" title="חזרה לערך האוטומטי" aria-label={`${label}: חזרה לערך האוטומטי`} onClick={onReset}>↺</button>}{children}</div></div>;
+export const Field = ({ label, children, hint, changed, onReset, id, bare }: { bare?: boolean; label: string; children: ReactNode; hint?: string; changed?: boolean; onReset?: () => void; id?: string }) =>
+  <div className={`fld ${changed ? 'changed' : ''} ${bare ? 'bare' : ''}`}><label htmlFor={id}>{label}{hint && <small>{hint}</small>}</label><div className="ctl">{changed && onReset && <button type="button" className="reset" title="חזרה לערך האוטומטי" aria-label={`${label}: חזרה לערך האוטומטי`} onClick={onReset}>↺</button>}{children}</div></div>;
 
 /** שדה מספר. scale: יחס בין הערך השמור לערך המוצג. מקבל גם ביטוי כמו 3*6+0.2 */
-export function Num({ label, value, onChange, unit = 'מ״מ', scale = 1, min, max, step = 1, hint, changed, onReset, optional, disabled }: { label: string; value: number | undefined; onChange: (v: number | undefined) => void; unit?: string; scale?: number; min?: number; max?: number; step?: number; hint?: string; changed?: boolean; onReset?: () => void; optional?: boolean; disabled?: boolean }) {
+export function Num({ label, value, onChange, unit = 'מ״מ', scale = 1, min, max, step = 1, hint, changed, onReset, optional, disabled, bare }: { /** בלי תווית גלויה, כשהשם מופיע ליד השדה */ bare?: boolean; label: string; value: number | undefined; onChange: (v: number | undefined) => void; unit?: string; scale?: number; min?: number; max?: number; step?: number; hint?: string; changed?: boolean; onReset?: () => void; optional?: boolean; disabled?: boolean }) {
   const show = value === undefined ? '' : fmt(value / scale), id = useId(), [t, setT] = useState(show), [bad, setBad] = useState(''), focus = useRef(false);
   useEffect(() => { if (!focus.current) { setT(show); setBad(''); } }, [show]);
   const put = (s: string): boolean => {
@@ -26,7 +26,7 @@ export function Num({ label, value, onChange, unit = 'מ״מ', scale = 1, min, m
     if (max !== undefined && v > max) { setBad(`לכל היותר ${fmt(max / scale)}`); return false; }
     setBad(''); if (v !== value) onChange(v); return true;
   };
-  return <Field label={label} id={id} {...(hint ? { hint } : {})} {...(changed ? { changed } : {})} {...(onReset ? { onReset } : {})}>
+  return <Field label={label} id={id} {...(bare ? { bare } : {})} {...(hint ? { hint } : {})} {...(changed ? { changed } : {})} {...(onReset ? { onReset } : {})}>
     <span className={`num ${bad ? 'bad' : ''}`} data-bad={bad}>
       <input id={id} inputMode="decimal" dir="ltr" value={t} disabled={disabled} placeholder={optional ? 'לא הוזן' : ''} aria-invalid={!!bad} onFocus={(e) => { focus.current = true; e.target.select(); }} onChange={(e) => { setT(e.target.value); setBad(''); }}
         onBlur={() => { focus.current = false; if (!put(t)) { setT(show); setTimeout(() => setBad(''), 2500); } }}

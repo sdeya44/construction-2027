@@ -11,7 +11,7 @@ import { applyStudio, compute, computeStale, sizeStudio } from './connector';
 import { uid } from '../core/ids';
 import { add, dist, norm, scale, sub, type Vec3 } from '../core/vec';
 import { frameKey, parseForces } from '../connect/forces';
-import type { BucklingInput, ConnChoice, ConnParams, BoltEdit, Elem, Family, Fixity, IssueFix, JointComp, LibraryItem, PlateEdit, Project, Role, Steel, StructObj, SurfaceSetting } from '../model/types';
+import type { BucklingInput, ConnChoice, ConnParams, BoltEdit, Elem, Family, Fixity, IssueFix, JointComp, LibraryItem, ParamBound, ParamLink, PlateEdit, Project, Role, Steel, StructObj, SurfaceSetting } from '../model/types';
 import { buildStructure, defaultParams, generatorOf, keepIds } from '../structures';
 import { addFirst, axisIds, dropFirst, reconcile } from '../structures/axes';
 import { Reader } from '../structures/kit';
@@ -165,8 +165,8 @@ export const copyLoads = (from: string, to: string[]) => commit((p) => { const l
 export const current = (id: string): ConnChoice | null => { const { p, m } = get(), j = m.joints.get(id); return p.joints[id] ?? (j?.type ? { ...j.choice, type: j.type.key, params: { ...j.choice?.params, ...j.tuned } } : null); };
 /** שדות ריקים אינם נשמרים */
 export function cleanChoice(n: ConnChoice): ConnChoice {
-  const full = (r?: object) => !!r && Object.keys(r).length > 0, { edits, bolts, comps, vars, ...r } = n;
-  return { ...r, ...(full(edits) ? { edits: edits! } : {}), ...(full(bolts) ? { bolts: bolts! } : {}), ...(comps?.length ? { comps } : {}), ...(vars?.length ? { vars } : {}) };
+  const full = (r?: object) => !!r && Object.keys(r).length > 0, { edits, bolts, comps, vars, links, limits, locked, ...r } = n, lim = Object.fromEntries(Object.entries(limits ?? {}).filter(([, x]) => x.min || x.max));
+  return { ...r, ...(full(edits) ? { edits: edits! } : {}), ...(full(bolts) ? { bolts: bolts! } : {}), ...(comps?.length ? { comps } : {}), ...(vars?.length ? { vars } : {}), ...(full(links) ? { links: links! } : {}), ...(full(lim) ? { limits: lim } : {}), ...(locked?.length ? { locked } : {}) };
 }
 /** שינוי בבחירה של צומת */
 export function patchJoint(id: string, f: (c: ConnChoice) => ConnChoice, key = '') { const c = current(id); if (c) setJoint([id], cleanChoice(f(c)), key); }
@@ -174,6 +174,13 @@ export function patchJoint(id: string, f: (c: ConnChoice) => ConnChoice, key = '
 export interface Editor { c: ConnChoice | null; patch: (f: (c: ConnChoice) => ConnChoice, key?: string) => void }
 export const jointEditor = (id: string): Editor => ({ c: current(id), patch: (f, key) => patchJoint(id, f, key) });
 export const withParamOf = (c: ConnChoice, k: string, v: ConnParams[string] | undefined): ConnChoice => { const params = { ...c.params }; if (v === undefined) delete params[k]; else params[k] = v; return { ...c, params }; };
+/** קובע מה קובע את המידה: מספר, קשר, או מספר נעול. תמיד אחד מהם */
+export function drive(c: ConnChoice, k: string, by: { v: number } | { link: ParamLink } | { lock: number }): ConnChoice {
+  const links = { ...c.links }, params = { ...c.params }, locked = (c.locked ?? []).filter((x) => x !== k); delete links[k];
+  if ('link' in by) { links[k] = by.link; delete params[k]; } else if ('lock' in by) { params[k] = by.lock; locked.push(k); } else params[k] = by.v;
+  return { ...c, params, links, locked };
+}
+export const withLimit = (c: ConnChoice, k: string, side: 'min' | 'max', b: ParamBound | null): ConnChoice => { const l = { ...c.limits?.[k] }; if (b) l[side] = b; else delete l[side]; return { ...c, limits: { ...c.limits, [k]: l } }; };
 export const withComp = (c: ConnChoice, q: JointComp): ConnChoice => ({ ...c, comps: c.comps?.some((x) => x.id === q.id) ? c.comps.map((x) => (x.id === q.id ? q : x)) : [...(c.comps ?? []), q] });
 export const withoutComp = (c: ConnChoice, k: string): ConnChoice => ({ ...c, comps: (c.comps ?? []).filter((x) => x.id !== k), ...(c.edits ? { edits: dropKeys(c.edits, (e) => e.replace(/['.].*$/, '') === k) } : {}), ...(c.bolts ? { bolts: dropKeys(c.bolts, (e) => e.replace(/['.].*$/, '') === k) } : {}) });
 const emptyEdit = (e: PlateEdit) => !e.addW && !e.addH && !e.chamfer && !e.holes?.length && !Object.values(e.corners ?? {}).some(([x, y]) => x || y);

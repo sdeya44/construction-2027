@@ -43,6 +43,8 @@ export interface ConnType {
   check?: (c: CheckCtx) => StrengthReport;
   /** הקשיחות הסיבובית של מחבר מומנט: בכיוון הרגיל ובכיוון ההפוך. null: אין רכיבים לחשב מהם */
   stiff?: (c: Omit<CheckCtx, 'loads' | 'b' | 'fck'>) => { norm: Stiffness; rev: Stiffness } | null;
+  /** מיקום קו מידה שאינו עולה מהקדחים ומהמתאר. מאומת כמו כל קו אחר: אורכו חייב להיות ערך הפרמטר */
+  lines?: (s: Site, p: P) => { key: string; a: Vec3; b: Vec3; out: Vec3; group: 'cut' | 'bolts' | 'plate' }[];
   /** מידות הברך, לבדיקת קורת הגג לאורכה */
   haunch?: (s: Site, p: P) => Haunch | null;
   /** הכוחות שהבדיקה מכסה: אותיות מתוך V T C M. כוח אחר שהוזן מונע מסקנה. */
