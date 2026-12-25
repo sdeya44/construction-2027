@@ -28,6 +28,7 @@ import { applyExternal } from '../external';
 import { faceJoint, P, type ConnType } from './conntype';
 import { nearEnd } from './types/endplates';
 import { detect } from './detect';
+import { buildStudio, detailKey, isStudio, missingCases, studioNums } from './studio';
 import { connType, FAMILY_NAME, LADDER, preferred } from './registry';
 import type { Site } from './site';
 
@@ -122,7 +123,7 @@ interface Candidate { type: ConnType; params: ConnParams; tuned: ConnParams | nu
 function candidates(s: Site, p: Project): { list: Candidate[]; from: JointState['from']; error?: string } {
   const own = p.joints[s.id], rule = p.rules[s.family];
   const mk = (t: ConnType, c?: ConnChoice): Candidate[] => {
-    const base = { ...safeDefaults(t, s), ...(c?.params ?? {}) };
+    const base = { ...safeDefaults(t, s), ...(c?.params ?? {}), ...(isStudio(t.key) ? studioNums(s, c, p.details) : {}) };
     const ch = c ? { choice: c } : {};
     return [{ type: t, params: base, tuned: null, ...ch }, ...(LADDER[t.key] ?? []).filter((l) => Object.keys(l).every((k) => c?.params?.[k] === undefined && (typeof l[k] !== 'number' || k !== 'gap' || Number(l[k]) > Number(base[k])))).map((l) => ({ type: t, params: { ...base, ...l }, tuned: l, ...ch }))];
   };
@@ -168,16 +169,19 @@ function reachBeamTop(b: JointBuilder): void {
   const j = faceJoint(s), e = nearEnd(s, 700), k = Math.abs(dot(j.s.f.v, j.ax.Y)); if (!e || k < 0.5 || Math.abs(dot(j.m.f.ex, j.ax.Y)) < 0.9) return;
   b.reach(s.main, e, add(j.O, scale(j.ax.Y, j.s.s.h / 2 / k)));
 }
+/** זהות הפרט המחושב, כדי שתוצאה חדשה מהמחולל תיבנה מחדש */
+const detailIds = new WeakMap<object, number>(); let detailCount = 0;
+function studioStamp(s: Site, c: Candidate, p: Project): string { const i = c.choice?.studio, d = i && p.details ? p.details[detailKey(s, i)] : undefined; if (!d) return `none/${JSON.stringify(design().foot)}`; let n = detailIds.get(d); if (n === undefined) detailIds.set(d, (n = ++detailCount)); return `${n}/${JSON.stringify(design().foot)}`; }
 interface Built { b: JointBuilder; problems: string[]; error?: string }
 const buildCache = new Map<string, Built>();
-const memKey = (m?: Member) => (m ? `${m.id}|${m.profile}|${pt(m.start)}|${pt(m.end)}|${pt(m.refUp)}|${m.rollDeg}|${m.mirror}` : '');
+const memKey = (m?: Member) => (m ? `${m.id}|${m.profile}|${pt(m.start)}|${pt(m.end)}|${pt(m.refUp)}|${m.rollDeg}|${m.mirror}|${m.material}` : '');
 function buildJoint(s: Site, c: Candidate, p: Project): Built {
   const choice = c.choice;
-  const k = [s.id, s.family, s.end, s.mainEnd ?? '', c.type.key, JSON.stringify(c.params), JSON.stringify([choice?.edits, choice?.bolts, choice?.comps, choice?.vars]), p.settings.steel, p.settings.boltGrade, memKey(s.sec), memKey(s.main), memKey(s.sec2)].join('¦');
+  const k = [s.id, s.family, s.end, s.mainEnd ?? '', c.type.key, JSON.stringify(c.params), JSON.stringify([choice?.edits, choice?.bolts, choice?.comps, choice?.vars, isStudio(c.type.key) ? [choice?.studio, studioStamp(s, c, p)] : 0]), p.settings.steel, p.settings.boltGrade, memKey(s.sec), memKey(s.main), memKey(s.sec2)].join('¦');
   return memo(buildCache, k, () => {
     const b = new JointBuilder(s, p.settings.steel, p.settings.boltGrade, choice?.edits ?? {}, choice?.bolts ?? {}), bad = invalidParam(c.type, c.params);
     if (bad) return { b, problems: [], error: bad };
-    try { c.type.build(b, new P(cutGap(s, c))); reachBeamTop(b); if (choice?.comps?.length || choice?.vars?.length) buildComps(b, c.params, choice); } catch (e) { return { b: new JointBuilder(s, p.settings.steel, p.settings.boltGrade), problems: [], error: `המחבר לא נבנה: ${(e as Error).message}` }; }
+    try { if (isStudio(c.type.key)) buildStudio(b, choice, p.details); else c.type.build(b, new P(cutGap(s, c))); reachBeamTop(b); if (choice?.comps?.length || choice?.vars?.length) buildComps(b, c.params, choice); } catch (e) { const bad = new JointBuilder(s, p.settings.steel, p.settings.boltGrade); if (b.studio === 'missing') bad.studio = 'missing'; return { b: bad, problems: [], error: `המחבר לא נבנה: ${(e as Error).message}` }; }
     if (b.parts.some((m) => ![m.start, m.end].every((v) => [v.x, v.y, v.z].every(Number.isFinite)))) return { b: new JointBuilder(s, p.settings.steel, p.settings.boltGrade), problems: [], error: 'הגאומטריה של הצומת אינה אפשרית' };
     return { b, problems: [...Object.values(b.compErrors), ...plateProblems(b)] };
   });
@@ -454,9 +458,10 @@ function compute(p: Project, trustForces: boolean): Model {
       }
     }
     const nm = `${FAMILY_NAME[s.family]}${s.type ? `, ${jointName(s)}` : ''}`;
+    if (s.type && isStudio(s.type.key) && x.built) { const d = x.built.b.studio, late = d === 'missing' ? 'הפרט עוד לא חושב במחולל' : d && missingCases(d, p, s.site, casesOf(p, s.site, s.type, s.choice, forcesValid)).length ? 'הכוחות, החומר או הגדרות התכן השתנו, והחוזק לא חושב מחדש' : ''; if (late) issues.push({ code: 'STUDIO', severity: d === 'missing' ? 'error' : 'warning', jointId: id, elementId: s.site.sec.id, message: `${nm}: ${late}`, fix: { kind: 'studio', label: 'חישוב במחולל', jointIds: [id] } }); }
     if (s.family === 'base' && s.report) s.report = { ...s.report, open: [...s.report.open, s.stiff && forcesValid && p.fixity[id] === undefined ? `קשיחות הבסיס: כל צירוף נבדק פעמיים, עם פרק ועם קפיץ של ${s.stiff.sj.toLocaleString('en')} kNm/rad (צירופים עם r). הקפיץ הוא חסם עליון, ותלוי במודול הקרקע` : p.fixity[id] !== undefined ? 'קשיחות הבסיס נקבעה ביד, ונבדק רק המצב הזה' : 'קשיחות הבסיס לא חושבה: המומנט שהוא מעביר בפועל לא נבדק'] };
     if (s.stiff && s.family !== 'base' && s.report && p.fixity[id] === undefined) {
-      const top = s.report.rows.filter((x) => x.name.startsWith('מומנט: קבוצות')).reduce((a, x) => (x.util > a ? x.util : a), 0);
+      const top = s.report.rows.filter((x) => x.name.includes('מומנט: קבוצות')).reduce((a, x) => (x.util > a ? x.util : a), 0);
       // 6.3.1: Sj,ini תקפה עד 2/3 מההתנגדות. מעליו המודל קשיח מהמציאות
       if (top > 2 / 3 + 1e-9 && top <= 1) issues.push({ code: 'STIFFNESS', severity: 'error', jointId: id, elementId: s.site.sec.id, message: `${nm}: המומנט הוא ${(top * 100).toFixed(0)}% מההתנגדות, והקשיחות באנליזה תקפה עד 67%. מחזקים את הפרט, או קובעים קשיחות של ${Math.floor(s.stiff.sj / (1.5 * top) ** 2.7)} kNm/rad ומריצים שוב`, fix: { kind: 'joint', label: 'חיזוק אוטומטי', jointIds: [id] } });
       if (handEdited(s.choice)) s.report = { ...s.report, open: [...s.report.open, 'הקשיחות הסיבובית חושבה מהפרט לפני השינוי הידני'] };

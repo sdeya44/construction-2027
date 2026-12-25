@@ -30,6 +30,7 @@ npm run build:single # קובץ HTML אחד שעובד גם ללא רשת
 | `src/checks` | חוזק לפי EN 1993-1-8 |
 | `src/analysis/model.ts` | מודל חישובי ניטרלי `k27-model/2`, נגזר מהמודל הפיזי |
 | `engine` | עומסים, צירופים ושני מנועי אנליזה, בפייתון |
+| `engine/connector` | מחולל המחברים. אופציונלי, אינו במאגר: [docs/connector.md](docs/connector.md) |
 | `src/envelope` | חיפוי, מזחלות ומרזבים |
 | `src/geometry`, `src/profiles` | גופים, חתכים, התנגשויות |
 | `src/fab`, `src/drawing` | סימון, רשימות, ניסטינג, DXF ו-PDF |

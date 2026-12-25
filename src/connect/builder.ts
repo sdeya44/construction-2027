@@ -1,5 +1,5 @@
 import { add, cross, dot, norm, scale, sub, type Plane, type Vec3 } from '../core/vec';
-import type { BoltEdit, BoltInfo, Connection, CopeEnd, Member, PlateEdit, Saddle, SlotCut, WeldInfo } from '../model/types';
+import type { StudioDetail, BoltEdit, BoltInfo, Connection, CopeEnd, Member, PlateEdit, Saddle, SlotCut, WeldInfo } from '../model/types';
 import type { Surf } from './comps';
 import type { EndKey, Site } from './site';
 
@@ -70,6 +70,7 @@ export class JointBuilder {
   readonly boltRefs: BoltRef[] = [];
   /** רגלי זוויתנים שהמשתמש הוסיף, כמשטחים לרכיבים הבאים */
   readonly legs: Surf[] = [];
+  /** הפרט שהגיע מהמחולל */ studio?: StudioDetail | 'missing';
   /** שגיאות ברכיבים שהמשתמש הוסיף, לפי מזהה הרכיב */
   readonly compErrors: Record<string, string> = {};
   constructor(readonly site: Site, readonly material: string, readonly grade: string, private edits: Record<string, PlateEdit> = {}, private boltEdits: Record<string, BoltEdit> = {}) {}

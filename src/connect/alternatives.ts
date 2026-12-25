@@ -2,6 +2,7 @@ import type { LibraryItem, Project } from '../model/types';
 import { getUserCatalog, setUserCatalog, type UserCatalog } from '../profiles/userCatalog';
 import { candidatesFor, evaluateAll, PLACE, placesOf, type Alternative } from './design';
 import { derive, type JointState } from './engine';
+import { isStudio } from './studio';
 
 /*
  * חישוב החלופות לצומת כמשימה שאפשר לשלוח לתהליכון נפרד: נתונים בלבד, בלי פונקציות.
@@ -15,7 +16,7 @@ export function altJob(p: Project, joints: ReadonlyMap<string, JointState>, id: 
   // רק הכוחות של הצומת עצמו נשלחים. הטבלה המלאה של הפרויקט גדולה, ואין בה צורך
   const slim = (q: Project, x: string): Project => ({ ...q, library: [], ...(q.forces ? { forces: { ...q.forces, members: undefined, joints: q.forces.joints[x] ? { [x]: q.forces.joints[x]! } : {} } } : {}) } as Project);
   const at = placesOf(p, joints, id, same, valid), places = at.map((q) => ({ local: slim(q.local, q.j.id), id: q.j.id })), catalog = getUserCatalog(), mine = new Set([id, ...same]);
-  const env = JSON.stringify([catalog, at.map((q, i) => { const { meta: _, joints: all, ...rest } = places[i]!.local, by = new Set(rest.elements.map((e) => e.id)); return [q.j.id, rest, PLACE.map((k) => q.j.params[k] ?? null), Object.entries(all).filter(([x]) => !mine.has(x) && by.has(x.split(':')[0]!))]; })]);
+  const env = JSON.stringify([catalog, at.map((q, i) => { const { meta: _, joints: all, details, ...rest } = places[i]!.local, by = new Set(rest.elements.map((e) => e.id)); return [q.j.id, rest, isStudio(q.j.type?.key) ? details : 0, PLACE.map((k) => q.j.params[k] ?? null), Object.entries(all).filter(([x]) => !mine.has(x) && by.has(x.split(':')[0]!))]; })]);
   return { job: { places, list: at[0] ? candidatesFor(p, at[0].j, library) : [], catalog }, env };
 }
 export const altId = (c: Candidate): string => `${c.key}|${JSON.stringify(c.choice)}`;

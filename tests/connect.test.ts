@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { strengthen } from '../src/connect/design';
 import { derive } from '../src/connect/engine';
+import { isStudio } from '../src/connect/studio';
 import { CONN_TYPES } from '../src/connect/registry';
 import { newProject } from '../src/model/defaults';
 import type { Elem, Project } from '../src/model/types';
@@ -47,7 +48,7 @@ describe('כל סוג מחבר נבנה נקי', () => {
     hangBolt: [structure('shed'), 'o/HW0.0.1.DA:a'], hangLug: [structure('shed'), 'o/HH0.L.1.T:b'],
     seatWeld: [free({ role: 'rafter', profile: 'IPE300', a: v(-3000, 0, 3000), b: v(3000, 0, 3000) }, { role: 'purlin', profile: 'RHS100x50x4', a: v(0, -3000, 3200), b: v(0, 3000, 3200) }), 'E1@E0'],
   };
-  for (const t of CONN_TYPES) if (t.key !== 'crossBolt') it(`${t.name} (${t.key})`, () => {
+  for (const t of CONN_TYPES) if (t.key !== 'crossBolt' && !isStudio(t.key)) it(`${t.name} (${t.key})`, () => {
     const [p, id] = cases[t.key]!, q = { ...p, joints: { [id]: { type: t.key } } }, j = derive(q).joints.get(id);
     expect(j, `הצומת ${id} לא זוהה`).toBeTruthy();
     expect(j!.type?.key).toBe(t.key);

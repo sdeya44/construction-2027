@@ -1,6 +1,6 @@
 import type { StrengthReport } from '../checks/report';
 import { add, dot, scale, sub, type Vec3 } from '../core/vec';
-import type { ConnChoice, ConnParams, JointComp, LibraryItem, Project, Val } from '../model/types';
+import type { ConnChoice, ConnParams, JointComp, LibraryItem, Project, StudioDetail, StudioIntent, Val } from '../model/types';
 import { massPerMeter, getProfile } from '../profiles/library';
 import { localFrame } from '../geometry/frame';
 import { BOLT_SIZES, holeD, JointBuilder } from './builder';
@@ -10,6 +10,7 @@ import { P, runCheck, type ConnType } from './conntype';
 import { casesOf, checkCases, holds, type LoadCase } from './forces';
 import { allElems, derive, invalidParam, type JointState, type Model } from './engine';
 import { connType, typesFor } from './registry';
+import { detailKey, isStudio, parseDetail, request } from './studio';
 import { TEMPLATES } from './templates';
 
 /*
@@ -67,7 +68,7 @@ export function onSite(j: JointState, c: ConnChoice): ConnChoice {
 export interface Sized { choice: ConnChoice; report: StrengthReport; state: JointState }
 
 /** 6.3.1: כשהקשיחות של המחבר נכנסה לאנליזה, המומנט חייב להישאר עד 2/3 מההתנגדות. אחרת הפרט החדש שומר על חוזק ומפר את המודל */
-const inRange = (p: Project, id: string, t: ConnType, r: StrengthReport) => !t.stiff || t.families.includes('base') || p.fixity[id] !== undefined || r.rows.every((x) => !x.name.startsWith('מומנט: קבוצות') || x.util <= 2 / 3 + 1e-9);
+const inRange = (p: Project, id: string, t: ConnType, r: StrengthReport) => !t.stiff || t.families.includes('base') || p.fixity[id] !== undefined || r.rows.every((x) => !x.name.includes('מומנט: קבוצות') || x.util <= 2 / 3 + 1e-9);
 /** מתאים בחירה אחת לכוחות, או null אם לא נמצא פרט שעובר גם חוזק וגם גאומטריה */
 function sizeChoice(p: Project, j0: JointState, t: ConnType, choice: ConnChoice, limit: number): Sized | null {
   const id = j0.id, cases = casesOf(p, j0.site, t, choice, true), base = { ...t.defaults(j0.site), ...choice.params }, tryIt = (c: ConnChoice): Sized | null => { const j = derive({ ...p, joints: { ...p.joints, [id]: c } }, true).joints.get(id); return j && !j.problems.length && holds(j.report) && inRange(p, id, t, j.report) ? { choice: c, report: j.report, state: j } : null; };
@@ -117,8 +118,28 @@ function strengthen0(p0: Project, id: string): Sized | null {
   const p = usable(m, j0) ? p0 : { ...p0, forces: null };
   const q = aroundJoint(p, j0), cur = j0.choice ?? { type: j0.type.key }, own = sizeChoice(q, j0, j0.type, { ...cur, type: j0.type.key, params: j0.params }, limitOf(j0.type, q, j0));
   if (own) return own;
-  for (const t of typesFor(j0.family)) if (t !== j0.type && t.check && !t.fits(j0.site)) { const r = sizeChoice(q, j0, t, onSite(j0, { type: t.key }), limitOf(t, q, j0)); if (r) return r; }
+  for (const t of typesFor(j0.family)) if (t !== j0.type && !isStudio(t.key) && t.check && !t.fits(j0.site)) { const r = sizeChoice(q, j0, t, onSite(j0, { type: t.key }), limitOf(t, q, j0)); if (r) return r; }
   return null;
+}
+
+export interface StudioSized { choice: ConnChoice; key: string; detail: StudioDetail; state: JointState; reply: unknown; ok: boolean; /** הקשיחות השתנתה, ולכן יש להריץ אנליזה מחדש */ rerun: boolean }
+/**
+ * חיזוק פרט מהמחולל. המחולל עובר על סולם חיזוקים ומחזיר את הראשון שעומד, והפרט נבנה ונבדק כאן על אותם כוחות, גם בחישוב של התוכנה.
+ * אם הבדיקה כאן מחמירה יותר, או שהפרט פוגע במבנה, המחולל ממשיך מהצעד הבא. ask שולח בקשה למחולל ומחזיר את תשובתו.
+ */
+export async function sizeStudioJoint(p0: Project, id: string, ask: (req: object) => Promise<unknown>): Promise<StudioSized | null> {
+  const m = derive(p0), j = m.joints.get(id), c = j?.choice ?? null, intent = c?.studio; if (!j?.type || !c || !intent || !hasForces(p0, id, usable(m, j))) return null;
+  const p = aroundJoint(usable(m, j) ? p0 : { ...p0, forces: null }, j), t = j.type, req = withBasis(p.basis, () => request(p, j.site, intent, casesOf(p, j.site, t, c, true))); let best: StudioSized | null = null;
+  for (let from = 0; ; ) {
+    let x: { detail: unknown; intent: StudioIntent; passed: boolean; step: number; steps: number }; try { x = (await ask({ ...req, size: true, from })) as typeof x; } catch (e) { if (best) break; throw e; }
+    const detail = parseDetail(x.detail), choice = { ...c, studio: x.intent }, key = withBasis(p.basis, () => detailKey(j.site, x.intent)), s = derive({ ...p, joints: { ...p.joints, [id]: choice }, details: { ...p.details, [key]: detail } }, true).joints.get(id);
+    if (s?.report && !s.problems.length) {
+      const ok = s.report.status !== 'fail' && !s.report.uncovered?.length && inRange(p, id, t, s.report), now = { choice, key, detail, state: s, reply: x, ok, rerun: !!t.stiff && p.fixity[id] === undefined && s.stiff?.sj !== j.stiff?.sj };
+      if (!best || ok || s.report.maxUtil < best.state.report!.maxUtil) best = now; if (ok) break;
+    }
+    from = x.step + 1; if (from >= x.steps || !x.passed) break;
+  }
+  return best;
 }
 
 export interface Alternative {
@@ -140,7 +161,7 @@ export function quantities(j: JointState) {
 export function candidatesFor(p: Project, j: JointState, library: LibraryItem[]): { key: string; name: string; kind: Alternative['kind']; choice: ConnChoice }[] {
   const s = j.site;
   return [
-    ...typesFor(j.family).filter((t) => t.key !== 'custom' && !t.fits(s)).map((t) => ({ key: t.key, name: t.name, kind: 'type' as const, choice: t.key === j.type?.key && j.choice ? j.choice : onSite(j, { type: t.key }) })),
+    ...typesFor(j.family).filter((t) => t.key !== 'custom' && (!isStudio(t.key) || t.key === j.type?.key) && !t.fits(s)).map((t) => ({ key: t.key, name: t.name, kind: 'type' as const, choice: t.key === j.type?.key && j.choice ? j.choice : onSite(j, { type: t.key }) })),
     ...TEMPLATES.filter((t) => t.families.includes(j.family) && !t.fits(s)).map((t) => ({ key: `tpl:${t.key}`, name: t.name, kind: 'template' as const, choice: t.make(s) })),
     ...[...p.library, ...library.filter((x) => !p.library.some((q) => q.id === x.id))].filter((x) => x.family === j.family).map(({ id, name, family: _, ...c }) => ({ key: `lib:${id}`, name, kind: 'library' as const, choice: onSite(j, { ...c, label: name }) })),
   ];

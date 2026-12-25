@@ -6,6 +6,8 @@ import { onSite, strengthen } from '../connect/design';
 import type { ForcesStatus } from '../analysis/contract';
 import { derive, orphans, statusOf } from '../connect/engine';
 import { FAMILY_NAME } from '../connect/registry';
+import { isStudio } from '../connect/studio';
+import { applyStudio, compute, computeStale, sizeStudio } from './connector';
 import { uid } from '../core/ids';
 import { add, dist, norm, scale, sub, type Vec3 } from '../core/vec';
 import { frameKey, parseForces } from '../connect/forces';
@@ -181,6 +183,7 @@ export function setBolts(id: string, b: Record<string, BoltEdit | null>, key = '
 export function similar(id: string): string[] { const { m } = get(), j = m.joints.get(id); if (!j) return []; const k = (x: typeof j) => `${x.family}|${x.site.sec.profile}|${x.site.main?.profile ?? ''}|${x.site.sec.role}|${x.site.main?.role ?? ''}`; return [...m.joints.values()].filter((x) => x.id !== id && k(x) === k(j)).map((x) => x.id); }
 /** החלה על צמתים. צומת שהפרט יוצר בו בעיה גאומטרית חדשה (למשל אלכסון שכן) נשאר כפי שהיה, והמשתמש מקבל על כך הודעה. */
 export function applyTo(s: string[], c: ConnChoice, more = false): number {
+  if (isStudio(c.type)) { void applyStudio(s, c); return s.length; }
   const before = get(), bad = (m: typeof before.m, x: string) => { const j = m.joints.get(x); return !j || !!j.error || j.problems.length > 0; };
   // מידות היסוד הן של המקום, ולכן כל צומת שומר על שלו
   const at = (x: string) => { const j = before.m.joints.get(x); return j ? onSite(j, structuredClone(c)) : structuredClone(c); };
@@ -194,7 +197,7 @@ export function applyTo(s: string[], c: ConnChoice, more = false): number {
 }
 export function applySimilar(id: string) { const c = current(id); if (c) applyTo(similar(id), c, true); }
 export function setRule(f: Family, c: ConnChoice | null) { commit((p) => { const r = { ...p.rules }; if (c) r[f] = c; else delete r[f]; return { ...p, rules: r }; }); }
-export function applyRule(id: string) { const j = get().m.joints.get(id), c = current(id); if (!j || !c) return; setRule(j.family, c); toast(`נקבע ככלל לכל הצמתים מסוג ${FAMILY_NAME[j.family]}. צומת שלא מתאים לו נשאר בבחירה אוטומטית.`, false, true); }
+export function applyRule(id: string) { const j = get().m.joints.get(id), c = current(id); if (!j || !c) return; setRule(j.family, c); if (isStudio(c.type)) void computeStale(); toast(`נקבע ככלל לכל הצמתים מסוג ${FAMILY_NAME[j.family]}. צומת שלא מתאים לו נשאר בבחירה אוטומטית.`, false, true); }
 /** שמירה בפרויקט ובספרייה של המחשב, כדי שהפרט יהיה זמין גם בפרויקט הבא */
 export function saveLibrary(id: string, name: string) {
   const j = get().m.joints.get(id), c = current(id); if (!j?.type || !c) return;
@@ -207,6 +210,7 @@ export function saveDetail(x: LibraryItem) {
 export function deleteLibrary(id: string) { dropShared(id); if (get().p.library.some((x) => x.id === id)) commit((p) => ({ ...p, library: p.library.filter((x) => x.id !== id) })); }
 export const applyLibrary = (id: string, { id: _, name, family: _f, ...c }: LibraryItem) => { const j = get().m.joints.get(id), x: ConnChoice = { ...structuredClone(c), label: name }; setJoint([id], j ? onSite(j, x) : x); };
 export function autoStrengthen(id: string) {
+  if (isStudio(get().m.joints.get(id)?.type?.key)) { void sizeStudio(id); return; }
   setUi({ toast: { text: 'מחפש פרט שעומד בכוחות…' } });
   setTimeout(() => {
     const was = get().m.joints.get(id)?.type?.name, r = strengthen(get().p, id);
@@ -222,6 +226,7 @@ export const patchSurface = (ids: string[], s: SurfaceSetting, key = '') => comm
 export function applyFix(f: IssueFix) {
   if (f.kind === 'purge') { const l = orphans(get().p, undefined, new Set(get().m.sites.keys())); commit((p) => l.reduce((q, x) => ({ ...q, [x.book]: dropKeys(q[x.book] as Record<string, unknown>, (k) => k === x.key) }), p)); return; }
   if (f.kind === 'forces') { clearForces(); return; }
+  if (f.kind === 'studio') { void compute(f.jointIds); return; }
   if (f.kind === 'connect') { commit((p) => ({ ...p, autoConnect: true })); return; }
   if (f.kind === 'splice') { setSplices(f.elementId, f.at); return; }
   if (f.kind === 'split') { splitElement(f.elementId, f.at); return; }

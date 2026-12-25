@@ -7,6 +7,7 @@ import { buildStructure, defaultParams, generatorOf } from '../structures';
 import { faceJoint } from './conntype';
 import { derive, type JointState } from './engine';
 import { preferred, typesFor } from './registry';
+import { isStudio } from './studio';
 import type { Site } from './site';
 import { TEMPLATES } from './templates';
 
@@ -107,7 +108,7 @@ export function fitsAt(s: Site, library: LibraryItem[] = []): Fit[] {
   const first = preferred(s).find((k) => { const t = typesFor(s.family).find((x) => x.key === k); return !!t && !t.fits(s); });
   const types = typesFor(s.family);
   const out: Fit[] = [
-    ...types.filter((t) => t.key !== 'custom').map((t): Fit => ({ key: t.key, name: t.name, desc: t.desc, kind: 'type', choice: { type: t.key }, why: t.fits(s), auto: t.key === first })),
+    ...types.filter((t) => t.key !== 'custom' && !isStudio(t.key)).map((t): Fit => ({ key: t.key, name: t.name, desc: t.desc, kind: 'type', choice: { type: t.key }, why: t.fits(s), auto: t.key === first })),
     ...TEMPLATES.filter((t) => t.families.includes(s.family)).map((t): Fit => { const why = t.fits(s); return { key: `tpl:${t.key}`, name: t.name, desc: t.desc, kind: 'template', choice: why ? { type: 'custom' } : t.make(s), why, auto: false }; }),
     ...library.filter((x) => x.family === s.family).map(({ id, name, family: _, ...c }): Fit => { const t = types.find((q) => q.key === c.type); return { key: `lib:${id}`, name, desc: 'פרט של החברה', kind: 'library', choice: { ...structuredClone(c), label: name }, why: t ? t.fits(s) : 'סוג המחבר אינו קיים בגרסה זו', auto: false }; }),
   ];
