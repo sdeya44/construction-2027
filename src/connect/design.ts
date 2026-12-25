@@ -173,6 +173,8 @@ function evaluate0(local: Project, j: JointState, c: ReturnType<typeof candidate
   const pack = (state: Alternative['state'], x: JointState | null, choice: ConnChoice, note: string): Alternative => ({ ...c, choice, state, note, current, util: x?.report && Number.isFinite(x.report.maxUtil) && x.report.status !== 'none' ? x.report.maxUtil : null, ...(x ? quantities(x) : { bolts: 0, sizes: '', plateKg: 0, weldM: 0, parts: 0 }) });
   if (!t) return pack('fail', null, c.choice, 'סוג המחבר אינו קיים');
   const build = () => derive({ ...local, joints: { ...local.joints, [id]: c.choice } }, true).joints.get(id) ?? null;
+  // את הפרט מהמחולל מתאימים רק במחולל. כאן מוצג מה שכבר חושב
+  if (loaded && isStudio(t.key)) { const x = build(), r = x?.report, why = x?.error ?? x?.problems[0]; return pack(why || r?.status === 'fail' ? 'fail' : holds(r) ? 'ok' : 'open', x, c.choice, why ?? (r?.status === 'fail' ? `לא עומד: ${r.governing}` : r?.missing[0] ?? '')); }
   if (loaded) { const r = sizeChoice(local, j, t, c.choice, 3); if (r) return pack(r.report.onlyMinor ? 'open' : 'ok', r.state, r.choice, r.report.onlyMinor ? `עומד במה שנבדק. לא נבדק: ${r.report.uncovered!.join(', ')}` : ''); }
   const x = build(), why = x?.problems[0] ?? '';
   if (why) return pack('fail', x, c.choice, why);

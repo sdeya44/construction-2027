@@ -22,7 +22,7 @@ function renderer(): THREE.WebGLRenderer | null {
 }
 const cache = new Map<string, Shot | null>();
 /** מפתח התמונה: הצומת, האלמנטים שלו והפרט */
-export const shotKey = (local: Project, id: string, choice: ConnChoice | null) => JSON.stringify([id, local.elements.map((e) => [e.id, e.profile, e.a, e.b, e.roll, e.up]), choice, local.settings.steel, local.settings.boltGrade]);
+export const shotKey = (local: Project, id: string, choice: ConnChoice | null) => JSON.stringify([id, local.elements.map((e) => [e.id, e.profile, e.a, e.b, e.roll, e.up]), choice, local.settings.steel, local.settings.boltGrade, /* פרט מהמחולל מחושב אחרי שנבחר, ואז התמונה מתחלפת */ choice?.studio ? Object.keys(local.details ?? {}) : 0]);
 export const cached = (k: string) => cache.get(k);
 
 export function shoot(local: Project, id: string, choice: ConnChoice | null, w = 640, h = 480, k = shotKey(local, id, choice)): Shot | null {

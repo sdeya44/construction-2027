@@ -65,7 +65,7 @@ export function LibraryView({ v }: { v: LibView }) {
 
 function Card({ x, local, id, choice, on, now, alt, loaded, edited, pick }: { x: Fit; local: Project; id: string; choice: ConnChoice; on: boolean; now: boolean; alt: Alternative | undefined; loaded: boolean; edited: boolean; pick: () => void }) {
   const q = useMemo(() => { const j = build(local, id, choice); return j ? { ...quantities(j), word: j.family === 'base' ? ['עוגן', 'עוגנים'] as const : ['בורג', 'ברגים'] as const } : null; }, [local, id, choice]);
-  const util = loaded && alt ? (alt.util !== null ? <em className={alt.util > 1 ? 'bad' : ''}>{pct(alt.util)}</em> : <em className="na">{alt.state === 'fail' ? 'לא עומד' : 'אין מסקנה'}</em>) : loaded && !edited ? <em className="na">מחשב…</em> : null;
+  const util = loaded && alt ? (alt.util !== null && !(alt.state === 'fail' && alt.util <= 1) ? <em className={alt.util > 1 ? 'bad' : ''}>{pct(alt.util)}</em> : <em className="na">{alt.state === 'fail' ? (alt.util !== null ? 'לא נכנס' : 'לא עומד') : 'אין מסקנה'}</em>) : loaded && !edited ? <em className="na">מחשב…</em> : null;
   return <button type="button" className="card-d" aria-pressed={on} onClick={pick}><DetailPic local={local} id={id} choice={choice} alt={x.name} /><span className="cap"><b>{x.name}{util}</b><small>{q ? [q.parts ? (q.parts === 1 ? 'חלק אחד' : `${q.parts} חלקים`) : '', q.bolts ? `${q.bolts === 1 ? q.word[0] : `${q.bolts} ${q.word[1]}`} \u2066${q.sizes}\u2069` : ''].filter(Boolean).join(', ') || 'ריתוך בלבד' : ''}</small>
     <small className="tag">{edited ? 'נערך' : now ? 'בשימוש בצומת' : x.kind === 'library' ? 'של החברה' : x.auto ? 'ברירת המחדל' : ''}</small></span></button>;
 }
