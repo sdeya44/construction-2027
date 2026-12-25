@@ -1,7 +1,8 @@
 import { sec as secOf } from '../../profiles/sec';
 import { add, cross, dot, norm, scale, sub, type Vec3 } from '../../core/vec';
 import * as C from '../../checks/ec3';
-import { endPlateResistance } from '../../checks/endplate';
+import { endPlateResistance, type EndPlateInput } from '../../checks/endplate';
+import { endPlateStiffness } from '../../checks/stiffness';
 import { Report } from '../../checks/report';
 import { clearWeb, type Sec } from '../../profiles/sec';
 import { down5, rect, spread, type JointBuilder, type PlateRef, type Pt } from '../builder';
@@ -46,7 +47,7 @@ function mainDefaults(s: Site, haunch: boolean): ConnParams {
   let gr = range(j, d);
   while (d > 12 && gr[0] > gr[1]) { d = d === 24 ? 20 : d === 20 ? 16 : 12; gr = range(j, d); }
   const bp = Math.min(up5(Math.max(S.b + 10, gr[0] + 2.4 * holeD(d))), Math.floor(wide)), g = clamp(down5(clamp(0.55 * bp, gr[0], gr[1])), Math.ceil(gr[0]), Math.floor(gr[1]));
-  return { d, rows: S.h > 330 || haunch ? 3 : 2, t: d >= 24 ? 25 : d >= 20 ? 20 : 15, bp, g, extT: false, extB: false, aF: flangeWeld(S), aW: webWeld(S), stiff: onFlange && M.isI && haunch, ...(haunch ? { hH: up5(S.h * 0.9), hL: Math.round((S.h * 3) / 50) * 50 } : {}) };
+  return { d, rows: haunch && S.h > 400 ? 4 : S.h > 330 || haunch ? 3 : 2, t: d >= 24 ? 25 : d >= 20 ? 20 : 15, bp, g, extT: false, extB: false, aF: flangeWeld(S), aW: webWeld(S), stiff: onFlange && M.isI && haunch, ...(haunch ? { hH: up5(S.h * 0.9), hL: Math.round((S.h * 3) / 50) * 50 } : {}) };
 }
 function range(j: FaceJoint, d: number): [number, number] {
   const a = gaugeRange(j.s.s, d), M = j.m.s;
@@ -110,19 +111,26 @@ function haunchParts(b: JointBuilder, q: ReturnType<typeof main>, p: P, ep: Plat
   b.weld(web.id, fl.id, a, b.at(web, tp, lo[1] + off), b.at(web, x1 - (off * L) / hH, under(x1 - (off * L) / hH)), 2 * dl);
   b.weld(fl.id, ep.id, p.n('aF'), b.at(fl, sh, -S.b / 2), b.at(fl, sh, S.b / 2), 2 * S.b);
 }
+/** פלטת הקצה מול העמוד, בשני כיווני המומנט */
+function mainEnd(site: Site, p: P, steel: string, grade: string): Omit<EndIn, 'loads'> {
+  const q = main(site, p), { j, S, tp, d, pr, bp, g, hH } = q, mid = (q.hT + q.hB) / 2, low = q.hB - hH + q.tf / 2, topC = q.hT - q.tf / 2, near = nearEnd(site, 700);
+  return {
+    S, col: j.face.kind === 'flange' ? C.iSec(j.m.s) : null, tp, bp, g, d, grade, steel, hTot: S.h + hH, ex: edgeFor(d), aF: p.n('aF'), aW: p.n('aW'), stiff: p.b('stiff'),
+    // מומנט הפוך: המתיחה בשורות התחתונות, והלחיצה מול האגף העליון. ליד ראש העמוד אין פיזור כלפי מעלה.
+    norm: { rowsY: pr.rows.map((y) => y - low), axis: mid - low, proj: q.hB - hH - pr.y0 },
+    rev: { rowsY: pr.rows.map((y) => topC - y), axis: topC - mid, proj: pr.y1 - q.hT, ...(near ? { toEnd: (p.b('extT') ? pr.y1 + 5 : q.hT) - topC } : {}) },
+  };
+}
+const stiffOf = (i: Omit<EndIn, 'loads'>) => { const beam = C.iSec({ ...i.S, h: i.hTot }); return { norm: endPlateStiffness(tensionRows(i, beam, i.norm).input), rev: endPlateStiffness(tensionRows(i, beam, i.rev).input) }; };
+const stiffMain: ConnType['stiff'] = ({ site, p, steel, grade }) => (faceJoint(site).face.kind === 'flange' ? stiffOf(mainEnd(site, p, steel, grade)) : null);
 function checkMain({ site, p, loads, steel, grade }: CheckCtx) {
-  const r = new Report(), q = main(site, p), { j, S, tp, d, pr, bp, g, hH } = q, col = j.face.kind === 'flange' ? C.iSec(j.m.s) : null;
+  const r = new Report(), q = main(site, p), { j, tp, d, hH } = q, col = j.face.kind === 'flange' ? C.iSec(j.m.s) : null;
   const lim = 0.36 * d * Math.sqrt(C.GRADES[grade]!.fub / C.steel(steel, tp).fy);
   if (loads.M === undefined) r.need('מומנט M (אם הקורה פרקית, כתבו 0)');
   if (loads.V === undefined) r.need('גזירה V');
   if (loads.M === 0 && !loads.Mr) r.rule('פלטה דקה לסיבוב חופשי', tp <= lim, `t=${tp}, מומלץ עד ${lim.toFixed(1)}`, 'EN 1993-1-8 6.4.2');
-  const mid = (q.hT + q.hB) / 2, low = q.hB - hH + q.tf / 2, topC = q.hT - q.tf / 2, near = nearEnd(site, 700);
-  if (loads.M !== undefined && loads.V !== undefined) endCheck(r, {
-    S, col, tp, bp, g, d, grade, steel, hTot: S.h + hH, ex: edgeFor(d), aF: p.n('aF'), aW: p.n('aW'), stiff: p.b('stiff'), loads,
-    // מומנט הפוך: המתיחה בשורות התחתונות, והלחיצה מול האגף העליון. ליד ראש העמוד אין פיזור כלפי מעלה.
-    norm: { rowsY: pr.rows.map((y) => y - low), axis: mid - low, proj: q.hB - hH - pr.y0 },
-    rev: { rowsY: pr.rows.map((y) => topC - y), axis: topC - mid, proj: pr.y1 - q.hT, ...(near ? { toEnd: (p.b('extT') ? pr.y1 + 5 : q.hT) - topC } : {}) },
-  });
+  const near = nearEnd(site, 700);
+  if (loads.M !== undefined && loads.V !== undefined) endCheck(r, { ...mainEnd(site, p, steel, grade), loads });
   if (!col) r.open('כיפוף מקומי של גוף העמוד מול פלטת הקצה');
   if (hH) r.open('חוזק הקורה עצמה בקצה הברך, לחיצת גוף הקורה שם ויציבות גוף הברך');
   if (col && (loads.Vy || loads.Mx || loads.Mz)) r.open('כוחות מחוץ למישור: השפעתם על העמוד עצמו (כיפוף מקומי של האגף ופיתול)');
@@ -135,6 +143,11 @@ const REV_OPEN = 'מומנט הפוך (עילוי רוח) לא הוזן, ולכ�
 /** שורות ביחס למרכז האגף הלוחץ, ומרחק ציר הקורה ממנו */
 interface Side { rowsY: number[]; axis: number; proj: number; toEnd?: number }
 interface EndIn { S: Sec; col: C.ISec | null; tp: number; bp: number; g: number; d: number; grade: string; steel: string; hTot: number; ex: number; aF: number; aW: number; stiff: boolean; loads: JointLoads; norm: Side; rev: Side }
+/** למומנט: שורות במחצית הנמתחת. שאר השורות לגזירה בלבד. */
+function tensionRows(i: Omit<EndIn, 'loads'>, beam: C.ISec, s: Side): { ys: number[]; input: EndPlateInput } {
+  const lever = i.hTot - i.S.tf, ys = [...s.rowsY].sort((a, b) => b - a), ten = ys.filter((y) => y > lever / 2 || ys.length === 1);
+  return { ys, input: { beam, col: i.col, steel: i.steel, rowsY: ten, d: i.d, grade: i.grade, tp: i.tp, bp: i.bp, gauge: i.g, ex: i.ex, aFlange: i.aF, aWeb: i.aW, shearRows: ys.length - ten.length, stiffened: i.stiff, proj: s.proj, ...(s.toEnd !== undefined ? { toEnd: s.toEnd } : {}) } };
+}
 /**
  * פלטת קצה בשני כיווני המומנט, עם כוח צירי ורכיבים מחוץ למישור.
  * כל שילוב נבדק כחלוקת כוחות שמקיימת שיווי משקל ואינה חורגת מההתנגדות של אף רכיב (EN 1993-1-8 2.5).
@@ -142,9 +155,7 @@ interface EndIn { S: Sec; col: C.ISec | null; tp: number; bp: number; g: number;
 function endCheck(r: Report, i: EndIn): void {
   const { S, loads: l } = i, beam = C.iSec({ ...S, h: i.hTot }), lever = i.hTot - S.tf, V = l.V! * 1e3, N = ((l.T ?? 0) - (l.C ?? 0)) * 1e3, P = Math.abs(N), Vy = Math.abs(l.Vy ?? 0) * 1e3, Mx = Math.abs(l.Mx ?? 0) * 1e6, Mz = Math.abs(l.Mz ?? 0) * 1e6;
   const zone = (s: Side) => {
-    // למומנט: שורות במחצית הנמתחת. שאר השורות לגזירה בלבד.
-    const ys = [...s.rowsY].sort((a, b) => b - a), ten = ys.filter((y) => y > lever / 2 || ys.length === 1), rest = ys.slice(ten.length);
-    const res = endPlateResistance({ beam, col: i.col, steel: i.steel, rowsY: ten, d: i.d, grade: i.grade, tp: i.tp, bp: i.bp, gauge: i.g, ex: i.ex, aFlange: i.aF, aWeb: i.aW, shearRows: rest.length, stiffened: i.stiff, proj: s.proj, ...(s.toEnd !== undefined ? { toEnd: s.toEnd } : {}) });
+    const { ys, input } = tensionRows(i, beam, s), res = endPlateResistance(input);
     const F = res.rows.reduce((a, q) => a + q.F, 0);
     return { s, ys, res, F, yb: F ? res.Mj / F : 0 };
   };
@@ -192,12 +203,12 @@ const epParams = [bolt, rows(1, 8), thick(), mm('bp', 'רוחב פלטה', 60, 6
 export const endplate: ConnType = {
   key: 'endplate', carries: 'VMTC', takes: ['Vy', 'Mx', 'Mz'], name: 'פלטת קצה', desc: 'פלטה מרותכת לקצה הקורה במפעל, ברגים לעמוד באתר. מעבירה גם מומנט.',
   families: ['beamColumn'], params: [...epParams, flag('stiff', 'מקשחים בעמוד')],
-  defaults: (s) => mainDefaults(s, false), fits: mainFits, build: buildMain, check: checkMain,
+  defaults: (s) => mainDefaults(s, false), fits: mainFits, build: buildMain, check: checkMain, stiff: stiffMain,
 };
 export const haunch: ConnType = {
   key: 'haunch', carries: 'VMTC', takes: ['Vy', 'Mx', 'Mz'], name: 'פלטת קצה עם ברך', desc: 'הגבהה משולשת מתחת לקורה בחיבור לעמוד. מתאים למסגרת קשיחה.',
   families: ['beamColumn'], params: [...epParams, mm('hH', 'גובה ברך', 60, 900), mm('hL', 'אורך ברך', 150, 4000, 50), flag('stiff', 'מקשחים בעמוד')],
-  defaults: (s) => mainDefaults(s, true), fits: (s) => mainFits(s) ?? (faceJoint(s).face.kind === 'web' ? 'ברך מתאימה לאגף העמוד בלבד' : null), build: buildMain, check: checkMain,
+  defaults: (s) => mainDefaults(s, true), fits: (s) => mainFits(s) ?? (faceJoint(s).face.kind === 'web' ? 'ברך מתאימה לאגף העמוד בלבד' : null), build: buildMain, check: checkMain, stiff: stiffMain,
 };
 
 // ───────── עמוד חלול: שתי פלטות וברגים מצדי הצינור ─────────
@@ -338,15 +349,17 @@ const pairFits = (s: Site): string | null => {
   if (Math.abs(dot(q.a.f.v, q.b.f.v)) < 0.7 && Math.abs(dot(q.a.f.u, q.b.f.u)) < 0.7) return 'החתכים אינם באותו כיוון';
   return null;
 };
+function pairEnd(site: Site, p: P, steel: string, grade: string, tensionTop: boolean): Omit<EndIn, 'loads'> {
+  const L = pairLayout(site, p), side = (top: boolean): Side => ({ rowsY: L.rows.map((y) => (top ? y : -y) + L.h / 2 - L.tf / 2), axis: L.h / 2 - L.tf / 2, proj: top ? -L.h / 2 - L.y0 : L.y1 - L.h / 2 });
+  return { S: L.S, col: null, tp: L.t, bp: Math.max(p.n('bp'), L.g + 2.4 * holeD(L.d)), g: L.g, d: L.d, grade, steel, hTot: L.S.h, ex: edgeFor(L.d), aF: p.n('aF'), aW: p.n('aW'), stiff: true, norm: side(tensionTop), rev: side(!tensionTop) };
+}
+const pairStiff = (tensionTop: boolean): NonNullable<ConnType['stiff']> => ({ site, p, steel, grade }) => (secOf(site.sec.profile).isI ? stiffOf(pairEnd(site, p, steel, grade, tensionTop)) : null);
 const pairCheck = (tensionTop: boolean) => ({ site, p, loads, steel, grade }: CheckCtx) => {
   const r = new Report(), L = pairLayout(site, p), { S, d, t, g } = L, W = Math.max(p.n('bp'), g + 2.4 * holeD(d)), n = 2 * L.rows.length;
   if (loads.V === undefined) r.need('גזירה V');
   if (S.isI) {
     if (loads.M === undefined) r.need('מומנט M (אם אין, כתבו 0)');
-    if (loads.M !== undefined && loads.V !== undefined) {
-      const side = (top: boolean): Side => ({ rowsY: L.rows.map((y) => (top ? y : -y) + L.h / 2 - L.tf / 2), axis: L.h / 2 - L.tf / 2, proj: top ? -L.h / 2 - L.y0 : L.y1 - L.h / 2 });
-      endCheck(r, { S, col: null, tp: t, bp: W, g, d, grade, steel, hTot: S.h, ex: edgeFor(d), aF: p.n('aF'), aW: p.n('aW'), stiff: true, loads, norm: side(tensionTop), rev: side(!tensionTop) });
-    }
+    if (loads.M !== undefined && loads.V !== undefined) endCheck(r, { ...pairEnd(site, p, steel, grade, tensionTop), loads });
     if (loads.M !== undefined && loads.Mr === undefined) r.open(REV_OPEN);
   } else {
     if (loads.T === undefined) r.need('מתיחה T');
@@ -365,11 +378,11 @@ const pairCheck = (tensionTop: boolean) => ({ site, p, loads, steel, grade }: Ch
 const pairParams = epParams.map((x) => (x.key === 'extT' ? flag('extT', 'פלטה בולטת למעלה') : x.key === 'extB' ? flag('extB', 'פלטה בולטת למטה') : x));
 export const apexPlate: ConnType = {
   key: 'apexPlate', carries: (s) => (secOf(s.sec.profile).isI ? 'VMTC' : 'VT'), takes: (s) => (secOf(s.sec.profile).isI ? ['Vy', 'Mx', 'Mz'] : []), name: 'פלטות קצה ברכס', desc: 'שתי פלטות במישור המפגש, בולטות כלפי מטה. חיבור רכס רגיל.',
-  families: ['apex'], params: pairParams, defaults: (s) => pairDefaults(s, true), fits: pairFits, build: pairBuild, check: pairCheck(false),
+  families: ['apex'], params: pairParams, defaults: (s) => pairDefaults(s, true), fits: pairFits, build: pairBuild, check: pairCheck(false), stiff: pairStiff(false),
 };
 export const splicePlate: ConnType = {
   key: 'splicePlate', carries: (s) => (secOf(s.sec.profile).isI ? 'VMTC' : 'VT'), takes: (s) => (secOf(s.sec.profile).isI ? ['Vy', 'Mx', 'Mz'] : []), name: 'פלטות קצה להמשך', desc: 'שתי פלטות זו מול זו, בכל סוג חתך. מהיר בהרכבה.',
-  families: ['splice'], params: pairParams, defaults: (s) => pairDefaults(s, false), fits: pairFits, build: pairBuild, check: pairCheck(true),
+  families: ['splice'], params: pairParams, defaults: (s) => pairDefaults(s, false), fits: pairFits, build: pairBuild, check: pairCheck(true), stiff: pairStiff(true),
 };
 /** חיתוך בזווית חוצה וריתוך מלא */
 export const miter: ConnType = {

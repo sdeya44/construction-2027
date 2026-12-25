@@ -22,6 +22,8 @@ import { design, withBasis } from '../checks/code';
 import { matchForces, type ForcesStatus } from '../analysis/contract';
 import { tryBuild, type Source } from '../analysis/model';
 import { casesOf, checkCases, modelKey, typeFixity } from './forces';
+import { classify } from '../checks/stiffness';
+import { handEdited } from './check';
 import { faceJoint, P, type ConnType } from './conntype';
 import { nearEnd } from './types/endplates';
 import { detect } from './detect';
@@ -54,11 +56,14 @@ export interface JointState {
   report: StrengthReport | null;
   /** התנהגות במודל החישובי: הצהרת המשתמש, ובלעדיה לפי סוג המחבר. null = לא ידוע */
   fixity: Fixity | null;
+  /** הקשיחות הסיבובית שחושבה מהפרט, EN 1993-1-8 6.3. בלעדיה אין למחבר חישוב קשיחות */ stiff?: JointStiffness;
   error?: string;
   problems: string[];
 }
 /** שם הפרט כפי שהוא מופיע ברשימות ובשרטוטים */
 export const jointName = (j: Pick<JointState, 'type' | 'choice'>): string => (j.type ? j.choice?.label ?? j.type.name : '');
+/** sj: kNm/rad, הקטנה מבין שני הכיוונים. cls: סיווג לפי 5.2.2.5, לברך בלבד */
+export interface JointStiffness { sj: number; dir: 'norm' | 'rev'; parts: { name: string; k: number }[]; z: number; cls: 'rigid' | 'semi' | 'pinned' | null; limit: number | null }
 /** מצב קבוצת כוחות מול המודל והעומסים הנוכחיים */
 export function statusOf(p: Project, f: Omit<ForceSet, 'at'>, m: Source): ForcesStatus {
   const at = new Map([...m.joints].filter(([, j]) => j.family !== 'cross').map(([id, j]) => [id, [j.site.sec.id, ...(j.site.sec2 ? [j.site.sec2.id] : [])]]));
@@ -331,6 +336,18 @@ export function orphans(p: Project, elems = new Set(elemIds(p)), joints: Set<str
   const of = (book: OrphanBook, has: Set<string>) => Object.keys(p[book]).filter((k) => !has.has(k)).map((key) => ({ book, key, name: `${BOOK[book]}: ${key.replace(/[^~@*:]*\//g, '')}` }));
   return [...of('overrides', elems), ...of('splices', elems), ...of('joints', joints), ...of('loads', joints), ...of('fixity', joints)];
 }
+/** הקשיחות מהפרט שנבחר. בקורה עם רכס, המפתח הוא מעמוד לעמוד */
+function jointStiffness(s: JointState, all: Map<string, { st: JointState }>, p: Project): JointStiffness | null {
+  if (!s.type?.stiff) return null; let r: ReturnType<NonNullable<typeof s.type.stiff>>;
+  try { r = s.type.stiff({ site: s.site, p: new P(s.params), steel: p.settings.steel, grade: p.settings.boltGrade }); } catch { return null; } if (!r) return null;
+  const dir = r.norm.S <= r.rev.S ? 'norm' as const : 'rev' as const, k = r[dir], v = k.S / 1e6; if (!(v > 1)) return null;
+  const sj = Number(v.toPrecision(3)), len = (q: Member) => Math.hypot(q.end.x - q.start.x, q.end.y - q.start.y, q.end.z - q.start.z); let cls: JointStiffness['cls'] = null, limit: number | null = null;
+  if (s.family === 'beamColumn' && s.site.main) {
+    const b = s.site.sec, seen = new Set([b.id]); let L = len(b); for (let more = true; more;) { more = false; for (const { st } of all.values()) if (st.family === 'apex' && st.site.main && seen.has(st.site.sec.id) !== seen.has(st.site.main.id)) { const o = seen.has(st.site.sec.id) ? st.site.main : st.site.sec; seen.add(o.id); L += len(o); more = true; } }
+    const Ib = secOf(b.profile).p.props.Iy, Ic = secOf(s.site.main.profile).p.props.Iy, Lc = len(s.site.main); limit = (25 * 210000 * Ib) / L / 1e6; cls = Ib / L / (Ic / Lc) < 0.1 ? 'semi' : classify(sj * 1e6, Ib, L);
+  }
+  return { sj, dir, parts: k.parts, z: k.z, cls, limit };
+}
 /** trustForces: לחישוב של צומת בודד מתוך מודל שהכוחות שלו כבר נבדקו */
 export const derive = (p: Project, trustForces = false): Model => withBasis(p.basis, () => compute(p, trustForces));
 function compute(p: Project, trustForces: boolean): Model {
@@ -396,7 +413,7 @@ function compute(p: Project, trustForces: boolean): Model {
   const fix = new Map<string, Fixity | null>();
   /** הפרט הקשיח שנבחר ראשון לא נכנס, והתוכנה עברה לפרט פרקי. זה משנה את שיטת הנשיאה, ולכן אינו נעשה בשקט. חיבור לגוף העמוד, כמו בעמוד חזית, אינו ברך */
   const softened = [...sel.values()].filter((x) => x.st.from === 'auto' && x.st.type && x.list[0] && x.list[0].type !== x.st.type && p.fixity[x.st.id] === undefined && typeFixity(x.list[0].type, x.st.site) === 'rigid' && typeFixity(x.st.type, x.st.site) === 'pinned' && x.st.site.main && faceJoint(x.st.site).face.kind !== 'web').map((x) => ({ why: x.tried[0]?.why ?? '', id: x.st.id, was: x.list[0]!.type.name, now: x.st.type!.name, elem: x.st.site.sec.id, family: x.st.family }));
-  for (const [id, { st: s }] of sel) if (s.type) { s.fixity = p.fixity[id] ?? typeFixity(s.type, s.site); fix.set(id, s.fixity); }
+  for (const [id, { st: s }] of sel) if (s.type) { if (typeFixity(s.type, s.site) === 'rigid') { const k = jointStiffness(s, sel, p); if (k) s.stiff = k; } s.fixity = p.fixity[id] ?? (s.stiff ? { sj: s.stiff.sj } : typeFixity(s.type, s.site)); fix.set(id, s.fixity); }
   const analysisKey = modelKey(elems, fix, p.settings.steel), surfaces = stamp(p.objects.flatMap((o) => buildStructure(o, p.settings.stockLength).surfaces), p);
   // trustForces: חישוב מקומי של צומת אחד, מתוך מודל שהכוחות שלו כבר אומתו
   const forces: ForcesStatus = !p.forces || trustForces ? { state: p.forces ? 'partial' : 'none', reasons: [], rows: 0, need: null } : statusOf(p, p.forces, { members: st.members, joints: new Map([...sel].map(([k, x]) => [k, x.st])), surfaces, analysisKey });
@@ -435,6 +452,12 @@ function compute(p: Project, trustForces: boolean): Model {
       }
     }
     const nm = `${FAMILY_NAME[s.family]}${s.type ? `, ${jointName(s)}` : ''}`;
+    if (s.stiff && s.report && p.fixity[id] === undefined) {
+      const top = s.report.rows.filter((x) => x.name.startsWith('מומנט: קבוצות')).reduce((a, x) => (x.util > a ? x.util : a), 0);
+      // 6.3.1: Sj,ini תקפה עד 2/3 מההתנגדות. מעליו המודל קשיח מהמציאות
+      if (top > 2 / 3 + 1e-9 && top <= 1) issues.push({ code: 'STIFFNESS', severity: 'error', jointId: id, elementId: s.site.sec.id, message: `${nm}: המומנט הוא ${(top * 100).toFixed(0)}% מההתנגדות, והקשיחות באנליזה תקפה עד 67%. מחזקים את הפרט, או קובעים קשיחות של ${Math.floor(s.stiff.sj / (1.5 * top) ** 2.7)} kNm/rad ומריצים שוב`, fix: { kind: 'joint', label: 'חיזוק אוטומטי', jointIds: [id] } });
+      if (handEdited(s.choice)) s.report = { ...s.report, open: [...s.report.open, 'הקשיחות הסיבובית חושבה מהפרט לפני השינוי הידני'] };
+    }
     if (s.report?.status === 'fail') issues.push({ code: 'STRENGTH', severity: 'error', jointId: id, elementId: s.site.sec.id, message: Number.isFinite(s.report.maxUtil) ? `${nm}: ניצול ${s.report.maxUtil > 9.99 ? 'מעל 1000' : (s.report.maxUtil * 100).toFixed(0)}% (${s.report.governing})` : `${nm}: ${s.report.governing}`, fix: { kind: 'joint', label: 'חיזוק אוטומטי', jointIds: [id] } });
     if (s.report?.uncovered) issues.push({ code: 'UNCOVERED', severity: 'warning', jointId: id, elementId: s.site.sec.id, message: `${nm}: ${s.report.uncovered.join(', ')} לא נבדק במחבר הזה, ולכן אין מסקנת חוזק` });
     if (s.type?.pinned && s.fixity && s.fixity !== 'pinned') issues.push({ code: 'FIXITY', severity: 'warning', jointId: id, elementId: s.site.sec.id, message: `${nm}: הוצהר ${s.fixity === 'rigid' ? 'קשיח' : 'חצי-קשיח'}, אבל המחבר הוא פרקי` });

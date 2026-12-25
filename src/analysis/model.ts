@@ -1,5 +1,6 @@
 import { add, dot, len, scale, sub, type Vec3 } from '../core/vec';
 import type { JointState } from '../connect/engine';
+import { faceJoint } from '../connect/conntype';
 import { loadsKey } from '../connect/forces';
 import { FAMILY_NAME } from '../connect/registry';
 import { localFrame } from '../geometry/frame';
@@ -99,7 +100,13 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
   const alias = new Map<string, string>(), find = (n: string): string => (alias.has(n) ? find(alias.get(n)!) : n);
   const nodeAt = (q: Member, t: number): string => { const l = cuts.get(q.id)!, h = l.find((c) => Math.abs(c.t - t) < 1); if (h) return h.node; const id = `N${++nn}`; nodes.set(id, at(q, t)); l.push({ t, node: id }); return id; };
   const links: AnalysisModel['links'] = [], supports: AnalysisModel['supports'] = [], ends: (AnalysisModel['ends'][number] & { end?: 'a' | 'b' })[] = [], stubs: AnalysisModel['stubs'] = [], rel = new Set<string>(), held = new Map<string, number[]>(), hold = (q: Member, t: number) => { (held.get(q.id) ?? held.set(q.id, []).get(q.id)!).push(t); }, trim = new Map(mem.map((q) => [q.id, [0, L(q)] as [number, number]]));
-  const seats: Seat[] = [], undecided: string[] = [], semi: string[] = [], propped = new Set<string>();
+  const springs = new Map<string, { a: number; b: number; I: number; key: string }[]>(), relZ = new Set<string>(), seats: Seat[] = [], undecided: string[] = [], semi: string[] = [], propped = new Set<string>();
+
+  /**
+   * קפיץ סיבובי בציר החזק: קטע קצר של הקורה, באורך l, עם EI = S·l. סיבובו תחת מומנט אחיד הוא M/S. שני המנועים מקבלים אותו בלי רכיב מיוחד.
+   * בברך הקטע הוא מציר העמוד עד הפאה שלו, במקום שבו יושב החיבור.
+   */
+  const spring = (q: Member, t: number, l: number, S: number) => { const end = t > L(q) / 2, a = end ? t - l : t, b = end ? t : t + l; nodeAt(q, a); nodeAt(q, b); (springs.get(q.id) ?? springs.set(q.id, []).get(q.id)!).push({ a, b, I: (S * l) / 210000, key: `${q.profile}~${Math.round(S / 1e6)}/${Math.round(l)}` }); };
 
   // המוטות שנפגשים על פטה אחת מוברגים זה ליד זה, עד 110 מ"מ מהאמצע. במודל הם נפגשים בנקודה אחת, הממוצע שלהם
   const hung = new Map<string, number[][]>(); for (const J of m.joints.values()) if (J.family === 'hang' && J.site.main!.role === 'girt' && !half.has(J.site.sec.id)) { const l = hung.get(J.site.main!.id) ?? hung.set(J.site.main!.id, []).get(J.site.main!.id)!, g = l.find((x) => x.some((t) => Math.abs(t - J.site.t) < 150)); if (g) g.push(J.site.t); else l.push([J.site.t]); }
@@ -110,10 +117,10 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
     if (half.has(s.sec.id)) continue;
     if (J.family === 'cross') { notes.push('אלכסונים שמצטלבים אינם מחוברים זה לזה במודל'); continue; }
     if (J.fixity === null) { undecided.push(J.id); continue; }
-    if (typeof J.fixity === 'object') { semi.push(J.id); continue; }
+    const soft = typeof J.fixity === 'object' ? J.fixity.sj * 1e6 : 0; if (soft && !['base', 'beamColumn', 'apex', 'splice'].includes(J.family)) { semi.push(J.id); continue; }
     const pinned = J.fixity === 'pinned';
     if (J.family === 'base') {
-      const node = nodeAt(s.sec, s.end === 'a' ? 0 : L(s.sec)); supports.push({ node, joint: J.id, fix: pinned ? [1, 1, 1, 0, 0, 1] : [1, 1, 1, 1, 1, 1] }); ends.push({ joint: J.id, member: s.sec.id, at: s.end === 'a' ? 'i' : 'j', end: s.end }); continue;
+      const node = nodeAt(s.sec, s.end === 'a' ? 0 : L(s.sec)); if (soft) { spring(s.sec, s.end === 'a' ? 0 : L(s.sec), 100, soft); relZ.add(`${s.sec.id}:${s.end}`); } supports.push({ node, joint: J.id, fix: pinned ? [1, 1, 1, 0, 0, 1] : [1, 1, 1, 1, 1, 1] }); ends.push({ joint: J.id, member: s.sec.id, at: s.end === 'a' ? 'i' : 'j', end: s.end }); continue;
     }
     if (J.family === 'fly') {
       // ציר הזוויתן מוסט לצד בחצי רוחב הרגל. במודל הוא במישור שעובר בציר הפטה: קשר קשיח של כ-27 מ"מ מקלקל את הדיוק של המשוואות בסדר שני
@@ -135,7 +142,7 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
       const [ts, tm] = near(q, s.main!), fl = L(q), end = ts < fl / 2 ? 'a' as const : 'b' as const, over = end === 'a' ? ts : fl - ts, mid = over > STUB, a = nodeAt(s.main!, tm), b = nodeAt(q, ts), gap = len(sub(nodes.get(a)!, nodes.get(b)!));
       if (J.family === 'seat' && (q.role === 'purlin' || q.role === 'girt')) seats.push({ main: s.main!.id, t: tm, node: b, purlin: q.id, side: dot(sub(nodes.get(b)!, nodes.get(a)!), F.get(s.main!.id)!.v) >= 0 ? 1 : -1 });
       if (J.family !== 'apex' && J.family !== 'splice') { if (q.role === 'column') hold(s.main!, tm); else hold(q, ts); }
-      if (!mid) { const tr = trim.get(q.id)!; if (end === 'a') tr[0] = ts; else tr[1] = ts; if (over > 1) stubs.push({ member: q.id, node: b, length: over }); if (pinned) rel.add(`${q.id}:${end}`); }
+      if (!mid) { const tr = trim.get(q.id)!; if (end === 'a') tr[0] = ts; else tr[1] = ts; if (over > 1) stubs.push({ member: q.id, node: b, length: over }); if (pinned) rel.add(`${q.id}:${end}`); if (soft) spring(q, ts, J.family === 'beamColumn' ? Math.max(100, faceJoint(s).face.off) : 200, J.family === 'beamColumn' ? soft : 2 * soft); }
       // שתי יחידות פטה שנפגשות מעל אותו סמך: צומת אחד. צמתים נפרדים באותה נקודה היו מתחברים בחלק מהמנועים ובאחרים לא.
       const twin = links.find((l) => l.i === a && len(sub(nodes.get(l.j)!, nodes.get(b)!)) < 1); let link: string | undefined;
       if (gap < 1) { if (find(a) !== find(b)) alias.set(find(b), find(a)); if (mid) problems.push(`אלמנט רציף שציריו נחתכים בסמך אינו נתמך: ${nm}`); }
@@ -148,7 +155,7 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
   if (propped.size) notes.push('מוטות התמיכה לאגף הפנימי נכללים במודל. ציר המוט הועבר למישור ציר הפטה, והפיתול הקטן שהאקסצנטריות הזו יוצרת בפטה אינו נכלל');
   if (hung.size) notes.push('מוטות התלייה מחוברים במודל לציר הפטה. ההיסט בין הציר לאגף הפנימי, והפיתול שהוא יוצר, אינם נכללים');
   if (undecided.length) problems.push(`${undecided.length} מחברים בלי הגדרה אם הם קשיחים או פרקיים. קובעים בלשונית חוזק של המחבר`);
-  if (semi.length) problems.push(`${semi.length} מחברים הוגדרו חצי-קשיחים. האנליזה עדיין אינה תומכת בקפיץ בצומת`);
+  if (semi.length) problems.push(`${semi.length} מחברים הוגדרו חצי-קשיחים. קפיץ בצומת נתמך בברך, ברכס, בחיבור המשך ובבסיס בלבד`);
   if (!supports.length) problems.push('אין בסיסים: למבנה אין סמכים');
   if (stubs.length) notes.push(`${stubs.length} זיזים קצרים מעבר לסמך: העומס עבר לצומת, והמומנט הקטן שלהם הוזנח`);
 
@@ -162,7 +169,9 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
     if (!sections[q.profile]) { sections[q.profile] = { A: S.p.props.area, Iy: S.p.props.Iy, Iz: S.p.props.Iz, It: D.It ?? 0 }; if (!D.It) problems.push(`אין קבוע פיתול לפרופיל ${q.profile}`); if (Math.abs(D.Iyz) > 0.02 * S.p.props.Iy && !S.angle) approx.add(q.profile); }
     const kind = q.role === 'fly' ? 'truss' as const : q.role === 'hang' ? (Math.abs(f.ex.z) > 0.9 ? 'truss' as const : 'tie' as const) : q.role === 'brace' ? (S.angle || S.p.family === 'RD' ? 'tie' as const : 'truss' as const) : 'frame' as const;
     if (kind !== 'frame' && c.length > 2) problems.push(`אלכסון ${q.profile} מחובר גם באמצעו, וזה אינו נתמך`);
-    for (let k = 0; k < c.length - 1; k++) elements.push({ id: `${q.id}#${k + 1}`, member: q.id, role: q.role!, profile: q.profile, i: c[k]!.node, j: c[k + 1]!.node, x0: c[k]!.t, x1: c[k + 1]!.t, web: v3(f.v), relI: k === 0 && rel.has(`${q.id}:a`) ? 'My,Mz' : '', relJ: k === c.length - 2 && rel.has(`${q.id}:b`) ? 'My,Mz' : '', kind });
+    const at0 = (k: number) => springs.get(q.id)?.find((x) => c[k]!.t > x.a - 1 && c[k + 1]!.t < x.b + 1);
+    for (const x of springs.get(q.id) ?? []) sections[x.key] = { ...sections[q.profile]!, Iy: x.I };
+    for (let k = 0; k < c.length - 1; k++) elements.push({ id: `${q.id}#${k + 1}`, member: q.id, role: q.role!, profile: at0(k)?.key ?? q.profile, i: c[k]!.node, j: c[k + 1]!.node, x0: c[k]!.t, x1: c[k + 1]!.t, web: v3(f.v), relI: k !== 0 ? '' : rel.has(`${q.id}:a`) ? 'My,Mz' : relZ.has(`${q.id}:a`) ? 'Mz' : '', relJ: k !== c.length - 2 ? '' : rel.has(`${q.id}:b`) ? 'My,Mz' : relZ.has(`${q.id}:b`) ? 'Mz' : '', kind });
   }
   if (approx.size) notes.push(`בפרופילים ${[...approx].join(', ')} הוזנחה מכפלת האינרציה: הכיפוף חושב בצירי הגוף והאגף`);
   const of = new Map<string, AnalysisModel['elements']>(); for (const e of elements) (of.get(e.member) ?? of.set(e.member, []).get(e.member)!).push(e);
@@ -203,7 +212,7 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
   }
   // שלד חשוף: כל מה שאינו נושא חיפוי בעצמו. פטות הגג צמודות לחיפוי ואינן נספרות
   const clad = new Set(areas.map((a) => a.element)), objOf = new Map(mem.map((q) => [q.id, q.objId]));
-  for (const s of open) { for (const e of elements) if (objOf.get(e.member) === s.object && e.role !== 'purlin' && !clad.has(e.id)) { const c = sec(e.profile); s.canopy.bare.push({ element: e.id, h: c.h, b: c.b }); } shapes.push(s); }
+  for (const s of open) { for (const e of elements) if (objOf.get(e.member) === s.object && e.role !== 'purlin' && !clad.has(e.id)) { const c = sec(e.profile.split('~')[0]!); s.canopy.bare.push({ element: e.id, h: c.h, b: c.b }); } shapes.push(s); }
   if (!areas.length) problems.push('אין במודל משטח שנושא עומס, ולכן האנליזה הייתה כוללת משקל עצמי בלבד');
   else { const bare = p.objects.filter((o) => !areas.some((a) => a.object === o.id)).map((o) => o.name); if (bare.length || p.elements.length) notes.push(`משקל עצמי בלבד, בלי עומס שימושי: ${[...bare, ...(p.elements.length ? ['אלמנטים חופשיים'] : [])].join(', ')}`); }
   const columns = mem.filter((q) => q.role === 'column' && Math.abs(F.get(q.id)!.ex.z) > 0.9 && supports.some((s) => cuts.get(q.id)!.some((c) => find(c.node) === find(s.node)))).map((q) => { const l = of.get(q.id)!, a = nodes.get(l[0]!.i)!, b = nodes.get(l[l.length - 1]!.j)!, flip = a.z > b.z; return { member: q.id, top: find(flip ? l[0]!.i : l[l.length - 1]!.j), bottom: find(flip ? l[l.length - 1]!.j : l[0]!.i), height: Math.abs(a.z - b.z), ...(dirs.get(q.objId ?? '') ?? { ax: [1, 0, 0] as Axis, ay: [0, 1, 0] as Axis }) }; });

@@ -15,7 +15,7 @@ export interface CheckItem { id: CheckId; name: string; state: CheckState; why: 
 export const STATE_NAME: Record<CheckState, string> = { pass: 'הושלם', partial: 'חלקי', fail: 'נכשל', stale: 'לא עדכני', 'not-run': 'טרם נבדק', deferred: 'נדחה', unavailable: 'אין בתוכנה', na: 'לא חל' };
 
 /** בעיות חוזק ואנליזה. אינן מונעות טיוטה למתכנן, ומונעות ייצור. */
-const DESIGN = new Set(['STRENGTH', 'STALE_FORCES', 'FORCES_PARTIAL', 'SERVICE', 'MEMBER', 'THIN', 'BRACING']);
+const DESIGN = new Set(['STRENGTH', 'STALE_FORCES', 'FORCES_PARTIAL', 'SERVICE', 'MEMBER', 'THIN', 'BRACING', 'STIFFNESS']);
 export const isDesign = (i: ValidationIssue) => DESIGN.has(i.code);
 const by = (x: number) => (x > 1e-5 ? `H/${Math.round(1 / x)}` : '0');
 

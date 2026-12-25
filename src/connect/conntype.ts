@@ -1,6 +1,7 @@
 import { add, dot, scale, sub, type Vec3 } from '../core/vec';
 import type { ConnParams, Family, JointLoads, SideForce } from '../model/types';
 import type { StrengthReport } from '../checks/report';
+import type { Stiffness } from '../checks/stiffness';
 import { steel } from '../checks/ec3';
 import { sec as secOf } from '../profiles/sec';
 import { wrench, HW, holeD, up5, type JointBuilder } from './builder';
@@ -39,6 +40,8 @@ export interface ConnType {
   fits: (s: Site) => string | null;
   build: (b: JointBuilder, p: P) => void;
   check?: (c: CheckCtx) => StrengthReport;
+  /** הקשיחות הסיבובית של מחבר מומנט: בכיוון הרגיל ובכיוון ההפוך. null: אין רכיבים לחשב מהם */
+  stiff?: (c: Omit<CheckCtx, 'loads' | 'b' | 'fck'>) => { norm: Stiffness; rev: Stiffness } | null;
   /** הכוחות שהבדיקה מכסה: אותיות מתוך V T C M. כוח אחר שהוזן מונע מסקנה. */
   carries?: string | ((s: Site) => string);
   /** רכיבים משניים שהבדיקה מכסה. האחרים, כשאינם זניחים, מונעים מסקנה. */

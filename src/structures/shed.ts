@@ -18,7 +18,7 @@ export const shed: Generator = {
     { key: 'height', label: 'גובה בציר העמוד (פני קורה)', kind: 'm', def: 6000, min: 2200, max: 20000, group: 'מידות' },
     { key: 'roof', label: 'צורת גג', kind: 'select', def: 'gable', options: [{ v: 'gable', label: 'דו-שיפועי' }, { v: 'mono', label: 'חד-שיפועי' }], group: 'מידות' },
     { key: 'slope', label: 'שיפוע', kind: 'pct', def: 10, min: 2, max: 60, group: 'מידות' },
-    { key: 'column', label: 'עמוד', kind: 'profile', def: 'IPE500', families: [...I, ...H], group: 'שלד' },
+    { key: 'column', label: 'עמוד', kind: 'profile', def: 'IPE550', families: [...I, ...H], group: 'שלד' },
     { key: 'rafter', label: 'קורת גג', kind: 'profile', def: 'IPE450', families: [...I, ...H], group: 'שלד' },
     { key: 'eave', label: 'קורת קשר בראש העמודים', kind: 'profile', def: 'HEA140', families: [...I, ...H], group: 'שלד' },
     { key: 'purlin', label: 'פטת גג', kind: 'profile', def: 'Z260x67x24x2.5', families: ['Z', 'C', 'IPE', 'RHS'], group: 'גג וקירות' },

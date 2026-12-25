@@ -38,14 +38,26 @@ export function keepChecks(edit: () => void) {
   const go = () => { const s = get(); if (s.p === p0 || s.busy) return; stop(); clearTimeout(t); if (!s.failed) setTimeout(() => { if (!get().busy && !get().failed) mark(ids); }); }, stop = subscribe(go), t = setTimeout(stop, 60000); go();
 }
 
-/** חיזוק של כל המחברים שנכשלו, בפעולה אחת שאפשר לבטל. מחבר שלא נמצא לו פרט שעומד נשאר כפי שהיה */
+const weak = () => { const m = get().m, soft = new Set(m.issues.filter((i) => i.code === 'STIFFNESS').map((i) => i.jointId)); return [...m.joints.values()].filter((j) => j.report?.status === 'fail' || soft.has(j.id)).map((j) => j.id); };
+/**
+ * חיזוק של כל המחברים שנכשלו. מחבר שלא נמצא לו פרט שעומד נשאר כפי שהיה.
+ * חיזוק של ברך או רכס משנה את הקשיחות שלהם, ולכן את הכוחות. אז האנליזה רצה שוב, ומה שנכשל בכוחות החדשים מחוזק, עד שלושה סבבים.
+ */
 export async function strengthenAll(): Promise<void> {
-  const p0 = get().p, ids = [...get().m.joints.values()].filter((j) => j.report?.status === 'fail').map((j) => j.id), got: Record<string, ConnChoice> = {};
+  for (let round = 0; round < 3; round++) {
+    if (!(await strengthenOnce())) return; await settled(); if (get().m.forces.state !== 'stale') return;
+    if (!(await service())) { toast('חיזוק הברך שינה את הקשיחות שלה, והכוחות הקודמים אינם תקפים. יש להריץ את האנליזה שוב', true); return; }
+    setUi({ toast: { text: 'הקשיחות של הברך השתנתה. מריץ את האנליזה שוב…' } }); await runChecks([...RUNS]); await settled(); if (get().m.forces.state !== 'complete') return;
+    if (!weak().length) { toast('המחברים חוזקו, והאנליזה רצה שוב עם הקשיחות החדשה'); return; }
+  }
+}
+async function strengthenOnce(): Promise<boolean> {
+  const p0 = get().p, ids = weak(), got: Record<string, ConnChoice> = {};
   for (const [i, id] of ids.entries()) {
     setUi({ toast: { text: `מחזק מחבר ${i + 1} מתוך ${ids.length}…` } }); await new Promise((r) => setTimeout(r));
-    if (get().p !== p0) { toast('הפרויקט השתנה, והחיזוק הופסק', true); return; }
+    if (get().p !== p0) { toast('הפרויקט השתנה, והחיזוק הופסק', true); return false; }
     const r = strengthen(p0, id); if (r) got[id] = r.choice;
   }
   const n = Object.keys(got).length, left = ids.length - n; if (n) keepChecks(() => commit((p) => ({ ...p, joints: { ...p.joints, ...got } })));
-  toast(n ? `${n} מחברים חוזקו ועומדים במה שנבדק${left ? `. ל-${left} לא נמצא פרט שעומד` : ''}` : 'לא נמצא חיזוק שעומד. כדאי להחליף פרופיל או סוג מחבר', !n, n > 0);
+  toast(n ? `${n} מחברים חוזקו ועומדים במה שנבדק${left ? `. ל-${left} לא נמצא פרט שעומד` : ''}` : 'לא נמצא חיזוק שעומד. כדאי להחליף פרופיל או סוג מחבר', !n, n > 0); return n > 0;
 }
