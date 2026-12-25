@@ -112,7 +112,7 @@ export class Scene3 {
     let o = 0; const lines: number[] = [];
     const selected = (x: Member) => sel.has(x.id) || (!!ui.objId && x.objId === ui.objId);
     for (const { x, s } of parts) {
-      const c = new THREE.Color(this.colorOf(x)); if (sel.has(x.id) || chosen(x)) c.set(this.pal.select); else if (selected(x)) c.lerp(new THREE.Color(this.pal.select), 0.42); if (joint && x.role) c.lerp(new THREE.Color(this.pal.bg), 0.18);
+      const c = new THREE.Color(this.colorOf(x)); if (sel.has(x.id) || chosen(x)) c.set(this.pal.select); else if (selected(x)) c.lerp(new THREE.Color(this.pal.plate), 0.2); if (joint && x.role) c.lerp(new THREE.Color(this.pal.bg), 0.18);
       const box = new THREE.Box3(); pos.set(s.tris, o);
       for (let i = 0; i < s.tris.length; i += 3) box.expandByPoint(new THREE.Vector3(s.tris[i], s.tris[i + 1], s.tris[i + 2]));
       this.ranges.push({ m: x, start: o / 3, count: s.tris.length / 3, box, color: c }); this.fill(col, o, s.tris.length, c); o += s.tris.length;
