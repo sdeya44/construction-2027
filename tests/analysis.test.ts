@@ -1,4 +1,5 @@
 import { setValue, type Value } from '../src/basis';
+import { newProject } from '../src/model/defaults';
 import { withValues } from './results';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -49,5 +50,5 @@ describe('קליטת כוחות', () => {
     load(p); const f = JSON.stringify(forcesFor(p, { report: report('ok') })); A.importForces(f); await idle(); expect(get().m.forcesValid).toBe(true); const back = parseProject(JSON.stringify(get().p)); expect(back.forces?.report?.status).toBe('ok'); expect(derive(back).forcesValid).toBe(true);
     A.clearForces(); A.setBasis('vb', 40); await idle(); expect(() => A.importForces(f)).toThrow('לעומסים אחרים'); A.setBasis('vb', 30); A.setParam('S1', 'height', 7000); await idle(); expect(() => A.importForces(f)).toThrow('למודל אחר'); expect(get().p.forces).toBeNull();
   });
-  it('קובץ בלי הגדרות הנדסיות מקבל את ערכי הקטלוג', () => { const { basis: _, ...old } = p; expect(parseProject(JSON.stringify(old)).basis).toEqual(p.basis); });
+  it('קובץ בלי הגדרות הנדסיות מקבל את ערכי הקטלוג', () => { const { basis: _, ...old } = p; expect(parseProject(JSON.stringify(old)).basis).toEqual(newProject().basis); });
 });

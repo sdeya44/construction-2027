@@ -8,7 +8,7 @@ import { suggestPad } from '../src/connect/foot';
 import { parseForces } from '../src/connect/forces';
 import { newProject } from '../src/model/defaults';
 import type { JointLoads, Project } from '../src/model/types';
-import { proj, resultsFor, withValues } from './results';
+import { proj, resultsFor, RIGID, withValues } from './results';
 
 const near = (a: number, b: number, r = 0.01) => expect(Math.abs(a / b - 1), `${a} מול ${b}`).toBeLessThan(r), g = resolve(newBasis()).ground;
 describe('פלטת בסיס עם מומנט: INFASO Design Manual II, דוגמה 9.2', () => {
@@ -34,7 +34,7 @@ describe('יסוד בודד', () => {
   it('גבול ההתרוממות גדול מההתנגדות המחושבת להתהפכות', () => { const q = l({ N: 50e3 }); expect(rockLimit(p, q, g, 1.35)).toBeGreaterThan((0.9 * 25e3 + 50e3) * 500); expect(rockLimit(p, l({ N: -50e3 }), g, 1.35)).toBe(0); });
 });
 describe('בסיס במודל', () => {
-  const id = 'E0:a', one = (loads: JointLoads, v = {}, params = {}): Project => { const p = newProject(); return { ...p, basis: withValues(p.basis, { footL: 3000, footW: 3000, ...v }), elements: [{ id: 'E0', role: 'column', profile: 'IPE500', a: { x: 0, y: 0, z: 0 }, b: { x: 0, y: 0, z: 5000 } }], loads: { [id]: loads }, joints: { [id]: { type: 'base4', params } } }; }, rep = (p: Project) => derive(p).joints.get(id)!.report!, util = (p: Project, n: string) => rep(p).rows.find((r) => r.name === n)?.util ?? 0;
+  const id = 'E0:a', one = (loads: JointLoads, v = {}, params = {}): Project => { const p = newProject(); return { ...p, basis: withValues(p.basis, { ...RIGID, footL: 3000, footW: 3000, ...v }), elements: [{ id: 'E0', role: 'column', profile: 'IPE500', a: { x: 0, y: 0, z: 0 }, b: { x: 0, y: 0, z: 5000 } }], loads: { [id]: loads }, joints: { [id]: { type: 'base4', params } } }; }, rep = (p: Project) => derive(p).joints.get(id)!.report!, util = (p: Project, n: string) => rep(p).rows.find((r) => r.name === n)?.util ?? 0;
   it('מומנט נבדק בעוגנים, בבטון, בפלטה וברתך, ואינו נשאר פתוח', () => { const a = one({ C: 50, T: 0, V: 20, M: 0 }), b = one({ C: 50, T: 0, V: 20, M: 100 }); for (const n of ['מתיחת פלדת העוגן', 'כיפוף פלטת הבסיס בעקירה', 'בטון: עקירת חרוט', 'ריתוך האגף לפלטה, מומנט', 'לחיצת בטון מתחת לאגף, עם מומנט', 'יסוד: התהפכות']) expect(util(b, n), n).toBeGreaterThan(util(a, n)); expect(rep(b).uncovered).toBeUndefined(); expect(rep(b).open.join()).not.toContain('בסיס רתום'); near(util(one({ C: 50, T: 0, V: 20, Mr: 100 }), 'מתיחת פלדת העוגן'), util(b, 'מתיחת פלדת העוגן'), 1e-9); });
   it('עוגן: מומנט נקי מתחלק לזרוע מהעוגנים לאגף', () => { const p = one({ C: 0, T: 0, V: 0, M: 100 }), j = derive(p).joints.get(id)!, zT = Math.max(...j.b!.bolts.map((b) => b.p.x)), T = 100e3 / (zT + (500 - 16) / 2); near(j.report!.rows.find((r) => r.name === 'מתיחת פלדת העוגן')!.Ed, T / (j.b!.bolts.length / 2), 0.001); });
   it('בלי מידות יסוד אין בדיקת יסוד, ועם יסוד קטן היא נכשלת', () => { expect(rep(one({ C: 0, T: 60, V: 20 }, { footL: 0 })).rows.some((r) => r.name.startsWith('יסוד'))).toBe(false); expect(rep(one({ C: 0, T: 60, V: 20 }, { footL: 1000, footW: 1000 })).status).toBe('fail'); });

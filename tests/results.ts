@@ -12,7 +12,9 @@ import { makeExternal } from '../src/external';
 /** סככה חלשה, שלא עומדת בבדיקות. הבדיקות נבנו עליה, ולכן היא קבועה ואינה תלויה בברירת המחדל של התוכנה */
 export const WEAK = { column: 'HEA240', rafter: 'IPE330', purlin: 'Z200x80x20x2', girt: 'C150x50x20x2', post: 'IPE240', flyP: 'L50x5', fly: 0, hang: false, lines: 0, girtTop: false };
 export const paramsOf = (gen: string) => ({ ...defaultParams(generatorOf(gen)), ...(gen === 'shed' ? WEAK : {}) });
-export const proj = (gen: string, f: Partial<Project> = {}, rot = 0): Project => { const g = generatorOf(gen); return { ...newProject(), objects: [{ id: 'S1', gen, name: g.name, origin: { x: 0, y: 0, z: 0 }, rot, params: paramsOf(gen) }], ...f }; };
+/** בסיס שמעביר מומנט ויסוד בודד. הבדיקות שנבנו עליהם אינן תלויות בברירת המחדל */
+export const RIGID = { baseKind: 'plate', footKind: 'pad' } as const;
+export const proj = (gen: string, f: Partial<Project> = {}, rot = 0): Project => { const g = generatorOf(gen); return { ...newProject(), objects: [{ id: 'S1', gen, name: g.name, origin: { x: 0, y: 0, z: 0 }, rot, params: paramsOf(gen) }], ...(gen === 'shed' ? { basis: withValues(newProject().basis, RIGID) } : {}), ...f }; };
 export type Row = { joint: string; member: string; combo: string; N: number; Vy: number; Vz: number; Mx: number; My: number; Mz: number };
 /** קובץ תוצאות מלא למודל, במבנה שהמנוע מחזיר. הכוחות קטנים ואינם תוצאה של חישוב. */
 export function resultsOf(M: AnalysisModel) {

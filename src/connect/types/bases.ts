@@ -3,6 +3,7 @@ import * as C from '../../checks/ec3';
 import { design } from '../../checks/code';
 import { baseStiffness, cantilever, flangeArea, split } from '../../checks/base';
 import { padRows, rockLimit, soilRotation, type Pad, type PadLoad } from '../../checks/footing';
+import { pileRows } from '../../checks/pile';
 import { concreteRows, edges, headT, type Block } from '../../checks/anchor';
 import { Report } from '../../checks/report';
 import { down5, rect, type JointBuilder, type PlateRef, type Pt } from '../builder';
@@ -35,19 +36,23 @@ function anchors(h: number, d: number, n: number, inside: boolean, g: number, ti
   const x = h / 2 + wrench(d) + 8, rows = n <= 4 ? [1, -1] : [1, 0, -1];
   return [1, -1].flatMap((sx) => rows.map((sy): Pt => [sx * x, (sy * g) / 2]));
 }
+/** פלטת מרכוז מתחת לפלטת הבסיס, בבסיס פרקי בלבד. רחבה מספיק לקדחים של העוגנים */
+const strip = (p: P) => { const s = 'cs' in p.v ? p.n('cs') : 0; return s ? { s: Math.max(s, up5(3 * (p.n('d') + 6))), t: p.n('ct') } : { s: 0, t: 0 }; };
 const baseGeo = (s: Site, p: P) => {
-  const t = p.n('t'), f = footprint(s, s.p.z + t), d = p.n('d'), e = up5(1.5 * (d + 6)), g = p.n('g'), inside = p.b('inside'), pts = anchors(f.h, d, p.n('n'), inside, g, f.k < 0.95 ? f.b / 2 + wrench(d) + 8 : 0);
+  const t = p.n('t'), f = footprint(s, s.p.z + t + strip(p).t), d = p.n('d'), e = up5(1.5 * (d + 6)), g = p.n('g'), inside = p.b('inside'), pts = anchors(f.h, d, p.n('n'), inside, g, f.k < 0.95 ? f.b / 2 + wrench(d) + 8 : 0);
   const L = up5(Math.max(f.h + 2 * p.n('m'), 2 * Math.max(...pts.map((q) => q[0])) + 2 * e)), W = up5(Math.max(f.b + 2 * p.n('m'), 2 * Math.max(...pts.map((q) => q[1])) + 2 * e));
   return { t, ...f, d, e, g, pts, L, W, inside };
 };
 function baseBuild(b: JointBuilder, p: P): void {
   const q = baseGeo(b.site, p), { m, O, X, Y, t, L, W, d } = q;
   const pl = b.plate({ key: 'bp', desc: 'פלטת בסיס', o: add(O, v3(0, 0, -t / 2)), x: X, y: Y, t, contour: rect(-L / 2, -W / 2, L / 2, W / 2) });
-  q.pts.forEach((pt, i) => b.anchor(`A${i + 1}`, b.at({ o: O, x: X, y: Y }, pt[0], pt[1]), DOWN, d, HW[d]!.m + HW[d]!.w + 20, p.n('emb'), d + 6, pl, '8.8', { dh: p.n('dh'), t: headT(d, p.n('dh')) }));
+  const z = strip(p), cs = z.s ? b.plate({ key: 'cp', desc: 'פלטת מרכוז', o: add(O, v3(0, 0, -t - z.t / 2)), x: X, y: Y, t: z.t, contour: rect(-z.s / 2, -W / 2, z.s / 2, W / 2) }) : null;
+  if (cs) b.weld(cs.id, pl.id, 4, b.at(cs, z.s / 2, -W / 2), b.at(cs, z.s / 2, W / 2), 2 * W);
+  q.pts.forEach((pt, i) => b.anchor(`A${i + 1}`, b.at({ o: O, x: X, y: Y }, pt[0], pt[1]), DOWN, d, HW[d]!.m + HW[d]!.w + 20, p.n('emb'), d + 6, pl, '8.8', { dh: p.n('dh'), t: headT(d, p.n('dh')) }, cs ? [cs] : []));
   b.cut(m.m, b.site.end, O, v3(0, 0, 1));
   b.weld(m.m.id, pl.id, p.n('a'), b.at({ o: O, x: X, y: Y }, -q.h / 2, 0), b.at({ o: O, x: X, y: Y }, q.h / 2, 0), m.s.round ? Math.PI * q.h : 2 * q.h + (m.s.isI ? 4 : 2) * q.b);
   if (p.b('ribs')) ribs(b, q, pl, p.n('ribH'));
-  b.notes.push(`דיס מתחת לפלטה: ${GROUT} מ"מ, לא מתכווץ`);
+  b.notes.push(cs ? `דיס ${GROUT} מ"מ מתחת לפלטת המרכוז בלבד. הרווח שבצדדים נשאר פנוי, ואוטמים אותו בחומר גמיש, כדי שהבסיס יסתובב` : `דיס מתחת לפלטה: ${GROUT} מ"מ, לא מתכווץ`);
 }
 function ribs(b: JointBuilder, q: ReturnType<typeof baseGeo>, pl: PlateRef, H: number): void {
   const t = Math.max(8, Math.ceil(q.t / 2 / 2) * 2), w = q.L / 2 - q.h / 2 - 5;
@@ -84,7 +89,7 @@ function baseCheck({ site, p, loads, steel, fck }: CheckCtx) {
   if (loads.C === undefined) r.need('לחיצה C (אם אין, כתבו 0)');
   if (loads.V === undefined) r.need('גזירה V');
   if (loads.T === undefined) r.need('עקירה T (אם אין, כתבו 0)');
-  const load = padLoad(loads), pad = padOf(p), D = design(), known = pad.L && pad.W && pad.H, cap = loads.rocks && known ? rockLimit(pad, load, D.ground, D.factors.Gsup) : Infinity, M = Math.min(cap, load.M), N = ((loads.C ?? 0) - (loads.T ?? 0)) * 1e3, zT = Math.max(...q.pts.map((x) => x[0])), zC = (q.h - S.tf) / 2, k = M && S.isI && !tilted(q) ? split(N, M, zT, zC) : null, row = q.pts.filter((x) => x[0] > zT - 1);
+  const load = padLoad(loads), pad = padOf(p), D = design(), known = D.found === 'pad' && pad.L && pad.W && pad.H, cap = loads.rocks && known ? rockLimit(pad, load, D.ground, D.factors.Gsup) : Infinity, M = Math.min(cap, load.M), N = ((loads.C ?? 0) - (loads.T ?? 0)) * 1e3, zT = Math.max(...q.pts.map((x) => x[0])), zC = (q.h - S.tf) / 2, k = M && S.isI && !tilted(q) ? split(N, M, zT, zC) : null, row = q.pts.filter((x) => x[0] > zT - 1);
   if (M && !k) r.open('מומנט בבסיס: נבדק לעמוד I או H אנכי בלבד. נדרש תכן בסיס רתום');
   if (k) {
     const A = flangeArea({ h: q.h, b: q.b, tf: S.tf, t: q.t, L: q.L, W: q.W, fy: mp.fy, fjd: f });
@@ -93,7 +98,14 @@ function baseCheck({ site, p, loads, steel, fck }: CheckCtx) {
     r.add('ריתוך האגף לפלטה, מומנט', M / (S.h - S.tf) + Math.max(0, -N) / 2, (2 * S.b - S.tw - 2 * S.r) * p.n('a') * C.fvw(C.steel(steel, S.tf)), 'EN 1993-1-8 4.5.3.3');
   }
   /** המתיחה כאילו שתי השורות מתוחות כמו החזקה מביניהן */ const T = k ? (row.length === q.pts.length ? 1 : 2) * k.T : (loads.T ?? 0) * 1e3;
-  if (loads.C !== undefined && !(k && k.both !== 'c')) {
+  const cz = strip(p);
+  if (cz.s && loads.C !== undefined) {
+    const Ns = loads.C * 1e3, c = cantilever(q.t, mp.fy, f); r.add('לחיצת בטון מתחת לפלטת המרכוז', Ns, cz.s * Math.min(q.W, S.tw + 2 * c) * f, 'EN 1993-1-8 6.2.5', 'kN', `רצועה ${cz.s} מ"מ, בליטה אפקטיבית ${c.toFixed(0)} מ"מ מכל צד של הגוף`);
+    // האגפים אינם יושבים על הרצועה, ולכן כל הכוח עובר בגוף
+    r.add('גוף העמוד מעל פלטת המרכוז', Ns, S.tw * (cz.s + 2 * q.t) * C.steel(steel, S.tw).fy, 'EN 1993-1-1 6.2.4', 'kN', 'פיזור של 1:1 בפלטת הבסיס');
+    r.add('ריתוך פלטת המרכוז, גזירה', (loads.V ?? 0) * 1e3, 2 * q.W * 4 * C.fvw(mp), 'EN 1993-1-8 4.5.3.3');
+    r.open(`הבסיס מסתובב עד ${((cz.t / (q.L / 2)) * 1000).toFixed(0)} מיליראד לפני שהפלטה נוגעת בדיס. סיבוב העמוד לא הושווה לערך הזה`, 'מעבר הכוח מאגפי העמוד לגוף מעל פלטת המרכוז');
+  } else if (loads.C !== undefined && !(k && k.both !== 'c')) {
     const R = S.isI ? C.basePlateAxial({ h: q.h, b: q.b, tw: S.tw, tf: S.tf }, q.W, q.L, q.t, mp.fy, f) : S.hollow ? C.basePlateHollow(q.h, q.b, S.tw, S.round, q.W, q.L, q.t, mp.fy, f) : null;
     if (R === null) r.open('לחיצה: שטח אפקטיבי לחתך זה אינו מחושב');
     else r.add('לחיצת בטון וכיפוף הפלטה', loads.C * 1e3, R, 'EN 1993-1-8 6.2.5');
@@ -113,7 +125,8 @@ function baseCheck({ site, p, loads, steel, fck }: CheckCtx) {
   }
   const up = Math.max(0, -N); const sound = anchorage(r, q, p, k ? (k.both === 't' ? up : k.T) : (loads.T ?? 0) * 1e3, (loads.V ?? 0) * 1e3, fck, !!loads.Mx, k ? (k.both === 't' ? { p: q.pts, e: M / up } : { p: row, e: 0 }) : undefined);
   if (loads.rocks) { if (cap < load.M) r.rule('היסוד אינו מתרומם בקצה', false, `בצירופים עם קפיץ המומנט ביסוד מוגבל ל-${(cap / 1e6).toFixed(0)} kNm מתוך ${(load.M / 1e6).toFixed(0)}. היסוד מסתובב, והבסיס מתנהג כפרק`, 'שיווי משקל של היסוד'); }
-  else if (sound) footing(r, q, p, load);
+  // בבסיס פרקי הלחיצה יכולה לנדוד עד שפת פלטת המרכוז
+  else if (sound) footing(r, q, p, footLoad(p, loads));
   return soften(r);
 }
 const tilted = (q: ReturnType<typeof baseGeo>) => q.k < 0.98;
@@ -121,19 +134,21 @@ const tilted = (q: ReturnType<typeof baseGeo>) => q.k < 0.98;
 export const padOf = (p: P): Pad => { const F = design().foot; return { L: p.n('fL') || F.L, W: p.n('fW') || F.W, H: p.n('fH') || F.H }; };
 /** הכוחות על ראש היסוד. N, N·mm */
 export const padLoad = (l: JointLoads): PadLoad => ({ N: ((l.C ?? 0) - (l.T ?? 0)) * 1e3, M: Math.max(l.M ?? 0, l.Mr ?? 0) * 1e6, Hy: (l.Vy ?? 0) * 1e3, Hx: Math.sqrt(Math.max(0, (l.V ?? 0) ** 2 - (l.Vy ?? 0) ** 2)) * 1e3, dN: (l.dN ?? 0) * 1e3 });
+/** הכוחות על היסוד מהפרט הזה */
+export const footLoad = (p: P, l: JointLoads): PadLoad => { const q = padLoad(l), s = strip(p).s; return s ? { ...q, M: q.M + ((l.C ?? 0) * 1e3 * s) / 2 } : q; };
 function footing(r: Report, q: ReturnType<typeof baseGeo>, p: P, l: PadLoad): void {
   const F = padOf(p), D = design(); if (!(F.L && F.W && F.H)) return;
   if (tilted(q)) { r.open('יסוד של אלמנט נטוי: לא נבדק'); return; }
-  for (const x of padRows(F, l, D.ground, D.factors.Gsup)) r.add(x.name, x.Ed, x.Rd, x.ref, x.unit, x.note);
+  const pile = D.found === 'pile'; for (const x of pile ? pileRows(F, l, D) : padRows(F, l, D.ground, D.factors.Gsup)) r.add(x.name, x.Ed, x.Rd, x.ref, x.unit, x.note);
   if (D.ground.tie) r.open('הכוח האופקי ביסוד סומן כנישא ברצפה או בקורת קשר. הקשר עצמו לא נבדק');
-  r.open('יסוד: זיון, שקיעה ותפיחה של חרסית, ודוח קרקע. ערכי הקרקע הם ערכי התחלה');
+  if (pile) r.open('כלונס: שקיעה, גזירה וחישוקים, חיבור הזיון לראש, זיון הראש, ומשיכה החוצה מתפיחה. ערכי הקרקע הם ערכי התחלה עד דוח קרקע'); else r.open('יסוד: זיון, שקיעה ותפיחה של חרסית, ודוח קרקע. ערכי הקרקע הם ערכי התחלה');
 }
 /** הקשיחות של הבסיס: הפרט והקרקע בטור. חסם עליון, למומנט שהעוגנים והיסוד יקבלו */
 const baseStiff: ConnType['stiff'] = ({ site, p, steel }) => {
   const q = baseGeo(site, p), S = q.m.s; if (!S.isI || tilted(q) || q.pts.every((x) => Math.abs(x[0]) < 1)) return null;
   const D = design(), zT = Math.max(...q.pts.map((x) => x[0])), s = pullStub(q, p), H = HW[q.d]!, F = padOf(p);
   // אורך ההתארכות, טבלה 6.11: 8d בבטון, הדיס, הפלטה, הדיסקית וחצי האום
-  const k = baseStiffness({ h: q.h, b: q.b, tf: S.tf, t: q.t, L: q.L, W: q.W, fy: C.steel(steel, q.t).fy, fjd: C.fjd(D.fck), fck: D.fck, n: q.pts.filter((x) => x[0] > zT - 1).length, d: q.d, zT, leff: s.L.l1, m: s.m, Lb: 8 * q.d + GROUT + q.t + H.w + H.m / 2 }), soil = soilRotation(F, D.ground), S1 = soil === null ? k.S : 1 / (1 / k.S + 1 / soil), out = { ...k, S: S1, ...(soil === null ? {} : { soil }) };
+  const k = baseStiffness({ h: q.h, b: q.b, tf: S.tf, t: q.t, L: q.L, W: q.W, fy: C.steel(steel, q.t).fy, fjd: C.fjd(D.fck), fck: D.fck, n: q.pts.filter((x) => x[0] > zT - 1).length, d: q.d, zT, leff: s.L.l1, m: s.m, Lb: 8 * q.d + GROUT + q.t + H.w + H.m / 2 }), soil = D.found === 'pile' ? null : soilRotation(F, D.ground), S1 = soil === null ? k.S : 1 / (1 / k.S + 1 / soil), out = { ...k, S: S1, ...(soil === null ? {} : { soil }) };
   return { norm: out, rev: out };
 };
 /** העיגון בבטון, EN 1992-4. היסוד ממורכז על העמוד. מידה שלא נמסרה: הבטון נחשב רחב, ולכן כשל הוא כשל ועמידה אינה מסקנה */
@@ -171,6 +186,13 @@ export const baseIn: ConnType = {
   key: 'baseIn', carries: 'VTCM', takes: ['Mx', 'Vy'], name: 'בסיס עם עוגנים פנימיים', desc: 'עוגנים בין אגפי העמוד ופלטה קטנה. בסיס פרקי.', families: ['base'],
   params: baseParams, defaults: (s) => baseDefaults(s, 'in'),
   fits: (s) => { const S = view(s.sec).s; return baseFit(s) ?? (!S.isI ? 'דורש עמוד I או H' : gaugeRange(S, 16)[0] + 10 > S.b - 30 ? 'אין מקום לעוגנים בין האגפים' : null); }, build: baseBuild, check: baseCheck, stiff: baseStiff,
+};
+
+export const basePin: ConnType = {
+  key: 'basePin', carries: 'VTC', takes: ['Mx', 'Vy'], pinned: true, name: 'בסיס פרקי עם פלטת מרכוז', desc: 'שני עוגנים על ציר העמוד, ורצועת פלדה צרה מתחת לפלטה. הבסיס מסתובב ואינו מעביר מומנט ליסוד.', families: ['base'],
+  params: [...baseParams.filter((x) => x.key !== 'n'), mm('cs', 'רוחב פלטת המרכוז', 60, 200), { ...thick('עובי פלטת המרכוז'), key: 'ct' }],
+  defaults: (s) => ({ ...baseDefaults(s, 'in'), n: 2, inside: true, d: view(s.sec).s.h > 250 ? 24 : 20, emb: view(s.sec).s.h > 250 ? 350 : 300, dh: view(s.sec).s.h > 250 ? 75 : 60, cs: 100, ct: 20 }),
+  fits: (s) => (view(s.sec).f.ex.z < 0.98 && view(s.sec).f.ex.z > -0.98 ? 'מיועד לעמוד אנכי' : view(s.sec).s.h < 140 ? 'העמוד קטן מדי לפלטת מרכוז' : baseIn.fits(s)), build: baseBuild, check: baseCheck,
 };
 
 // ───────── ראש עמוד מתחת לקורה ─────────

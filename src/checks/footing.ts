@@ -18,7 +18,7 @@ export function soilRotation(p: Pick<Pad, 'L' | 'W'>, g: Pick<Ground, 'E' | 'nu'
   return p.W >= p.L ? k * (p.W / p.L) ** 0.25 * (2.4 + (0.5 * p.L) / p.W) : k * 3 * (p.L / p.W) ** 0.15;
 }
 export interface PadLoad { /** לחיצה חיובית */ N: number; /** מומנט בראש היסוד, בכיוון L */ M: number; /** כוח אופקי בכל כיוון */ Hx: number; Hy: number; /** כמה מהעומס הקבוע יורד במצב EQU */ dN: number }
-export interface PadRow { name: string; Ed: number; Rd: number; ref: string; unit: 'kN' | 'kNm' | 'kPa'; note?: string }
+export interface PadRow { name: string; Ed: number; Rd: number; ref: string; unit: 'kN' | 'kNm' | 'kPa' | ''; note?: string }
 const kN = (x: number) => (x / 1e3).toFixed(0);
 
 /** כל הבדיקות למצב הרס אחד */

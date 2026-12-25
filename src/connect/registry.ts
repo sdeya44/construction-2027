@@ -1,8 +1,9 @@
 import type { ConnParams, Family } from '../model/types';
+import { design } from '../checks/code';
 import type { ConnType } from './conntype';
 import { cleats, fin } from './types/fin';
 import { apexPlate, cover, endplate, haunch, miter, platePair, shearPlate, splicePlate } from './types/endplates';
-import { base4, baseIn, baseRibs, cap } from './types/bases';
+import { base4, baseIn, basePin, baseRibs, cap } from './types/bases';
 import { weld } from './types/welds';
 import { crossBolt, gussetBolt, gussetTongue } from './types/braces';
 import { cleatAngle, cleatPlate, seatBolts, seatWeld } from './types/seats';
@@ -13,7 +14,7 @@ import type { Site } from './site';
 
 /** כל סוגי המחברים. סוג חדש נכנס לתוכנה בהוספה לרשימה הזו בלבד. */
 export const CONN_TYPES: ConnType[] = [
-  base4, baseRibs, baseIn,
+  basePin, base4, baseRibs, baseIn,
   haunch, endplate, fin, shearPlate, cleats, platePair,
   apexPlate, splicePlate, cover, miter,
   cap, gussetBolt, gussetTongue, weld,
@@ -29,7 +30,7 @@ export const FAMILY_NAME: Record<Family, string> = {
 /** סדר ההעדפה בבחירה אוטומטית, לפי מה שמקובל בכל צומת */
 export function preferred(s: Site): string[] {
   switch (s.family) {
-    case 'base': return ['base4', 'baseIn'];
+    case 'base': return design().base === 'pinned' ? ['basePin', 'base4', 'baseIn'] : ['base4', 'baseIn'];
     case 'beamColumn': return s.sec.role === 'chord' ? ['weld', 'platePair', 'endplate', 'fin', 'gussetTongue'] : s.sec.role === 'rafter' ? ['haunch', 'endplate', 'platePair', 'fin', 'shearPlate', 'weld'] : ['fin', 'shearPlate', 'platePair', 'endplate', 'cleats', 'weld', 'gussetTongue'];
     case 'beamBeam': return ['fin', 'shearPlate', 'cleats', 'weld', 'gussetTongue'];
     case 'apex': return s.sec.role === 'chord' ? ['miter', 'apexPlate'] : ['apexPlate', 'miter'];

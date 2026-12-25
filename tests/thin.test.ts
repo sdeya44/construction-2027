@@ -96,11 +96,11 @@ describe('בסככה', () => {
   const clad = (q: Project, S = 1e6, C = 3000): Project => ({ ...q, basis: withValues(q.basis, { roofS: S, roofC: C }, 'יצרן') });
   const soft = (q: Project): Project => ({ ...q, basis: withValues(q.basis, { sheetE: '2', sheetH: 100 }) });
   it('S ו-CD מהפח, מול חישוב ידני של (10.1b), (10.16) ו-(10.17)', () => {
-    const q = resolve(newBasis()).thin.sheet; expect(q).toEqual({ t: 0.6, zinc: 0.04, h: 38, pitch: 200, every: 1, at: 'trough' });
-    // 1000·√(0.56³)=419.07; 50+10·∛12000=278.94; ·1500/38
-    near(shearS(q, 12000, 1500) / 1e3, (419.07 * 278.94 * 1500) / 38 / 1e3, 0.001); near(shearS({ ...q, every: 2 }, 12000, 1500), 0.2 * shearS(q, 12000, 1500), 1e-9);
-    // 2600·0.67²·0.8^1.5·(185/200)
-    near(connection(q, 67)!, 2600 * 0.4489 * 0.71554 * 0.925, 0.001); near(connection({ ...q, every: 2 }, 67)! / connection(q, 67)!, 17 / 26, 1e-9); expect(connection({ ...q, at: 'crest' }, 67)).toBeNull(); expect(rotational({ ...q, at: 'crest' }, 67, 1500)).toBeNull();
+    const q = resolve(newBasis()).thin.sheet; expect(q).toEqual({ t: 0.6, zinc: 0.04, h: 40, pitch: 225, every: 1, at: 'trough' });
+    // 1000·√(0.56³)=419.07; 50+10·∛12000=278.94; ·1500/40
+    near(shearS(q, 12000, 1500) / 1e3, (419.07 * 278.94 * 1500) / 40 / 1e3, 0.001); near(shearS({ ...q, every: 2 }, 12000, 1500), 0.2 * shearS(q, 12000, 1500), 1e-9);
+    // 2600·0.67²·0.8^1.5·(185/225)
+    near(connection(q, 67)!, 2600 * 0.4489 * 0.71554 * 0.82222, 0.001); near(connection({ ...q, every: 2 }, 67)! / connection(q, 67)!, 17 / 26, 1e-9); expect(connection({ ...q, at: 'crest' }, 67)).toBeNull(); expect(rotational({ ...q, at: 'crest' }, 67, 1500)).toBeNull();
     near(1 / rotational(q, 67, 1500)!, 1 / connection(q, 67)! + 1 / flexural(q, 1500), 1e-9);
   });
   it('בלי ערך מהיצרן: בעילוי נלקח CD מהטבלה, ובכבידה אפס, כי הנוסחה אינה תקפה לפח דק', () => { const a = rep(bent(p, id, 0.3 * cap)), t = a.rows.find((r) => r.name.includes('האגף החופשי'))!.detail; expect(t).toMatch(/CD=[1-9]/); expect(a.status).not.toBe('none'); expect(a.open.join()).toContain('עוד לא אושר מול היצרן'); });
