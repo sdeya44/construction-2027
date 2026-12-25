@@ -33,6 +33,7 @@ export const shed: Generator = {
     { key: 'over', label: 'בליטת גג בחזיתות', kind: 'mm', def: 150, min: 0, max: 1500, group: 'גג וקירות' },
     { key: 'braced', label: 'קשירות', kind: 'select', def: 'ends', options: [{ v: 'none', label: 'ללא' }, { v: 'first', label: 'מפתח ראשון' }, { v: 'ends', label: 'שני מפתחי הקצה' }], group: 'ייצוב' },
     { key: 'brace', label: 'אלכסון', kind: 'profile', def: 'L70x7', families: ['L', 'RHS', 'SHS', 'CHS'], group: 'ייצוב', when: (p) => p.braced !== 'none' },
+    { key: 'braceTop', label: 'ראש אלכסון הקיר', kind: 'select', def: 'below', options: [{ v: 'below', label: 'על העמוד, מתחת לקורה' }, { v: 'corner', label: 'בפינת העמוד והקורה' }], group: 'ייצוב', when: (p) => p.braced !== 'none' },
     { key: 'strut', label: 'מוט לחיצה בגג', kind: 'profile', def: 'HEA140', families: [...I, ...H], group: 'ייצוב', when: (p) => p.braced !== 'none', hint: 'ממשיך את עמודי החזית אל קשירת הגג' },
     { key: 'fly', label: 'תמיכה לאגף הפנימי בקורת הגג, כל כמה פטות', kind: 'int', def: 2, old: 0, min: 0, max: 12, group: 'ייצוב', hint: '0: ללא. מוט אלכסוני מהפטה לאגף הפנימי. דורש פטות C או Z וקורה מסוג I', when: (p) => cold(p.purlin ?? 'Z260') },
     { key: 'flyCol', label: 'תמיכה לאגף הפנימי בעמודים, כל כמה פטות קיר', kind: 'int', def: 0, min: 0, max: 12, group: 'ייצוב', hint: '0: ללא. גם בעמודי החזית. המוט מעביר לחיצה לפטת הקיר, ופטה חלשה כמו C150x50 אינה עומדת בה', when: (p) => p.girts !== false && cold(p.girt ?? 'C200') },
@@ -179,7 +180,7 @@ export const shed: Generator = {
       for (const f of bays) {
         const y0 = ys[f]!, y1 = ys[f + 1]!;
         for (const [i, x] of [[0, 0], [n, W]] as const) {
-          const z0 = 350, z1 = top(x) - drop - sr.h / 2 - knee(x);
+          const z0 = 350, z1 = p.str('braceTop') === 'corner' ? top(x) - drop : top(x) - drop - sr.h / 2 - knee(x);
           const m = Math.max(1, Math.round((z1 - z0) / (y1 - y0))), bk = b.ids(`BW${i}.${fk[f]!}`, mids(z0, z1, m), 'none');
           for (let k = 0; k < m; k++) {
             const a = z0 + ((z1 - z0) * k) / m + (k ? 160 : 0), c = z0 + ((z1 - z0) * (k + 1)) / m - (k < m - 1 ? 160 : 0);

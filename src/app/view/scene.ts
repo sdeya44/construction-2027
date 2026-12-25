@@ -83,7 +83,7 @@ export class Scene3 {
     this.model = m; this.grid = effectiveGrid(p); this.level = ui.level;
     this.clear(this.grp); this.surfaces = []; this.ranges = []; this.jointPts = []; this.steel = null;
     const joint = ui.jointId ? m.joints.get(ui.jointId) : undefined, conn = joint ? m.connById.get(joint.id) : undefined;
-    const only = joint ? new Set([joint.site.sec.id, joint.site.main?.id, joint.site.sec2?.id, ...(conn?.parts ?? [])]) : ui.solo ? new Set(ui.solo) : null;
+    const only = joint ? new Set([joint.site.sec.id, joint.site.main?.id, joint.site.sec2?.id, joint.type?.corner ? joint.site.mate?.id : undefined, ...(conn?.parts ?? [])]) : ui.solo ? new Set(ui.solo) : null;
     const visible = m.members.filter((x) => (!only || only.has(x.id) || (!joint && x.connId && only.has(m.joints.get(x.connId)?.site.sec.id ?? ''))) && this.shown(x, ui.show, !!joint));
     this.steelMesh(visible, ui, joint?.id ?? null);
     if (ui.show.clad && !joint) this.clad(env, ui, p);

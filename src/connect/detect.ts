@@ -1,4 +1,4 @@
-import { add, dist, dot, norm, scale, sub, type Vec3 } from '../core/vec';
+import { add, cross, dist, dot, norm, scale, sub, type Vec3 } from '../core/vec';
 import { localFrame } from '../geometry/frame';
 import { sec as secOf } from '../profiles/sec';
 import type { Member, Role } from '../model/types';
@@ -101,7 +101,7 @@ export function detect(members: Member[]): Detected {
       // אלכסון שמגיע לקודקוד בין שתי חגורות נחתך לפי שתיהן
       const twin = e.role === 'web' && !inner ? near.find((x) => x !== q && MAINS[x.role] && x.role === q.role && Math.min(dist(x.m.start, c), dist(x.m.end, c)) < 60 && Math.abs(dot(x.ex, q.ex)) < 0.9995) : undefined;
       const o = { ...(twin ? { sec2: twin.m } : {}), sec: e.m, end, main: q.m, p: c, t, dir };
-      if (e.role === 'brace') put({ id, family: 'brace', ...o });
+      if (e.role === 'brace') { const mate = cornerMate(e, dir, q, c, near); put({ id, family: 'brace', ...o, ...(mate ? { mate } : {}) }); }
       else if (WELDED[e.role] || (e.role === 'post' && q.role === 'rail')) put({ id, family: 'web', ...o });
       else if (par || (!inner && e.role !== 'post' && q.role !== 'column' && MAINS[e.role] && e.role !== 'column')) {
         const mainEnd: EndKey = t < q.L / 2 ? 'a' : 'b', pair = [id, `${q.m.id}:${mainEnd}`].sort();
@@ -132,6 +132,20 @@ export function detect(members: Member[]): Detected {
     const p = endPoint(q.m, me), r = nearest(p, e);
     return r.d < halfExtent(e.m, r.d > 1e-6 ? norm(sub(p, r.c)) : q.ex) + 40;
   }
+}
+
+/** האלמנט שסוגר פינה עם הנושא: ניצב לו, מתחבר אליו ליד הצומת, ונמשך לצד שאליו הולך האלכסון */
+function cornerMate(e: Info, dir: Vec3, q: Info, c: Vec3, near: Info[]): Member | undefined {
+  let best: { m: Member; d: number } | undefined;
+  for (const x of near) {
+    if (x === q || x === e || !MAINS[x.role] || Math.abs(dot(x.ex, q.ex)) > 0.02 || (x.role === 'column') === (q.role === 'column')) continue;
+    // רק במישור של האלכסון ושל הנושא
+    const n = cross(q.ex, dir); if (Math.abs(dot(x.ex, n)) > 0.02 * Math.hypot(n.x, n.y, n.z)) continue;
+    const far = [x.m.start, x.m.end].reduce((a, p) => (dist(p, c) > dist(a, c) ? p : a)); if (dot(sub(far, c), dir) <= 0) continue;
+    const r = nearest(c, x); if (r.d > halfExtent(x.m, r.d > 1e-6 ? norm(sub(c, r.c)) : x.ex) + 60 || r.t > 400 && r.t < x.L - 400) continue;
+    if (!best || r.d < best.d) best = { m: x.m, d: r.d };
+  }
+  return best?.m;
 }
 
 function seats(e: Info, near: Info[], put: (s: Site) => void): void {

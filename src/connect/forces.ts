@@ -74,10 +74,10 @@ export function typeFixity(t: ConnType, s: Site): 'rigid' | 'pinned' | null {
 /** כוח התמיכה באגף נבדק לבדו, כפי שהסעיף דורש, ובשני הסימנים */
 export const holdCase = (h: Hold): LoadCase => ({ name: `תמיכה באגף, ${h.combo}`, loads: { T: h.N / 1e3, C: h.pull ? 0 : h.N / 1e3 }, neglected: [], lost: [] });
 /** כל המצבים שהצומת נבדק בהם: ההזנה הידנית, וכל צירוף מהאנליזה */
-export function casesOf(p: Project, site: Site, t: ConnType, ch: ConnChoice | null, analysis: boolean): LoadCase[] {
+export function casesOf(p: Project, site: Site, t: ConnType, ch: ConnChoice | null, analysis: boolean, more: EndForces[] = []): LoadCase[] {
   const own = p.loads[site.id], out: LoadCase[] = [], by = new Map<string, EndForces[]>();
   if (own && Object.values(own).some((v) => v !== undefined)) out.push({ name: '', loads: own, neglected: [], lost: [] });
-  if (analysis) for (const e of p.forces?.joints[site.id] ?? []) { const l = by.get(e.combo); if (l) l.push(e); else by.set(e.combo, [e]); }
+  if (analysis) for (const e of [...(p.forces?.joints[site.id] ?? []), ...more]) { const l = by.get(e.combo); if (l) l.push(e); else by.set(e.combo, [e]); }
   const hold = analysis ? p.forces?.holds?.[site.id] : undefined; if (hold) out.push(holdCase(hold));
   for (const [k, l] of by) out.push(toCase(site, t, k, l, p.settings.steel, t.check && !handEdited(ch) ? (typeof t.takes === 'function' ? t.takes(site) : t.takes ?? []) : []));
   // EQU: קבוע מייצב בלי מלוא המשקל. הקבוע בעמוד אינו נמסר לבדו, ולכן נלקח ממנו חסם עליון: הלחיצה הגדולה חלקי γG

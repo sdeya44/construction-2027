@@ -6,6 +6,7 @@ import { apexPlate, cover, endplate, haunch, miter, platePair, shearPlate, splic
 import { base4, baseIn, basePin, baseRibs, cap } from './types/bases';
 import { weld } from './types/welds';
 import { crossBolt, gussetBolt, gussetTongue } from './types/braces';
+import { cornerBolt, cornerTongue } from './types/corner';
 import { cleatAngle, cleatPlate, seatBolts, seatWeld } from './types/seats';
 import { flyLug, flyWeb } from './types/fly';
 import { hangBolt, hangLug } from './types/hang';
@@ -18,7 +19,7 @@ export const CONN_TYPES: ConnType[] = [
   basePin, base4, baseRibs, baseIn,
   haunch, endplate, fin, shearPlate, cleats, platePair,
   apexPlate, splicePlate, cover, miter,
-  cap, gussetBolt, gussetTongue, weld,
+  cap, gussetBolt, gussetTongue, cornerBolt, cornerTongue, weld,
   cleatPlate, cleatAngle, seatBolts, seatWeld, crossBolt, flyWeb, flyLug, hangBolt, hangLug, custom, ...STUDIO_TYPES,
 ];
 export const connType = (key: string): ConnType | undefined => CONN_TYPES.find((t) => t.key === key);
@@ -37,7 +38,7 @@ export function preferred(s: Site): string[] {
     case 'apex': return s.sec.role === 'chord' ? ['miter', 'apexPlate'] : ['apexPlate', 'miter'];
     case 'splice': return ['cover', 'splicePlate', 'miter'];
     case 'cap': return ['cap', 'weld'];
-    case 'brace': return ['gussetBolt', 'gussetTongue', 'weld'];
+    /* בפינה, כשפלטה על אלמנט אחד פוגעת בשני, פלטה פינתית קודמת לריתוך ישיר באתר */ case 'brace': return ['gussetBolt', 'gussetTongue', ...(s.mate ? ['cornerBolt', 'cornerTongue'] : []), 'weld'];
     case 'web': return ['weld', 'gussetBolt', 'gussetTongue'];
     case 'seat': return ['cleatPlate', 'cleatAngle', 'seatBolts', 'seatWeld'];
     case 'cross': return ['crossBolt'];

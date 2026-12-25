@@ -58,6 +58,7 @@ export const RELATIONS: Relation[] = [
   { key: 'girtCol', a: 'purlin', b: 'column', name: 'על פני העמוד', family: 'seat', pa: 'C200x80x25x3', pb: 'HEB240', elems: (a, b) => { const x = stack(a, b); return [colB(b), el('A', 'girt', a, v3(x, -L, 0), v3(x, L, 0), { up: v3(1, 0, 0) })]; } },
   { key: 'purlinSplice', a: 'purlin', b: 'purlin', name: 'המשך באותו קו', family: null, pa: 'Z200x70x20x2', pb: 'Z200x70x20x2', elems: (a, b) => [el('A', 'purlin', a, v3(-L, 0, 0), O), el('B', 'purlin', b, O, v3(L, 0, 0))] },
   { key: 'braceCol', a: 'brace', b: 'column', name: 'בזווית לעמוד', family: 'brace', pa: 'L70x7', pb: 'HEB240', elems: (a, b) => [colB(b), el('A', 'brace', a, O, v3(0, 1100, 1100))] },
+  { key: 'braceCorner', a: 'brace', b: 'column', name: 'בפינה שבין העמוד לקורה', family: 'brace', pa: 'CHS88.9x4', pb: 'HEB240', elems: (a, b) => { const u = Math.SQRT1_2; return [el('B', 'column', b, v3(0, 0, -L), O), el('K', 'beam', 'IPE240', O, v3(2 * L, 0, 0)), el('A', 'brace', a, O, v3(1300, 0, -1300), { up: v3(u, 0, u) })]; } },
   { key: 'braceBeam', a: 'brace', b: 'beam', name: 'בזווית לקורה', family: 'brace', pa: 'L70x7', pb: 'IPE300', elems: (a, b) => [beamB(b, 'rafter'), el('A', 'brace', a, O, v3(1100, 1100, 0), { roll: 90 })] },
   { key: 'cross', a: 'brace', b: 'brace', name: 'הצטלבות', family: 'cross', pa: 'L70x7', pb: 'L70x7', elems: (a, b) => { const s = Math.SQRT1_2, y = 5 + secOf(a).b / 2, w = 5 + secOf(b).b / 2; return [el('A', 'brace', a, v3(-1000, y, -1000), v3(1000, y, 1000), { up: v3(-s, 0, s) }), el('B', 'brace', b, v3(-1000, -w, 1000), v3(1000, -w, -1000), { up: v3(-s, 0, -s) })]; } },
   { key: 'web', a: 'web', b: 'chord', name: 'אל חגורת המסבך', family: 'web', pa: 'SHS80x4', pb: 'SHS120x5', elems: (a, b) => [el('B', 'chord', b, v3(-L, 0, 0), v3(L, 0, 0)), el('A', 'web', a, O, v3(500, 0, 900))] },
@@ -83,7 +84,7 @@ export function relationAt(s: Site): Relation {
       case 'beamBeam': return 'beamBeam';
       case 'apex': return 'apex';
       case 'seat': return main === 'column' ? 'girtCol' : s.sec2 ? 'purlinBeam2' : 'purlinBeam';
-      case 'brace': return main === 'column' ? 'braceCol' : 'braceBeam';
+      case 'brace': return s.mate ? 'braceCorner' : main === 'column' ? 'braceCol' : 'braceBeam';
       case 'cross': return 'cross';
       case 'web': return 'web';
       case 'fly': return main && PURLIN.has(main) ? 'flyPurlin' : 'flyBeam';
@@ -122,7 +123,7 @@ export const sameAs = (joints: Iterable<JointState>, r: Relation, pa: string, pb
 export function cutout(local: Project, id: string, choice: ConnChoice | null): { p: Project; id: string } | null {
   // המידות של הפרט עצמו, כולל ברירות המחדל שלו: ברך ארוכה צריכה קורה ארוכה בתמונה
   const j = derive(choice ? { ...local, joints: { ...local.joints, [id]: choice } } : local, true).joints.get(id); if (!j) return null;
-  const s = j.site, keep = new Set([s.sec.id, s.main?.id, s.sec2?.id]), hL = Number(j.params.hL) || 0, R = Math.max(430, 1.5 * Math.max(...[s.sec, s.main, s.sec2].flatMap((m) => (m ? [secOf(m.profile).h] : []))) + 220, hL ? hL + 450 : 0);
+  const s = j.site, keep = new Set([s.sec.id, s.main?.id, s.sec2?.id, j.type?.corner ? s.mate?.id : undefined]), hL = Number(j.params.hL) || 0, R = Math.max(430, 1.5 * Math.max(...[s.sec, s.main, s.sec2, j.type?.corner ? s.mate : undefined].flatMap((m) => (m ? [secOf(m.profile).h] : []))) + 220, hL ? hL + 450 : 0);
   const clip = (e: Elem): Elem => { const d = norm(sub(e.b, e.a)), len = Math.hypot(e.b.x - e.a.x, e.b.y - e.a.y, e.b.z - e.a.z), t = Math.max(0, Math.min(len, dot(sub(s.p, e.a), d))), at = (k: number): Vec3 => { const q = scale(d, k); return { x: e.a.x + q.x, y: e.a.y + q.y, z: e.a.z + q.z }; }, lo = Math.max(0, t - R), hi = Math.min(len, t + R); return { ...e, a: at(lo), b: at(hi) }; };
   const els = local.elements.filter((e) => keep.has(e.id)).map(clip); if (els.length < keep.size - (keep.has(undefined) ? 1 : 0)) return null;
   return { p: { ...local, objects: [], overrides: {}, splices: {}, elements: els, joints: choice ? { [id]: choice } : local.joints[id] ? { [id]: local.joints[id]! } : {}, autoConnect: true }, id };

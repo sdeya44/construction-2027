@@ -51,6 +51,8 @@ export interface ConnType {
   carries?: string | ((s: Site) => string);
   /** רכיבים משניים שהבדיקה מכסה. האחרים, כשאינם זניחים, מונעים מסקנה. */
   takes?: SideForce[] | ((s: Site) => SideForce[]);
+  /** פלטה שמרותכת גם לאלמנט השני של הפינה (site.mate) */
+  corner?: boolean;
   /** מחבר פרקי: מומנט הוא אי-התאמה ולא רק חוסר בבדיקה */
   pinned?: boolean;
 }
