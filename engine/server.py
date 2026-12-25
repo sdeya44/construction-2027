@@ -7,8 +7,10 @@ python server.py [--port 8727] [--app ../dist-single/index.html] [--no-browser]
 import argparse
 import json
 import os
+import secrets
 import sys
 import threading
+import time
 import traceback
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -58,7 +60,60 @@ class Job:
         return dict(id=self.id, state=self.state, done=self.done, total=self.total, error=self.error)
 
 
-def handler(job, app, port, info, link):
+class Engines:
+    """הספריות הכבדות נטענות ברקע, והחלון נפתח מיד. מי ששואל עליהן ממתין לסוף הטעינה"""
+
+    def __init__(self, lazy):
+        self.ready, self.info, self.error = threading.Event(), None, None
+        if lazy:
+            threading.Thread(target=self._load, daemon=True).start()
+        else:
+            self._load()
+            if self.error:
+                raise self.error
+
+    def _load(self):
+        try:
+            import adapters
+            versions = adapters.versions()
+            import openseespy.opensees  # noqa: F401
+            import loads  # noqa: F401
+            self.info = dict(versions=versions)
+        except Exception as x:  # גם ספרייה חסרה וגם DLL שלא נטען
+            self.error = x
+        self.ready.set()
+
+
+class Files:
+    """פרויקטים שנפתחו בלחיצה כפולה. הדף מקבל מזהה אקראי, ולכן הוא קורא ושומר רק קובץ שהמשתמש פתח"""
+
+    def __init__(self):
+        self.by = {}
+
+    def add(self, path):
+        path = os.path.abspath(path)
+        if not path.lower().endswith('.k27') or not os.path.isfile(path):
+            raise ValueError('אפשר לפתוח רק קובץ פרויקט קיים, עם הסיומת k27')
+        k = secrets.token_hex(16)
+        self.by[k] = path
+        return k
+
+    def read(self, k):
+        with open(self.by[k], encoding='utf-8') as f:
+            return dict(name=os.path.basename(self.by[k]), text=f.read())
+
+    def write(self, k, text):
+        """כותב לקובץ זמני ואז מחליף, כדי שתקלה באמצע לא תמחק את הפרויקט"""
+        path = self.by[k]
+        tmp = path + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+
+
+def handler(job, app, port, eng, link, files, seen):
     hosts = {f'127.0.0.1:{port}', f'localhost:{port}'}
 
     class H(BaseHTTPRequestHandler):
@@ -103,7 +158,8 @@ def handler(job, app, port, info, link):
         def do_GET(self):
             if not self.allowed():
                 return
-            if self.path in ('/', '/index.html'):
+            seen['at'] = time.monotonic()
+            if self.path.split('?')[0] in ('/', '/index.html'):
                 with open(app, 'rb') as f:
                     return self.send(200, f.read(), 'text/html; charset=utf-8')
             if self.path == '/connector/health':
@@ -111,7 +167,17 @@ def handler(job, app, port, info, link):
             if self.path.startswith('/connector/'):
                 return self.relay('GET')
             if self.path == '/api/health':
-                return self.send(200, dict(service='k27-analysis/1', **info))
+                eng.ready.wait(120)
+                if eng.info is None:
+                    return self.send(503, {'error': f'מנוע החישוב לא נטען: {eng.error}'})
+                return self.send(200, dict(service='k27-analysis/1', **eng.info))
+            if self.path == '/api/alive':
+                return self.send(200, dict(service='k27'))
+            if self.path.startswith('/api/file/'):
+                try:
+                    return self.send(200, files.read(self.path[len('/api/file/'):]))
+                except (KeyError, OSError, ValueError):
+                    return self.send(404, {'error': 'הקובץ אינו נגיש'})
             if self.path == '/api/job':
                 return self.send(200, job.view())
             if self.path == '/api/result':
@@ -129,6 +195,20 @@ def handler(job, app, port, info, link):
             if self.path == '/api/cancel':
                 job.stop.set()
                 return self.send(200, job.view())
+            if self.path == '/api/open' or self.path.startswith('/api/file/'):
+                n = int(self.headers.get('Content-Length') or 0)
+                if not 0 < n <= MAX_BODY:
+                    return self.send(413, {'error': 'גודל הקובץ אינו תקין'})
+                try:
+                    q = json.loads(self.rfile.read(n))
+                    if self.path == '/api/open':
+                        return self.send(200, dict(id=files.add(str(q['path']))))
+                    files.write(self.path[len('/api/file/'):], str(q['text']))
+                    return self.send(200, dict(ok=True))
+                except (KeyError, TypeError):
+                    return self.send(404, {'error': 'הקובץ אינו נגיש'})
+                except (OSError, ValueError) as x:
+                    return self.send(409, {'error': f'הקובץ לא נשמר: {x}'})
             if self.path != '/api/run':
                 return self.send(404, {'error': 'לא נמצא'})
             try:
@@ -148,14 +228,18 @@ def handler(job, app, port, info, link):
     return H
 
 
-def serve(port, app):
-    import adapters
-    info = dict(versions=adapters.versions())  # נכשל כאן, לפני שהדף נפתח, אם ספרייה חסרה
-    import openseespy.opensees  # noqa: F401
-    s = ThreadingHTTPServer(('127.0.0.1', port), None)
+class Local(ThreadingHTTPServer):
+    # ב-Windows האפשרות הזו מרשה לשתי תוכנות להאזין לאותה כתובת
+    allow_reuse_address = sys.platform != 'win32'
+
+
+def serve(port, app, lazy=False):
+    eng = Engines(lazy)  # בלי lazy ספרייה חסרה נכשלת כאן, לפני שהדף נפתח
+    s = Local(('127.0.0.1', port), None)
     s.daemon_threads = True
     s.link = Connector()
-    s.RequestHandlerClass = handler(Job(), app, s.server_address[1], info, s.link)
+    s.files, s.job, s.seen = Files(), Job(), dict(at=time.monotonic())
+    s.RequestHandlerClass = handler(s.job, app, s.server_address[1], eng, s.link, s.files, s.seen)
     return s
 
 

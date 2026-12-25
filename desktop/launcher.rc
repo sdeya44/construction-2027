@@ -1,0 +1,22 @@
+#include <windows.h>
+1 ICON "icon.ico"
+1 VERSIONINFO
+FILEVERSION VER_N
+PRODUCTVERSION VER_N
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "CompanyName", "Kayan Engineering"
+      VALUE "FileDescription", "KAYAN 2027"
+      VALUE "ProductName", "KAYAN 2027"
+      VALUE "FileVersion", VER_S
+      VALUE "ProductVersion", VER_S
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

@@ -79,9 +79,9 @@ export const forgetFile = () => { handle = null; };
 /** שמירה לקובץ. מחזיר שם, או null כשהמשתמש ביטל. */
 export async function saveProject(p: Project, as = false): Promise<string | null> {
   const blob = new Blob([JSON.stringify(p, null, 1)], { type: 'application/json' }), w = window as Pickers;
-  if (w.showSaveFilePicker) {
+  if (w.showSaveFilePicker || (handle && !as)) {
     try {
-      if (!handle || as) handle = await w.showSaveFilePicker({ suggestedName: safe(p.meta.name) + EXT, types });
+      if (!handle || as) handle = await w.showSaveFilePicker!({ suggestedName: safe(p.meta.name) + EXT, types });
       const f = await handle.createWritable(); await f.write(blob); await f.close(); return handle.name;
     } catch (e) { if ((e as Error).name === 'AbortError') return null; handle = null; }
   }
@@ -95,6 +95,13 @@ export async function openProject(): Promise<{ p: Project; name: string } | null
   }
   const f = await pickFile(`${EXT},.json,application/json`); if (!f) return null;
   handle = null; return { p: parseProject(await f.text()), name: f.name };
+}
+/** פרויקט שנפתח בלחיצה כפולה ב-Windows. השירות המקומי קורא את הקובץ ושומר בחזרה לאותו מקום */
+export async function openLinked(id: string): Promise<{ p: Project; name: string }> {
+  const at = `/api/file/${id}`, r = await fetch(at, { cache: 'no-store' }), x = (await r.json()) as { name: string; text: string; error?: string }; if (!r.ok) throw new Error(x.error ?? 'הקובץ אינו נגיש');
+  const p = parseProject(x.text), file = () => Promise.resolve(new File([x.text], x.name));
+  handle = wasConverted(p) ? null : { name: x.name, getFile: file, createWritable: () => { let b: Blob | null = null; return Promise.resolve({ write: (q: Blob) => { b = q; return Promise.resolve(); }, close: async () => { const w = await fetch(at, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: await b!.text() }) }); if (!w.ok) throw new Error(((await w.json().catch(() => ({}))) as { error?: string }).error ?? 'הקובץ לא נשמר'); } }); } };
+  return { p, name: x.name };
 }
 export function pickFile(accept: string): Promise<File | null> { return new Promise((ok) => { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.style.display = 'none'; document.body.append(i); i.onchange = () => { ok(i.files?.[0] ?? null); i.remove(); }; i.addEventListener('cancel', () => { ok(null); i.remove(); }); i.click(); }); }
 

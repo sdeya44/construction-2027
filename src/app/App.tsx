@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { exportName } from './name';
 import * as A from './actions';
-import { backups, download, forgetFile, openProject, wasConverted, parseProject, restore, saveProject, EXT, type Backup } from './files';
+import { backups, download, forgetFile, openLinked, openProject, wasConverted, parseProject, restore, saveProject, EXT, type Backup } from './files';
 import { AnalysisPanel } from './panels/AnalysisPanel';
 import { CheckPanel } from './panels/CheckPanel';
 import { BasisDialog } from './panels/BasisDialog';
@@ -24,6 +24,12 @@ import { Viewport } from './view/Viewport';
 const TABS: [Workspace, string][] = [['model', 'מודל'], ['joints', 'מחברים'], ['analysis', 'אנליזה'], ['envelope', 'מעטפת'], ['check', 'בדיקה'], ['make', 'ייצור']];
 const save = async (as = false) => { (document.activeElement as HTMLElement | null)?.blur(); try { const n = await saveProject(get().p, as); if (n) { saved(n); toast(`נשמר: ${n}`); } } catch (e) { toast(`השמירה נכשלה: ${(e as Error).message}`, true); } };
 const guard = () => !get().dirty || !get().m.elems.length || window.confirm('יש שינויים שלא נשמרו לקובץ. להמשיך בלי לשמור?');
+/** הפרויקט שהתוכנה הופעלה איתו. הכתובת מתנקה, כדי שרענון לא יחזיר גרסה ישנה על עבודה חדשה */
+async function linked() {
+  if (!location.protocol.startsWith('http')) return; const ping = () => void fetch('/api/alive', { cache: 'no-store' }).catch(() => {}); if (['127.0.0.1', 'localhost'].includes(location.hostname)) setInterval(ping, 30000);
+  const id = new URLSearchParams(location.search).get('file'); if (!id) return; history.replaceState(null, '', location.pathname);
+  try { const r = await openLinked(id); load(r.p, r.name); toast(`נפתח: ${r.name}`); } catch (e) { toast((e as Error).message, true); }
+}
 const open = async () => { if (!guard()) return; try { const r = await openProject(); if (r) { load(r.p, r.name); toast(wasConverted(r.p) ? `נפתח והומר לגרסה הנוכחית: ${r.name}. השמירה תבקש שם, כדי שהמקור יישאר` : `נפתח: ${r.name}`); } } catch (e) { toast((e as Error).message, true); } };
 const fresh = () => { if (guard()) { forgetFile(); load({ ...newProject(), settings: { ...newProject().settings, plant: get().p.settings.plant } }); } };
 
@@ -31,7 +37,7 @@ export function App() {
   const s = useStore((x) => x), { ui, p, m } = s, [ready, setReady] = useState(false), [phone, setPhone] = useState(matchMedia('(max-width: 760px)').matches), [panel, setPanel] = useState(true);
   useEffect(() => {
     applyTheme(savedTheme());
-    void restore().then(({ p: r, broken }) => { if (r && (r.objects.length || r.elements.length)) { load(r); toast('הפרויקט האחרון שוחזר'); } else if (broken) toast('לא ניתן לקרוא את העותק האחרון. הוא נשמר ברשימת העותקים הקודמים.', true); setReady(true); });
+    void restore().then(({ p: r, broken }) => { if (r && (r.objects.length || r.elements.length)) { load(r); toast('הפרויקט האחרון שוחזר'); } else if (broken) toast('לא ניתן לקרוא את העותק האחרון. הוא נשמר ברשימת העותקים הקודמים.', true); return linked(); }).finally(() => setReady(true));
     const mq = matchMedia('(max-width: 760px)'), f = () => setPhone(mq.matches); mq.addEventListener('change', f); return () => mq.removeEventListener('change', f);
   }, []);
   useEffect(() => { document.title = `${p.meta.name} | קונסטרוקציה 2027`; }, [p.meta.name]);

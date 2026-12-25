@@ -18,13 +18,13 @@ const subs = new Set<() => void>(), set = (n: Partial<Link>) => { L = { ...L, ..
 export const useLink = (): Link => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => L);
 
 export async function probeConnector(): Promise<boolean> {
-  if (!location.protocol.startsWith('http')) { set({ state: 'off', why: 'התוכנה פתוחה כקובץ. יש להפעיל אותה דרך engine/start.bat' }); return false; }
+  if (!location.protocol.startsWith('http')) { set({ state: 'off', why: 'התוכנה פתוחה כקובץ יחיד, בלי מנוע. יש להפעיל את KAYAN 2027 מהסמל בשולחן העבודה' }); return false; }
   try {
     const r = await fetch('/connector/health', { cache: 'no-store' }), x = (await r.json()) as { ok?: boolean; version?: string; why?: string };
     if (!r.ok || !x.ok) { set({ state: 'off', why: x.why ?? 'המחולל אינו מותקן בשירות המקומי' }); return false; }
     if (x.version !== STUDIO_VERSION) { set({ state: 'off', why: `מותקן מחולל בגרסה ${x.version}, ונדרשת ${STUDIO_VERSION}` }); return false; }
     set({ state: 'on', why: '' }); return true;
-  } catch { set({ state: 'off', why: 'השירות המקומי אינו פועל. יש להפעיל את התוכנה דרך engine/start.bat' }); return false; }
+  } catch { set({ state: 'off', why: 'המנוע אינו פועל. יש לסגור את החלון ולהפעיל שוב את KAYAN 2027' }); return false; }
 }
 export async function ask(body: unknown): Promise<{ detail: unknown; form?: Form; model?: Record<string, unknown> }> {
   let r: Response; try { r = await fetch('/connector/api/node/k27', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); } catch { set({ state: 'off', why: 'הקשר למחולל נותק' }); throw new Error('אין קשר למחולל'); }
