@@ -1,0 +1,112 @@
+import { valueOf } from '../basis';
+import { allElems, type Model } from '../connect/engine';
+import type { Elem, Member, Project, StructObj } from '../model/types';
+import { catalogNames, getProfile, massPerMeter, normalizeName, tryProfile, type Family } from '../profiles/library';
+import { sec } from '../profiles/sec';
+import { generatorOf } from '../structures';
+import { withBasis } from './code';
+import { memberReports } from './member/members';
+import { purlinReports } from './member/purlins';
+import { sagKind, sagOf } from './service';
+
+/*
+ * הצעת פרופילים. לכל פרמטר של מבנה, כמו "עמוד" או "פטת גג", נבדקים הפרופילים מאותה סדרה מהקל לכבד, עם הכוחות מהאנליזה האחרונה.
+ * חתך אחר משנה את הקשיחות ולכן את הכוחות. לכן זו הצעה בלבד, והיא תקפה רק אחרי אנליזה נוספת.
+ */
+export interface Group { id: string; label: string; profile: string; /** איפה הפרופיל נקבע */ at: { obj: string; key: string } | { elems: string[] }; members: string[]; util: number; why: string; state: 'ok' | 'fail' | 'open' }
+export interface Suggestion extends Group { to: string | null; toUtil: number; toState: Group['state']; /** שינוי במשקל כל הקבוצה, ק"ג */ kg: number; note: string }
+const SAG = 'שקיעה', DRIFT = 'היסט ראש העמוד';
+const same = (a: string, b: string) => normalizeName(a) === normalizeName(b);
+
+/** כל מקום שבו נקבע פרופיל, והאלמנטים שהוא קובע. האלמנטים נמצאים בבנייה חוזרת עם פרופיל אחר, ולא לפי שם */
+export function groupsOf(p: Project, m: Model): Group[] {
+  const base = new Map(allElems(p).map((e) => [e.id, e])), out: Group[] = [], used = new Set<string>(), size = (e: string) => (m.byId.has(e) ? [e] : []);
+  const add = (id: string, label: string, profile: string, at: Group['at'], elems: string[]) => { const members = elems.flatMap(size); if (!members.length) return; elems.forEach((e) => used.add(e)); const s = stateOf(p, m, members); if (s) out.push({ id, label, profile, at, members, ...s }); };
+  for (const o of p.objects) for (const d of generatorOf(o.gen).params) {
+    if (d.kind !== 'profile' || (d.when && !d.when(o.params as never))) continue; const cur = String(o.params[d.key] ?? d.def), fam = tryProfile(cur)?.family, other = catalogNames().find((f) => f.family === fam)?.names.find((n) => !same(n, cur)); if (!other) continue;
+    const now = allElems({ ...p, objects: [{ ...o, params: { ...o.params, [d.key]: other } } as StructObj], elements: [] }).filter((e) => { const b = base.get(e.id); return b && same(b.profile, cur) && same(e.profile, other); }).map((e) => e.id);
+    add(`${o.id}.${d.key}`, p.objects.length > 1 ? `${d.label}, ${o.name}` : d.label, cur, { obj: o.id, key: d.key }, now);
+  }
+  const free = new Map<string, Elem[]>(); for (const e of p.elements) if (base.has(e.id) && !used.has(e.id)) { const k = `${e.role}|${normalizeName(e.profile)}`; free.set(k, [...(free.get(k) ?? []), e]); }
+  const ROLE: Record<string, string> = { column: 'עמודים', beam: 'קורות', rafter: 'קורות גג', brace: 'אלכסונים', purlin: 'פטות גג', girt: 'פטות קיר' };
+  for (const [k, l] of free) add(`el.${k}`, `${ROLE[l[0]!.role ?? ''] ?? 'אלמנטים'} שצוירו`, l[0]!.profile, { elems: l.map((e) => e.id) }, l.map((e) => e.id));
+  return out;
+}
+interface State { util: number; why: string; state: Group['state'] }
+/** התוצאה החמורה של קבוצה: חוזק, יציבות, שקיעה והיסט */
+function stateOf(p: Project, m: Model, members: string[]): State | null {
+  const l = members.flatMap((id) => m.memberReports.get(id) ?? []); if (!l.length) return null;
+  const w = l.reduce((a, r) => (rank(r.status, r.util) > rank(a.status, a.util) ? r : a)), s = serviceOf(p, m, members, 1, 1), top = l.reduce((a, r) => Math.max(a, r.util), 0);
+  if (s.util > Math.max(1, top)) return { util: s.util, why: s.why, state: 'fail' };
+  return { util: Math.max(top, s.util), why: s.util > top ? s.why : w.rows[0]?.name ?? '', state: l.some((r) => r.status === 'fail') || top > 1 ? 'fail' : l.some((r) => r.status === 'none') ? 'open' : 'ok' };
+}
+const rank = (s: string, u: number) => (s === 'fail' ? 1000 : 0) + u;
+/** שקיעה והיסט ביחס לגבול. ky, kz: פי כמה החתך הנבדק קשיח מהנוכחי */
+function serviceOf(p: Project, m: Model, members: string[], ky: number, kz: number): { util: number; why: string } {
+  const lim = m.design.limits, mine = new Set(members); let util = 0, why = '';
+  for (const s of Object.values(m.defl ?? {})) {
+    if (!s.members.some((x) => mine.has(x))) continue; const k = sagKind(s), u = (Math.abs(sagOf(s, lim.part)[0]) / s.L) * lim[k] / (k === 'beam' ? ky : Math.min(ky, kz)); if (u > util) { util = u; why = SAG; }
+    if (s.top) { const d = ((s.top[0] / s.L) * Number(valueOf(p.basis, 'driftLimit') ?? lim.drift)) / ky; if (d > util) { util = d; why = DRIFT; } }
+  }
+  return { util, why };
+}
+const LIMIT_H = 700;
+/** פרופילים מאותה סדרה, מהקל לכבד */
+export function series(profile: string): string[] {
+  const f = tryProfile(profile)?.family as Family | undefined, l = catalogNames().find((x) => x.family === f)?.names ?? [], seen = new Set<string>();
+  return [...new Set([...l, profile])].map((n) => ({ n, q: tryProfile(n) })).filter((x) => x.q && !seen.has(normalizeName(x.n)) && seen.add(normalizeName(x.n)) && (sec(x.n).h ?? 0) <= LIMIT_H).map((x) => ({ n: x.n, w: massPerMeter(x.q!, 7850) })).sort((a, b) => a.w - b.w).map((x) => x.n);
+}
+/** בודק חתך אחר בקבוצה, עם אותם כוחות */
+function tryOne(p: Project, m: Model, g: Group, to: string): State | null {
+  const mine = new Set(g.members), swap = (q: Member): Member => (mine.has(q.id) ? { ...q, profile: to } : q), members = m.members.map(swap), byId = new Map(members.map((q) => [q.id, q])), f = p.forces!.members!, elems = m.elems;
+  const joints = new Map([...m.joints].map(([k, j]) => { const s = j.site; return [k, [s.sec, s.main, s.sec2].some((x) => x && mine.has(x.id)) ? { ...j, site: { ...s, sec: byId.get(s.sec.id) ?? s.sec, ...(s.main ? { main: byId.get(s.main.id) ?? s.main } : {}), ...(s.sec2 ? { sec2: byId.get(s.sec2.id) ?? s.sec2 } : {}) } } : j]; })) as typeof m.joints;
+  const thin = m.members.some((q) => mine.has(q.id) && (['hang', 'fly', 'purlin', 'girt'].includes(q.role ?? '') || sec(q.profile).cold)), own = new Map(elems.flatMap((e) => (e.buckling ? [[e.id, e.buckling] as const] : []))), D = m.design;
+  const l = withBasis(p.basis, () => { const a = memberReports(members, joints, f, D.gamma, p.settings.steel, own), all = thin ? new Map([...a, ...purlinReports(members, joints, f, D, p.settings.steel, a)]) : a; return g.members.flatMap((id) => all.get(id) ?? []); }); if (!l.length) return null;
+  const A = getProfile(g.profile).props, B = getProfile(to).props, s = serviceOf(p, m, g.members, B.Iy / A.Iy, B.Iz / A.Iz), top = l.reduce((a, r) => Math.max(a, r.util), 0), w = l.reduce((a, r) => (rank(r.status, r.util) > rank(a.status, a.util) ? r : a));
+  return { util: Math.max(top, s.util), why: s.util > top ? s.why : w.rows[0]?.name ?? '', state: l.some((r) => r.status === 'fail') || Math.max(top, s.util) > 1 ? 'fail' : l.some((r) => r.status === 'none') ? 'open' : 'ok' };
+}
+/** שקיעה והיסט נמדדים מול הגבול עצמו. הניצול הרצוי משאיר רזרבה בחוזק בלבד */
+const within = (s: State, target: number) => s.state !== 'fail' && s.util <= (s.why === SAG || s.why === DRIFT ? 1 : target);
+/** מחזיר הצעה לכל קבוצה, אחת אחת. target: הניצול המרבי הרצוי בחוזק. פרופיל שעומד אינו מוגדל. up: בסבב חוזר מותר רק להגדיל, אחרת שני פרופילים מתחלפים בלי סוף */
+export function* suggest(p: Project, m: Model, target: number, up = false): Generator<Suggestion> {
+  if (!m.forcesValid || !p.forces?.members) return;
+  for (const g of groupsOf(p, m)) {
+    const len = m.members.filter((q) => g.members.includes(q.id)).reduce((a, q) => a + Math.hypot(q.end.x - q.start.x, q.end.y - q.start.y, q.end.z - q.start.z) / 1000, 0), w = (n: string) => massPerMeter(getProfile(n), 7850), keep = (note: string): Suggestion => ({ ...g, to: null, toUtil: g.util, toState: g.state, kg: 0, note });
+    if (up && g.state === 'ok') { yield keep(''); continue; }
+    const A = getProfile(g.profile).props, all = series(g.profile), at = all.findIndex((n) => same(n, g.profile)); let best: Suggestion | null = null, tried = 0, open: Suggestion | null = null;
+    for (const n of all.slice(up ? at + 1 : 0)) {
+      // חתך חלש בהרבה גם בשטח וגם בכפיפה אינו מועמד, ולכן אינו מחושב
+      const B = getProfile(n).props, need = Math.min(1, g.util / target) * 0.5; if (B.Wy < A.Wy * need && B.area < A.area * need) continue;
+      if (g.state === 'ok' && all.indexOf(n) >= at) break; const v = serviceOf(p, m, g.members, B.Iy / A.Iy, B.Iz / A.Iz); if (v.util > 1) continue; // השקיעה נבדקת מיד, והחוזק הוא החלק הארוך
+      if (++tried > 60) break; let s: State | null = null; try { s = tryOne(p, m, g, n); } catch { continue; } if (!s) continue;
+      const x: Suggestion = { ...g, to: n, toUtil: s.util, toState: s.state, kg: Math.round((w(n) - w(g.profile)) * len), note: s.why };
+      if (s.state === 'ok' && within(s, target)) { best = x; break; } if (s.state === 'open' && within(s, target) && !open) open = x;
+    }
+    if (best && same(best.to!, g.profile)) yield keep('');
+    else if (best) yield best;
+    else if (g.state === 'ok') yield keep('');
+    else yield keep(open ? `אין בסדרה ${tryProfile(g.profile)!.family} פרופיל שמגיע למסקנה. חסרה בדיקה, או נתון של הפח` : `אין בסדרה ${tryProfile(g.profile)!.family} פרופיל שעומד. כדאי לשנות מרווח, תמיכה או סוג פרופיל`);
+  }
+}
+/** שגיאות גאומטריה והחלפה לפרט פרקי, לפי צומת */
+const trouble = (m: Model) => new Set(m.issues.filter((i) => i.severity === 'error' && i.jointId && ['FIXITY', 'CLASH', 'JOINT', 'HOLE', 'EDGE'].includes(i.code)).map((i) => i.jointId!).concat([...m.joints.values()].filter((j) => j.error || j.problems.length).map((j) => j.id)));
+/** מוודא שהמחברים נבנים עם הפרופילים המוצעים. קבוצה שפוגעת בצומת עולה לפרופיל הבא, עד לזה שקיים היום */
+export function fit(p: Project, m: Model, l: Suggestion[], build: (q: Project) => Model): Suggestion[] {
+  const was = trouble(m); let now = l;
+  for (let k = 0; k < 8 && now.some((x) => x.to); k++) {
+    const q = build({ ...applySizes(p, now), forces: null }), bad = [...trouble(q)].filter((id) => !was.has(id)); if (!bad.length) return now;
+    const hit = new Set(bad.flatMap((id) => { const s = q.joints.get(id)?.site; return s ? [s.sec.id, s.main?.id, s.sec2?.id] : []; })), step = now.map((x): Suggestion => {
+      if (!x.to || !x.members.some((i) => hit.has(i))) return x; const all = series(x.profile), at = all.findIndex((n) => same(n, x.profile)), i = all.findIndex((n) => same(n, x.to!)); let s: State | null = null, to = '';
+      for (const n of all.slice(i + 1, i < at ? at : undefined)) { try { s = tryOne(p, m, x, n); } catch { s = null; } if (s?.state === 'ok' && s.util <= 1) { to = n; break; } s = null; }
+      const w = (n: string) => massPerMeter(getProfile(n), 7850); return s ? { ...x, to, toUtil: s.util, toState: s.state, kg: Math.round((x.kg * (w(to) - w(x.profile))) / (w(x.to) - w(x.profile))), note: 'הוגדל כדי שהמחבר ייכנס' } : { ...x, to: null, toUtil: x.util, toState: x.state, kg: 0, note: x.state === 'ok' ? 'פרופיל קל יותר אינו מתאים למחברים' : 'הפרופיל שעומד בחוזק אינו מתאים למחברים' };
+    });
+    if (JSON.stringify(step) === JSON.stringify(now)) break; now = step;
+  }
+  return now.some((x) => x.to) && [...trouble(build({ ...applySizes(p, now), forces: null }))].some((id) => !was.has(id)) ? now.map((x) => (x.to ? { ...x, to: null, toUtil: x.util, toState: x.state, kg: 0, note: 'ההצעה פוגעת במחברים' } : x)) : now;
+}
+/** מחיל הצעות על הפרויקט */
+export function applySizes(p: Project, l: Suggestion[]): Project {
+  const go = l.filter((x) => x.to), objs = new Map<string, Record<string, string>>(), els = new Map<string, string>();
+  for (const x of go) if ('obj' in x.at) objs.set(x.at.obj, { ...objs.get(x.at.obj), [x.at.key]: x.to! }); else for (const id of x.at.elems) els.set(id, x.to!);
+  return { ...p, objects: p.objects.map((o) => (objs.has(o.id) ? { ...o, params: { ...o.params, ...objs.get(o.id)! } } : o)), elements: p.elements.map((e) => (els.has(e.id) ? { ...e, profile: els.get(e.id)! } : e)) };
+}

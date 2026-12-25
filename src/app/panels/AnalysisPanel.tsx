@@ -7,6 +7,7 @@ import { download, pickFile } from '../files';
 import { exportName } from '../name';
 import { goto, setUi, shownInput, useStore } from '../store';
 import { Btn, Section } from '../ui/kit';
+import { SizePanel } from './SizePanel';
 
 
 export function AnalysisPanel() {
@@ -35,6 +36,7 @@ export function AnalysisPanel() {
     </Section>
     {p.forces && !m.forcesValid && !run.report && <div className="alert bad"><b>{m.forces.state === 'invalid' ? 'הכוחות אינם מתאימים למודל' : 'המודל או העומסים השתנו'}</b><p>הכוחות מההרצה הקודמת אינם בשימוש.{m.forces.state === 'invalid' && ` ${m.forces.reasons.join('. ')}`}</p></div>}
     {m.forces.state === 'partial' && !run.report && <div className="alert"><b>תוצאה חלקית, לטיוטה בלבד</b><ul className="dots">{m.forces.reasons.map((x) => <li key={x}>{x}</li>)}</ul><p>הרצה מחדש של האנליזה משלימה את החסר.</p></div>}
+    <SizePanel />
     {m.forcesValid && p.forces && !run.report && <Joints />}
     {report && <Results r={report} partial={!run.report && m.forces.state !== 'complete'} engine={run.report ? '' : `${p.forces!.engine} ${p.forces!.version}`} />}
     {b.notes.length > 0 && <Section title="הנחות במודל" open={false}><ul className="dots">{b.notes.map((x) => <li key={x}>{x}</li>)}</ul></Section>}

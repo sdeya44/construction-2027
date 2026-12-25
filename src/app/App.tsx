@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { steps } from './steps';
+import { useEffect, useState, useMemo } from 'react';
 import { exportName } from './name';
 import * as A from './actions';
 import { backups, download, forgetFile, openLinked, openProject, wasConverted, parseProject, restore, saveProject, EXT, type Backup } from './files';
@@ -21,7 +22,7 @@ import { Btn } from './ui/kit';
 import { mtr } from './ui/text';
 import { Viewport } from './view/Viewport';
 
-const TABS: [Workspace, string][] = [['model', 'מודל'], ['joints', 'מחברים'], ['analysis', 'אנליזה'], ['envelope', 'מעטפת'], ['check', 'בדיקה'], ['make', 'ייצור']];
+const TABS: [Workspace, string][] = [['model', 'מודל'], ['envelope', 'מעטפת'], ['analysis', 'אנליזה'], ['joints', 'מחברים'], ['check', 'בדיקה'], ['make', 'ייצור']];
 const save = async (as = false) => { (document.activeElement as HTMLElement | null)?.blur(); try { const n = await saveProject(get().p, as); if (n) { saved(n); toast(`נשמר: ${n}`); } } catch (e) { toast(`השמירה נכשלה: ${(e as Error).message}`, true); } };
 const guard = () => !get().dirty || !get().m.elems.length || window.confirm('יש שינויים שלא נשמרו לקובץ. להמשיך בלי לשמור?');
 /** הפרויקט שהתוכנה הופעלה איתו. הכתובת מתנקה, כדי שרענון לא יחזיר גרסה ישנה על עבודה חדשה */
@@ -58,15 +59,16 @@ export function App() {
     return () => { window.removeEventListener('keydown', k); window.removeEventListener('beforeunload', leave); window.removeEventListener('drop', drop); window.removeEventListener('dragover', over); };
   }, [phone]);
   const empty = ready && !m.elems.length && !s.busy && !ui.tool && !p.objects.length && !p.elements.length, errs = shownIssues(s).filter((i) => i.severity === 'error' && ownerOf(i) !== 'build' && activeChecks(s).size > 0).length;
+  const flow = useMemo(() => steps(s), [s.p, s.m, s.env, s.busy, s.failed, ui.ws]);
   if (phone) return <Phone empty={empty} errs={errs} />;
   return <div className="app">
     <header className="top">
       <div className="brand"><Mark /><input aria-label="שם הפרויקט" key={p.id + p.meta.name} defaultValue={p.meta.name} onBlur={(e) => { const name = exportName(e.target.value); if (name !== p.meta.name) commit((q) => ({ ...q, meta: { ...q.meta, name } })); }} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} /><small title={s.fileName ?? ''}>{s.dirty ? 'לא נשמר לקובץ' : s.fileName ? 'נשמר' : ''}</small></div>
-      <nav aria-label="שלבי עבודה">{TABS.map(([k, l]) => <button type="button" key={k} aria-current={ui.ws === k ? 'page' : undefined} onClick={() => goto(k)}>{l}{k === 'check' && errs > 0 && <b className="badge">{errs}</b>}</button>)}</nav>
+      <nav aria-label="שלבי עבודה">{TABS.map(([k, l]) => <button type="button" key={k} aria-current={ui.ws === k ? 'page' : undefined} onClick={() => goto(k)}>{l}{k === 'check' && errs > 0 ? <b className="badge">{errs}</b> : flow.state[k] === 'done' ? <i className="st done" role="img" aria-label="הושלם" /> : flow.state[k] === 'bad' ? <i className="st bad" role="img" aria-label="דורש טיפול" /> : null}</button>)}</nav>
       <div className="acts"><Btn kind="ghost" onClick={undo} disabled={!s.canUndo} title="ביטול (Ctrl+Z)">ביטול</Btn><Btn kind="ghost" onClick={redo} disabled={!s.canRedo} title="חזרה (Ctrl+Y)">חזרה</Btn><i /><Btn kind="ghost" onClick={fresh}>חדש</Btn><Btn kind="ghost" onClick={open} title="Ctrl+O">פתיחה</Btn><Btn onClick={() => save()} title="Ctrl+S">שמירה</Btn><i /><Btn kind="ghost" onClick={() => setUi({ dialog: 'basis' })} title="תקנים, עומסים, מקדמים וגבולות">הגדרות הנדסיות</Btn><Btn kind="ghost" onClick={() => setUi({ dialog: 'settings' })}>הגדרות</Btn><Btn kind="ghost" onClick={() => setUi({ dialog: 'help' })} title="קיצורים ועזרה">?</Btn></div>
     </header>
     <main className={panel ? '' : 'wide'}>
-      {panel && <aside className="panel" aria-label="הגדרות">{ui.ws === 'model' ? <ModelPanel /> : ui.ws === 'joints' ? <JointPanel /> : ui.ws === 'analysis' ? <AnalysisPanel /> : ui.ws === 'envelope' ? <EnvelopePanel /> : ui.ws === 'check' ? <CheckPanel /> : <MakePanel />}</aside>}
+      {panel && <div className="side"><aside className="panel" aria-label="הגדרות">{ui.ws === 'model' ? <ModelPanel /> : ui.ws === 'joints' ? <JointPanel /> : ui.ws === 'analysis' ? <AnalysisPanel /> : ui.ws === 'envelope' ? <EnvelopePanel /> : ui.ws === 'check' ? <CheckPanel /> : <MakePanel />}</aside>{!empty && flow.next && <div className="next" role="status"><small>הצעד הבא</small><p>{flow.next.text}</p>{flow.next.label && <Btn small kind="main" onClick={flow.next.go}>{flow.next.label}</Btn>}</div>}</div>}
       <div className="stage"><Viewport readOnly={false} /><button type="button" className="fold" onClick={() => setPanel(!panel)} aria-label={panel ? 'הסתרת החלונית' : 'הצגת החלונית'} title={panel ? 'הסתרת החלונית' : 'הצגת החלונית'}><i className={panel ? 'chev r' : 'chev'} /></button>
         <ViewBar /><Tools /><PlateEditor />{ui.jointId && !ui.partId && !ui.lib && <AltStrip id={ui.jointId} />}
         <Stale />
