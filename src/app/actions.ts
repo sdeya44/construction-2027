@@ -128,6 +128,8 @@ export const setSplices = (id: string, at: number[]) => commit((p) => ({ ...p, s
 export const setJoint = (ids: string[], c: ConnChoice | null, key = '') => commit((p) => { const j = { ...p.joints }; for (const id of ids) if (c) j[id] = c; else delete j[id]; return { ...p, joints: j }; }, key);
 export const setLoads = (id: string, k: 'V' | 'T' | 'C' | 'M' | 'Mr', v: number | undefined) => commit((p) => { const l = { ...p.loads[id] }; if (v === undefined) delete l[k]; else l[k] = v; const loads = { ...p.loads }; if (Object.keys(l).length) loads[id] = l; else delete loads[id]; return { ...p, loads }; }, `load-${id}-${k}`);
 /** קביעת ערך בבסיס התכן. null: חזרה לברירת המחדל */
+/** מידה אחידה לכל היסודות, בפעולה אחת */
+export const setPad = (q: { L: number; W: number; H: number }) => { const by = get().p.meta.designer || get().p.meta.drawnBy, at = new Date().toISOString(); commit((p) => ({ ...p, basis: ([['footL', q.L], ['footW', q.W], ['footH', q.H]] as const).reduce((b, [id, v]) => setValue(b, id, v, 'הותאם לכוחות האנליזה', by, at), p.basis) }), 'pad'); };
 export const setBasis = (id: string, v: Value, source?: string) => { try { const by = get().p.meta.designer || get().p.meta.drawnBy, at = new Date().toISOString(); commit((p) => ({ ...p, basis: setValue(p.basis, id, v, source, by, at) }), `basis-${id}`); } catch (e) { toast((e as Error).message, true); } };
 /** מקור אחד לכמה ערכים, בלי לשנות אותם */
 export const setSource = (ids: string[], source: string) => commit((p) => ({ ...p, basis: ids.reduce((b, id) => setValue(b, id, valueOf(b, id), source, '', ''), p.basis) }));

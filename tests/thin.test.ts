@@ -127,7 +127,7 @@ describe('בסככה', () => {
   });
   it('במרכז הבדיקות: לא מוצגת בלי הפעלה, כשל חוסם ייצור ואינו חוסם טיוטה, והבדיקה לעולם אינה "הושלם"', async () => {
     const st = () => { const s = get(); return statuses(s.p, s.m, s.env).find((c) => c.id === 'thin')!; }; load(bent(p, id, 2 * cap)); expect(st().state).toBe('not-run'); expect(shownIssues(get())).toEqual([]); expect(releaseRefusals(get(), 'production').some((r) => r.code === 'RELEASE_BLOCKED')).toBe(true); expect(releaseRefusals(get(), 'draft')).toEqual([]);
-    await runChecks(['thin']); expect(st().state).toBe('fail'); expect(shownIssues(get()).map((i) => [i.code, i.elementId])).toEqual([['THIN', id]]); expect(st().why.join()).toContain('רק כשנמסרה קשיחות החיפוי');
+    await runChecks(['thin']); expect(st().state).toBe('fail'); expect(shownIssues(get()).map((i) => [i.code, i.elementId])).toEqual([['THIN', id]]); expect(st().why.join()).toContain('ובלעדיו מחושבת מהפח');
     load(bent(clad(p), id, 0.1 * cap)); await runChecks(['thin']); expect(st().state).toBe('partial');
   });
 });

@@ -64,7 +64,7 @@ export interface JointState {
 /** שם הפרט כפי שהוא מופיע ברשימות ובשרטוטים */
 export const jointName = (j: Pick<JointState, 'type' | 'choice'>): string => (j.type ? j.choice?.label ?? j.type.name : '');
 /** sj: kNm/rad, הקטנה מבין שני הכיוונים. cls: סיווג לפי 5.2.2.5, לברך בלבד */
-export interface JointStiffness { sj: number; dir: 'norm' | 'rev'; parts: { name: string; k: number }[]; z: number; cls: 'rigid' | 'semi' | 'pinned' | null; limit: number | null }
+export interface JointStiffness { sj: number; dir: 'norm' | 'rev'; parts: { name: string; k: number }[]; z: number; cls: 'rigid' | 'semi' | 'pinned' | null; limit: number | null; /** בסיס: קשיחות הקרקע מתחת ליסוד, kNm/rad */ soil?: number }
 /** מצב קבוצת כוחות מול המודל והעומסים הנוכחיים */
 export function statusOf(p: Project, f: Omit<ForceSet, 'at'>, m: Source): ForcesStatus {
   const at = new Map([...m.joints].filter(([, j]) => j.family !== 'cross').map(([id, j]) => [id, [j.site.sec.id, ...(j.site.sec2 ? [j.site.sec2.id] : [])]]));
@@ -347,7 +347,7 @@ function jointStiffness(s: JointState, all: Map<string, { st: JointState }>, p: 
     const b = s.site.sec, seen = new Set([b.id]); let L = len(b); for (let more = true; more;) { more = false; for (const { st } of all.values()) if (st.family === 'apex' && st.site.main && seen.has(st.site.sec.id) !== seen.has(st.site.main.id)) { const o = seen.has(st.site.sec.id) ? st.site.main : st.site.sec; seen.add(o.id); L += len(o); more = true; } }
     const Ib = secOf(b.profile).p.props.Iy, Ic = secOf(s.site.main.profile).p.props.Iy, Lc = len(s.site.main); limit = (25 * 210000 * Ib) / L / 1e6; cls = Ib / L / (Ic / Lc) < 0.1 ? 'semi' : classify(sj * 1e6, Ib, L);
   }
-  return { sj, dir, parts: k.parts, z: k.z, cls, limit };
+  return { sj, dir, parts: k.parts, z: k.z, cls, limit, ...(k.soil ? { soil: Number((k.soil / 1e6).toPrecision(3)) } : {}) };
 }
 /** trustForces: לחישוב של צומת בודד מתוך מודל שהכוחות שלו כבר נבדקו */
 export const derive = (p: Project, trustForces = false): Model => withBasis(p.basis, () => compute(p, trustForces));
@@ -414,7 +414,7 @@ function compute(p: Project, trustForces: boolean): Model {
   const fix = new Map<string, Fixity | null>();
   /** הפרט הקשיח שנבחר ראשון לא נכנס, והתוכנה עברה לפרט פרקי. זה משנה את שיטת הנשיאה, ולכן אינו נעשה בשקט. חיבור לגוף העמוד, כמו בעמוד חזית, אינו ברך */
   const softened = [...sel.values()].filter((x) => x.st.from === 'auto' && x.st.type && x.list[0] && x.list[0].type !== x.st.type && p.fixity[x.st.id] === undefined && typeFixity(x.list[0].type, x.st.site) === 'rigid' && typeFixity(x.st.type, x.st.site) === 'pinned' && x.st.site.main && faceJoint(x.st.site).face.kind !== 'web').map((x) => ({ why: x.tried[0]?.why ?? '', id: x.st.id, was: x.list[0]!.type.name, now: x.st.type!.name, elem: x.st.site.sec.id, family: x.st.family }));
-  for (const [id, { st: s }] of sel) if (s.type) { if (typeFixity(s.type, s.site) === 'rigid') { const k = jointStiffness(s, sel, p); if (k) s.stiff = k; } s.fixity = p.fixity[id] ?? (s.stiff ? { sj: s.stiff.sj } : typeFixity(s.type, s.site)); fix.set(id, s.fixity); }
+  for (const [id, { st: s }] of sel) if (s.type) { const foot = s.family === 'base'; if (foot || typeFixity(s.type, s.site) === 'rigid') { const k = jointStiffness(s, sel, p); if (k) s.stiff = k; } s.fixity = p.fixity[id] ?? (s.stiff && !foot ? { sj: s.stiff.sj } : typeFixity(s.type, s.site)); fix.set(id, s.fixity); if (foot && s.stiff && p.fixity[id] === undefined) fix.set(`${id}+`, { sj: s.stiff.sj }); }
   const analysisKey = modelKey(elems, fix, p.settings.steel), surfaces = stamp(p.objects.flatMap((o) => buildStructure(o, p.settings.stockLength).surfaces), p);
   // trustForces: חישוב מקומי של צומת אחד, מתוך מודל שהכוחות שלו כבר אומתו
   const forces: ForcesStatus = !p.forces || trustForces ? { state: p.forces ? 'partial' : 'none', reasons: [], rows: 0, need: null } : statusOf(p, p.forces, { members: st.members, joints: new Map([...sel].map(([k, x]) => [k, x.st])), surfaces, analysisKey });
@@ -453,7 +453,8 @@ function compute(p: Project, trustForces: boolean): Model {
       }
     }
     const nm = `${FAMILY_NAME[s.family]}${s.type ? `, ${jointName(s)}` : ''}`;
-    if (s.stiff && s.report && p.fixity[id] === undefined) {
+    if (s.family === 'base' && s.report) s.report = { ...s.report, open: [...s.report.open, s.stiff && forcesValid && p.fixity[id] === undefined ? `קשיחות הבסיס: כל צירוף נבדק פעמיים, עם פרק ועם קפיץ של ${s.stiff.sj.toLocaleString('en')} kNm/rad (צירופים עם r). הקפיץ הוא חסם עליון, ותלוי במודול הקרקע` : p.fixity[id] !== undefined ? 'קשיחות הבסיס נקבעה ביד, ונבדק רק המצב הזה' : 'קשיחות הבסיס לא חושבה: המומנט שהוא מעביר בפועל לא נבדק'] };
+    if (s.stiff && s.family !== 'base' && s.report && p.fixity[id] === undefined) {
       const top = s.report.rows.filter((x) => x.name.startsWith('מומנט: קבוצות')).reduce((a, x) => (x.util > a ? x.util : a), 0);
       // 6.3.1: Sj,ini תקפה עד 2/3 מההתנגדות. מעליו המודל קשיח מהמציאות
       if (top > 2 / 3 + 1e-9 && top <= 1) issues.push({ code: 'STIFFNESS', severity: 'error', jointId: id, elementId: s.site.sec.id, message: `${nm}: המומנט הוא ${(top * 100).toFixed(0)}% מההתנגדות, והקשיחות באנליזה תקפה עד 67%. מחזקים את הפרט, או קובעים קשיחות של ${Math.floor(s.stiff.sj / (1.5 * top) ** 2.7)} kNm/rad ומריצים שוב`, fix: { kind: 'joint', label: 'חיזוק אוטומטי', jointIds: [id] } });

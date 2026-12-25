@@ -1,7 +1,7 @@
 import { activeNote } from './code';
 
 /** דוח חוזק: כל מצב גבול שנבדק, וכל מה שלא נבדק. אין בו ערך "מאושר". */
-export interface StrengthRow { name: string; Ed: number; Rd: number; unit: 'kN' | 'kNm' | ''; util: number; ref: string; note?: string; /** הצירוף הקובע */ combo?: string }
+export interface StrengthRow { name: string; Ed: number; Rd: number; unit: 'kN' | 'kNm' | 'kPa' | ''; util: number; ref: string; note?: string; /** הצירוף הקובע */ combo?: string }
 export interface RuleRow { name: string; ok: boolean; detail: string; ref: string }
 export type StrengthStatus = 'none' | 'fail' | 'partial';
 export interface StrengthReport {
@@ -27,8 +27,8 @@ export class Report {
   private openList: string[] = [];
   private missing: string[] = [];
   /** ערכים ב-N או ב-N·mm */
-  add(name: string, Ed: number, Rd: number, ref: string, unit: 'kN' | 'kNm' | '' = 'kN', note?: string): this {
-    const f = unit === 'kNm' ? 1e6 : unit === 'kN' ? 1e3 : 1, util = Rd > 0 && Number.isFinite(Ed) ? Ed / Rd : Infinity;
+  add(name: string, Ed: number, Rd: number, ref: string, unit: 'kN' | 'kNm' | 'kPa' | '' = 'kN', note?: string): this {
+    const f = unit === 'kNm' ? 1e6 : unit === 'kN' ? 1e3 : unit === 'kPa' ? 1e-3 : 1, util = Rd > 0 && Number.isFinite(Ed) ? Ed / Rd : Infinity;
     this.rows.push({ name, Ed: Ed / f, Rd: Math.max(0, Rd) / f, unit, util, ref, ...(note ? { note } : {}) });
     return this;
   }

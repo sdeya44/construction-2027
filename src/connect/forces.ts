@@ -55,6 +55,7 @@ export function toCase(site: Site, t: ConnType, name: string, ends: EndForces[],
   // בבסיס ובפלטת ראש הברגים נושאים גזירה בכל כיוון, ולכן נבדק השקול
   if (site.family === 'base' || site.family === 'cap' || (rigidType(t, site) && !takes.includes('Vy'))) l.V = Math.hypot(Vy, inP);
   else { l.V = inP; side('Vy', 'גזירה מחוץ למישור Vy', Vy, small(Vz), 'kN'); }
+  if (site.family === 'base' && takes.includes('Vy')) l.Vy = Math.abs(Vy);
   // My מוגדר לפי גב האלמנט. ברכס הבדיקה מוגדרת לפי הצד העליון בעולם.
   let M = z(sum('My'));
   if ((site.family === 'apex' || site.family === 'splice') && dot(view(site.sec).f.v, pairOf(site).Y) < 0) M = -M;
@@ -76,6 +77,8 @@ export function casesOf(p: Project, site: Site, t: ConnType, ch: ConnChoice | nu
   if (own && Object.values(own).some((v) => v !== undefined)) out.push({ name: '', loads: own, neglected: [], lost: [] });
   if (analysis) for (const e of p.forces?.joints[site.id] ?? []) { const l = by.get(e.combo); if (l) l.push(e); else by.set(e.combo, [e]); }
   for (const [k, l] of by) out.push(toCase(site, t, k, l, p.settings.steel, t.check && !handEdited(ch) ? (typeof t.takes === 'function' ? t.takes(site) : t.takes ?? []) : []));
+  // EQU: קבוע מייצב בלי מלוא המשקל. הקבוע בעמוד אינו נמסר לבדו, ולכן נלקח ממנו חסם עליון: הלחיצה הגדולה חלקי γG
+  if (site.family === 'base') { const { Gsup } = design().factors, dead = Math.max(0, ...[...by.values()].flat().map((e) => -e.N)) / Gsup, dN = (1 - design().ground.Gstb) * dead; for (const c of out) if (c.name) c.loads = { ...c.loads, dN, ...(/^U\d+r/.test(c.name) ? { rocks: true } : {}) }; }
   return out;
 }
 

@@ -21,13 +21,13 @@ describe('תוצאות חסרות או זרות', () => {
   const p = proj('shed'); let full: R;
   beforeAll(() => { full = resultsFor(p); });
   const put = async (f: (r: R) => void) => { load(p); const r = structuredClone(full); f(r); const s = A.importForces(JSON.stringify(r)); await idle(); return s; };
-  it('קובץ מלא: כל קצה בכל צירוף', async () => { const s = await put(() => {}); expect(s).toMatchObject({ state: 'complete', reasons: [], rows: 313 * 44 + 200 * 40, need: 313 * 44 + 200 * 40 }); expect(get().m.forces.state).toBe('complete'); });
+  it('קובץ מלא: כל קצה בכל צירוף', async () => { const s = await put(() => {}); expect(s).toMatchObject({ state: 'complete', reasons: [], rows: 313 * 88 + 200 * 40, need: 313 * 88 + 200 * 40 }); expect(get().m.forces.state).toBe('complete'); });
   it.each<[string, (r: R) => void, RegExp]>([
-    ['צירוף אחד לכל המודל', (r) => { r.ends = r.ends.filter((e) => e.combo === 'U1X+'); }, /חסרים 83 מתוך 84 צירופי הרס/],
-    ['כל הצירופים חוץ מאחד', (r) => { r.ends = r.ends.filter((e) => e.combo !== 'U36'); }, /חסרים 1 מתוך 84/],
+    ['צירוף אחד לכל המודל', (r) => { r.ends = r.ends.filter((e) => e.combo === 'U1X+'); }, /חסרים 127 מתוך 128 צירופי הרס/],
+    ['כל הצירופים חוץ מאחד', (r) => { r.ends = r.ends.filter((e) => e.combo !== 'U36'); }, /חסרים 1 מתוך 128/],
     ['מחבר אחד בלבד', (r) => { r.ends = r.ends.filter((e) => e.joint === 'S1/F0.C0:a'); }, /חסרים כוחות ל-312 מתוך 313 קצוות, ב-240 מחברים/],
     ['אלמנט אחד משני האלמנטים בסמך', (r) => { const two = r.ends.find((e) => r.ends.some((x) => x.joint === e.joint && x.member !== e.member))!; r.ends = r.ends.filter((e) => e.joint !== two.joint || e.member !== two.member); }, /חסרים כוחות ל-1 מתוך 313/],
-    ['צירוף שנמחק גם מהשורות וגם מהדוח', (r) => { r.ends = r.ends.filter((e) => e.combo !== 'U36'); r.report!.combos = r.report!.combos.filter((c) => c.id !== 'U36'); }, /בדוח ההרצה חסרים 1 מתוך 125/],
+    ['צירוף שנמחק גם מהשורות וגם מהדוח', (r) => { r.ends = r.ends.filter((e) => e.combo !== 'U36'); r.report!.combos = r.report!.combos.filter((c) => c.id !== 'U36'); }, /בדוח ההרצה חסרים 1 מתוך 169/],
     ['צירוף שירות חסר בדוח', (r) => { r.report!.combos = r.report!.combos.filter((c) => c.id !== 'S19'); }, /בדוח ההרצה חסרים 1/],
     ['בלי דוח', (r) => { delete r.report; }, /אין בקובץ דוח/],
     ['בלי חתימת נתוני החישוב', (r) => { delete r.inputKey; delete r.loadsKey; }, /אין חתימה/],
@@ -58,9 +58,9 @@ describe('תוצאות חסרות או זרות', () => {
 describe('רשימת הצירופים הנדרשת', () => {
   const { actions: base, factors: F } = resolve(newProject().basis), M = buildAnalysisModel(proj('shed'), derive(proj('shed'))).model;
   it('נקבעת מהעומסים ומהגג, וזהה לזו של המנוע (engine/tests/plans.json)', () => {
-    const list = [2, 4.99, 5, 5.71, 15, 30].flatMap((slope) => [{ wind: true, live: 0.5, snow: 0 }, { wind: true, live: 0, snow: 0 }, { wind: true, live: 0.5, snow: 0.4 }, { wind: true, live: 0, snow: 0.4 }, { wind: false, live: 0.5, snow: 0.4 }, { wind: false, live: 0, snow: 0 }].map((actions) => ({ slope, actions, roof: 'shed', combos: plan({ ...base, ...actions }, F, [{ ...M.shapes[0]!, slope }], []) })));
+    const list = [2, 4.99, 5, 5.71, 15, 30].flatMap((slope) => [{ wind: true, live: 0.5, snow: 0 }, { wind: true, live: 0, snow: 0 }, { wind: true, live: 0.5, snow: 0.4 }, { wind: true, live: 0, snow: 0.4 }, { wind: false, live: 0.5, snow: 0.4 }, { wind: false, live: 0, snow: 0 }].map((actions) => ({ slope, actions, roof: 'shed', combos: plan({ ...base, ...actions }, F, [{ ...M.shapes[0]!, slope }], [], true) })));
     // גג פתוח: אותם צירופים, עם מצבי 7.3 והלחץ המקומי לפטות. המודלים עצמם נוצרים ב-openwind.test.ts
-    for (const roof of ['open', 'open-mono']) for (const slope of [2, 5.71, 30]) for (const actions of [{ wind: true, live: 0.5, snow: 0 }, { wind: true, live: 0.5, snow: 0.4 }]) list.push({ slope, actions, roof, combos: plan({ ...base, ...actions }, F, [{ ...(JSON.parse(readFileSync(`engine/tests/${roof}.json`, 'utf8')) as typeof M).shapes[0]!, slope }], []) });
+    for (const roof of ['open', 'open-mono']) for (const slope of [2, 5.71, 30]) for (const actions of [{ wind: true, live: 0.5, snow: 0 }, { wind: true, live: 0.5, snow: 0.4 }]) list.push({ slope, actions, roof, combos: plan({ ...base, ...actions }, F, [{ ...(JSON.parse(readFileSync(`engine/tests/${roof}.json`, 'utf8')) as typeof M).shapes[0]!, slope }], [], true) });
     const f = 'engine/tests/plans.json'; if (process.env.UPDATE || !existsSync(f)) writeFileSync(f, JSON.stringify(list)); expect(JSON.parse(JSON.stringify(list))).toEqual(JSON.parse(readFileSync(f, 'utf8')));
   });
   it('בלי אזורי רוח אין רשימה', () => { expect(plan(base, F, [], [])).toBeNull(); expect(plan(base, F, M.shapes, ['x'])).toBeNull(); expect(plan({ ...base, wind: false }, F, [], [])).not.toBeNull(); });

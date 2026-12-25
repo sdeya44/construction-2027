@@ -7,7 +7,7 @@ import type { EndPlateInput } from './endplate';
  * תקף למומנט עד 2/3 מההתנגדות (6.3.1(5)). מעליו הקשיחות יורדת.
  */
 const E = 210000;
-export interface Stiffness { /** N·mm/rad */ S: number; z: number; parts: { name: string; k: number }[] }
+export interface Stiffness { /** N·mm/rad */ S: number; z: number; parts: { name: string; k: number }[]; /** קשיחות הקרקע שכבר נכללה, N·mm/rad */ soil?: number }
 
 export function endPlateStiffness(i: EndPlateInput): Stiffness {
   const { beam: b, col: c, tp, gauge, bp, d } = i, lever = b.h - b.tf, e = (bp - gauge) / 2, w = 0.8 * Math.SQRT2, ecc = c ? (c.b - gauge) / 2 : 0, mc = c ? (gauge - c.tw) / 2 - 0.8 * c.r : 0, H = C.HW[d]!;

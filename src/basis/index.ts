@@ -21,6 +21,7 @@ export interface Design {
   limits: { drift: number; beam: number; purlin: number; girt: number; post: number; /** על איזה חלק מהעומס חל גבול השקיעה */ part: 'total' | 'variable' };
   /** פטות דקות דופן. S: N. C: N, כלומר Nmm למ"מ ולרדיאן. null: לא נמסר, ולכן אין ריסון */ thin: { roof: Cladding; wall: Cladding; screw: number; bendR: number; /** הפח, לחישוב S ו-CD כשלא נמסרו */ sheet: Sheet };
   /** יסוד בודד. 0: מידה לא ידועה */ foot: { L: number; W: number; H: number };
+  /** E, MPa. qa, cu: kPa. rho: kN/m³. tie: הכוח האופקי נישא מחוץ ליסוד */ ground: { E: number; nu: number; qa: number; cu: number; mu: number; tie: boolean; rho: number; Gstb: number; gRh: number };
 }
 export interface Sheet { /** עובי נומינלי */ t: number; zinc: number; h: number; pitch: number; every: 1 | 2; at: 'trough' | 'crest' }
 export interface Cladding { S: number | null; C: number | null }
@@ -52,6 +53,7 @@ export function resolve(b: DesignBasis): Design {
     limits: { drift: n('driftLimit'), beam: n('beamLimit'), purlin: n('purlinLimit'), girt: n('girtLimit'), post: n('postLimit'), part: valueOf(b, 'sagPart') as Design['limits']['part'] },
     thin: { roof: { S: k1(l('roofS')), C: l('roofC') }, wall: { S: k1(l('wallS')), C: l('wallC') }, screw: n('screw'), bendR: n('bendR'), sheet: { t: n('sheetT'), zinc: n('sheetZ'), h: n('sheetH'), pitch: n('sheetP'), every: valueOf(b, 'sheetE') === '1' ? 1 : 2, at: valueOf(b, 'sheetA') as Sheet['at'] } },
     foot: { L: n('footL'), W: n('footW'), H: n('footH') },
+    ground: { E: n('soilE'), nu: n('soilNu'), qa: n('soilQ'), cu: n('soilC'), mu: n('soilMu'), tie: valueOf(b, 'footTie') === 'yes', rho: n('rhoC'), Gstb: n('Gstb'), gRh: n('gRh') },
   };
   memo.set(b, d); return d;
 }
