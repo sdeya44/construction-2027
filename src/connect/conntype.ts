@@ -1,4 +1,5 @@
 import { add, dot, scale, sub, type Vec3 } from '../core/vec';
+import type { Haunch } from '../checks/member/haunch';
 import type { ConnParams, Family, JointLoads, SideForce } from '../model/types';
 import type { StrengthReport } from '../checks/report';
 import type { Stiffness } from '../checks/stiffness';
@@ -42,6 +43,8 @@ export interface ConnType {
   check?: (c: CheckCtx) => StrengthReport;
   /** הקשיחות הסיבובית של מחבר מומנט: בכיוון הרגיל ובכיוון ההפוך. null: אין רכיבים לחשב מהם */
   stiff?: (c: Omit<CheckCtx, 'loads' | 'b' | 'fck'>) => { norm: Stiffness; rev: Stiffness } | null;
+  /** מידות הברך, לבדיקת קורת הגג לאורכה */
+  haunch?: (s: Site, p: P) => Haunch | null;
   /** הכוחות שהבדיקה מכסה: אותיות מתוך V T C M. כוח אחר שהוזן מונע מסקנה. */
   carries?: string | ((s: Site) => string);
   /** רכיבים משניים שהבדיקה מכסה. האחרים, כשאינם זניחים, מונעים מסקנה. */
