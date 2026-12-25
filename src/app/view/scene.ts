@@ -1,12 +1,12 @@
-import { localFrame } from '../../geometry/frame';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Model } from '../../connect/engine';
-import { add, cross, dist, dot, norm, scale, sub, v3, type Vec3 } from '../../core/vec';
+import { add, dist, dot, norm, scale, sub, v3, type Vec3 } from '../../core/vec';
 import { CLAD_COLORS, gutterSection, type Envelope } from '../../envelope';
 import { memberSolid } from '../../geometry/solid';
 import { effectiveGrid } from '../../model/grid';
 import type { Grid, Member, Project } from '../../model/types';
+import { jointDir, type JointView } from './angle';
 import { jointDot } from '../../checks/centre';
 import { activeChecks, get } from '../store';
 import type { Show, Ui, ViewKind } from '../store';
@@ -205,12 +205,11 @@ export class Scene3 {
     this.ctl.update(); this.draw();
   }
   look(k: 'iso' | 'front' | 'side' | 'top') { this.view = { k: '3d' }; this.setView({ k: '3d' }, false); this.fit(undefined, { iso: new THREE.Vector3(-0.55, -0.9, 0.5), front: new THREE.Vector3(0, -1, 0.02), side: new THREE.Vector3(1, 0, 0.02), top: new THREE.Vector3(0, -0.001, 1) }[k]); }
-  focusJoint(id: string, view: 'iso' | 'front' | 'end' | 'top' = 'iso') {
+  focusJoint(id: string, view: JointView = 'iso') {
     const j = this.model?.joints.get(id); if (!j) return; this.setView({ k: '3d' }, false);
-    const s = j.site, X = s.dir, side = s.main ? norm(cross(X, norm(sub(s.main.end, s.main.start)))) : v3(0, -1, 0), z = Number.isFinite(side.x) && Math.hypot(side.x, side.y, side.z) > 0.3 ? side : v3(0, -1, 0), off = j.plates.reduce((a, q) => a + (Math.abs(dot(q.n, z)) > 0.9 ? dot(sub(q.o, s.p), z) : 0), 0), sg = Math.abs(off) > 3 ? Math.sign(off) : Math.abs(z.z) > 0.7 ? Math.sign(z.z) : z.y > 0.3 || (Math.abs(z.y) <= 0.3 && z.x > 0) ? -1 : 1;
-    const c = this.model!.connById.get(id), b = new THREE.Box3().expandByPoint(V(s.p)); for (const r of this.ranges) if (c?.parts.includes(r.m.id)) b.union(r.box);
-    const R = Math.max(230, b.getSize(new THREE.Vector3()).length() / 2), t = b.getCenter(new THREE.Vector3()), /** מוט תמיכה: מהצד שבו הוא נמצא ומהצד הפתוח של הזוויתן, אחרת גוף הקורה מסתיר אותו */ fly = s.family === 'hang' ? (() => { const w = localFrame(s.sec).u; if (s.main?.role !== 'girt') return { iso: add(add(scale(w, -1), scale(z, 0.6)), v3(0, 0, -0.5)), front: scale(w, -1) }; const u = w; return { iso: add(add(u, scale(z, 0.5)), v3(0, 0, 0.3)), front: u }; })() : s.family === 'fly' ? (() => { const f = localFrame(s.sec), o = s.sec.start, h = v3(o.x - s.sec.end.x, o.y - s.sec.end.y, 0); return { iso: add(add(norm(h), scale(f.u, 0.9)), v3(0, 0, 0.15)), front: f.u }; })() : null, d = fly && (view === 'iso' || view === 'front') ? fly[view] : view === 'front' ? scale(z, sg) : view === 'end' ? add(X, v3(0, 0, 0.001)) : view === 'top' ? add(scale(z, 0.001 * sg), v3(0, 0, 1)) : add(add(scale(z, sg), scale(X, 0.55)), v3(0, 0, Math.abs(z.z) > 0.7 ? 0 : 0.45));
-    this.ctl.target.copy(t); this.persp.position.copy(t).addScaledVector(V(norm(d)), R * 4.4); this.ctl.update(); this.draw();
+    const c = this.model!.connById.get(id), b = new THREE.Box3().expandByPoint(V(j.site.p)); for (const r of this.ranges) if (c?.parts.includes(r.m.id)) b.union(r.box);
+    const R = Math.max(230, b.getSize(new THREE.Vector3()).length() / 2), t = b.getCenter(new THREE.Vector3());
+    this.ctl.target.copy(t); this.persp.position.copy(t).addScaledVector(V(jointDir(j, view)), R * 4.4); this.ctl.update(); this.draw();
   }
   px(p: Vec3): { x: number; y: number; z: number } { const q = V(p).project(this.cam), r = this.canvas; return { x: ((q.x + 1) / 2) * r.clientWidth, y: ((1 - q.y) / 2) * r.clientHeight, z: q.z }; }
 

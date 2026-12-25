@@ -5,7 +5,7 @@ import { typeFixity } from '../../connect/forces';
 import { FAMILY_NAME, typesFor } from '../../connect/registry';
 import { TEMPLATES } from '../../connect/templates';
 import { sheetSet } from '../../drawing/set';
-import type { Family } from '../../model/types';
+import type { ConnChoice, Family } from '../../model/types';
 import type { StrengthReport } from '../../checks/report';
 import * as A from '../actions';
 import { onSite } from '../../connect/design';
@@ -15,6 +15,7 @@ import { jointDot } from '../../checks/centre';
 import { activeChecks, commit, fabrication, get, openJoint, setUi, shownInput, toast, useStore } from '../store';
 import { Btn, Check, Num, ProfilePick, Section, Seg, Select, Status } from '../ui/kit';
 import { he, pct } from '../ui/text';
+import { openLibrary } from './LibraryView';
 import { CompareTab, CompsTab } from './StudioTabs';
 
 const useDots = () => { const on = useStore(activeChecks); return { on, stateOf: (j: JointState) => jointDot(j, on) }; };
@@ -31,6 +32,7 @@ function JointList() {
   return <>
     <header className="ph"><h2>מחברים</h2><p>{all.length ? `${he(all.length)} צמתים זוהו לפי הגאומטריה` : 'אין צמתים. מוסיפים מבנה או מציירים אלמנטים שנפגשים.'}</p></header>
     <div className="stats">{on.has('connections') && <><span><Status s="ok" />{all.filter((j) => stateOf(j) === 'ok').length} עומדים במה שנבדק</span><span><Status s="warn" />{all.filter((j) => stateOf(j) === 'warn').length} בלי מסקנה</span></>}{(on.size > 0 || bad > 0) && <span><Status s="bad" />{bad} עם בעיה</span>}</div>
+    <Btn kind="main" onClick={() => openLibrary()}>ספריית המחברים</Btn>
     <Check label="לחבר אוטומטית כל צומת" value={p.autoConnect} onChange={(v) => commit((q) => ({ ...q, autoConnect: v }))} hint="התוכנה בוחרת מחבר לפי סוג המפגש, הפרופילים והזווית" />
     {[...groups].map(([f, g]) => { const rule = p.rules[f], n = [...g.values()].reduce((a, l) => a + l.length, 0); return <Section key={f} title={`${FAMILY_NAME[f]} (${n})`} open={groups.size < 5} extra={<button type="button" className="lnk" aria-pressed={ui.family === f} onClick={() => setUi({ family: ui.family === f ? null : f })}>{ui.family === f ? 'הצגת הכול' : 'סימון במודל'}</button>}>
       <Select label="כלל לכל המשפחה" value={rule?.type ?? 'auto'} options={[{ v: 'auto', label: 'אוטומטי' }, ...typesFor(f).filter((t) => t.key !== 'custom' || rule?.type === 'custom').map((t) => ({ v: t.key, label: t.key === 'custom' ? 'פרט מורכב שנקבע ככלל' : t.name })), { v: 'none', label: 'ללא מחבר' }]} onChange={(v) => v !== rule?.type && A.setRule(f, v === 'auto' ? null : { type: v })} />
@@ -40,11 +42,11 @@ function JointList() {
   </>;
 }
 /** הספרייה של המחשב יחד עם מה שנשמר בתוך הפרויקט */
-const useLibrary = () => { const own = useStore((s) => s.p.library), all = useShared(); return useMemo(() => [...own, ...all.filter((x) => !own.some((q) => q.id === x.id))], [own, all]); };
+export const useLibrary = () => { const own = useStore((s) => s.p.library), all = useShared(); return useMemo(() => [...own, ...all.filter((x) => !own.some((q) => q.id === x.id))], [own, all]); };
 function Library() {
   const lib = useLibrary();
   const take = async () => { try { const r = await importLibrary(); if (r) toast(`${r.n} מחברים נוספו לספרייה${r.bad ? `, ${r.bad} לא תקינים ולא נוספו` : ''}`); } catch (e) { toast((e as Error).message, true); } };
-  return <Section title={`ספריית המחברים (${lib.length})`} open={false}>
+  return <Section title={`הפרטים של החברה (${lib.length})`} open={false}>
     {!lib.length && <p className="note">מחבר ששומרים מתוך הסטודיו מופיע כאן, גם בפרויקטים אחרים במחשב הזה.</p>}
     <ul className="list">{lib.map((x) => <li key={x.id} className="with-x"><span><b>{x.name}</b><small>{FAMILY_NAME[x.family]}</small></span><button type="button" className="x" aria-label={`מחיקת ${x.name}`} onClick={() => A.deleteLibrary(x.id)}>✕</button></li>)}</ul>
     <div className="chips"><Btn small disabled={!lib.length} onClick={() => exportLibrary(lib)}>שמירה לקובץ</Btn><Btn small onClick={() => void take()}>טעינה מקובץ</Btn></div>
@@ -61,16 +63,16 @@ function Studio({ j }: { j: JointState }) {
     <Seg label="חלקי הסטודיו" value={tab} onChange={setTab} options={[{ v: 'detail', label: 'פרט' }, { v: 'comps', label: 'רכיבים' }, { v: 'loads', label: 'חוזק' }, { v: 'compare', label: 'השוואה' }, { v: 'apply', label: 'החלה' }]} />
     {j.problems.length > 0 && <div className="alert bad" role="alert"><b>הפרט אינו תקין</b>{j.problems.slice(0, 5).map((t) => <p key={t}>{t}</p>)}</div>}
     {j.report?.status === 'fail' && (tab === 'loads' || on.has('connections')) && <div className="alert bad"><b>הפרט אינו עומד בכוחות: {j.report.governing}{Number.isFinite(j.report.maxUtil) ? `, ${pct(j.report.maxUtil)}` : ''}</b><Btn small kind="main" onClick={() => A.autoStrengthen(j.id)}>חיזוק אוטומטי</Btn></div>}
-    {tab === 'detail' ? <DetailTab j={j} /> : tab === 'comps' ? <CompsTab j={j} /> : tab === 'loads' ? <LoadsTab j={j} sim={sim} /> : tab === 'compare' ? <CompareTab j={j} /> : <ApplyTab j={j} sim={sim} />}
+    {tab === 'detail' ? <DetailTab j={j} /> : tab === 'comps' ? <CompsTab j={j} ed={A.jointEditor(j.id)} /> : tab === 'loads' ? <LoadsTab j={j} sim={sim} /> : tab === 'compare' ? <CompareTab j={j} /> : <ApplyTab j={j} sim={sim} />}
   </>;
 }
 
 function DetailTab({ j }: { j: JointState }) {
   const own = useStore((s) => s.p.joints[j.id]), partId = useStore((s) => s.ui.partId), s = j.site, types = typesFor(j.family).filter((t) => t.key !== 'custom'), free = typesFor(j.family).find((t) => t.key === 'custom'), tpls = TEMPLATES.filter((t) => t.families.includes(j.family)), lib = useLibrary().filter((x) => x.family === j.family), edited = A.current(j.id);
   const fit = <T extends { fits: (x: typeof s) => string | null }>(l: T[]) => l.filter((t) => !t.fits(s)), unfit = [...types, ...tpls].filter((t) => t.fits(s));
-  const def = useMemo(() => { try { return j.type?.defaults(s) ?? {}; } catch { return {}; } }, [j]);
   return <>
     <Section title="סוג המחבר" extra={<span className="tag">{{ joint: 'נקבע לצומת הזה', rule: 'לפי כלל המשפחה', auto: 'נבחר אוטומטית', none: 'ללא מחבר' }[j.from]}</span>}>
+      <Btn onClick={() => openLibrary(j.id)}>בחירה מהספרייה, עם תמונות</Btn>
       <div className="types">{fit(types).map((t) => { const on = j.type?.key === t.key; return <button type="button" key={t.key} aria-pressed={on && !edited?.label} title={t.desc} onClick={() => (!on || edited?.label) && A.setJoint([j.id], onSite(j, { type: t.key }))}><TypeIcon k={t.key} /><b>{t.name}</b><small>{t.desc}</small></button>; })}</div>
       <h4 className="sub">פרטים מורכבים, פתוחים לעריכה</h4>
       <div className="types">{fit(tpls).map((t) => <button type="button" key={t.key} aria-pressed={edited?.label === t.name} title={t.desc} onClick={() => edited?.label !== t.name && A.setJoint([j.id], t.make(s))}><TypeIcon k={t.key} /><b>{t.name}</b><small>{t.desc}</small></button>)}
@@ -81,16 +83,22 @@ function DetailTab({ j }: { j: JointState }) {
     </Section>
     {j.type && <Section title="מידות">
       {j.tuned && <p className="note">התוכנה שינתה {Object.keys(j.tuned).map((k) => j.type!.params.find((d) => d.key === k)?.label ?? k).join(', ')} כדי למנוע התנגשות.</p>}
-      {j.type.params.map((d) => { const v = j.params[d.key], ch = own?.params?.[d.key] !== undefined && own.params[d.key] !== def[d.key], c = { changed: ch, onReset: () => A.setJointParam(j.id, d.key, undefined), ...(d.hint ? { hint: d.hint } : {}) }, put = (x: number | string | boolean) => A.setJointParam(j.id, d.key, x);
-        if (d.kind === 'bool') return <Check key={d.key} label={d.label} value={v === true} onChange={put} {...(d.hint ? { hint: d.hint } : {})} />;
-        if (d.kind === 'bolt') return <Select key={d.key} label={d.label} value={String(v)} options={BOLT_SIZES.map((b) => ({ v: String(b), label: `M${b}` }))} onChange={(x) => put(Number(x))} {...c} />;
-        if (d.kind === 'profile') return <ProfilePick key={d.key} label={d.label} value={String(v)} onChange={put} {...(d.profiles ? { only: d.profiles } : {})} {...c} />;
-        return <Num key={d.key} label={d.label} unit={d.kind === 'int' ? '' : 'מ״מ'} value={v as number} step={d.step ?? 1} {...(d.min !== undefined ? { min: d.min } : {})} {...(d.max !== undefined ? { max: d.max } : {})} onChange={(x) => x !== undefined && put(d.kind === 'int' ? Math.round(x) : x)} {...c} />; })}
+      <ParamFields j={j} ed={A.jointEditor(j.id)} own={own} />
       {j.notes.map((n) => <p className="note" key={n}>{n}</p>)}
     </Section>}
     {j.plates.length > 0 && <Section title="עריכת פלטות"><p className="note">לוחצים על פלטה כאן או במודל, וגוררים ברגים ופינות.</p>
       <ul className="list plates">{j.plates.map((x) => { const e = !!edited?.edits?.[x.key] || x.holes.some((h) => h.bolt && edited?.bolts?.[h.bolt]), w = x.contour.map((q) => q[0]), h = x.contour.map((q) => q[1]); return <li key={x.key} className={partId === x.id ? 'cur' : ''}><button type="button" aria-pressed={partId === x.id} onClick={() => setUi({ partId: partId === x.id ? null : x.id })}><b>{x.desc}</b><small dir="ltr">{Math.round(Math.max(...w) - Math.min(...w))}×{Math.round(Math.max(...h) - Math.min(...h))}×{x.t}</small>{e && <em>נערכה</em>}</button></li>; })}</ul></Section>}
   </>;
+}
+
+/** המידות של הפרט, עם סימון של מה ששונה מברירת המחדל */
+export function ParamFields({ j, ed, own }: { j: JointState; ed: A.Editor; own: ConnChoice | undefined }) {
+  const def = useMemo(() => { try { return j.type?.defaults(j.site) ?? {}; } catch { return {}; } }, [j]); if (!j.type) return null;
+  return <>{j.type.params.map((d) => { const v = j.params[d.key], ch = own?.params?.[d.key] !== undefined && own.params[d.key] !== def[d.key], put = (x: number | string | boolean | undefined) => ed.patch((c) => A.withParamOf(c, d.key, x), `jp-${j.id}-${d.key}`), c = { changed: ch, onReset: () => put(undefined), ...(d.hint ? { hint: d.hint } : {}) };
+    if (d.kind === 'bool') return <Check key={d.key} label={d.label} value={v === true} onChange={put} {...(d.hint ? { hint: d.hint } : {})} />;
+    if (d.kind === 'bolt') return <Select key={d.key} label={d.label} value={String(v)} options={BOLT_SIZES.map((b) => ({ v: String(b), label: `M${b}` }))} onChange={(x) => put(Number(x))} {...c} />;
+    if (d.kind === 'profile') return <ProfilePick key={d.key} label={d.label} value={String(v)} onChange={put} {...(d.profiles ? { only: d.profiles } : {})} {...c} />;
+    return <Num key={d.key} label={d.label} unit={d.kind === 'int' ? '' : 'מ״מ'} value={v as number} step={d.step ?? 1} {...(d.min !== undefined ? { min: d.min } : {})} {...(d.max !== undefined ? { max: d.max } : {})} onChange={(x) => x !== undefined && put(d.kind === 'int' ? Math.round(x) : x)} {...c} />; })}</>;
 }
 
 function LoadsTab({ j, sim }: { j: JointState; sim: string[] }) {
