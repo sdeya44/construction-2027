@@ -157,7 +157,7 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
   if (half.size) notes.push(`${half.size} מוטות תמיכה או תלייה אינם מחוברים בשני הקצוות, ולכן אינם במודל ואינם תומכים`);
   if (propped.size) notes.push('מוטות התמיכה לאגף הפנימי נכללים במודל. ציר המוט הועבר למישור ציר הפטה, והפיתול הקטן שהאקסצנטריות הזו יוצרת בפטה אינו נכלל');
   if (hung.size) notes.push('מוטות התלייה מחוברים במודל לציר הפטה. ההיסט בין הציר לאגף הפנימי, והפיתול שהוא יוצר, אינם נכללים');
-  if (undecided.length) problems.push(`${undecided.length} מחברים בלי הגדרה אם הם קשיחים או פרקיים. קובעים בלשונית חוזק של המחבר`);
+  if (undecided.length) problems.push(`${undecided.length === 1 ? 'מחבר אחד בלי הגדרה אם הוא קשיח או פרקי' : `${undecided.length} מחברים בלי הגדרה אם הם קשיחים או פרקיים`}. קובעים בלשונית חוזק של המחבר`);
   if (semi.length) problems.push(`${semi.length} מחברים הוגדרו חצי-קשיחים. קפיץ בצומת נתמך בברך, ברכס, בחיבור המשך ובבסיס בלבד`);
   if (!supports.length) problems.push('אין בסיסים: למבנה אין סמכים');
   if (stubs.length) notes.push(`${stubs.length} זיזים קצרים מעבר לסמך: העומס עבר לצומת, והמומנט הקטן שלהם הוזנח`);

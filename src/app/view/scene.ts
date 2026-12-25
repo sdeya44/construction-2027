@@ -241,6 +241,14 @@ export class Scene3 {
     }
     return id ? { kind: 'member', id } : null;
   }
+  /** החלק והנקודה שמתחת לסמן, וכיוון המבט */
+  hitAt(x: number, y: number): { id: string; p: Vec3; dir: Vec3 } | null {
+    if (!this.steel) return null; const rc = this.ray(x, y), pos = this.steel.geometry.getAttribute('position').array, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), h = new THREE.Vector3(); let id = '', D = Infinity, p: Vec3 | null = null;
+    for (const r of this.ranges) { if (!rc.ray.intersectBox(r.box, h)) continue; for (let i = r.start * 3; i < (r.start + r.count) * 3; i += 9) { a.fromArray(pos, i); b.fromArray(pos, i + 3); c.fromArray(pos, i + 6); if (rc.ray.intersectTriangle(a, b, c, false, h)) { const d = h.distanceTo(rc.ray.origin); if (d < D) { D = d; id = r.m.id; p = v3(h.x, h.y, h.z); } } } }
+    const d = rc.ray.direction; return p ? { id, p, dir: v3(d.x, d.y, d.z) } : null;
+  }
+  /** הנקודה במישור שמתחת לסמן */
+  onPlane(x: number, y: number, o: Vec3, n: Vec3): Vec3 | null { const r = this.ray(x, y).ray, k = dot(r.direction, n); if (Math.abs(k) < 0.02) return null; const t = dot(sub(o, r.origin), n) / k; return t > 0 ? add(r.origin, scale(r.direction, t)) : null; }
   private visible(p: THREE.Vector3) { return this.planes.every((q) => q.distanceToPoint(p) > -1); }
   /** כל האלמנטים שבתוך מלבן על המסך */
   inBox(x0: number, y0: number, x1: number, y1: number): string[] { return this.ranges.filter((r) => { if (!r.m.role) return false; const q = this.px(scale(add(r.m.start, r.m.end), 0.5)); return q.z < 1 && q.x > x0 && q.x < x1 && q.y > y0 && q.y < y1 && this.visible(V(scale(add(r.m.start, r.m.end), 0.5))); }).map((r) => r.m.id); }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { jointName, type JointState } from '../../connect/engine';
 import { BOLT_SIZES } from '../../connect/builder';
 import { casesOf, typeFixity } from '../../connect/forces';
@@ -60,16 +60,27 @@ function Library() {
 type Tab = 'detail' | 'comps' | 'loads' | 'compare' | 'apply';
 let lastTab: Tab = 'detail';
 function Studio({ raw }: { raw: JointState }) {
-  const p = useStore((s) => s.p), m = useStore((s) => s.m), { j, trial } = useMemo(() => tried(p, m, raw), [p, m, raw]), on = useStore(activeChecks), s = j.site, sim = useMemo(() => A.similar(j.id), [m, j.id]), [tab, setTabState] = useState<Tab>(lastTab), setTab = (t: Tab) => { lastTab = t; setTabState(t); };
+  const p = useStore((s) => s.p), m = useStore((s) => s.m), { j, trial } = useMemo(() => tried(p, m, raw), [p, m, raw]), on = useStore(activeChecks), s = j.site, sim = useMemo(() => A.similar(j.id), [m, j.id]), making = useStore((q) => (q.ui.making?.id === j.id ? q.ui.making : null)), [tab, setTabState] = useState<Tab>(lastTab), setTab = (t: Tab) => { lastTab = t; setTabState(t); if (t !== 'comps') setUi({ put: null }); };
+  useEffect(() => { if (!making) return; setTab('comps'); document.querySelector('.side .panel, .panel')?.scrollTo(0, 0); }, [!!making]);
   const idx = sim.length ? [j.id, ...sim].sort() : [], next = idx.length ? idx[(idx.indexOf(j.id) + 1) % idx.length]! : null;
   return <>
     <header className="ph back"><button type="button" onClick={() => setUi({ jointId: null, partId: null })}>כל המחברים</button><h2>{FAMILY_NAME[j.family]}</h2><p><span dir="ltr">{s.sec.profile}{s.main ? ` → ${s.main.profile}` : ''}</span>{next && <>. עוד {sim.length} זהים, <button type="button" className="lnk" onClick={() => openJoint(next)}>לצומת הבא</button></>}</p></header>
+    {making && <Making j={j} sim={sim} before={making.before} />}
     <Verdict j={j} trial={trial} />
-    <Seg label="חלקי הסטודיו" value={tab} onChange={setTab} options={[{ v: 'detail', label: 'פרט' }, { v: 'comps', label: 'רכיבים' }, { v: 'loads', label: 'חוזק' }, { v: 'compare', label: 'השוואה' }, { v: 'apply', label: 'החלה' }]} />
+    <Seg label="חלקי הסטודיו" value={tab} onChange={setTab} options={[{ v: 'detail', label: 'פרט' }, { v: 'comps', label: 'בנייה' }, { v: 'loads', label: 'חוזק' }, { v: 'compare', label: 'השוואה' }, { v: 'apply', label: 'החלה' }]} />
     {j.problems.length > 0 && <div className="alert bad" role="alert"><b>הפרט אינו תקין</b>{j.problems.slice(0, 5).map((t) => <p key={t}>{t}</p>)}</div>}
     {j.report?.status === 'fail' && (tab === 'loads' || on.has('connections')) && <div className="alert bad"><b>הפרט אינו עומד בכוחות: {j.report.governing}{Number.isFinite(j.report.maxUtil) ? `, ${pct(j.report.maxUtil)}` : ''}</b><Btn small kind="main" onClick={() => A.autoStrengthen(j.id)}>חיזוק אוטומטי</Btn></div>}
-    {tab === 'detail' ? <DetailTab j={j} /> : tab === 'comps' ? <CompsTab j={j} ed={A.jointEditor(j.id)} /> : tab === 'loads' ? <LoadsTab j={j} sim={sim} /> : tab === 'compare' ? <CompareTab j={j} /> : <ApplyTab j={j} sim={sim} />}
+    {tab === 'detail' ? <DetailTab j={j} /> : tab === 'comps' ? <CompsTab j={j} ed={A.jointEditor(j.id)} place /> : tab === 'loads' ? <LoadsTab j={j} sim={sim} /> : tab === 'compare' ? <CompareTab j={j} /> : <ApplyTab j={j} sim={sim} />}
   </>;
+}
+
+/** פרט חדש לספרייה נבנה על צומת אמיתי, עם הפרופילים והכוחות שלו. ביטול מחזיר את מה שהיה */
+function Making({ j, sim, before }: { j: JointState; sim: string[]; before: ConnChoice | null }) {
+  const [name, setName] = useState(''), empty = !j.b?.parts.length, bad = j.problems.length > 0;
+  const save = () => { const n = name.trim(); if (!n || empty || bad) return; A.saveLibrary(j.id, n); const c = A.current(j.id); if (c) A.setJoint([j.id], { ...c, label: n }); setUi({ making: null, put: null }); };
+  return <form className="making" onSubmit={(e) => { e.preventDefault(); save(); }}><b>בניית פרט חדש</b><p>הפרט נבנה על הצומת הזה. אחרי השמירה הוא מופיע בספרייה לכל חיבור מאותו סוג{sim.length ? `, ואפשר להחיל אותו על ${sim.length} הצמתים הזהים` : ''}.</p>
+    <input className="txt" aria-label="שם הפרט החדש" placeholder="שם הפרט, למשל ברך של החברה" value={name} onChange={(e) => setName(e.target.value)} />
+    <div className="chips"><button className="btn main small" disabled={!name.trim() || empty || bad} title={empty ? 'עוד לא נוסף חלק' : bad ? 'קודם מתקנים את הבעיות שמופיעות למטה' : ''}>שמירה בספרייה</button><Btn small kind="ghost" onClick={() => { A.setJoint([j.id], before); setUi({ making: null, put: null }); }}>ביטול</Btn></div></form>;
 }
 
 /** הכוח הקובע והניצול, תמיד גלויים כשיש כוחות */

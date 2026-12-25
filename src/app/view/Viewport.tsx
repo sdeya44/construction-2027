@@ -2,9 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { jointName, type JointState } from '../../connect/engine';
 import { partRows } from '../../connect/parts';
 import { apart } from './angle';
+import { compVars, surfaces } from '../../connect/comps';
+import { coords, freeId, ghostOf, moved, newComp, surfAt } from '../../connect/place';
+import { evalExpr, type Vars } from '../../core/expr';
+import type { Val } from '../../model/types';
+import * as A from '../actions';
+import { setFresh } from './fresh';
 import { addElement, moveElements, patchObj } from '../actions';
 import { dist, norm, scale, sub, add, v3, type Vec3 } from '../../core/vec';
-import { activeChecks, get, goto, openJoint, select, setUi, useStore, viewApi, type State } from '../store';
+import { activeChecks, get, goto, openJoint, select, setUi, toast, useStore, viewApi, type State } from '../store';
 import { fmt, evalNumber, mtr } from '../ui/text';
 import { Scene3, type Palette, type Snap } from './scene';
 
@@ -54,16 +60,33 @@ export function Viewport({ readOnly }: { readOnly: boolean }) {
     if (readOnly) return;
     const key = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement; if (el.closest('input,select,textarea,dialog')) return; const u = get().ui;
-      if (e.key === 'Escape') { if (u.lib) setUi({ lib: null }); else if (u.tool) { if (pts.current.length) { pts.current = []; type(''); draw(); } else setUi({ tool: null }); } else if (u.partId) setUi({ partId: null }); else if (u.jointId) setUi({ jointId: null }); else if (u.solo) setUi({ solo: null }); else select([]); return; }
+      if (e.key === 'Escape') { if (u.lib) setUi({ lib: null }); else if (u.put) setUi({ put: null }); else if (u.tool) { if (pts.current.length) { pts.current = []; type(''); draw(); } else setUi({ tool: null }); } else if (u.partId) setUi({ partId: null }); else if (u.jointId) setUi({ jointId: null }); else if (u.solo) setUi({ solo: null }); else select([]); return; }
       if (!u.tool) return;
       if (/^[\d.*+/()-]$/.test(e.key) && pts.current.length === 1) { type(typedR.current + e.key); draw(); e.preventDefault(); } else if (e.key === 'Backspace') { type(typedR.current.slice(0, -1)); draw(); e.preventDefault(); } else if (e.key === 'Enter' && !el.closest('button')) { const q = target(); if (q) place(q); }
     };
     window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
   }, [readOnly]);
 
+  /** הנחת חלק חדש בצומת, וגרירה של חלק שנבחר */
+  const drag = useRef<{ id: string; part: string; dx: number; dy: number; at: { x: number; y: number } | null } | null>(null);
+  const joint = () => { const u = get().ui, j = u.jointId && !u.lib ? get().m.joints.get(u.jointId) : undefined, c = j ? A.current(j.id) : null; return j?.b && c && !get().busy ? { j, c } : null; };
+  const spot = (S: Scene3, x: number, y: number) => { const q = joint(), h = q && S.hitAt(x, y), s = h ? surfAt(q.j, h.id, h.p, h.dir) : null; return q && h && s ? { ...q, s, at: coords(s, h.p) } : null; };
+  const preview = (S: Scene3, x: number, y: number) => {
+    const u = get().ui; if (u.put) { const t = spot(S, x, y); if (!t) { S.ghost([]); setHover('מצביעים על המשטח שעליו יושב החלק'); return; } const v = compVars(t.j.site, t.j.params, t.c), n = newComp(u.put, 'X1', t.j, t.c, t.s, t.at.x, t.at.y), px = 'x' in n ? num(n.x, v) : 0, py = 'y' in n ? num(n.y, v) : 0; S.ghost(ghostOf(n, t.s, px, py, v)); setHover(`${t.s.name}. ${px === 0 && py === 0 ? 'במרכז' : `${Math.round(px)}, ${Math.round(py)} מ״מ מהמרכז`}`); return; }
+    const d = drag.current, q = joint(); if (!d || !q) return; const c = q.c.comps?.find((k) => k.id === d.id), s = c && surfaces(q.j.b!).find((k) => k.key === (c.k === 'stiff' ? `${c.on}.a` : c.on)), p = s && S.onPlane(x, y, s.o, s.n); if (!c || !s || !p) return;
+    const w = coords(s, p), v = compVars(q.j.site, q.j.params, q.c), n = moved(c, w.x - d.dx, w.y - d.dy, v, q.c.comps), px = num(n.x, v), py = 'y' in n ? num(n.y, v) : 0; d.at = { x: px, y: py }; S.ghost(ghostOf(n, s, px, py, v)); setHover(`${c.name}: ${Math.round(px)}, ${Math.round(py)} מ״מ מהמרכז`);
+  };
+  const grab = (S: Scene3, x: number, y: number): boolean => {
+    const u = get().ui, q = !u.put && u.build ? joint() : null, h = q && S.hitAt(x, y); if (!q || !h) return false; const m = get().m.byId.get(h.id), key = m?.partKey?.replace(/['.].*$/, '') ?? (m?.kind === 'bolt' ? h.id.split('#')[1]?.split('.')[0] : undefined), c = q.c.comps?.find((k) => k.id === key || (k.k === 'stiff' && `${k.id}a` === key) || (k.k === 'stiff' && `${k.id}b` === key)); if (!c) return false;
+    const s = surfaces(q.j.b!).find((k) => k.key === (c.k === 'stiff' ? `${c.on}.a` : c.on)), p = s && S.onPlane(x, y, s.o, s.n); if (!s || !p) return false; const w = coords(s, p), v = compVars(q.j.site, q.j.params, q.c); drag.current = { id: c.id, part: h.id, dx: w.x - num(c.x, v), dy: w.y - ('y' in c ? num(c.y, v) : 0), at: null }; S.ctl.enabled = false; return true;
+  };
+  const drop = (S: Scene3) => { const d = drag.current, q = joint(); drag.current = null; S.ghost([]); if (!d?.at || !q) return; setUi({ partId: d.part }); const c = q.c.comps?.find((k) => k.id === d.id); if (c) A.patchJoint(q.j.id, (k) => A.withComp(k, moved(c, d.at!.x, d.at!.y, compVars(q.j.site, q.j.params, q.c), q.c.comps))); };
+  const add1 = (S: Scene3, x: number, y: number) => { const u = get().ui, t = u.put && spot(S, x, y); if (!t) { toast('לוחצים על אחד החלקים של הצומת'); return; } const n = newComp(u.put!, freeId(u.put!, t.j, t.c), t.j, t.c, t.s, t.at.x, t.at.y); S.ghost([]); A.patchJoint(t.j.id, (c) => A.withComp(c, n)); setUi({ put: null, partId: n.k === 'bolts' ? `${t.j.id}#${n.id}` : null }); setFresh(n.id); };
+  useEffect(() => { if (!ui.put) sc.current?.ghost([]); }, [ui.put]);
+
   const down = useRef<{ x: number; y: number; box: boolean } | null>(null), xy = (e: React.PointerEvent) => { const r = cv.current!.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }, busy = useRef(0);
   const move = (e: React.PointerEvent) => {
-    const S = sc.current; if (!S) return; const q = xy(e), d = down.current;
+    const S = sc.current; if (!S) return; const q = xy(e), d = down.current; if (drag.current || (ui.put && !d)) { preview(S, q.x, q.y); cv.current!.style.cursor = drag.current ? 'grabbing' : 'crosshair'; return; }
     if (d?.box) { setRect([Math.min(d.x, q.x), Math.min(d.y, q.y), Math.abs(q.x - d.x), Math.abs(q.y - d.y)]); return; } if (d && Math.hypot(d.x - q.x, d.y - q.y) > 5) return;
     if (ui.tool) { const a = pts.current.length === 1 ? pts.current[0] : undefined, r = S.snap(q.x, q.y, a, e.shiftKey); snapR.current = r; const k = r && S.px(r.p); setSnap(r && k ? { ...r, x: k.x, y: k.y } : null); draw(); return; }
     const t = performance.now(); if (t - busy.current < 45 || e.pointerType === 'touch') return; busy.current = t;
@@ -71,9 +94,10 @@ export function Viewport({ readOnly }: { readOnly: boolean }) {
     const x = h?.kind === 'member' ? m.byId.get(h.id) : null; setHover(h?.kind === 'joint' ? title(s, h.id) : h?.kind === 'surface' ? env.surfaces.find((c) => c.s.id === h.id)?.s.name ?? '' : x ? x.partDesc ?? `${x.label} ${x.profile}, ${mtr(dist(x.start, x.end))} מ'` : '');
   };
   const up = (e: React.PointerEvent) => {
-    const S = sc.current, d = down.current; down.current = null; if (!S || !d) return; const q = xy(e); S.ctl.enabled = true;
+    const S = sc.current, d = down.current; down.current = null; if (!S || !d) return; const q = xy(e); S.ctl.enabled = true; if (drag.current) { const went = Math.hypot(d.x - q.x, d.y - q.y) > 4; if (!went) drag.current.at = null; drop(S); if (went) return; }
     if (d.box) { setRect(null); if (Math.hypot(d.x - q.x, d.y - q.y) > 6) { select([...new Set([...ui.sel, ...S.inBox(Math.min(d.x, q.x), Math.min(d.y, q.y), Math.max(d.x, q.x), Math.max(d.y, q.y))])]); return; } }
     if (Math.hypot(d.x - q.x, d.y - q.y) > 5 || e.button) return;
+    if (ui.put) { add1(S, q.x, q.y); return; }
     if (ui.tool) { if (e.pointerType === 'touch') snapR.current = S.snap(q.x, q.y, pts.current[0]); const t = target(); if (t) place(t); return; }
     const h = S.pick(q.x, q.y, ui.ws === 'envelope');
     if (!h) { if (ui.jointId) { if (ui.partId) setUi({ partId: null }); } else if (ui.ws === 'envelope') setUi({ surfaceId: null }); else if (!ui.jointId && !e.shiftKey && !e.ctrlKey) select([]); return; }
@@ -86,7 +110,7 @@ export function Viewport({ readOnly }: { readOnly: boolean }) {
   const dbl = () => { const x = m.byId.get(ui.sel[0] ?? ''); if (x?.objId && !ui.tool && ui.ws === 'model') select([], x.objId); };
   const a = pts.current[0], b = pts.current[1] ?? target(), delta = a && b ? sub(b, a) : null;
   return <div className={`vp ${ui.tool ? 'tooling' : ''}`} ref={box}>
-    <canvas ref={cv} aria-label="תצוגת המודל" onPointerDown={(e) => { const q = xy(e), bx = e.shiftKey && e.button === 0 && !ui.tool && ui.ws === 'model' && !readOnly; down.current = { ...q, box: bx }; if (bx) sc.current!.ctl.enabled = false; }} onPointerMove={move} onPointerUp={up} onPointerLeave={() => { sc.current?.hover(null); setHover(''); }} onDoubleClick={dbl} onContextMenu={(e) => { e.preventDefault(); if (ui.tool && !pts.current.length) setUi({ tool: null }); else { pts.current = []; draw(); } }} />
+    <canvas ref={cv} aria-label="תצוגת המודל" onPointerDown={(e) => { const q = xy(e), bx = e.shiftKey && e.button === 0 && !ui.tool && ui.ws === 'model' && !readOnly; down.current = { ...q, box: bx }; if (bx) sc.current!.ctl.enabled = false; else if (e.button === 0 && !readOnly && sc.current && grab(sc.current, q.x, q.y)) e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={move} onPointerUp={up} onPointerLeave={() => { sc.current?.hover(null); setHover(''); }} onDoubleClick={dbl} onContextMenu={(e) => { e.preventDefault(); if (ui.tool && !pts.current.length) setUi({ tool: null }); else { pts.current = []; draw(); } }} />
     <div className="tags" ref={tags} aria-hidden dir="ltr" /><div className="pins" ref={pins} aria-hidden dir="ltr" />
     {rect && <div className="lasso" style={{ left: rect[0], top: rect[1], width: rect[2], height: rect[3] }} />}
     {ui.tool && snap && <div className={`snap ${snap.x > (box.current?.clientWidth ?? 0) - 230 ? 'flip' : ''}`} style={{ left: snap.x, top: snap.y }}><i /><span>{snap.name}{delta && <b dir="ltr">{typed ? `${typed} m` : `${(dist(a!, b!) / 1000).toFixed(3)} m`}</b>}</span></div>}
@@ -96,6 +120,7 @@ export function Viewport({ readOnly }: { readOnly: boolean }) {
   </div>;
 }
 /** מספרי החלקים על הצומת, אותם מספרים כמו ברשימה */
+const num = (x: Val, v: Vars): number => { try { return evalExpr(x, v); } catch { return 0; } };
 let rowsOf: { j: JointState; r: ReturnType<typeof partRows> } | null = null;
 function mark(S: Scene3, el: HTMLElement | null) {
   if (!el) return; const { ui, m } = get(), j = ui.jointId && ui.pins && !ui.lib ? m.joints.get(ui.jointId) : undefined; if (!j) { el.replaceChildren(); return; }

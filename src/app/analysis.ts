@@ -52,6 +52,8 @@ export async function runAnalysis(model: AnalysisModel): Promise<string> {
   } catch (e) { set({ error: (e as Error).message }); }
   set({ state: 'idle' }); return R.error;
 }
+/** עוצר הרצה פעילה ומחכה שתסתיים, לפני שמשנים את המודל מתחתיה */
+export async function runDone(): Promise<void> { if (R.state === 'running') cancelRun(); while (R.state === 'running') await wait(100); }
 export const cancelRun = () => void call('/api/cancel', {}).catch((e: Error) => set({ error: e.message }));
 /** תוצאה מהשירות או מקובץ. הרצה שלא הושלמה מוצגת, ואינה נקלטת. */
 export function take(text: string) {
