@@ -44,7 +44,7 @@ describe('כל סוג מחבר נבנה נקי', () => {
     ...Object.fromEntries((['cleatPlate', 'cleatAngle'] as const).map((k) => [k, [free({ role: 'rafter', profile: 'IPE300', a: v(-3000, 0, 3000), b: v(3000, 0, 3000) }, { role: 'purlin', profile: 'C200x70x20x2.5', a: v(0, -3000, 3250), b: v(0, 3000, 3250) }), 'E1@E0']])),
     seatBolts: [free({ role: 'rafter', profile: 'IPE300', a: v(-3000, 0, 3000), b: v(3000, 0, 3000) }, { role: 'purlin', profile: 'IPE200', a: v(0, -3000, 3250), b: v(0, 3000, 3250) }), 'E1@E0'],
     ...Object.fromEntries(([['flyWeb', 'a'], ['flyLug', 'b']] as const).map(([k, e]): [string, [Project, string]] => { const p = structure('shed', { fly: 2 }); return [k, [p, `${derive(p).elems.find((x) => x.role === 'fly')!.id}:${e}`]]; })),
-    hangBolt: [structure('shed'), 'o/HW0.0.DA:a'], hangLug: [structure('shed'), 'o/HH0.L.T:b'],
+    hangBolt: [structure('shed'), 'o/HW0.0.1.DA:a'], hangLug: [structure('shed'), 'o/HH0.L.1.T:b'],
     seatWeld: [free({ role: 'rafter', profile: 'IPE300', a: v(-3000, 0, 3000), b: v(3000, 0, 3000) }, { role: 'purlin', profile: 'RHS100x50x4', a: v(0, -3000, 3200), b: v(0, 3000, 3200) }), 'E1@E0'],
   };
   for (const t of CONN_TYPES) if (t.key !== 'crossBolt') it(`${t.name} (${t.key})`, () => {

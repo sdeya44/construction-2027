@@ -8,8 +8,8 @@ import { newProject } from '../src/model/defaults';
 import type { Project } from '../src/model/types';
 import { buildStructure, defaultParams, generatorOf } from '../src/structures';
 
-/** ברירת המחדל של התוכנה עצמה, ולא הסככה החלשה של הבדיקות */
-const shed = (f: object = {}): Project => ({ ...newProject(), objects: [{ id: 'S1', gen: 'shed', name: 's', origin: { x: 0, y: 0, z: 0 }, rot: 0, params: { ...defaultParams(generatorOf('shed')), ...f } }] });
+/** ברירת המחדל של התוכנה עצמה, עם מוט תלייה אחד ובלי קווי קשירה. הקווים נבדקים ב-lines.test.ts */
+const shed = (f: object = {}): Project => ({ ...newProject(), objects: [{ id: 'S1', gen: 'shed', name: 's', origin: { x: 0, y: 0, z: 0 }, rot: 0, params: { ...defaultParams(generatorOf('shed')), lines: 0, girt: 'C200x80x25x3', hangP: 'L50x5', ...f } }] });
 const bad = (m: Model) => m.issues.filter((i) => i.severity === 'error').map((i) => i.message), hangs = (m: Model) => m.elems.filter((e) => e.role === 'hang');
 
 describe('מוטות תלייה לפטות קיר', () => {

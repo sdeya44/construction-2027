@@ -14,10 +14,10 @@ function onFlange(s: Site) {
   const q = common(s), r = sub(q.back, q.m.m.start), v = dot(r, q.m.f.v), side = v < 0 ? -1 : 1, [a, b] = flangeAt(q.m.s, side), u = dot(r, q.m.f.u); return { ...q, gap: Math.abs(v) - q.m.s.h / 2, e: Math.min(u - a, b - u), out: dot(q.n, scale(q.m.f.v, side)) };
 }
 /**
- * מוט תלייה: זוויתן שרגלו צמודה לאגף הפנימי של פטת קיר, ובורג אחד. אותו פרט למוט האנכי ולאלכסון.
+ * מוט תלייה: זוויתן שרגלו צמודה לאגף הפנימי של פטה, ובורג אחד. אותו פרט למוט האנכי ולאלכסון.
  */
 export const hangBolt: ConnType = {
-  key: 'hangBolt', carries: 'TC', name: 'בורג לאגף הפטה', desc: 'רגל הזוויתן צמודה לאגף הפנימי של פטת הקיר, ובורג אחד דרך שניהם.', families: ['hang'], params: [bolt, edge],
+  key: 'hangBolt', carries: 'TC', name: 'בורג לאגף הפטה', desc: 'רגל הזוויתן צמודה לאגף הפנימי של הפטה, ובורג אחד דרך שניהם.', families: ['hang'], params: [bolt, edge],
   defaults: (s) => { const d = boltD(common(s).S); return { d, e: edgeFor(d) }; },
   fits(s) {
     const no = base(s); if (no) return no; const q = onFlange(s), d = boltD(q.S);

@@ -11,6 +11,7 @@ import { sec } from '../profiles/sec';
 import { Reader } from '../structures/kit';
 import { inputKey, plan, type Combo } from './contract';
 import { spansOf, type Span } from './spans';
+import { idleBars, straightBars } from '../checks/member/lines';
 import { staysOf, type Seat, type Stay } from './stays';
 import { enclosure, type FreeWall, type Openings } from './openings';
 import { generatorOf, type Surface } from '../structures';
@@ -90,7 +91,7 @@ const halfFly = (m: Source) => { const n = new Map<string, number>(); for (const
 /** מה שנדרש מהמודל הפיזי */
 export interface Source { members: Member[]; joints: Map<string, JointState>; surfaces: Surface[]; analysisKey: string }
 export function buildAnalysisModel(p: Project, m: Source): Built {
-  const problems: string[] = [], notes: string[] = [], half = halfFly(m), mem = m.members.filter((x) => x.role && ['column', 'rafter', 'beam', 'brace', 'purlin', 'girt'].includes(x.kind) && !half.has(x.id)), F = new Map(mem.map((q) => [q.id, localFrame(q)] as const));
+  const problems: string[] = [], notes: string[] = [], half = halfFly(m), idle = idleBars(m.joints), mem = m.members.filter((x) => x.role && ['column', 'rafter', 'beam', 'brace', 'purlin', 'girt'].includes(x.kind) && !half.has(x.id)), F = new Map(mem.map((q) => [q.id, localFrame(q)] as const));
   const L = (q: Member) => F.get(q.id)!.length, at = (q: Member, t: number) => add(q.start, scale(F.get(q.id)!.ex, t));
   /** הנקודות הקרובות בין שני צירים */
   const near = (a: Member, b: Member): [number, number] => {
@@ -109,8 +110,8 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
    */
   const spring = (q: Member, t: number, l: number, S: number) => { const end = t > L(q) / 2, a = end ? t - l : t, b = end ? t : t + l; nodeAt(q, a); nodeAt(q, b); (springs.get(q.id) ?? springs.set(q.id, []).get(q.id)!).push({ a, b, I: (S * l) / 210000, key: `${q.profile}~${Math.round(S / 1e6)}/${Math.round(l)}` }); };
 
-  // המוטות שנפגשים על פטה אחת מוברגים זה ליד זה, עד 110 מ"מ מהאמצע. במודל הם נפגשים בנקודה אחת, הממוצע שלהם
-  const hung = new Map<string, number[][]>(); for (const J of m.joints.values()) if (J.family === 'hang' && J.site.main!.role === 'girt' && !half.has(J.site.sec.id)) { const l = hung.get(J.site.main!.id) ?? hung.set(J.site.main!.id, []).get(J.site.main!.id)!, g = l.find((x) => x.some((t) => Math.abs(t - J.site.t) < 150)); if (g) g.push(J.site.t); else l.push([J.site.t]); }
+  // המוטות שנפגשים על פטה אחת מוברגים זה ליד זה, עד 200 מ"מ מהקו. במודל הם נפגשים בנקודה אחת, הממוצע שלהם
+  const hung = new Map<string, number[][]>(); for (const J of m.joints.values()) if (J.family === 'hang' && ['girt', 'purlin'].includes(J.site.main!.role!) && !half.has(J.site.sec.id)) { const l = hung.get(J.site.main!.id) ?? hung.set(J.site.main!.id, []).get(J.site.main!.id)!, g = l.find((x) => x.some((t) => Math.abs(t - J.site.t) < 250)); if (g) g.push(J.site.t); else l.push([J.site.t]); }
   const late = (f: string) => Number(f === 'fly' || f === 'hang');
   for (const J of [...m.joints.values()].sort((a, b) => late(a.family) - late(b.family))) {
     const s = J.site, nm = `${FAMILY_NAME[J.family]} ${s.sec.profile}`;
@@ -131,7 +132,7 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
     }
     if (J.family === 'hang') {
       const q = s.sec;
-      if (s.main!.role !== 'girt') {
+      if (s.main!.role !== 'girt' && s.main!.role !== 'purlin') {
         // המוט נשאר במישור ציר הפטה, והקשר אל ציר הקורה כולל את כל ההיסט: הקורה מקבלת גם פיתול
         const low = [...m.joints.values()].find((x) => x.family === 'hang' && x.site.sec.id === q.id && x.id !== J.id)!.site, gm = low.main!, fq = F.get(q.id)!, a = nodeAt(s.main!, s.t), e = at(q, s.end === 'a' ? 0 : L(q)), node = `N${++nn}`; nodes.set(node, add(e, scale(fq.u, dot(sub(gm.start, e), fq.u))));
         const link = `LK${links.length + 1}`; links.push({ id: link, i: a, j: node, joint: J.id, web: v3(F.get(s.main!.id)!.ex), relJ: '' }); cuts.get(q.id)!.push({ t: s.end === 'a' ? 0 : L(q), node }); ends.push({ joint: J.id, member: q.id, at: s.end === 'a' ? 'i' : 'j', end: s.end }); continue;
@@ -152,6 +153,7 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
       ends.push({ joint: J.id, member: q.id, at: mid ? 'j' : end === 'a' ? 'i' : 'j', ...(mid ? { link: link! } : { end }) });
     }
   }
+  if (idle.size) notes.push(`${idle.size} מוטות שמחזיקים את האגף החופשי של הפטות אינם נספרים כקשירה של השלד. כל צירוף נפתר גם איתם (צירופים עם k), והכוח שנכפה עליהם נבדק במוטות ובמחברים שלהם`);
   if (half.size) notes.push(`${half.size} מוטות תמיכה או תלייה אינם מחוברים בשני הקצוות, ולכן אינם במודל ואינם תומכים`);
   if (propped.size) notes.push('מוטות התמיכה לאגף הפנימי נכללים במודל. ציר המוט הועבר למישור ציר הפטה, והפיתול הקטן שהאקסצנטריות הזו יוצרת בפטה אינו נכלל');
   if (hung.size) notes.push('מוטות התלייה מחוברים במודל לציר הפטה. ההיסט בין הציר לאגף הפנימי, והפיתול שהוא יוצר, אינם נכללים');
@@ -161,6 +163,7 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
   if (stubs.length) notes.push(`${stubs.length} זיזים קצרים מעבר לסמך: העומס עבר לצומת, והמומנט הקטן שלהם הוזנח`);
 
   // רכיבים
+  const upright = straightBars(m.joints);
   const elements: AnalysisModel['elements'] = [], sections: AnalysisModel['sections'] = {}, approx = new Set<string>();
   for (const q of mem) {
     const [a, b] = trim.get(q.id)!; nodeAt(q, a); nodeAt(q, b);
@@ -168,11 +171,11 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
     if (propped.has(q.id)) { const l = cuts.get(q.id)!.map((x) => x.t).filter((t) => t > a - 1 && t < b + 1).sort((x, y) => x - y); l.slice(1).forEach((t, i) => { const n = Math.ceil((t - l[i]!) / 1600); for (let k = 1; k < n; k++) nodeAt(q, l[i]! + ((t - l[i]!) * k) / n); }); }
     const c = cuts.get(q.id)!.filter((x) => x.t > a - 1 && x.t < b + 1).sort((x, y) => x.t - y.t), f = F.get(q.id)!, S = sec(q.profile), D = designProps(q.profile);
     if (!sections[q.profile]) { sections[q.profile] = { A: S.p.props.area, Iy: S.p.props.Iy, Iz: S.p.props.Iz, It: D.It ?? 0 }; if (!D.It) problems.push(`אין קבוע פיתול לפרופיל ${q.profile}`); if (Math.abs(D.Iyz) > 0.02 * S.p.props.Iy && !S.angle) approx.add(q.profile); }
-    const kind = q.role === 'fly' ? 'truss' as const : q.role === 'hang' ? (Math.abs(f.ex.z) > 0.9 ? 'truss' as const : 'tie' as const) : q.role === 'brace' ? (S.angle || S.p.family === 'RD' ? 'tie' as const : 'truss' as const) : 'frame' as const;
+    const kind = q.role === 'fly' ? 'truss' as const : q.role === 'hang' ? (upright.has(q.id) ? 'truss' as const : 'tie' as const) : q.role === 'brace' ? (S.angle || S.p.family === 'RD' ? 'tie' as const : 'truss' as const) : 'frame' as const;
     if (kind !== 'frame' && c.length > 2) problems.push(`אלכסון ${q.profile} מחובר גם באמצעו, וזה אינו נתמך`);
     const at0 = (k: number) => springs.get(q.id)?.find((x) => c[k]!.t > x.a - 1 && c[k + 1]!.t < x.b + 1);
     for (const x of springs.get(q.id) ?? []) sections[x.key] = { ...sections[q.profile]!, Iy: x.I };
-    for (let k = 0; k < c.length - 1; k++) elements.push({ id: `${q.id}#${k + 1}`, member: q.id, role: q.role!, profile: at0(k)?.key ?? q.profile, i: c[k]!.node, j: c[k + 1]!.node, x0: c[k]!.t, x1: c[k + 1]!.t, web: v3(f.v), relI: k !== 0 ? '' : rel.has(`${q.id}:a`) ? 'My,Mz' : relZ.has(`${q.id}:a`) ? 'Mz' : '', relJ: k !== c.length - 2 ? '' : rel.has(`${q.id}:b`) ? 'My,Mz' : relZ.has(`${q.id}:b`) ? 'Mz' : '', kind });
+    for (let k = 0; k < c.length - 1; k++) elements.push({ id: `${q.id}#${k + 1}`, member: q.id, role: idle.has(q.id) ? 'line' : q.role!, profile: at0(k)?.key ?? q.profile, i: c[k]!.node, j: c[k + 1]!.node, x0: c[k]!.t, x1: c[k + 1]!.t, web: v3(f.v), relI: k !== 0 ? '' : rel.has(`${q.id}:a`) ? 'My,Mz' : relZ.has(`${q.id}:a`) ? 'Mz' : '', relJ: k !== c.length - 2 ? '' : rel.has(`${q.id}:b`) ? 'My,Mz' : relZ.has(`${q.id}:b`) ? 'Mz' : '', kind });
   }
   if (approx.size) notes.push(`בפרופילים ${[...approx].join(', ')} הוזנחה מכפלת האינרציה: הכיפוף חושב בצירי הגוף והאגף`);
   const of = new Map<string, AnalysisModel['elements']>(); for (const e of elements) (of.get(e.member) ?? of.set(e.member, []).get(e.member)!).push(e);
@@ -221,7 +224,7 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
   const columns = mem.filter((q) => q.role === 'column' && Math.abs(F.get(q.id)!.ex.z) > 0.9 && supports.some((s) => cuts.get(q.id)!.some((c) => find(c.node) === find(s.node)))).map((q) => { const l = of.get(q.id)!, a = nodes.get(l[0]!.i)!, b = nodes.get(l[l.length - 1]!.j)!, flip = a.z > b.z; return { member: q.id, top: find(flip ? l[0]!.i : l[l.length - 1]!.j), bottom: find(flip ? l[l.length - 1]!.j : l[0]!.i), height: Math.abs(a.z - b.z), ...(dirs.get(q.objId ?? '') ?? { ax: [1, 0, 0] as Axis, ay: [0, 1, 0] as Axis }) }; });
   const used = new Set([...elements, ...links].flatMap((e) => [find(e.i), find(e.j)]));
   const M: Omit<AnalysisModel, 'inputKey'> = {
-    format: 'k27-model/5', units: { length: 'mm', force: 'N' }, modelKey: m.analysisKey, loadsKey: loadsKey(p), combos: plan(D.actions, D.factors, shapes, noWind, bases.length > 0), actions: D.actions, factors: D.factors,
+    format: 'k27-model/5', units: { length: 'mm', force: 'N' }, modelKey: m.analysisKey, loadsKey: loadsKey(p), combos: plan(D.actions, D.factors, shapes, noWind, bases.length > 0, elements.some((e) => e.role === 'line')), actions: D.actions, factors: D.factors,
     nodes: Object.fromEntries([...nodes].filter(([k]) => used.has(k)).map(([k, q]) => [k, v3(q)])), sections,
     elements: elements.map((e) => ({ ...e, i: find(e.i), j: find(e.j) })), links: links.map((l) => ({ ...l, i: find(l.i), j: find(l.j) })), supports: supports.map((s) => ({ ...s, node: find(s.node) })), bases: bases.map((x) => ({ ...x, node: find(x.node) })),
     ends: ends.map(({ end, ...e }) => { if (e.link) return e; const l = of.get(e.member)!; return { ...e, element: (end === 'a' ? l[0]! : l[l.length - 1]!).id }; }),

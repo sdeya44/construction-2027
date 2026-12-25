@@ -270,6 +270,9 @@ def build(M):
         for k, c in [(k, c) for k, c in C.items() if c['kind'] == 'uls' and not c['only']]:
             put(k + 'r', 'uls', c['factors'], c['text'] + '. בסיסים עם קפיץ', c['wind'], base=True)
         notes.append('כל צירוף הרס של השלד מחושב פעמיים: עם בסיסים פרקיים, ועם הקשיחות המחושבת של הבסיס והקרקע (צירופים עם r). השירות מחושב עם פרק')
+    if any(e['role'] == 'line' for e in M['elements']):  # מוטות שמחזיקים את האגף החופשי של הפטות: אינם נספרים בשלד, והכוח שנכפה עליהם נמסר להם בלבד
+        for k, c in [(k, c) for k, c in C.items() if c['kind'] == 'uls' and not c['only'] and not c['base']]:
+            put(k + 'k', 'uls', c['factors'], c['text'] + '. כוחות בקווי הקשירה של הפטות', c['wind'], 'line')
     if A['live'] and label:
         notes.append('עומס שימושי בגג אינו משולב עם רוח או שלג (EN 1991-1-1 3.3.2)')
     notes.append('רעידת אדמה, עגורנים, טמפרטורה והתנגשות לא נכללו')

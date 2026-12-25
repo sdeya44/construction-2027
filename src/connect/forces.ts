@@ -134,7 +134,7 @@ export function readReport(o: { report?: unknown }): AnalysisReport | null {
   const n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
   return {
     status: r.status!, check: String(r.check ?? ''), facts: list(r.facts), notes: list(r.notes), reasons: list(r.reasons),
-    combos: r.combos.map((c) => ({ id: String(c.id), kind: c.kind === 'sls' ? 'sls' : 'uls', text: String(c.text ?? ''), ok: c.ok === true, ...(c.why ? { why: String(c.why) } : {}), ...(c.stay ? { stay: String(c.stay) } : {}), ...(c.only === 'purlin' || c.only === 'clad' ? { only: c.only } : {}), d: n(c.d), drift: n(c.drift), slack: n(c.slack), amp: n(c.amp), residual: n(c.residual), diff: c.diff ? { N: n(c.diff.N), M: n(c.diff.M), d: n(c.diff.d) } : null })),
+    combos: r.combos.map((c) => ({ id: String(c.id), kind: c.kind === 'sls' ? 'sls' : 'uls', text: String(c.text ?? ''), ok: c.ok === true, ...(c.why ? { why: String(c.why) } : {}), ...(c.stay ? { stay: String(c.stay) } : {}), ...(c.only === 'purlin' || c.only === 'clad' || c.only === 'line' ? { only: c.only } : {}), d: n(c.d), drift: n(c.drift), slack: n(c.slack), amp: n(c.amp), residual: n(c.residual), diff: c.diff ? { N: n(c.diff.N), M: n(c.diff.M), d: n(c.diff.d) } : null })),
   };
 }
 
@@ -172,6 +172,8 @@ export function parseForces(text: string): Omit<ForceSet, 'at'> {
   // בלי דוח אי אפשר לדעת איזה צירוף מקומי: צירופים שחסרים יחד באותם אלמנטים נחשבים קבוצה כזו
   const rows = Object.entries(joints).flatMap(([j, l]) => [...new Set(l.map((e) => e.member))].map((m) => ({ j, m, has: new Set(l.filter((e) => e.member === m).map((e) => e.combo)) }))), combos = [...new Set(rows.flatMap((r) => [...r.has]))];
   const only = new Map(report ? report.combos.filter((c) => c.only).map((c) => [c.id, c.only as string] as const) : combos.filter((c) => rows.some((r) => !r.has.has(c))).map((c) => [c, 'local'] as const)), base = combos.filter((c) => !only.has(c)), groups = [...new Set(only.values())].map((g) => combos.filter((c) => only.get(c) === g));
-  for (const r of rows) if ((combos.length && !base.length) || base.some((c) => !r.has.has(c)) || groups.some((g) => g.some((c) => r.has.has(c)) && g.some((c) => !r.has.has(c)))) throw new Error(`בצומת ${r.j} חסרים צירופים לאלמנט ${r.m}`);
+  // מוט שמחזיק רק את האגף החופשי מקבל כוחות מהצירופים שלו בלבד
+  const own = (r: (typeof rows)[number]) => [...r.has].every((c) => only.get(c) === 'line');
+  for (const r of rows) if ((!own(r) || !r.has.size) && (combos.length && !base.length) || (!own(r) && base.some((c) => !r.has.has(c))) || groups.some((g) => g.some((c) => r.has.has(c)) && g.some((c) => !r.has.has(c)))) throw new Error(`בצומת ${r.j} חסרים צירופים לאלמנט ${r.m}`);
   return { engine: o.engine?.name ?? 'לא צוין', version: o.engine?.version ?? '', modelKey: o.modelKey, joints, ...(o.members !== undefined ? { members } : {}), ...(o.defl !== undefined ? { defl } : {}), ...(typeof o.loadsKey === 'string' ? { loadsKey: o.loadsKey } : {}), ...(typeof o.inputKey === 'string' ? { inputKey: o.inputKey } : {}), ...(report ? { report } : {}) };
 }

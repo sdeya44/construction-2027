@@ -171,11 +171,11 @@ function flies(e: Info, near: Info[], put: (s: Site) => void): void {
   }
 }
 
-/** מוט תלייה: קצה על האגף הפנימי של פטת קיר, או מתחת לקורת הגג בחזית */
+/** מוט תלייה: קצה על האגף הפנימי של פטה, או מתחת לקורת הגג בחזית */
 function hangs(e: Info, near: Info[], put: (s: Site) => void): void {
   for (const end of ['a', 'b'] as EndKey[]) {
     const p = endPoint(e.m, end); let best: { q: Info; t: number; c: Vec3; d: number } | null = null;
-    for (const q of near) { if ((q.role !== 'girt' && q.role !== 'rafter') || Math.abs(dot(e.ex, q.ex)) > 0.97) continue; const r = nearest(p, q); if (r.d <= (q.role === 'rafter' ? 200 : 0) + secOf(q.m.profile).h / 2 + secOf(e.m.profile).b / 2 + secOf(q.m.profile).b / 2 && (!best || (q.role === 'girt') > (best.q.role === 'girt') || (q.role === best.q.role && r.d < best.d))) best = { q, t: r.t, c: r.c, d: r.d }; }
+    for (const q of near) { if ((!SEAT[q.role] && q.role !== 'rafter') || Math.abs(dot(e.ex, q.ex)) > 0.97) continue; const r = nearest(p, q); if (r.d <= (q.role === 'rafter' ? 200 : 0) + secOf(q.m.profile).h / 2 + secOf(e.m.profile).b / 2 + secOf(q.m.profile).b / 2 && (!best || Number(q.role !== 'rafter') > Number(best.q.role !== 'rafter') || (q.role === best.q.role && r.d < best.d))) best = { q, t: r.t, c: r.c, d: r.d }; }
     if (best) { e.n++; best.q.n++; put({ id: `${e.m.id}:${end}`, family: 'hang', sec: e.m, end, main: best.q.m, p: best.c, t: best.t, dir: scale(e.ex, end === 'a' ? 1 : -1) }); }
   }
 }

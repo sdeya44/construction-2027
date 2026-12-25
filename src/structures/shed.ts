@@ -1,7 +1,7 @@
 import { flangeAt } from '../connect/types/hang';
 import { add, cross, norm, scale, sub, v3, type Vec3 } from '../core/vec';
 import { localFrame } from '../geometry/frame';
-import { freeSide, sec } from '../profiles/sec';
+import { freeSide, sec, type Sec } from '../profiles/sec';
 import { between, cum, divide, mids, type Generator } from './kit';
 
 const I = ['IPE', 'HEA', 'HEB', 'HEM', 'INP'] as const, H = ['RHS', 'SHS', 'CHS'] as const;
@@ -21,10 +21,10 @@ export const shed: Generator = {
     { key: 'column', label: 'עמוד', kind: 'profile', def: 'IPE550', families: [...I, ...H], group: 'שלד' },
     { key: 'rafter', label: 'קורת גג', kind: 'profile', def: 'IPE450', families: [...I, ...H], group: 'שלד' },
     { key: 'eave', label: 'קורת קשר בראש העמודים', kind: 'profile', def: 'HEA140', families: [...I, ...H], group: 'שלד' },
-    { key: 'purlin', label: 'פטת גג', kind: 'profile', def: 'Z260x67x24x2.5', families: ['Z', 'C', 'IPE', 'RHS'], group: 'גג וקירות' },
+    { key: 'purlin', label: 'פטת גג', kind: 'profile', def: 'Z300x80x25x3', families: ['Z', 'C', 'IPE', 'RHS'], group: 'גג וקירות' },
     { key: 'purlinStep', label: 'מרווח פטות גג', kind: 'm', def: 1500, min: 400, max: 3000, group: 'גג וקירות' },
     { key: 'girts', label: 'פטות קיר', kind: 'bool', def: true, group: 'גג וקירות' },
-    { key: 'girt', label: 'פטת קיר', kind: 'profile', def: 'C200x80x25x3', families: ['C', 'Z', 'RHS'], group: 'גג וקירות', when: (p) => p.girts !== false },
+    { key: 'girt', label: 'פטת קיר', kind: 'profile', def: 'Z260x67x24x3', families: ['C', 'Z', 'RHS'], group: 'גג וקירות', when: (p) => p.girts !== false },
     { key: 'girtStep', label: 'מרווח פטות קיר', kind: 'm', def: 1500, min: 400, max: 3000, group: 'גג וקירות', when: (p) => p.girts !== false },
     { key: 'girtTop', label: 'פטת קיר עליונה, ליד השפה', kind: 'bool', def: true, old: false, group: 'גג וקירות', hint: 'מחזיקה את הקצה העליון של החיפוי בקירות האורך. בלעדיה הפטה שמתחתיה נושאת גם את הרצועה שמעליה', when: (p) => p.girts !== false },
     { key: 'gable', label: 'עמודי חזית', kind: 'bool', def: true, group: 'גג וקירות' },
@@ -38,7 +38,8 @@ export const shed: Generator = {
     { key: 'flyCol', label: 'תמיכה לאגף הפנימי בעמודים, כל כמה פטות קיר', kind: 'int', def: 0, min: 0, max: 12, group: 'ייצוב', hint: '0: ללא. גם בעמודי החזית. המוט מעביר לחיצה לפטת הקיר, ופטה חלשה כמו C150x50 אינה עומדת בה', when: (p) => p.girts !== false && cold(p.girt ?? 'C200') },
     { key: 'flyP', label: 'זוויתן התמיכה', kind: 'profile', def: 'L60x6', families: ['L'], group: 'ייצוב', when: (p) => Number(p.fly) > 0 || Number(p.flyCol) > 0 },
     { key: 'hang', label: 'מוטות תלייה לפטות הקיר', kind: 'bool', def: true, old: false, group: 'ייצוב', hint: 'זוויתן באמצע כל מרווח, מפטה לפטה, ובמרווח העליון שני אלכסונים אל העמודים. בחזית המוט נתלה על קורת הגג. דורש פטות C או Z', when: (p) => p.girts !== false && cold(p.girt ?? 'C200') },
-    { key: 'hangP', label: 'זוויתן התלייה', kind: 'profile', def: 'L50x5', families: ['L'], group: 'ייצוב', when: (p) => p.hang === true },
+    { key: 'lines', label: 'קווי קשירה לאגף החופשי של הפטות, בכל מרווח', kind: 'int', def: 2, old: 0, min: 0, max: 2, group: 'ייצוב', hint: 'זוויתנים מפטה לפטה על האגף הפנימי, בגג ובקיר, עם אלכסון עיגון לכל כיוון. מונעים מהאגף שהחיפוי אינו מחזיק לקרוס לצד. 0: בלי, ובקיר נשאר מוט תלייה אחד' },
+    { key: 'hangP', label: 'זוויתן התלייה והקשירה', kind: 'profile', def: 'L60x6', families: ['L'], group: 'ייצוב', when: (p) => p.hang === true || Number(p.lines) > 0 },
   ],
   build(b, p) {
     const span = p.num('span'), n = p.num('nspan'), ys = cum(p.spans('bays')), fk = p.keys('bays'), Hh = p.num('height'), sl = p.num('slope') / 100;
@@ -84,6 +85,30 @@ export const shed: Generator = {
       b.el(`E${i}.${fk[f]!}`, 'beam', p.str('eave'), v3(x, y, z), v3(x, ys[f + 1]!, z));
     }));
 
+    const sh = sec(p.str('hangP')), NL = p.num('lines');
+    /**
+     * קווי זוויתנים על האגף הפנימי של פטות, במרווח אחד. l: אורך המרווח. zs: הפטות לפי הסדר. at: הנקודה על ציר הפטה. half: חצי רוחב הנושא בכל צד.
+     * roof: בחזית, תחתית קורת הגג. busy: פטות שמוט תמיכה תופס בהן את המקום ליד הנושא.
+     */
+    const hang = (Q: Sec, key: string, zs: number[], zk: string[], l: number, at: (s: number, z: number) => Vec3, out: Vec3, half: [number, number], roof?: (s: number) => number, busy: (k: number) => boolean = () => false) => {
+      if (!Q.cold || !sh.angle || zs.length < 2 || l < 2000) return; const f = localFrame({ start: at(0, 0), end: at(l, 0), refUp: out, rollDeg: 0, mirror: false }), [u0, u1] = flangeAt(Q, -1), n = scale(out, -1);
+      const pt = (s: number, z: number) => add(at(s, z), add(scale(n, (Q.h + sh.b) / 2), scale(f.u, (u0 + u1) / 2))), put = (k: string, a: Vec3, c: Vec3) => b.el(k, 'hang', p.str('hangP'), a, c, cross(norm(sub(c, a)), n)), top = zs.length - 1;
+      const ridge = !!roof && roof(l / 2) > roof(l / 2 - 300) + 1 && roof(l / 2) > roof(l / 2 + 300) + 1;
+      /** קו אחד. name: סיומת למזהה, כדי ששמות הקו היחיד לא ישתנו. sides: לאיזה נושא פונים האלכסונים */
+      const line = (c0: number, name: string, sides: (0 | 1)[]) => {
+        const gap = roof ? roof(c0) - 45 - zs[top]! : 0, tip = (k: 0 | 1, i: number) => { const d = busy(i) ? 620 : 50; return k ? l - half[1] - d : half[0] + d; }, off = (k: 0 | 1, d: number) => c0 + (k ? d : -d);
+        zs.slice(1, roof && gap <= 160 ? -1 : undefined).forEach((z, k) => { const s = c0 + (k % 2 ? 30 : -30); put(`${key}${name}.${zk[k]!}`, pt(s, zs[k]!), pt(s, z)); });
+        // בחזית: עד קורת הגג. אלכסון שם היה פועל כקשירה כשהמסגרת זזה לצד. פטה שצמודה לקורה אינה נתלית
+        if (roof) { const c = c0 + (top % 2 ? 30 : -30); put(`${key}${name}.T`, pt(c, gap > 160 ? zs[top]! : zs[top - 1]!), add(at(c, roof(c) - 45), scale(n, (Q.h + sh.b) / 2))); return; }
+        // האלכסון מתחיל בפטה רחוקה מספיק, כדי שלא יהיה שטוח
+        let hi = top; while (hi > 1 && busy(hi)) hi--; if (busy(hi)) hi = top; let low = hi - 1; while (low > 0 && zs[hi]! - zs[low]! < 0.15 * l) low--;
+        for (const k of sides) put(`${key}${name}.D${'AB'[k]!}`, pt(off(k, 110), zs[low]!), pt(tip(k, hi), zs[hi]!));
+        // לכיוון השני: עד הפטה הראשונה
+        if (NL) { let up = 1; while (up < top && zs[up]! - zs[0]! < 0.15 * l) up++; for (const k of sides) put(`${key}${name}.D${'CD'[k]!}`, pt(off(k, up === low ? 200 : 110), zs[up]!), pt(tip(k, 0), zs[0]!)); }
+      };
+      // אמצע המרווח מתחת לרכס: פלטות הרכס תופסות את המקום, ולכן המוט זז הצידה
+      if (NL < 2) line(ridge ? l / 2 - 500 : l / 2, '', [0, 1]); else { line(l / 3, '.1', [0]); line((2 * l) / 3, '.2', [1]); }
+    };
     const posts = p.bool('gable') ? xs.slice(0, -1).flatMap((x) => divide(x, x + span, p.num('postStep')).slice(1, -1)) : [];
     // פטות גג
     const pur = p.str('purlin'), sp = sec(pur), over = p.num('over');
@@ -95,8 +120,10 @@ export const shed: Generator = {
       px.forEach((x, k) => {
         const c = add(v3(x, 0, Hh + Math.abs(x - q.a) * sl), scale(nrm, sp.h / 2));
         b.line(`P${q.key}.${pk[k]!}`, 'purlin', pur, ys.map((y) => v3(c.x, y, c.z)), nrm, over, fk);
+        /** בפטה הזו יש מוט תמיכה ליד כל נושא */ const held = (k: number) => { const n = p.num('fly'); return !!n && k > 0 && !(mono && k === px.length - 1) && (px.length - 1 - k) % n === 0; };
+        if (NL && !k) { const s0 = 1 / cos; ys.slice(0, -1).forEach((y, f) => hang(sp, `HR${q.key}.${fk[f]!}`, px.map((x) => Math.abs(x - px[0]!) * s0), pk, ys[f + 1]! - y, (s, d) => v3(c.x + dir * d * cos, y + s, c.z + d * cos * sl), nrm, [sr.b / 2, sr.b / 2], undefined, held)); }
         // נספר מהרכס: שם האגף הפנימי לחוץ ביותר בעילוי. הפטה שליד עמוד צמודה לברך, ואין בה מוט
-        const n = p.num('fly'); if (n && k && !(mono && k === px.length - 1) && (px.length - 1 - k) % n === 0) late.push(() => ys.forEach((y, f) => {
+        if (held(k)) late.push(() => ys.forEach((y, f) => {
           const at = add(v3(c.x, y, c.z), scale(nrm, -(sp.h + sr.h) / 2)), to = [side(f), -side(f) as 1 | -1].find((s) => (s > 0 ? f < ys.length - 1 : f > 0) && !taken(s > 0 ? f : f - 1, at) && !tied2(s > 0 ? f : f - 1, at, s)); if (to && !((f === 0 || f === ys.length - 1) && posts.some((x) => Math.abs(x - at.x) < 300))) fly(`FB${q.key}.${pk[k]!}.${fk[f]!}`, at, nrm, v3(0, 1, 0), to, raf, pur);
         }));
       });
@@ -115,20 +142,7 @@ export const shed: Generator = {
     // פטות קיר
     if (p.bool('girts')) {
       const nf = p.num('flyCol'), step = p.num('girtStep'), g = p.str('girt'), zMax = Math.max(...xs.map(top), mono ? 0 : Hh + (span / 2) * sl);
-      /** l: הסמכים של מרווח אחד. zs: הפטות שקיימות בו, מלמטה. at: הנקודה על ציר הפטה. half: חצי רוחב העמוד בכל צד */
-      const sh = sec(p.str('hangP')), hang = (key: string, zs: number[], zk: string[], l: number, at: (s: number, z: number) => Vec3, out: Vec3, half: [number, number], roof?: (s: number) => number) => {
-        if (!p.bool('hang') || !sg.cold || !sh.angle || zs.length < 2 || l < 2000) return; const f = localFrame({ start: at(0, 0), end: at(l, 0), refUp: out, rollDeg: 0, mirror: false }), [u0, u1] = flangeAt(sg, -1), n = scale(out, -1);
-        const pt = (s: number, z: number) => add(at(s, z), add(scale(n, (sg.h + sh.b) / 2), scale(f.u, (u0 + u1) / 2))), put = (k: string, a: Vec3, c: Vec3) => b.el(k, 'hang', p.str('hangP'), a, c, cross(norm(sub(c, a)), n)), top = zs.length - 1;
-        // אמצע המרווח מתחת לרכס: פלטות הרכס תופסות את המקום, ולכן המוט זז הצידה
-        const c0 = roof && roof(l / 2) > roof(l / 2 - 300) + 1 && roof(l / 2) > roof(l / 2 + 300) + 1 ? l / 2 - 500 : l / 2, gap = roof ? roof(c0) - 45 - zs[top]! : 0;
-        zs.slice(1, roof && gap <= 160 ? -1 : undefined).forEach((z, k) => { const s = c0 + (k % 2 ? 30 : -30); put(`${key}.${zk[k]!}`, pt(s, zs[k]!), pt(s, z)); });
-        // בחזית: עד קורת הגג. אלכסון שם היה פועל כקשירה כשהמסגרת זזה לצד. פטה שצמודה לקורה אינה נתלית
-        if (roof) { const c = c0 + (top % 2 ? 30 : -30); put(`${key}.T`, pt(c, gap > 160 ? zs[top]! : zs[top - 1]!), add(at(c, roof(c) - 45), scale(n, (sg.h + sh.b) / 2))); return; }
-        // האלכסון מתחיל בפטה נמוכה מספיק, כדי שלא יהיה שטוח
-        let low = top - 1; while (low > 0 && zs[top]! - zs[low]! < 0.15 * l) low--;
-        put(`${key}.DA`, pt(l / 2 - 110, zs[low]!), pt(half[0] + 50, zs[top]!)); put(`${key}.DB`, pt(l / 2 + 110, zs[low]!), pt(l - half[1] - 50, zs[top]!));
-      };
-      const levels = (lim: number) => { const l: number[] = []; for (let z = Math.min(step, 1200); z < lim; z += step) l.push(z); return l; };
+            const levels = (lim: number) => { const l: number[] = []; for (let z = Math.min(step, 1200); z < lim; z += step) l.push(z); return l; };
       for (const [e, x, out] of [[0, 0, -1], [1, W, 1]] as const) {
         const xf = x + out * (sc.h / 2 + sg.h / 2);
         const lim = top(x) - drop - sr.h / 2 - 150, zs = levels(lim); if (p.bool('girtTop') && lim - (zs[zs.length - 1] ?? 0) > 400) zs.push(lim); const wk = b.ids(`W${e}`, zs, 'start');
@@ -136,12 +150,12 @@ export const shed: Generator = {
           b.line(`W${e}.${wk[k]!}`, 'girt', g, ys.map((y) => v3(xf, y, z)), v3(out, 0, 0), over, fk);
           if (nf && (k + 1) % nf === 0) ys.forEach((y, f) => fly(`FC${e}.${wk[k]!}.${fk[f]!}`, v3(x, y, z), v3(out, 0, 0), v3(0, 1, 0), side(f), col, g));
         });
-        ys.slice(0, -1).forEach((y, f) => hang(`HW${e}.${fk[f]!}`, zs, wk, ys[f + 1]! - y, (s, z) => v3(xf, y + s, z), v3(out, 0, 0), [sc.b / 2, sc.b / 2]));
+        if (p.bool('hang') || NL) ys.slice(0, -1).forEach((y, f) => hang(sg, `HW${e}.${fk[f]!}`, zs, wk, ys[f + 1]! - y, (s, z) => v3(xf, y + s, z), v3(out, 0, 0), [sc.b / 2, sc.b / 2]));
       }
       if (p.bool('gable')) for (const [e, y, out] of [[0, 0, -1], [1, ys[last]!, 1]] as const) {
         const yf = y + out * (sc.b / 2 + sg.h / 2), sup = [...xs, ...posts].sort((a, c) => a - c);
         const zs = levels(zMax), hk = b.ids(`H${e}`, zs, 'start'), w = (x: number) => (posts.includes(x) ? sec(p.str('post')).b : sc.h) / 2;
-        sup.slice(1).forEach((x1, i) => { const x0 = sup[i]!, k = zs.filter((z) => [x0, x1].every((x) => top(x) - drop - sr.h / 2 > z + sg.b)).length; hang(`HH${e}.${x0 === 0 ? 'L' : gk[posts.indexOf(x0)] ?? `C${xs.indexOf(x0)}`}`, zs.slice(0, k), hk, x1 - x0, (s, z) => v3(x0 + s, yf, z), v3(0, out, 0), [w(x0), w(x1)], (s) => top(x0 + s) - drop - sr.h / 2 / cos); });
+        if (p.bool('hang') || NL) sup.slice(1).forEach((x1, i) => { const x0 = sup[i]!, k = zs.filter((z) => [x0, x1].every((x) => top(x) - drop - sr.h / 2 > z + sg.b)).length; hang(sg, `HH${e}.${x0 === 0 ? 'L' : gk[posts.indexOf(x0)] ?? `C${xs.indexOf(x0)}`}`, zs.slice(0, k), hk, x1 - x0, (s, z) => v3(x0 + s, yf, z), v3(0, out, 0), [w(x0), w(x1)], (s) => top(x0 + s) - drop - sr.h / 2 / cos); });
         zs.forEach((z, k) => {
           // רק בין סמכים שמגיעים לגובה הזה
           let run: Vec3[] = []; const runs: Vec3[][] = [];
