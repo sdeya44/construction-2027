@@ -13,7 +13,7 @@ import { activeChecks, get } from '../store';
 import type { Show, Ui, ViewKind } from '../store';
 
 /** צבעי התצוגה, לפי ערכת הנושא */
-export interface Palette { bg: string; grid: string; edge: string; steel: string; light: string; second: string; plate: string; bolt: string; select: string; ok: string; warn: string; bad: string; none: string }
+export interface Palette { bg: string; bg2: string; grid: string; edge: string; steel: string; light: string; second: string; plate: string; bolt: string; select: string; ok: string; warn: string; bad: string; none: string }
 export type Pick = { kind: 'member'; id: string } | { kind: 'joint'; id: string } | { kind: 'surface'; id: string };
 export interface Snap { p: Vec3; name: string }
 interface Range { m: Member; start: number; count: number; box: THREE.Box3; color: THREE.Color }
@@ -63,7 +63,8 @@ export class Scene3 {
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0xb4bcc4, 1.35), this.key, this.key.target, fill, this.grp, this.temp);
     this.palette(pal);
   }
-  palette(p: Palette) { this.pal = p; this.scene.background = new THREE.Color(p.bg); }
+  palette(p: Palette) { this.pal = p; const c = document.createElement('canvas'); c.width = 2; c.height = 256; const x = c.getContext('2d')!, g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, p.bg); g.addColorStop(0.55, p.bg); g.addColorStop(1, p.bg2); x.fillStyle = g; x.fillRect(0, 0, 2, 256); this.sky?.dispose(); this.sky = new THREE.CanvasTexture(c); this.sky.colorSpace = THREE.SRGBColorSpace; this.scene.background = this.sky; }
+  private sky: THREE.CanvasTexture | null = null;
   dispose() { cancelAnimationFrame(this.raf); this.ctl.dispose(); this.clear(this.grp); this.clear(this.temp); this.env?.dispose(); this.key.shadow.map?.dispose(); this.ren.dispose(); }
   private lift = 0;
   /** מרים את מרכז התצוגה מעל עורך הפלטה, כדי שהצומת לא יוסתר */
@@ -89,7 +90,11 @@ export class Scene3 {
     if (ui.show.clad && !joint) this.clad(env, ui, p);
     if (ui.show.grid && !joint) this.gridLines(ui);
     if (!joint && (ui.ws === 'joints' || ui.ws === 'check')) this.markers(m, ui);
-    this.sun(!!joint, visible.length > 0 || this.surfaces.length > 0); this.draw();
+    if (!joint && ui.view.k === '3d' && visible.length) this.ground(); this.sun(!!joint, visible.length > 0 || this.surfaces.length > 0); this.draw();
+  }
+  /** הרצפה עצמה שקופה, ורואים עליה רק את הצל */
+  private ground() {
+    const b = this.bounds(), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), r = Math.max(s.x, s.y, s.z) * 2.2, k = new THREE.Mesh(new THREE.PlaneGeometry(r, r), new THREE.ShadowMaterial({ color: 0x1d2a35, opacity: 0.16, depthWrite: false })); k.position.set(c.x, c.y, Math.min(0, b.min.z) - 2); k.receiveShadow = true; k.renderOrder = -1; this.grp.add(k);
   }
   /** האור מכסה בדיוק את מה שמוצג, כדי שהצל יהיה חד גם בצומת וגם בסככה שלמה */
   private sun(joint: boolean, any: boolean) {

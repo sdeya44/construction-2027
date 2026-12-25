@@ -48,7 +48,9 @@ export interface Ui {
   show: Show;
   /** להציג רק את האלמנטים האלה */
   solo: string[] | null;
-  dialog: 'settings' | 'basis' | 'gallery' | 'sheets' | 'help' | null;
+  dialog: 'settings' | 'basis' | 'gallery' | 'sheets' | 'help' | 'actions' | null;
+  /** מה לפתוח בתוך המסך שמגיעים אליו, למשל basis:wind או make:nest */
+  focus: string | null;
   sheetId: string | null;
   /** ספריית המחברים פתוחה: צורת המפגש והפרופילים. jointId: נפתחה מצומת בפרויקט */
   lib: LibView | null;
@@ -57,7 +59,7 @@ export interface Ui {
 /** failed: למה החישוב של p לא הושלם. כל עוד הוא קיים, m ו-env שייכים לקלט אחר ומשמשים לצפייה בלבד. */
 export interface State { p: Project; m: Model; env: Envelope; failed: string | null; busy: boolean; canUndo: boolean; canRedo: boolean; dirty: boolean; ui: Ui; fileName: string | null }
 
-const ui0: Ui = { ws: 'model', sel: [], objId: null, jointId: null, surfaceId: null, partId: null, pins: false, dims: true, dim: null, linking: false, offer: null, dimGroup: null, strip: true, put: null, making: null, build: false, xray: false, family: null, tool: null, level: 0, view: { k: '3d' }, show: { bolts: true, plates: true, clad: false, edges: true, grid: true }, solo: null, dialog: null, sheetId: null, lib: null, toast: null };
+const ui0: Ui = { ws: 'model', sel: [], objId: null, jointId: null, surfaceId: null, partId: null, pins: false, dims: true, dim: null, linking: false, offer: null, dimGroup: null, strip: true, put: null, making: null, build: false, xray: false, family: null, tool: null, level: 0, view: { k: '3d' }, show: { bolts: true, plates: true, clad: false, edges: true, grid: true }, solo: null, dialog: null, focus: null, sheetId: null, lib: null, toast: null };
 const calc = (p: Project) => { const m = derive(p); return { m, env: buildEnvelope(p, m.surfaces) }; };
 /** חישוב בפתיחת קובץ. קובץ שהחישוב שלו נכשל עדיין נפתח: מוצגים האלמנטים בלי מחברים, כדי שאפשר יהיה לתקן ולשמור. */
 function calcOpen(p: Project): ReturnType<typeof calc> & { failed: string | null } {

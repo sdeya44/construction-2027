@@ -1,11 +1,11 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import '@fontsource/assistant/hebrew-400.css';
-import '@fontsource/assistant/hebrew-600.css';
-import '@fontsource/assistant/hebrew-700.css';
-import '@fontsource/assistant/latin-400.css';
-import '@fontsource/assistant/latin-600.css';
-import '@fontsource/assistant/latin-700.css';
+import '@fontsource/ibm-plex-sans-hebrew/hebrew-400.css';
+import '@fontsource/ibm-plex-sans-hebrew/hebrew-600.css';
+import '@fontsource/ibm-plex-sans-hebrew/hebrew-700.css';
+import '@fontsource/ibm-plex-sans-hebrew/latin-400.css';
+import '@fontsource/ibm-plex-sans-hebrew/latin-600.css';
+import '@fontsource/ibm-plex-sans-hebrew/latin-700.css';
 import './app.css';
 import wasm from 'manifold-3d/manifold.wasm?url';
 import { loadKernel } from '../geometry/kernel';
