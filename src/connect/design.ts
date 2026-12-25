@@ -10,6 +10,7 @@ import { P, runCheck, type ConnType } from './conntype';
 import { casesOf, checkCases, holds, type LoadCase } from './forces';
 import { allElems, derive, invalidParam, type JointState, type Model } from './engine';
 import { connType, typesFor } from './registry';
+import { broken, settle } from './links';
 import { detailKey, isStudio, parseDetail, request } from './studio';
 import { TEMPLATES } from './templates';
 
@@ -79,8 +80,8 @@ function sizeChoice(p: Project, j0: JointState, t: ConnType, choice: ConnChoice,
       const params: ConnParams = { ...base, ...(d ? { d } : {}) }; for (const q of ['t', 'tf', 'tw', 'a', 'aF', 'aW']) if (typeof params[q] === 'number') params[q] = Math.ceil(Number(params[q]) * k);
       if (d > d0 && typeof params.e === 'number') params.e = Math.max(params.e, Math.ceil((1.5 * holeD(d)) / 5) * 5);
       if (d > d0 && typeof params.p === 'number') params.p = Math.max(params.p, Math.ceil((3 * holeD(d)) / 5) * 5);
-      if (invalidParam(t, params)) continue;
-      const r = tryIt({ ...choice, type: t.key, params, ...thicker(choice, k) }); if (r) return r;
+      const fit = settle(t, j0.site, params, choice); if (fit.error || invalidParam(t, fit.params)) continue;
+      const r = tryIt({ ...choice, type: t.key, params: fit.params, ...thicker(choice, k) }); if (r) return r;
     }
     return null;
   }
@@ -88,8 +89,8 @@ function sizeChoice(p: Project, j0: JointState, t: ConnType, choice: ConnChoice,
   // צורה שנתקעה בגאומטריה (למשל אלכסון שכן) מפנה מקום לצורה הבאה.
   const geo = new Map<string, number>();
   for (const s of growth(t, base, hasMoment(cases))) {
-    const params = { ...base, ...s }, shape = `${params.hH}/${params.extT}`, n = geo.get(shape) ?? 0;
-    if (n >= limit || invalidParam(t, params)) continue;
+    const fit = settle(t, j0.site, { ...base, ...s }, choice), params = fit.params, shape = `${params.hH}/${params.extT}`, n = geo.get(shape) ?? 0;
+    if (n >= limit || fit.error || invalidParam(t, params) || broken(t, j0.site, params, choice.limits).length) continue;
     let r: StrengthReport;
     try { r = checkCases(t, { site: j0.site, p: new P(params), steel: p.settings.steel, grade: p.settings.boltGrade, fck: design().fck, b: new JointBuilder(j0.site, p.settings.steel, p.settings.boltGrade) }, null, cases, (q, c) => runCheck(q, c)); } catch { continue; }
     if (!holds(r) || !inRange(p, j0.id, t, r)) continue;

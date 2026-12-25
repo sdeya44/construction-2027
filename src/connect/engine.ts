@@ -1,3 +1,4 @@
+import { broken, brokenText, settle } from './links';
 import { add, dot, scale, sub, type Plane, type Vec3 } from '../core/vec';
 import type { StrengthReport } from '../checks/report';
 import { stamp } from '../core/source';
@@ -119,13 +120,14 @@ function toMember(e: Elem, steel: string): Member {
 }
 
 // ───────── בחירת מחבר ─────────
-interface Candidate { type: ConnType; params: ConnParams; tuned: ConnParams | null; choice?: ConnChoice }
+interface Candidate { type: ConnType; params: ConnParams; tuned: ConnParams | null; choice?: ConnChoice; /** קשר בין מידות שאי אפשר לחשב */ bad?: string }
 function candidates(s: Site, p: Project): { list: Candidate[]; from: JointState['from']; error?: string } {
   const own = p.joints[s.id], rule = p.rules[s.family];
   const mk = (t: ConnType, c?: ConnChoice): Candidate[] => {
     const base = { ...safeDefaults(t, s), ...(c?.params ?? {}), ...(isStudio(t.key) ? studioNums(s, c, p.details) : {}) };
     const ch = c ? { choice: c } : {};
-    return [{ type: t, params: base, tuned: null, ...ch }, ...(LADDER[t.key] ?? []).filter((l) => Object.keys(l).every((k) => c?.params?.[k] === undefined && (typeof l[k] !== 'number' || k !== 'gap' || Number(l[k]) > Number(base[k])))).map((l) => ({ type: t, params: { ...base, ...l }, tuned: l, ...ch }))];
+    const set = (x: Candidate): Candidate => { const r = settle(t, s, x.params, c); return r.params === x.params && !r.error ? x : { ...x, params: r.params, ...(r.error ? { bad: r.error } : {}) }; };
+    return [{ type: t, params: base, tuned: null, ...ch }, ...(LADDER[t.key] ?? []).filter((l) => Object.keys(l).every((k) => c?.params?.[k] === undefined && !c?.links?.[k] && (typeof l[k] !== 'number' || k !== 'gap' || Number(l[k]) > Number(base[k])))).map((l) => ({ type: t, params: { ...base, ...l }, tuned: l, ...ch }))].map(set);
   };
   if (own) {
     if (own.type === 'none') return { list: [], from: 'none' };
@@ -177,13 +179,13 @@ const buildCache = new Map<string, Built>();
 const memKey = (m?: Member) => (m ? `${m.id}|${m.profile}|${pt(m.start)}|${pt(m.end)}|${pt(m.refUp)}|${m.rollDeg}|${m.mirror}|${m.material}` : '');
 function buildJoint(s: Site, c: Candidate, p: Project): Built {
   const choice = c.choice;
-  const k = [s.id, s.family, s.end, s.mainEnd ?? '', c.type.key, JSON.stringify(c.params), JSON.stringify([choice?.edits, choice?.bolts, choice?.comps, choice?.vars, isStudio(c.type.key) ? [choice?.studio, studioStamp(s, c, p)] : 0]), p.settings.steel, p.settings.boltGrade, memKey(s.sec), memKey(s.main), memKey(s.sec2)].join('¦');
+  const k = [s.id, s.family, s.end, s.mainEnd ?? '', c.type.key, JSON.stringify(c.params), c.bad ?? '', JSON.stringify(choice?.limits ?? 0), JSON.stringify([choice?.edits, choice?.bolts, choice?.comps, choice?.vars, isStudio(c.type.key) ? [choice?.studio, studioStamp(s, c, p)] : 0]), p.settings.steel, p.settings.boltGrade, memKey(s.sec), memKey(s.main), memKey(s.sec2)].join('¦');
   return memo(buildCache, k, () => {
-    const b = new JointBuilder(s, p.settings.steel, p.settings.boltGrade, choice?.edits ?? {}, choice?.bolts ?? {}), bad = invalidParam(c.type, c.params);
+    const b = new JointBuilder(s, p.settings.steel, p.settings.boltGrade, choice?.edits ?? {}, choice?.bolts ?? {}), bad = c.bad ?? invalidParam(c.type, c.params);
     if (bad) return { b, problems: [], error: bad };
     try { if (isStudio(c.type.key)) buildStudio(b, choice, p.details); else c.type.build(b, new P(cutGap(s, c))); reachBeamTop(b); if (choice?.comps?.length || choice?.vars?.length) buildComps(b, c.params, choice); } catch (e) { const bad = new JointBuilder(s, p.settings.steel, p.settings.boltGrade); if (b.studio === 'missing') bad.studio = 'missing'; return { b: bad, problems: [], error: `המחבר לא נבנה: ${(e as Error).message}` }; }
     if (b.parts.some((m) => ![m.start, m.end].every((v) => [v.x, v.y, v.z].every(Number.isFinite)))) return { b: new JointBuilder(s, p.settings.steel, p.settings.boltGrade), problems: [], error: 'הגאומטריה של הצומת אינה אפשרית' };
-    return { b, problems: [...Object.values(b.compErrors), ...plateProblems(b)] };
+    return { b, problems: [...Object.values(b.compErrors), ...broken(c.type, s, c.params, choice?.limits).map((x) => brokenText(c.type, s, x)), ...plateProblems(b)] };
   });
 }
 /** מרחקי קדחים בפלטות: 1.2d0 לשפה, 2.2d0 בין קדחים (EN 1993-1-8 טבלה 3.3) */

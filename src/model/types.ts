@@ -119,9 +119,19 @@ export type JointComp = CompPlate | CompAngle | CompBolts | CompStiff;
 /** פרמטר של המשתמש, זמין בנוסחאות של הפרט */
 export interface JointVar { name: string; label: string; expr: Val }
 
+/** קשר בין מידות: f × s + c, מעוגל לצעד של המידה. r5: מעוגל כלפי מעלה ל-5 */
+export interface ParamLink { s: string; f: number; c: Mm; r5?: boolean }
+/** גבול: [מידה, כפולה], או ['num', מ"מ]. הגבול אינו משנה את המידה, אלא מתריע */
+export type ParamBound = [string, number];
+export interface ParamLimit { min?: ParamBound; max?: ParamBound }
+
 /** בחירת מחבר: סוג + פרמטרים ששונו + עריכות פלטה */
 export interface ConnChoice {
   type: string;
+  /** מידות שנקבעות לפי מידה אחרת, גבולות, ומידות נעולות שאף התאמה אוטומטית אינה משנה */
+  links?: Record<string, ParamLink>;
+  limits?: Record<string, ParamLimit>;
+  locked?: string[];
   /** שם הפרט, כשנבנה מתבנית או מהספרייה */
   label?: string;
   params?: ConnParams;

@@ -104,6 +104,7 @@ export const gussetTongue: ConnType = {
     b.weld(j.s.m.id, tg.id, a, b.at(tg, sT, 0), b.at(tg, sT + Lw, 0), (rod ? 2 : 4) * Lw);
     if (!rod) b.notes.push('קצה הצינור נאטם אחרי הריתוך, או נקדח לניקוז לפני גלוון');
   },
+  lines(s, p) { const q = geo(s, p), D = q.j.dir, Lx = add(scale(q.X, -q.s), scale(q.Y, q.c)), s1 = (q.gp + q.e * Math.abs(q.s)) / Math.max(0.2, q.c), b = add(add(q.j.O, scale(D, s1)), scale(Lx, q.e * (Math.sign(q.s) || 1))); return [{ key: 'gap', a: sub(b, scale(q.X, dot(sub(b, q.j.O), q.X))), b, out: scale(q.Y, Math.sign(q.s) || 1), group: 'cut' }]; },
   check: (c) => braceCheck(c, 'tongue'),
 };
 function braceCheck({ site, p, loads, steel, grade }: CheckCtx, kind: 'lap' | 'tongue') {
