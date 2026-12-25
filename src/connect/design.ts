@@ -8,7 +8,7 @@ import { handEdited } from './check';
 import { design, withBasis } from '../checks/code';
 import { P, runCheck, type ConnType } from './conntype';
 import { casesOf, checkCases, holds, type LoadCase } from './forces';
-import { allElems, derive, invalidParam, type JointState } from './engine';
+import { allElems, derive, invalidParam, type JointState, type Model } from './engine';
 import { connType, typesFor } from './registry';
 import { TEMPLATES } from './templates';
 
@@ -60,7 +60,7 @@ function thicker(c: ConnChoice, k: number): Partial<ConnChoice> {
   return { comps: c.comps.map((q): JointComp => (q.k === 'plate' || q.k === 'stiff' ? { ...q, t: val(q.t), a: val(q.a) } : q)), ...(c.vars ? { vars: c.vars.map((v) => (grow.has(v.name) ? { ...v, expr: times(v.expr, k) } : v)) } : {}) };
 }
 /** מידות היסוד הן נתון של המקום ולא של סוג המחבר: כשמחליפים סוג הן עוברות איתו. אחרת בדיקת הבטון הייתה עוברת רק כי הנתון אבד */
-const PLACE = ['fL', 'fW', 'fH', 'rebar'];
+export const PLACE = ['fL', 'fW', 'fH', 'rebar'];
 export function onSite(j: JointState, c: ConnChoice): ConnChoice {
   const t = connType(c.type), keep = Object.fromEntries(PLACE.filter((k) => j.params[k] && t?.params.some((d) => d.key === k)).map((k) => [k, j.params[k]!])); return Object.keys(keep).length ? { ...c, params: { ...c.params, ...keep } } : c;
 }
@@ -103,11 +103,18 @@ const hasMoment = (l: LoadCase[]) => l.some((k) => (k.loads.M ?? 0) > 0 || (k.lo
 /** הצומת קיבל כוחות, ביד או מאנליזה בתוקף */
 export const hasForces = (p: Project, id: string, valid: boolean): boolean => Object.values(p.loads[id] ?? {}).some((v) => v !== undefined) || (valid && !!p.forces?.joints[id]?.length);
 
+/** אפשר לבדוק את הצומת מול כוחות האנליזה: הם בתוקף, או שמאז רק פרט של מחבר השתנה. מוטות תמיכה ותלייה תלויים גם בתכן האלמנטים, שאינו רץ אז */
+export const usable = (m: Pick<Model, 'forcesValid' | 'trial'>, j: JointState): boolean => m.forcesValid || (m.trial && j.family !== 'fly' && j.family !== 'hang');
+/** הצומת עם הבדיקה שלו. אחרי שינוי פרט שמשנה קשיחות הבדיקה היא לפי האנליזה האחרונה, ו-trial אומר זאת */
+export function tried(p: Project, m: Model, j: JointState): { j: JointState; trial: boolean } {
+  if (m.forcesValid || !usable(m, j) || !hasForces(p, j.id, true)) return { j, trial: false };
+  const x = withBasis(p.basis, () => derive(aroundJoint(p, j), true).joints.get(j.id)); return x?.report ? { j: { ...j, report: x.report }, trial: true } : { j, trial: false };
+}
 /** חיזוק: מגדיל ברגים, עובי וריתוך עד שכל מה שנבדק עובר ואין בעיה גאומטרית. מחליף סוג רק כשהנוכחי אינו מספיק. */
 export const strengthen = (p: Project, id: string): Sized | null => withBasis(p.basis, () => strengthen0(p, id));
 function strengthen0(p0: Project, id: string): Sized | null {
-  const m = derive(p0), j0 = m.joints.get(id); if (!j0?.type || !hasForces(p0, id, m.forcesValid)) return null;
-  const p = m.forcesValid ? p0 : { ...p0, forces: null };
+  const m = derive(p0), j0 = m.joints.get(id); if (!j0?.type || !hasForces(p0, id, usable(m, j0))) return null;
+  const p = usable(m, j0) ? p0 : { ...p0, forces: null };
   const q = aroundJoint(p, j0), cur = j0.choice ?? { type: j0.type.key }, own = sizeChoice(q, j0, j0.type, { ...cur, type: j0.type.key, params: j0.params }, limitOf(j0.type, q, j0));
   if (own) return own;
   for (const t of typesFor(j0.family)) if (t !== j0.type && t.check && !t.fits(j0.site)) { const r = sizeChoice(q, j0, t, onSite(j0, { type: t.key }), limitOf(t, q, j0)); if (r) return r; }

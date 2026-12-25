@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { fitsAt, KIND_LABEL, PROFILES, relation, relationAt, relationsOf, RELATIONS, sameAs, sample, targetsOf, type Fit, type Kind, type Target } from '../../connect/arrange';
-import { aroundJoint, hasForces, onSite, quantities, type Alternative } from '../../connect/design';
+import { aroundJoint, hasForces, onSite, quantities, usable, type Alternative } from '../../connect/design';
 import { derive, type JointState } from '../../connect/engine';
 import { partRows } from '../../connect/parts';
 import { uid } from '../../core/ids';
@@ -31,7 +31,7 @@ interface Base { local: Project; id: string | null; joint: JointState | null; lo
 function useBase(v: LibView): Base {
   const p = useStore((s) => s.p), m = useStore((s) => s.m), own = v.jointId ? m.joints.get(v.jointId) : undefined;
   return useMemo((): Base => {
-    if (own) { const local = aroundJoint(m.forcesValid ? p : { ...p, forces: null }, own); return { local, id: own.id, joint: own, loaded: hasForces(p, own.id, m.forcesValid) }; }
+    if (own) { const local = aroundJoint(usable(m, own) ? p : { ...p, forces: null }, own); return { local, id: own.id, joint: own, loaded: hasForces(p, own.id, usable(m, own)) }; }
     try { const s = sample(relation(v.rel), v.pa, v.pb, p); return { ...s, joint: s.id ? derive(s.local, true).joints.get(s.id) ?? null : null, loaded: false }; } catch { return { local: p, id: null, joint: null, loaded: false }; }
   }, [own, v.rel, v.pa, v.pb, p.settings, p.basis]);
 }

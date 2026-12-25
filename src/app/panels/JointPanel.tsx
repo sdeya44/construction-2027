@@ -9,7 +9,7 @@ import { sheetSet } from '../../drawing/set';
 import type { ConnChoice, Family } from '../../model/types';
 import type { StrengthReport } from '../../checks/report';
 import * as A from '../actions';
-import { hasForces, onSite } from '../../connect/design';
+import { hasForces, onSite, tried, usable } from '../../connect/design';
 import { suggestPad, suggestPile } from '../../connect/foot';
 import { exportLibrary, importLibrary, useShared } from '../library';
 import { jointDot } from '../../checks/centre';
@@ -23,7 +23,7 @@ const useDots = () => { const on = useStore(activeChecks); return { on, stateOf:
 
 export function JointPanel() {
   const ui = useStore((s) => s.ui), m = useStore((s) => s.m), j = ui.jointId ? m.joints.get(ui.jointId) : undefined;
-  return j ? <Studio j={j} key={j.id} /> : <JointList />;
+  return j ? <Studio raw={j} key={j.id} /> : <JointList />;
 }
 
 function JointList() {
@@ -56,12 +56,12 @@ function Library() {
 
 type Tab = 'detail' | 'comps' | 'loads' | 'compare' | 'apply';
 let lastTab: Tab = 'detail';
-function Studio({ j }: { j: JointState }) {
-  const m = useStore((s) => s.m), on = useStore(activeChecks), s = j.site, sim = useMemo(() => A.similar(j.id), [m, j.id]), [tab, setTabState] = useState<Tab>(lastTab), setTab = (t: Tab) => { lastTab = t; setTabState(t); };
+function Studio({ raw }: { raw: JointState }) {
+  const p = useStore((s) => s.p), m = useStore((s) => s.m), { j, trial } = useMemo(() => tried(p, m, raw), [p, m, raw]), on = useStore(activeChecks), s = j.site, sim = useMemo(() => A.similar(j.id), [m, j.id]), [tab, setTabState] = useState<Tab>(lastTab), setTab = (t: Tab) => { lastTab = t; setTabState(t); };
   const idx = sim.length ? [j.id, ...sim].sort() : [], next = idx.length ? idx[(idx.indexOf(j.id) + 1) % idx.length]! : null;
   return <>
     <header className="ph back"><button type="button" onClick={() => setUi({ jointId: null, partId: null })}>כל המחברים</button><h2>{FAMILY_NAME[j.family]}</h2><p><span dir="ltr">{s.sec.profile}{s.main ? ` → ${s.main.profile}` : ''}</span>{next && <>. עוד {sim.length} זהים, <button type="button" className="lnk" onClick={() => openJoint(next)}>לצומת הבא</button></>}</p></header>
-    <Verdict j={j} />
+    <Verdict j={j} trial={trial} />
     <Seg label="חלקי הסטודיו" value={tab} onChange={setTab} options={[{ v: 'detail', label: 'פרט' }, { v: 'comps', label: 'רכיבים' }, { v: 'loads', label: 'חוזק' }, { v: 'compare', label: 'השוואה' }, { v: 'apply', label: 'החלה' }]} />
     {j.problems.length > 0 && <div className="alert bad" role="alert"><b>הפרט אינו תקין</b>{j.problems.slice(0, 5).map((t) => <p key={t}>{t}</p>)}</div>}
     {j.report?.status === 'fail' && (tab === 'loads' || on.has('connections')) && <div className="alert bad"><b>הפרט אינו עומד בכוחות: {j.report.governing}{Number.isFinite(j.report.maxUtil) ? `, ${pct(j.report.maxUtil)}` : ''}</b><Btn small kind="main" onClick={() => A.autoStrengthen(j.id)}>חיזוק אוטומטי</Btn></div>}
@@ -70,10 +70,10 @@ function Studio({ j }: { j: JointState }) {
 }
 
 /** הכוח הקובע והניצול, תמיד גלויים כשיש כוחות */
-function Verdict({ j }: { j: JointState }) {
-  const p = useStore((s) => s.p), valid = useStore((s) => s.m.forcesValid), r = j.report; if (!r || !j.type || !hasForces(p, j.id, valid)) return null;
+function Verdict({ j, trial }: { j: JointState; trial: boolean }) {
+  const p = useStore((s) => s.p), valid = useStore((s) => usable(s.m, j)), r = j.report; if (!r || !j.type || !hasForces(p, j.id, valid)) return null;
   const top = [...r.rows].sort((a, b) => b.util - a.util)[0], c = top?.combo ? casesOf(p, j.site, j.type, j.choice, valid).find((x) => x.name === top.combo) : undefined, f = (c?.loads ?? p.loads[j.id] ?? {}) as Record<string, number | undefined>, show = ([['M', 'M', 'kNm', ''], ['Mr', 'M', 'kNm', ' הפוך'], ['V', 'V', 'kN', ''], ['T', 'N', 'kN', ' מתיחה'], ['C', 'N', 'kN', ' לחיצה']] as const).filter(([k]) => (f[k] ?? 0) > 0.5);
-  return <div className={`vd ${r.status === 'fail' ? 'bad' : ''}`}><div><b>{r.status === 'fail' ? 'לא עומד' : r.status === 'none' ? 'אין מסקנת חוזק' : 'עומד במה שנבדק'}</b><small>{top ? <>{top.name}{top.combo ? <>, <bdi>{top.combo}</bdi></> : ''}</> : ''}</small><small>{show.map(([k, l, u, w], i) => <span key={k}>{i ? ', ' : ''}<bdi dir="ltr">{l} {Math.round(f[k]!)} {u}</bdi>{w}</span>)}</small></div>{r.status !== 'none' && <strong>{Number.isFinite(r.maxUtil) ? pct(r.maxUtil) : '∞'}</strong>}</div>;
+  return <div className={`vd ${r.status === 'fail' ? 'bad' : ''}`}><div><b>{r.status === 'fail' ? 'לא עומד' : r.status === 'none' ? 'אין מסקנת חוזק' : 'עומד במה שנבדק'}</b><small>{top ? <>{top.name}{top.combo ? <>, <bdi>{top.combo}</bdi></> : ''}</> : ''}</small><small>{show.map(([k, l, u, w], i) => <span key={k}>{i ? ', ' : ''}<bdi dir="ltr">{l} {Math.round(f[k]!)} {u}</bdi>{w}</span>)}</small>{trial && <small className="try">לפי האנליזה האחרונה. הפרט משנה את הקשיחות, ולכן לפני ייצור מריצים אותה שוב.</small>}</div>{r.status !== 'none' && <strong>{Number.isFinite(r.maxUtil) ? pct(r.maxUtil) : '∞'}</strong>}</div>;
 }
 
 function DetailTab({ j }: { j: JointState }) {
@@ -116,7 +116,7 @@ export function ParamFields({ j, ed, own }: { j: JointState; ed: A.Editor; own: 
 }
 
 function LoadsTab({ j, sim }: { j: JointState; sim: string[] }) {
-  const p = useStore((s) => s.p), valid = useStore((s) => s.m.forcesValid), loads = p.loads[j.id] ?? {}, an = valid ? p.forces?.joints[j.id] ?? [] : [], combos = [...new Set(an.map((e) => e.combo))], any = Object.keys(loads).length > 0 || an.length > 0, bends = !!j.type && typeFixity(j.type, j.site) === 'rigid';
+  const p = useStore((s) => s.p), valid = useStore((s) => usable(s.m, j)), loads = p.loads[j.id] ?? {}, an = valid ? p.forces?.joints[j.id] ?? [] : [], combos = [...new Set(an.map((e) => e.combo))], any = Object.keys(loads).length > 0 || an.length > 0, bends = !!j.type && typeFixity(j.type, j.site) === 'rigid';
   const pile = useStore((s) => s.m.design.found) === 'pile', own = p.fixity[j.id], byType = j.type ? typeFixity(j.type, j.site) : null, NAME = { rigid: 'קשיח', pinned: 'פרקי' } as const, cur = own === undefined ? 'type' : typeof own === 'object' ? 'semi' : own;
   return <Section title="כוחות ובדיקת חוזק">
     <div className="loads">{([['V', 'גזירה V', 'kN'], ['T', j.family === 'base' ? 'עקירה T' : 'מתיחה T', 'kN'], ['C', 'לחיצה C', 'kN'], ['M', bends ? 'מומנט M, כיוון רגיל' : 'מומנט M', 'kNm'], ...(bends ? [['Mr', 'מומנט הפוך', 'kNm'] as const] : [])] as const).map(([k, l, u]) => <Num key={k} label={l} unit={u} min={0} max={100000} step={5} optional value={loads[k]} onChange={(v) => A.setLoads(j.id, k, v)} />)}</div>

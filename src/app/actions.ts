@@ -8,7 +8,7 @@ import { derive, orphans, statusOf } from '../connect/engine';
 import { FAMILY_NAME } from '../connect/registry';
 import { uid } from '../core/ids';
 import { add, dist, norm, scale, sub, type Vec3 } from '../core/vec';
-import { parseForces } from '../connect/forces';
+import { frameKey, parseForces } from '../connect/forces';
 import type { BucklingInput, ConnChoice, ConnParams, BoltEdit, Elem, Family, Fixity, IssueFix, JointComp, LibraryItem, PlateEdit, Project, Role, Steel, StructObj, SurfaceSetting } from '../model/types';
 import { buildStructure, defaultParams, generatorOf, keepIds } from '../structures';
 import { addFirst, axisIds, dropFirst, reconcile } from '../structures/axes';
@@ -139,7 +139,7 @@ export const setAnnex = (annex: string) => commit((p) => ({ ...p, basis: { ...p.
 export function importForces(text: string): ForcesStatus {
   const s = get(), f = parseForces(text); if (s.busy || s.failed) throw new Error('המודל עדיין מחושב. יש לנסות שוב בעוד רגע');
   const st = statusOf(s.p, f, s.m); if (st.state === 'stale' || st.state === 'invalid') throw new Error(`${st.reasons.join('. ')}. יש להריץ את האנליזה על המודל הנוכחי`);
-  commit((p) => ({ ...p, forces: { ...f, at: new Date().toISOString() } })); return st;
+  commit((p) => ({ ...p, forces: { ...f, at: new Date().toISOString(), frameKey: frameKey(p, s.m.elems) } })); return st;
 }
 /** אישור המתכנן לכל המהדורה. אפשרי רק כשאין בעיה חוסמת, ונשמר איתו מה שהתוכנה לא השלימה. */
 export function approve(who: { by: string; license: string; ref: string }) {

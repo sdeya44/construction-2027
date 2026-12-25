@@ -1,17 +1,18 @@
 import { useMemo } from 'react';
-import { aroundJoint } from '../../connect/design';
+import type { Alt } from '../../connect/alternatives';
+import { aroundJoint, tried, usable } from '../../connect/design';
 import * as A from '../actions';
 import { setUi, useStore } from '../store';
 import { Btn } from '../ui/kit';
 import { pct } from '../ui/text';
 import { DetailPic } from './DetailPic';
 import { openLibrary } from './LibraryView';
-import { useAlternatives, type Alt } from './StudioTabs';
+import { useAlternatives } from './StudioTabs';
 
 const RANK = { ok: 0, open: 1, fail: 2 };
 /** רצועת החלופות מתחת לצומת: תמונה, ניצול ובחירה בלחיצה */
 export function AltStrip({ id }: { id: string }) {
-  const m = useStore((s) => s.m), p = useStore((s) => s.p), open = useStore((s) => s.ui.strip), j = m.joints.get(id), { rows, left, loaded, group } = useAlternatives(j, open), local = useMemo(() => (j ? aroundJoint(m.forcesValid ? p : { ...p, forces: null }, j) : null), [j?.site.sec.profile, j?.site.main?.profile, id, p.settings, m.forcesValid]), same = useMemo(() => A.similar(id), [m, id]);
+  const m = useStore((s) => s.m), p = useStore((s) => s.p), open = useStore((s) => s.ui.strip), raw = m.joints.get(id), j = useMemo(() => raw && tried(p, m, raw).j, [p, m, raw]), { rows, left, loaded, group } = useAlternatives(j, open), local = useMemo(() => (j ? aroundJoint(usable(m, j) ? p : { ...p, forces: null }, j) : null), [j?.site.sec.profile, j?.site.main?.profile, id, p.settings, m.forcesValid]), same = useMemo(() => A.similar(id), [m, id]);
   if (!j || !local) return null; const now = (x: Alt) => (j.choice?.label ? x.name === j.choice.label : x.kind === 'type' && x.key === j.type?.key), util = j.report && j.report.status !== 'none' ? j.report.maxUtil : null;
   const list = [...rows].sort((a, b) => Number(now(b)) - Number(now(a)) || RANK[a.state] - RANK[b.state] || (a.state === 'fail' ? (a.util ?? 99) - (b.util ?? 99) : a.plateKg - b.plateKg));
   /** הפרט הנוכחי, אחרי התאמה לכוחות של כל הזהים. בלעדיה פרט של מסגרת קצה היה מוחל גם על מסגרת עמוסה */
