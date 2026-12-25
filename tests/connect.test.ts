@@ -40,6 +40,8 @@ describe('כל סוג מחבר נבנה נקי', () => {
     splicePlate: [free({ role: 'beam', profile: 'SHS150x6', a: v(0, 0, 3000), b: v(4000, 0, 3000) }, { role: 'beam', profile: 'SHS150x6', a: v(4000, 0, 3000), b: v(9000, 0, 3000) }), 'E0:b~E1:a'],
     gussetTongue: [free(col('HEB200'), { role: 'brace', profile: 'CHS88.9x4', a: v(0, 0, 600), b: v(3000, 0, 3000) }), 'E1:a'],
     gussetBolt: [free(col('HEB200'), { role: 'brace', profile: 'L80x8', a: v(0, 45, 600), b: v(3000, 45, 3000), up: v(-0.62, 0, 0.78) }), 'E1:a'],
+    cornerTongue: [free(col('HEB200'), beam('IPE240', 4000), { role: 'brace', profile: 'CHS88.9x4', a: v(0, 0, 4000), b: v(2500, 0, 1500) }), 'E2:a'],
+    cornerBolt: [free(col('HEB200'), beam('IPE240', 4000), { role: 'brace', profile: 'L80x8', a: v(0, 45, 4000), b: v(2500, 45, 1500), up: v(0.707, 0, 0.707) }), 'E2:a'],
     custom: [free(col('HEB300'), beam('IPE330')), 'E1:a'],
     weld: [free({ role: 'chord', profile: 'CHS139.7x6', a: v(-3000, 0, 3000), b: v(3000, 0, 3000) }, { role: 'web', profile: 'CHS76.1x4', a: v(0, 0, 3000), b: v(1200, 0, 4500) }), 'E1:a'],
     ...Object.fromEntries((['cleatPlate', 'cleatAngle'] as const).map((k) => [k, [free({ role: 'rafter', profile: 'IPE300', a: v(-3000, 0, 3000), b: v(3000, 0, 3000) }, { role: 'purlin', profile: 'C200x70x20x2.5', a: v(0, -3000, 3250), b: v(0, 3000, 3250) }), 'E1@E0']])),

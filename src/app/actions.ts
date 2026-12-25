@@ -187,7 +187,7 @@ const emptyEdit = (e: PlateEdit) => !e.addW && !e.addH && !e.chamfer && !e.holes
 export function setPlateEdit(id: string, key: string, e: PlateEdit) { patchJoint(id, (c) => { const edits = { ...c.edits }; if (emptyEdit(e)) delete edits[key]; else edits[key] = e; return { ...c, edits }; }, `pe-${id}-${key}`); }
 export function setBolts(id: string, b: Record<string, BoltEdit | null>, key = '') { patchJoint(id, (c) => { const bolts = { ...c.bolts }; for (const [k, e] of Object.entries(b)) if (!e || (!e.off && !e.dx && !e.dy)) delete bolts[k]; else bolts[k] = e; return { ...c, bolts }; }, key); }
 /** צמתים מאותה משפחה עם אותם פרופילים */
-export function similar(id: string): string[] { const { m } = get(), j = m.joints.get(id); if (!j) return []; const k = (x: typeof j) => `${x.family}|${x.site.sec.profile}|${x.site.main?.profile ?? ''}|${x.site.sec.role}|${x.site.main?.role ?? ''}`; return [...m.joints.values()].filter((x) => x.id !== id && k(x) === k(j)).map((x) => x.id); }
+export function similar(id: string): string[] { const { m } = get(), j = m.joints.get(id); if (!j) return []; const k = (x: typeof j) => `${x.family}|${x.site.sec.profile}|${x.site.main?.profile ?? ''}|${x.site.sec.role}|${x.site.main?.role ?? ''}|${x.site.mate?.profile ?? ''}`; return [...m.joints.values()].filter((x) => x.id !== id && k(x) === k(j)).map((x) => x.id); }
 /** החלה על צמתים. צומת שהפרט יוצר בו בעיה גאומטרית חדשה (למשל אלכסון שכן) נשאר כפי שהיה, והמשתמש מקבל על כך הודעה. */
 export function applyTo(s: string[], c: ConnChoice, more = false): number {
   if (isStudio(c.type)) { void applyStudio(s, c); return s.length; }

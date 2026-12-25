@@ -18,11 +18,11 @@ const body = new WeakMap<Project, string>();
 export function projectKey(p: Project): string {
   let k = body.get(p); if (!k) { const { approval: _a, dismissed: _d, checks: _c, external: _e, forces, ...rest } = p, { at: _t, ...f } = forces ?? { at: '' }; k = `p1-${hash53(JSON.stringify([rest, f]))}`; body.set(p, k); } return k;
 }
-type M = Pick<DerivedModel, 'byId'> & { joints: Map<string, { site: { sec: { id: string }; main?: { id: string }; sec2?: { id: string } }; type: { key: string } | null; params: object; choice: unknown }> };
+type M = Pick<DerivedModel, 'byId'> & { joints: Map<string, { site: { sec: { id: string }; main?: { id: string }; sec2?: { id: string }; mate?: { id: string } }; type: { key: string; corner?: boolean } | null; params: object; choice: unknown }> };
 /** חתימת פריט: הפרט או האלמנט, החתכים והחומר שלו, הכוחות שלו בכל צירוף ובסיס התכן. null: הפריט אינו במודל */
 export function itemKey(p: Project, m: M, id: string): string | null {
   const el = (x: string) => { const q = m.byId.get(x); return q ? [x, q.profile, q.material ?? p.settings.steel, q.start, q.end] : x; }, j = m.joints.get(id), base = [p.basis.set, p.settings.steel, p.settings.boltGrade];
-  if (j) return `i1-${hash53(JSON.stringify([base, id, j.type?.key, j.params, j.choice, [j.site.sec, j.site.main, j.site.sec2].map((x) => (x ? el(x.id) : 0)), p.loads[id] ?? 0, p.forces?.joints[id] ?? 0]))}`;
+  if (j) return `i1-${hash53(JSON.stringify([base, id, j.type?.key, j.params, j.choice, [j.site.sec, j.site.main, j.site.sec2, ...(j.site.mate && j.type?.corner ? [j.site.mate] : [])].map((x) => (x ? el(x.id) : 0)), p.loads[id] ?? 0, p.forces?.joints[id] ?? 0]))}`;
   return m.byId.get(id)?.role ? `i1-${hash53(JSON.stringify([base, el(id), p.overrides[id] ?? 0, p.elements.find((e) => e.id === id) ?? 0, p.forces?.members?.[id] ?? 0]))}` : null;
 }
 export type ExternalState = 'valid' | 'changed' | 'gone' | 'revision';

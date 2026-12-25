@@ -5,15 +5,15 @@ import type { ConnParams } from '../../model/types';
 import { down5, hull, rect, type JointBuilder, type PlateRef, type Pt } from '../builder';
 import { bolt, edge, edgeFor, faceJoint, holeD, mm, P, pitch, pitchFor, rows, thick, throat, up5, type CheckCtx, type ConnType } from '../conntype';
 import { clearWeb } from '../../profiles/sec';
-import { view, type Site } from '../site';
+import { faceOf, view, type Site } from '../site';
 import { supportFace } from './fin';
 
 /**
  * פלטת קשר: מישור הפלטה מכיל את ציר האלכסון, והמתאר הוא המעטפת של קו הריתוך ואזור הברגים.
  * n = ניצב לפלטה; X = החוצה מהפאה; Y = לאורך הנושא.
  */
-interface Gus { nv: Vec3; X: Vec3; Y: Vec3; j: ReturnType<typeof faceJoint>; /** זווית האלכסון במישור הפלטה */ c: number; s: number; w: number }
-function plane(s: Site): Gus {
+export interface Gus { nv: Vec3; X: Vec3; Y: Vec3; j: ReturnType<typeof faceJoint>; /** זווית האלכסון במישור הפלטה */ c: number; s: number; w: number }
+export function plane(s: Site): Gus {
   const j = faceJoint(s), S = j.s.s, f = j.s.f;
   let n: Vec3;
   if (S.angle || (S.open && !S.isI)) n = f.u; // הרגל או הגוף צמודים לפלטה
@@ -25,9 +25,9 @@ function plane(s: Site): Gus {
   return { nv: n, X, Y, j, c, s: sn, w };
 }
 const gaugeOf = (S: { h: number; angle: boolean }) => (S.angle ? down5(0.56 * S.h) - S.h / 2 : 0);
-const lapped = (S: { angle: boolean; open: boolean; isI: boolean }) => S.angle || (S.open && !S.isI);
+export const lapped = (S: { angle: boolean; open: boolean; isI: boolean }) => S.angle || (S.open && !S.isI);
 
-const geo = (s: Site, p: P) => {
+export const geo = (s: Site, p: P) => {
   const q = plane(s), S = q.j.s.s, d = p.n('d'), t = p.n('t'), e = p.n('e'), n = p.n('rows'), pt = p.n('p'), gp = p.n('gap');
   const lap = lapped(S), rod = S.p.family === 'RD', half = lap ? S.h / 2 : Math.max(S.round ? S.h / 2 : S.h / 2, e);
   // קצה האלכסון ניצב לצירו; הפינה הקרובה במרחק gap מהפאה
@@ -56,24 +56,29 @@ function gusset(b: JointBuilder, q: ReturnType<typeof geo>, o: Vec3, s1: number,
   b.weld(q.j.m.m.id, pl.id, a, b.at(pl, 0, k.y0), b.at(pl, 0, k.y1), 2 * (k.y1 - k.y0));
   return pl;
 }
-const braceDefaults = (s: Site): ConnParams => {
+export const braceDefaults = (s: Site): ConnParams => {
   const S = view(s.sec).s, d = lapped(S) ? (S.h < 60 ? 12 : S.h < 90 ? 16 : S.h < 150 ? 20 : 24) : S.h < 70 ? 16 : S.h < 140 ? 20 : 24;
   const t = lapped(S) ? 10 : Math.max(10, up5(S.tw * 2)), e = Math.max(edgeFor(d), lapped(S) ? 0 : 30);
   return { d, rows: 2, p: pitchFor(d), e, t, gap: beamGap(s), a: Math.max(3, Math.ceil(0.5 * t)), ...(lapped(S) ? {} : { Lw: up5(Math.max(60, S.h * 1.2)) }) };
 };
 /** בקורה שנכנסת לקורה אחרת הצינור נעצר לפני אגפי הנושא */
 function beamGap(s: Site): number { const f = faceJoint(s).face; return s.family === 'beamBeam' || s.family === 'beamColumn' ? Math.ceil(f.tip - f.off) + 15 : 20; }
-const planeFit = (s: Site): string | null => {
+export const planeFit = (s: Site): string | null => {
   const q = plane(s);
   if (Math.abs(dot(q.j.face.N, q.nv)) > 0.25) return 'האלכסון מסובב ביחס לפאה: הרגל אינה במישור פלטת קשר אפשרית';
   if (q.c < 0.12) return 'האלכסון כמעט מקביל לנושא';
   if (q.j.face.kind === 'side' || q.j.face.kind === 'round') return null;
   return null;
 };
+/** פלטה על הנושא בלבד עולה לפחות 36 מ"מ מעבר לציר האלכסון. כשהאלמנט השני של הפינה קרוב מזה, היא נכנסת אליו */
+const oneFace = (s: Site): string | null => {
+  const why = planeFit(s); if (why || !s.mate) return why; const q = plane(s), W = scale(q.Y, Math.sign(q.s) || 1), m = view(s.mate), f = faceOf(s.mate, W);
+  return dot(sub(m.m.start, q.j.O), W) + f.off > -36 ? 'הפלטה נכנסת לאלמנט השני של הפינה. מתאימה פלטה פינתית' : null;
+};
 export const gussetBolt: ConnType = {
   key: 'gussetBolt', carries: 'TC', name: 'פלטת קשר מוברגת', desc: 'פלטה מרותכת לנושא, והאלכסון מוברג אליה ברגל או בגוף.',
   families: ['brace', 'web'], params: [bolt, rows(1, 8), pitch, edge, thick(), mm('gap', 'מרחק האלכסון מהנושא', 10, 800), throat], defaults: braceDefaults,
-  fits: (s) => (!lapped(view(s.sec).s) ? 'מיועד לזוויתן או לפרופיל U' : view(s.sec).s.h < 40 ? 'הרגל קטנה מדי לבורג M12' : planeFit(s)),
+  fits: (s) => (!lapped(view(s.sec).s) ? 'מיועד לזוויתן או לפרופיל U' : view(s.sec).s.h < 40 ? 'הרגל קטנה מדי לבורג M12' : oneFace(s)),
   build(b, p) {
     const q = geo(b.site, p), { j, S, d, t, e, n, pt, s0, g } = q, f = j.s.f;
     // גב הרגל (או הגוף) בצד u שלילי; הפלטה צמודה לו מבחוץ
@@ -89,7 +94,7 @@ export const gussetBolt: ConnType = {
 export const gussetTongue: ConnType = {
   key: 'gussetTongue', carries: 'TC', name: 'לשון ופלטת קשר', desc: 'לשון בחריץ בצינור (ריתוך במפעל) וברגים לפלטת קשר. מתאים לצינור ולמוט עגול.',
   families: ['brace', 'web', 'beamColumn', 'beamBeam'], params: [bolt, rows(1, 6), pitch, edge, thick(), mm('gap', 'מרחק האלכסון מהנושא', 10, 800), mm('Lw', 'אורך הלשון בתוך הצינור', 40, 600), throat], defaults: braceDefaults,
-  fits: (s) => { const S = view(s.sec).s; return S.hollow || S.p.family === 'RD' ? planeFit(s) : 'מיועד לצינור או למוט עגול'; },
+  fits: (s) => { const S = view(s.sec).s; return S.hollow || S.p.family === 'RD' ? oneFace(s) : 'מיועד לצינור או למוט עגול'; },
   build(b, p) {
     const q = geo(b.site, p), { j, S, d, t, e, n, pt, rod } = q, D = j.dir, a = p.n('a'), Lw = p.n('Lw'), Lx: Vec3 = add(scale(q.X, -q.s), scale(q.Y, q.c));
     // הברגים בין הנושא לקצה הצינור
@@ -107,9 +112,10 @@ export const gussetTongue: ConnType = {
   lines(s, p) { const q = geo(s, p), D = q.j.dir, Lx = add(scale(q.X, -q.s), scale(q.Y, q.c)), s1 = (q.gp + q.e * Math.abs(q.s)) / Math.max(0.2, q.c), b = add(add(q.j.O, scale(D, s1)), scale(Lx, q.e * (Math.sign(q.s) || 1))); return [{ key: 'gap', a: sub(b, scale(q.X, dot(sub(b, q.j.O), q.X))), b, out: scale(q.Y, Math.sign(q.s) || 1), group: 'cut' }]; },
   check: (c) => braceCheck(c, 'tongue'),
 };
-function braceCheck({ site, p, loads, steel, grade }: CheckCtx, kind: 'lap' | 'tongue') {
-  const r = new Report(), q = geo(site, p), { S, d, t, e, n, pt, j } = q, d0 = holeD(d), mp = C.steel(steel, t), ms = C.steel(steel, S.tw), A = S.p.props.area;
-  if (loads.T === undefined && loads.C === undefined) return r.need('כוח באלכסון: מתיחה T או לחיצה C').done();
+/** כל מה שבין האלכסון לפלטה: ברגים, חתך נטו, קריעת גוש, פלטה, קריסה ולשון. free: אורך הפלטה החופשי עד הבורג הראשון */
+export function braceSide(r: Report, q: ReturnType<typeof geo>, { p, loads, steel, grade }: CheckCtx, kind: 'lap' | 'tongue', free?: number): boolean {
+  const { S, d, t, e, n, pt } = q, d0 = holeD(d), mp = C.steel(steel, t), ms = C.steel(steel, S.tw), A = S.p.props.area;
+  if (loads.T === undefined && loads.C === undefined) { r.need('כוח באלכסון: מתיחה T או לחיצה C'); return false; }
   const N = Math.max(loads.T ?? 0, loads.C ?? 0) * 1e3, T = (loads.T ?? 0) * 1e3, pp = n > 1 ? pt : null, beta = C.longJoint((n - 1) * pt, d);
   const e2s = kind === 'lap' ? S.h / 2 - Math.abs(q.g) : e, ts = kind === 'lap' ? S.tw : t;
   r.add('ברגים: גזירה ולחץ דופן', N / n, Math.min(C.Fv(d, grade, 1, beta), C.Fb(d, grade, t, mp.fu, e, pp, null, null), C.Fb(d, grade, ts, kind === 'lap' ? ms.fu : mp.fu, e, pp, e2s, null)), 'EN 1993-1-8 טבלה 3.4');
@@ -123,13 +129,17 @@ function braceCheck({ site, p, loads, steel, grade }: CheckCtx, kind: 'lap' | 't
   const wh = C.whitmore((n - 1) * pt);
   r.add('פלטת הקשר ברוחב האפקטיבי', N, Math.min(C.tensionGross(Math.max(wh, 2 * e) * t, mp.fy), C.tensionNet((Math.max(wh, 2 * e) - d0) * t, mp.fu)), 'EN 1993-1-1 6.2.3, רוחב Whitmore 30°');
   r.add('קריעת גוש בפלטה', N, C.blockGroup(n, 1, pt, 0, e, e, d0, t, mp, true), 'EN 1993-1-8 3.10.2');
-  if (loads.C) { const Lf = (kind === 'lap' ? q.s0 : q.gp / Math.max(0.2, q.c)) + e; r.add('קריסת פלטת הקשר, K=1.2', loads.C * 1e3, C.stripBuckling(t, 1.2 * Lf, Math.max(wh, 2 * e), mp.fy), 'EN 1993-1-1 6.3.1'); }
+  if (loads.C) { const Lf = free ?? (kind === 'lap' ? q.s0 : q.gp / Math.max(0.2, q.c)) + e; r.add('קריסת פלטת הקשר, K=1.2', loads.C * 1e3, C.stripBuckling(t, 1.2 * Lf, Math.max(wh, 2 * e), mp.fy), 'EN 1993-1-1 6.3.1'); }
   if (kind === 'tongue') {
     const Lw = p.n('Lw'), k = q.rod ? 2 : 4;
     r.add('ריתוך הלשון', N, k * Lw * p.n('a') * C.fvw(ms), 'EN 1993-1-8 4.5.3.3');
     if (!q.rod) { r.add('גזירת דופן הצינור ליד הריתוך', N, 4 * C.shearGross(Lw * S.tw, ms.fy), 'EN 1993-1-1 6.2.6'); if (T) { const xb = S.round ? S.h / Math.PI : (S.h * S.h + 2 * S.h * S.b) / (4 * (S.h + S.b)), U = Math.max(0.5, Math.min(0.9, 1 - xb / Lw)); r.add('חתך נטו בקצה החריץ (shear lag)', T, U * C.tensionNet(A - 2 * (t + 2) * S.tw, ms.fu), 'EN 1993-1-1 6.2.3 עם מקדם AISC D3.1'); } }
     r.open('אקסצנטריות של חפיפה חד-צדדית: הלשון והפלטה זזות זו מזו בעובי אחד');
   }
+  return true;
+}
+function braceCheck(ctx: CheckCtx, kind: 'lap' | 'tongue') {
+  const { site, p, loads, steel } = ctx, r = new Report(), q = geo(site, p), { S, t, e, n, pt, j } = q, mp = C.steel(steel, t); if (!braceSide(r, q, ctx, kind)) return r.done(); const N = Math.max(loads.T ?? 0, loads.C ?? 0) * 1e3;
   const k = contour(q, q.s0, q.s0 + 2 * e + (n - 1) * pt, 0, Math.max(e, 40)), Lc = k.y1 - k.y0, Nn = N * q.c, Nt = N * Math.abs(q.s), ecc = Math.abs((k.y0 + k.y1) / 2);
   const fw = 2 * p.n('a') * C.fvw(mp), sig = Nn / Lc + (6 * Nn * ecc) / Lc ** 2;
   r.add('ריתוך פלטת הקשר לנושא', Math.hypot(sig, Nt / Lc) / fw, 1, 'EN 1993-1-8 4.5.3.3', '');

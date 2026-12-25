@@ -1,5 +1,5 @@
 import { broken, brokenText, settle } from './links';
-import { add, dot, scale, sub, type Plane, type Vec3 } from '../core/vec';
+import { add, dot, len, scale, sub, type Plane, type Vec3 } from '../core/vec';
 import type { StrengthReport } from '../checks/report';
 import { stamp } from '../core/source';
 import { auditContacts } from '../geometry/audit';
@@ -9,7 +9,7 @@ import { localFrame } from '../geometry/frame';
 import { buildParts } from '../geometry/parts';
 import { memberSolid, registerSlots } from '../geometry/solid';
 import { effectiveGrid } from '../model/grid';
-import type { ConnChoice, ConnParams, Connection, CopeEnd, DerivedModel, Elem, Family, Fixity, ForceSet, Hold, IssueFix, Member, MemberKind, Project, Role, Saddle, ValidationIssue } from '../model/types';
+import type { ConnChoice, ConnParams, Connection, CopeEnd, DerivedModel, Elem, EndForces, Family, Fixity, ForceSet, Hold, IssueFix, Member, MemberKind, Project, Role, Saddle, ValidationIssue } from '../model/types';
 import { tryProfile } from '../profiles/library';
 import { clearWeb, sec as secOf } from '../profiles/sec';
 import { buildStructure, type Surface } from '../structures';
@@ -179,7 +179,7 @@ const buildCache = new Map<string, Built>();
 const memKey = (m?: Member) => (m ? `${m.id}|${m.profile}|${pt(m.start)}|${pt(m.end)}|${pt(m.refUp)}|${m.rollDeg}|${m.mirror}|${m.material}` : '');
 function buildJoint(s: Site, c: Candidate, p: Project): Built {
   const choice = c.choice;
-  const k = [s.id, s.family, s.end, s.mainEnd ?? '', c.type.key, JSON.stringify(c.params), c.bad ?? '', JSON.stringify(choice?.limits ?? 0), JSON.stringify([choice?.edits, choice?.bolts, choice?.comps, choice?.vars, isStudio(c.type.key) ? [choice?.studio, studioStamp(s, c, p)] : 0]), p.settings.steel, p.settings.boltGrade, memKey(s.sec), memKey(s.main), memKey(s.sec2)].join('¦');
+  const k = [s.id, s.family, s.end, s.mainEnd ?? '', c.type.key, JSON.stringify(c.params), c.bad ?? '', JSON.stringify(choice?.limits ?? 0), JSON.stringify([choice?.edits, choice?.bolts, choice?.comps, choice?.vars, isStudio(c.type.key) ? [choice?.studio, studioStamp(s, c, p)] : 0]), p.settings.steel, p.settings.boltGrade, memKey(s.sec), memKey(s.main), memKey(s.sec2), memKey(s.mate)].join('¦');
   return memo(buildCache, k, () => {
     const b = new JointBuilder(s, p.settings.steel, p.settings.boltGrade, choice?.edits ?? {}, choice?.bolts ?? {}), bad = c.bad ?? invalidParam(c.type, c.params);
     if (bad) return { b, problems: [], error: bad };
@@ -257,7 +257,7 @@ function assemble(raw: Member[], sel: Map<string, { st: JointState; built: Built
     for (const c of b.reaches) { const m = byRaw.get(c.memberId)!, f = localFrame(m), t = dot(sub(c.point, m.start), f.ex), e = of(c.memberId, c.end); e.reach = e.reach === undefined ? t : c.end === 'a' ? Math.min(e.reach, t) : Math.max(e.reach, t); }
     for (const c of b.copes) of(c.memberId, c.end).cope = c.cope;
     if (b.parts.length || b.welds.length || b.bolts.length) conns.push({
-      id: st.id, type: st.family, label: jointName(st), members: [st.site.sec.id, ...(st.site.main ? [st.site.main.id] : []), ...(st.site.sec2 ? [st.site.sec2.id] : [])],
+      id: st.id, type: st.family, label: jointName(st), members: [st.site.sec.id, ...(st.site.main ? [st.site.main.id] : []), ...(st.site.sec2 ? [st.site.sec2.id] : []), ...(st.site.mate && st.type?.corner ? [st.site.mate.id] : [])],
       parts: b.parts.map((m) => m.id), bolts: b.bolts, welds: b.welds, ...(b.slots.length ? { slots: b.slots } : {}), ...(b.holes.length ? { holes: b.holes } : {}),
     });
   }
@@ -357,6 +357,18 @@ function jointStiffness(s: JointState, all: Map<string, { st: JointState }>, p: 
   }
   return { sj, dir, parts: k.parts, z: k.z, cls, limit, ...(k.soil ? { soil: Number((k.soil / 1e6).toPrecision(3)) } : {}) };
 }
+/**
+ * פלטה פינתית מוסרת את הרכיב שלאורך הקורה ישר לקורה, אחרי המחבר שלה לעמוד. האנליזה מוסרת אותו בנקודת הצומת.
+ * לכן הכוח הצירי שעובר בפועל במחבר הקורה הוא N + F·cosα, והוא נבדק בנוסף לערך מהאנליזה.
+ */
+function throughCorner(p: Project, s: JointState, all: Map<string, { st: JointState }>): EndForces[] {
+  const own = p.forces?.joints[s.id]; if (!own?.length || s.family !== 'beamColumn' && s.family !== 'beamBeam') return []; const out: EndForces[] = [];
+  for (const { st: b } of all.values()) {
+    if (!b.type?.corner || !b.site.mate || !b.site.main) continue; const pair = [b.site.main.id, b.site.mate.id]; if (!pair.includes(s.site.sec.id) || !pair.includes(s.site.main?.id ?? '') || len(sub(b.site.p, s.site.p)) > 900) continue;
+    const k = dot(b.site.dir, s.site.dir); for (const e of p.forces!.joints[b.id] ?? []) { const o = own.find((x) => x.combo === e.combo); if (o) out.push({ ...o, combo: `${o.combo}, עם האלכסון`, N: o.N + k * e.N }); }
+  }
+  return out;
+}
 /** trustForces: לחישוב של צומת בודד מתוך מודל שהכוחות שלו כבר נבדקו */
 export const derive = (p: Project, trustForces = false): Model => withBasis(p.basis, () => compute(p, trustForces));
 function compute(p: Project, trustForces: boolean): Model {
@@ -452,7 +464,7 @@ function compute(p: Project, trustForces: boolean): Model {
   for (const [id, x] of sel) {
     const s = x.st; s.problems = probs.get(id) ?? [];
     if (x.st.type && x.built && !x.st.error) {
-      const cases = casesOf(p, s.site, x.st.type, s.choice, forcesValid), hold = s.family === 'fly' || s.family === 'hang' ? memberChecks.get(s.site.sec.id)?.restraint : undefined;
+      const cases = casesOf(p, s.site, x.st.type, s.choice, forcesValid, throughCorner(p, s, sel)), hold = s.family === 'fly' || s.family === 'hang' ? memberChecks.get(s.site.sec.id)?.restraint : undefined;
       if (hold?.N) { s.hold = hold; cases.push(holdCase(hold)); }
       if (cases.length) {
         try { s.report = checkCases(x.st.type, { site: s.site, p: new P(s.params), steel: p.settings.steel, grade: p.settings.boltGrade, fck: design().fck, b: x.built.b }, s.choice, cases); }

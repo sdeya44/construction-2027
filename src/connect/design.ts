@@ -21,7 +21,7 @@ import { TEMPLATES } from './templates';
 const near = (p: Vec3, a: Vec3, b: Vec3) => { const d = sub(b, a), t = Math.max(0, Math.min(1, dot(sub(p, a), d) / (dot(d, d) || 1))), q = sub(p, add(a, scale(d, t))); return Math.hypot(q.x, q.y, q.z); };
 /** פרויקט עם האלמנטים שסביב הצומת בלבד. המזהים נשמרים. */
 export function aroundJoint(p: Project, j: JointState): Project {
-  const id = new Set([j.site.sec.id, j.site.main?.id, j.site.sec2?.id]), el = allElems(p).filter((e) => id.has(e.id) || near(j.site.p, e.a, e.b) < 1500).map(({ objId: _, ...e }) => e);
+  const id = new Set([j.site.sec.id, j.site.main?.id, j.site.sec2?.id, j.site.mate?.id]), el = allElems(p).filter((e) => id.has(e.id) || near(j.site.p, e.a, e.b) < 1500).map(({ objId: _, ...e }) => e);
   if (p.forces && j.hold) p = { ...p, forces: { ...p.forces, holds: { [j.id]: j.hold } } };
   const q: Project = { ...p, objects: [], elements: el, overrides: {}, splices: {}, autoConnect: true };
   return derive(q, true).joints.has(j.id) ? q : p;
