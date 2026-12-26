@@ -9,7 +9,9 @@ import { sec as secOf } from '../profiles/sec';
 import type { JointBuilder, PlateRef } from './builder';
 import { faceJoint, type ConnType, type P } from './conntype';
 import type { LoadCase } from './forces';
+import { LIBRARY } from './studioLibrary';
 import { endPoint, faceOf, view, type Site } from './site';
+import { tryProfile } from '../profiles/library';
 import { nearEnd, pairOf, studioSecond, studioStiffness } from './types/endplates';
 
 /*
@@ -18,7 +20,7 @@ import { nearEnd, pairOf, studioSecond, studioStiffness } from './types/endplate
  * כל שינוי בפרופיל, בזווית או בכוונה נותן חתימה אחרת, ולכן אין מצב שבו פרט ישן יושב על צומת חדש.
  * הפרט נשמר בצירי הצומת: ראשית על פני הנושא, X החוצה, Y לאורך גובה האלמנט. צמתים זהים חולקים פרט אחד.
  */
-export const STUDIO_VERSION = '0.8.0';
+export const STUDIO_VERSION = '0.13.0';
 export const isStudio = (type?: string): boolean => !!type?.startsWith('s.');
 export interface Frame { O: Vec3; X: Vec3; Y: Vec3; Z: Vec3 }
 const world = (f: Frame, q: readonly number[]): Vec3 => add(f.O, turn(f, q));
@@ -69,6 +71,7 @@ export function parseDetail(x: unknown): StudioDetail {
   if (d?.format !== 'k27-detail/1' || typeof d.family !== 'string') no('סוג הקובץ'); if (d.engine !== STUDIO_VERSION) no(`גרסה ${d.engine}, נדרשת ${STUDIO_VERSION}`);
   for (const k of ['plates', 'bolts', 'welds', 'cuts', 'slots', 'copes', 'notes', 'problems', 'warnings'] as const) if (!Array.isArray(d[k]) || d[k].length > 400) no(k);
   if (d.plates.some((q) => typeof q.k !== 'string' || !/^[\w-]{1,20}$/.test(q.k) || !vec(q.o) || !vec(q.x) || !vec(q.y) || !isNum(q.t) || q.t <= 0 || !Array.isArray(q.c) || q.c.length < 3 || q.c.length > 200 || !q.c.every((c) => vec(c, 2)))) no('פלטה');
+  if (d.profs !== undefined && (!Array.isArray(d.profs) || d.profs.length > 40 || d.profs.some((q) => typeof q.k !== 'string' || !/^[\w-]{1,20}$/.test(q.k) || typeof q.p !== 'string' || !tryProfile(q.p) || !vec(q.a) || !vec(q.b) || !vec(q.v) || !vec(q.n)))) no('פרופיל בתוך הפרט');
   if (d.bolts.some((q) => !vec(q.p) || !vec(q.x) || !isNum(q.d) || !isNum(q.h) || !isNum(q.g) || !Array.isArray(q.on))) no('בורג'); if (d.welds.some((q) => !vec(q.f) || !vec(q.e) || !isNum(q.t) || !isNum(q.L))) no('ריתוך');
   if (d.cuts.some((q) => !vec(q.p) || !vec(q.n)) || d.slots.some((q) => !vec(q.p) || !vec(q.a) || !vec(q.n) || !isNum(q.L) || !isNum(q.w)) || d.copes.some((q) => !vec(q.up) || !isNum(q.c) || !isNum(q.d))) no('חיתוך');
   if (!S || !Array.isArray(S.names) || !Array.isArray(S.blocks) || !Array.isArray(S.open) || !S.cases || Object.values(S.cases).some((c) => c.r?.some((r) => !vec(r, 3) || !S.names[r[0]!]))) no('חוזק');
@@ -87,10 +90,11 @@ export function mergeDetail(old: StudioDetail | undefined, d: StudioDetail): Stu
 export function buildStudio(b: JointBuilder, choice: ConnChoice | undefined, details: Project['details']): void {
   const s = b.site, i = choice?.studio; if (!i) throw new Error('לא נבחר פרט במחולל'); const d = details?.[detailKey(s, i)];
   if (!d) { b.studio = 'missing'; throw new Error('הפרט עוד לא חושב לצומת הזה. נדרש חישוב במחולל'); }
-  b.studio = d; const F = frameOf(s), id = (k: string): string => { if (k === 'sec') return s.sec.id; if (k === 'main' && s.main) return s.main.id; const p = refs.get(k); if (!p) throw new Error(`הפרט מפנה לחלק ${k} שאינו בו`); return p.id; }, refs = new Map<string, PlateRef>(), mem = (k: string) => (k === 'sec' ? s.sec : s.main!);
-  for (const q of d.plates) refs.set(q.k, b.plate({ key: q.k, desc: q.d, o: world(F, q.o), x: turn(F, q.x), y: turn(F, q.y), t: q.t, contour: q.c.map((c): [number, number] => [c[0]!, c[1]!]) }));
+  b.studio = d; const F = frameOf(s), id = (k: string): string => { if (k === 'sec') return s.sec.id; if (k === 'main' && s.main) return s.main.id; const p = refs.get(k); if (!p) throw new Error(`הפרט מפנה לחלק ${k} שאינו בו`); return p.id; }, refs = new Map<string, { id: string }>(), plates = new Map<string, PlateRef>(), mem = (k: string) => (k === 'sec' ? s.sec : s.main!);
+  for (const q of d.plates) { const r = b.plate({ key: q.k, desc: q.d, o: world(F, q.o), x: turn(F, q.x), y: turn(F, q.y), t: q.t, contour: q.c.map((c): [number, number] => [c[0]!, c[1]!]) }); refs.set(q.k, r); plates.set(q.k, r); }
+  for (const q of d.profs ?? []) { const a = world(F, q.a), z = world(F, q.b), up = turn(F, q.v); refs.set(q.k, b.cleat(q.k, q.d, q.p, a, z, up, dot(localFrame({ start: a, end: z, refUp: up, rollDeg: 0, mirror: false }).u, turn(F, q.n)) < 0)); }
   for (const q of d.bolts) {
-    if (q.emb !== undefined) b.anchor(q.k, world(F, q.p), turn(F, q.x), q.d, 1.3 * q.d + 20, q.emb + (q.grout ?? 0), q.h, refs.get(q.on[0]!)!, q.gr ?? '5.6');
+    if (q.emb !== undefined) b.anchor(q.k, world(F, q.p), turn(F, q.x), q.d, 1.3 * q.d + 20, q.emb + (q.grout ?? 0), q.h, plates.get(q.on[0]!)!, q.gr ?? '5.6');
     else b.bolt(q.k, world(F, q.p), turn(F, q.x), q.d, q.g, q.on.map(id), 'site', q.h);
   }
   for (const w of d.welds) { b.weld(id(w.a), id(w.b), w.t, world(F, w.f), world(F, w.e), w.L); if (w.butt) b.welds[b.welds.length - 1]!.type = 'butt'; }
@@ -116,6 +120,7 @@ export function studioReport(b: JointBuilder, l: JointLoads, steel: string, grad
 }
 
 // ───────── הסוגים ─────────
+export const isLibrary = (type?: string): boolean => !!type?.startsWith('s.lib.');
 interface Kind { key: string; family: string; name: string; desc: string; at: Family; carries: string; pinned?: boolean; takes?: SideForce[]; fits: (s: Site) => string | null }
 const onFlange = (s: Site) => (view(s.main!).s.isI && faceJoint(s).face.kind !== 'flange' ? 'במחולל החיבור הוא לאגף בלבד, וכאן האלמנט מגיע לגוף' : null);
 const square = (s: Site) => { const j = faceJoint(s); return Math.abs(j.skew) > 0.01 ? 'האלמנט אינו במישור של הנושא' : null; };
@@ -138,6 +143,20 @@ const KINDS: Kind[] = [
 function hollow(s: Site): string | null { return view(s.sec).s.hollow ? (view(s.main!).s.isI ? onFlange(s) ?? square(s) ?? (Math.abs(faceJoint(s).slope) > 60 ? 'הזווית מעל 60 מעלות' : null) : 'דורש נושא I או H') : 'מיועד לצינור RHS או CHS'; }
 function seat(s: Site): string | null { return s.sec2 ? 'הפטה מחולקת מעל הקורה, והמחולל בונה תושבת לפטה רציפה בלבד' : view(s.main!).s.isI && faceOf(s.main!, s.dir).kind === 'flange' ? null : 'דורש אגף של פרופיל I או H'; }
 
+const kindOf = (s: Site['sec']) => { const q = view(s).s; return q.isI ? 'I' : q.p.family === 'SHS' ? 'RHS' : q.p.family; };
+/** התאמה ראשונית של מחבר מהספרייה. ההתאמה המדויקת נבדקת במחולל, שמקבל רק פרט ששני הצירים שלו יושבים על האלמנטים */
+function libFits(id: string, at: Family, sec: string, main: string) { return (s: Site): string | null => {
+  const S = kindOf(s.sec), need = (what: string, l: string) => `${what}: מיועד לפרופיל ${l.split(' ').join(' או ')}`; if (!sec.split(' ').includes(S)) return need('האלמנט המתחבר', sec);
+  if (at === 'base') return upright(s); if (!s.main || !main.split(' ').includes(kindOf(s.main))) return need('הנושא', main);
+  if (at === 'splice') return id === 'cc-ep-size' ? (s.sec.profile !== s.main.profile ? null : 'מיועד לשני פרופילים שונים') : same(s);
+  if (at === 'seat') return s.sec2 ? 'הפטה מחולקת מעל הקורה' : view(s.main).s.isI && faceOf(s.main, s.dir).kind === 'flange' ? null : 'דורש אגף של פרופיל I או H';
+  const j = faceJoint(s); if (id === 'tube-t' || id === 'tube-chs-rhs') return Math.abs(j.skew) > 0.01 ? 'האלמנט אינו במישור של הנושא' : null;
+  const web = at === 'beamBeam' || id.endsWith('-web') || id === 'strut-chs'; if ((j.face.kind === 'web') !== web) return web ? 'מיועד לחיבור לגוף של הנושא' : 'מיועד לחיבור לאגף של הנושא';
+  if (Math.abs(j.slope) > 0.001) return 'דורש אלמנט ניצב לנושא'; if (id !== 'fin-skew' && Math.abs(j.skew) > 0.01) return 'האלמנט אינו במישור של הנושא';
+  return id === 'fin-skew' && Math.abs(j.skew) < 1 ? 'מיועד לקורה שמגיעה באלכסון אופקי' : null;
+}; }
+for (const [id, name, at, carries, sec, main] of LIBRARY) KINDS.push({ key: `s.lib.${id}`, family: `lib:${id}`, name, desc: 'מספריית המחברים.', at, carries, ...(['beamColumn', 'beamBeam', 'base'].includes(at) && !carries.includes('M') ? { pinned: true } : {}), ...(at === 'base' ? { takes: ['Mx' as const] } : at === 'seat' ? { takes: ['Vy' as const] } : {}), fits: libFits(id, at, sec, main) });
+
 /** שני חישובים בלתי תלויים של אותו פרט. כל שורה נשמרת, והחמורה קובעת. כוח צירי גדול מכוסה בחישוב של התוכנה, ולכן אינו חוסם */
 function second(a: StrengthReport, b: StrengthReport | null): StrengthReport {
   if (!b) return a; const rows = [...a.rows, ...b.rows.map((r) => ({ ...r, name: `חישוב התוכנה: ${r.name}` }))], gov = rows.reduce<StrengthRow | undefined>((x, r) => (!x || r.util > x.util ? r : x), undefined), max = gov?.util ?? 0, left = (a.uncovered ?? []).filter((x) => !x.startsWith('הכוח הצירי')), { uncovered: _u, governing: _g, ...rest } = a;
@@ -151,7 +170,7 @@ const haunch = (s: Site, p: P): Haunch | null => {
 };
 export const STUDIO_TYPES: (ConnType & { studio: string })[] = KINDS.map((k) => ({
   key: k.key, studio: k.family, name: k.name, desc: k.desc, families: [k.at], params: [], defaults: () => ({}), fits: k.fits, carries: k.carries, ...(k.pinned ? { pinned: true } : {}), ...(k.takes ? { takes: k.takes } : {}),
-  build: () => { /* הפרט מונח ב-buildStudio, שמקבל גם את הבחירה */ }, check: (c) => { const r = studioReport(c.b, c.loads, c.steel, c.grade); return (k.family === 'knee' || k.family === 'ridge') && has(c.p) && !r.missing.length ? second(r, studioSecond(c.site, c.p, c.loads, c.steel, c.grade)) : r; },
+  build: () => { /* הפרט מונח ב-buildStudio, שמקבל גם את הבחירה */ }, check: (c) => { const r = studioReport(c.b, c.loads, c.steel, c.grade); return (k.family === 'knee' || k.family === 'ridge') && has(c.p) && !r.missing.length ? second(r, studioSecond(c.site, c.p, c.loads, c.steel, c.grade)) : isLibrary(k.key) && k.carries.includes('M') ? { ...r, open: [...r.open, 'קשיחות המחבר לא חושבה, ובאנליזה הוא נחשב קשיח'] } : r; },
   ...(k.family === 'knee' ? { haunch } : {}), ...(k.family === 'knee' || k.family === 'ridge' ? { stiff: (c) => (has(c.p) ? studioStiffness(c.site, c.p, c.steel, c.grade) : null) } : {}),
 }));
 /** המידות שהפרט המחושב מוסר לשאר התוכנה: קשיחות והאנץ׳ */

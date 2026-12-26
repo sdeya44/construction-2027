@@ -99,7 +99,8 @@ def main():
     shutil.copy(page, src / 'app' / 'index.html')
     if a.connector:
         shutil.copytree(a.connector, eng / 'connector', ignore=shutil.ignore_patterns('__pycache__', 'test_*', '*.md'))
-    (src / 'licenses.txt').write_text('רכיבי קוד פתוח בתוכנה\n\n' + '\n'.join(f"{x['name']} {x.get('version', '')}: {x['license']}\n  {x['url']}" for x in lock) + '\n', encoding='utf-8-sig')
+    more = Path(a.connector or '.') / 'LICENSES.txt'
+    (src / 'licenses.txt').write_text('רכיבי קוד פתוח בתוכנה\n\n' + '\n'.join(f"{x['name']} {x.get('version', '')}: {x['license']}\n  {x['url']}" for x in lock) + '\n' + (more.read_text(encoding='utf-8') if a.connector and more.is_file() else ''), encoding='utf-8-sig')
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)
         for s in (16, 24, 32, 48, 64, 256):

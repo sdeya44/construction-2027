@@ -84,6 +84,25 @@ export async function sizeGroup(p0: Project, ids: string[]): Promise<{ joints: R
 }
 const put = (id: string, c: ConnChoice, key = '') => commit((p) => ({ ...p, joints: { ...p.joints, [id]: c } }), key);
 export async function chooseStudio(id: string, type: string) { put(id, { type, studio: newIntent(type) }); await compute([id]); }
+
+// ───────── ספריית המחברים של המחולל ─────────
+/** מחבר שהמשתמש שמר בספרייה. base: המחבר המובנה שממנו נוצר */
+export interface OwnConnector { id: string; name: string; base: string; thumb?: string }
+export async function ownConnectors(): Promise<OwnConnector[]> {
+  try {
+    const r = await fetch('/connector/api/node/library', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ do: 'index' }) }); if (!r.ok) return [];
+    const x = (await r.json()) as { items?: { id: string; mine?: boolean; name: { he: string }; source?: { base?: string }; thumb?: string }[] }; return (x.items ?? []).flatMap((q) => (q.id.startsWith('u-') && q.source?.base ? [{ id: q.id, name: q.name.he, base: q.source.base, ...(q.thumb?.startsWith('data:image/') ? { thumb: q.thumb } : {}) }] : []));
+  } catch { return []; }
+}
+/** מחבר שמור נכנס לפרויקט עם ההגדרה שלו, ולכן שינוי מאוחר בספרייה אינו משנה מבנה קיים */
+export async function chooseOwn(id: string, c: OwnConnector) {
+  try {
+    const r = await fetch('/connector/api/node/library', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ do: 'get', id: c.id }) }), x = (await r.json()) as { model?: Record<string, unknown>; error?: string }; if (!r.ok || !x.model) throw new Error(x.error ?? 'המחבר לא נקרא');
+    const { design: _, ...model } = x.model; put(id, { type: `s.lib.${c.base}`, studio: { family: `lib:${c.id}`, model } }); await compute([id]);
+  } catch (e) { toast((e as Error).message, true); }
+}
+/** הספרייה המלאה בחלון נפרד: כל המחברים, עריכה, חישוב ושמירה. אינה קשורה לצומת */
+export async function openFullLibrary() { if (!(await probeConnector())) { toast(L.why, true); return; } if (!window.open('/connector/index.html?library=1', 'kayan-library')) toast('הדפדפן חסם את חלון הספרייה. יש לאשר חלונות קופצים לכתובת הזו', true); }
 export async function patchIntent(id: string, f: (i: StudioIntent) => StudioIntent) { const c = choiceOf(get().p, id); if (!c?.studio) return; put(id, { ...c, studio: f(c.studio) }, `st-${id}`); await compute([id]); }
 export const setIntentParam = (id: string, k: string, v: ParamValue | undefined) => patchIntent(id, (i) => { const params = { ...i.params }; if (v === undefined) delete params[k]; else params[k] = v; const { params: _, ...r } = i; if (i.model) { const m = structuredClone(i.model) as { params: Record<string, { v: ParamValue }> }; if (v !== undefined && m.params[k]) m.params[k]!.v = v; return { ...i, model: m }; } return { ...r, ...(Object.keys(params).length ? { params } : {}) }; });
 /** מגדיל את הפרט עד שהוא נושא את כל הכוחות. המחולל עובר על סולם חיזוקים, והתוצאה נבדקת שוב כאן, גם מול החישוב של התוכנה */
