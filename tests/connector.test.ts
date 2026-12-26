@@ -4,14 +4,14 @@ import { withBasis } from '../src/checks/code';
 import { derive } from '../src/connect/engine';
 import { candidatesFor } from '../src/connect/design';
 import { typesFor } from '../src/connect/registry';
-import { detailKey, isStudio, mergeDetail, parseDetail, STUDIO_TYPES } from '../src/connect/studio';
+import { detailKey, isLibrary, isStudio, mergeDetail, parseDetail, STUDIO_TYPES } from '../src/connect/studio';
 import { parseProject as readProject } from '../src/app/files';
 import { sheetSet } from '../src/drawing/set';
 import { computeBom } from '../src/fab/bom';
 import { bomTables } from '../src/fab/export';
 import { computeFabrication } from '../src/fab/marks';
 import type { JointLoads, Project, StudioDetail } from '../src/model/types';
-import { prepare, SCENES } from './connector/scenes';
+import { libScenes, prepare, SCENES } from './connector/scenes';
 
 /* פרטים שנרשמו מהמחולל. הבדיקות כאן אינן דורשות אותו. מול המחולל עצמו: tests/connector/live.test.ts */
 const D = JSON.parse(readFileSync('tests/fixtures/connector.json', 'utf8')) as Record<string, StudioDetail>;
@@ -21,7 +21,14 @@ const projectText = (p: Project) => JSON.stringify(p);
 const errs = (m: ReturnType<typeof derive>) => m.issues.filter((i) => i.severity === 'error').map((i) => i.code);
 
 describe('פרטים מהמחולל', () => {
-  it('הרישום כולל את כל המבנים, ואת כל הסוגים', () => { expect(Object.keys(D).sort()).toEqual(Object.keys(SCENES).sort()); const t = new Set(Object.values(SCENES).map((s) => s.type)); expect(STUDIO_TYPES.filter((x) => !t.has(x.key)).map((x) => x.key)).toEqual([]); });
+  it('הרישום כולל את כל המבנים, ואת כל הסוגים', () => { expect(Object.keys(D).sort()).toEqual(Object.keys(SCENES).sort()); const t = new Set(Object.values(SCENES).map((s) => s.type)); expect(STUDIO_TYPES.filter((x) => !isLibrary(x.key) && !t.has(x.key)).map((x) => x.key)).toEqual([]); });
+  it('ספרייה: מזהים ושמות בלי כפילות, כוחות מוכרים, ומומנט רק במחבר שאינו פרקי', () => {
+    const t = STUDIO_TYPES.filter((x) => isLibrary(x.key)); expect(new Set(t.map((x) => x.key)).size).toBe(t.length); expect(new Set(t.map((x) => x.name)).size).toBe(t.length);
+    for (const x of t) { expect(x.carries).toMatch(/^V?T?C?M?$/); expect(!!x.pinned && String(x.carries).includes('M'), x.key).toBe(false); for (const s of libScenes(x.key.slice(6))) expect(x.fits(prepare(x.key, s.p, { ...s, type: x.key }).j.site), x.key).toBeNull(); }
+  });
+  it('זוויתנים מהספרייה הם חלקי ייצור של הפרט, וקשיחות שלא חושבה נרשמת', () => {
+    const a = build('lib-cleats'), l = a.m.members.filter((x) => x.kind === 'cleat'); expect(l.length).toBe(2); expect(l.every((x) => x.profile === 'L100x100x10')).toBe(true); expect(build('lib-end-plate').j.report!.open.some((x) => x.includes('קשיחות המחבר לא חושבה'))).toBe(true);
+  });
   for (const k of Object.keys(SCENES)) it(`${k}: יושב על המבנה ועובר התנגשויות, קדחים ומגע`, () => {
     const { j, m } = build(k); expect(j.error).toBeUndefined(); expect(j.problems).toEqual([]); expect(errs(m)).toEqual([]); expect(j.report!.missing).toEqual([]); expect(j.report!.maxUtil).toBeLessThanOrEqual(1);
     expect(j.b!.parts.filter((x) => x.kind === 'plate').length).toBe(D[k]!.plates.length); expect(j.b!.bolts.length).toBe(D[k]!.bolts.length);

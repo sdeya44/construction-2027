@@ -13,7 +13,9 @@ import { computeFabrication } from '../../src/fab/marks';
 import type { ConnChoice, Project, StudioDetail } from '../../src/model/types';
 import { defaultParams, generatorOf } from '../../src/structures';
 import { proj, withValues } from '../results';
-import { prepare, SCENES } from './scenes';
+import { connType } from '../../src/connect/registry';
+import { LIBRARY } from '../../src/connect/studioLibrary';
+import { libScenes, prepare, SCENES } from './scenes';
 
 /*
  * מול המחולל עצמו, ומול שני מנועי האנליזה. דורש את תיקיית engine/connector ואת הסביבה של engine.
@@ -31,6 +33,15 @@ describe.skipIf(!live)('המחולל החי', () => {
     expect(j.report!.missing).toEqual([]); expect(['partial', 'none']).toContain(j.report!.status);
   }, 120000);
   it('רישום לבדיקות הרגילות', () => { if (process.env.K27_RECORD) writeFileSync('tests/fixtures/connector.json', JSON.stringify(got)); });
+
+  it.each(LIBRARY.map((l) => l[0]))('ספרייה, %s: יושב על המבנה, בלי שגיאות, עם חוזק ועם חלקי ייצור', async (id) => {
+    for (const s of libScenes(id)) {
+      const type = `s.lib.${id}`, q = prepare(type, s.p, { ...s, type }); expect(connType(type)!.fits(q.j.site), 'התאמה ראשונית').toBeNull();
+      const d = await ask(q.req), p = { ...q.p, details: { [q.key]: d } }, m = derive(p), j = m.joints.get(s.id)!; expect(d.problems).toEqual([]); expect(j.error).toBeUndefined(); expect(j.problems).toEqual([]);
+      expect(m.issues.filter((i) => i.severity === 'error').map((i) => i.message)).toEqual([]); expect(j.report!.missing).toEqual([]); expect(['partial', 'none'], `${j.report!.governing} ${j.report!.maxUtil}`).toContain(j.report!.status); expect(j.report!.uncovered ?? []).toEqual(j.report!.status === 'none' ? expect.any(Array) : []);
+      const f = computeFabrication(p, m), n = d.plates.length + (d.profs?.length ?? 0); expect(f.parts.length).toBeGreaterThanOrEqual(new Set([...d.plates.map((x) => x.k), ...(d.profs ?? []).map((x) => x.k)]).size ? 2 : 1); expect(n + d.welds.length).toBeGreaterThan(0);
+    }
+  }, 120000);
 
   it('סככה שלמה: אנליזה, כל הצמתים המתאימים במחולל, בדיקה וחלקי ייצור', async () => {
     let p: Project = proj('shed'); p.objects[0]!.params = defaultParams(generatorOf('shed')); p = { ...p, basis: withValues(p.basis, { footL: 1800, footW: 1800, footH: 800 }) }; let m = derive(p); const dir = mkdtempSync(join(tmpdir(), 'k27-'));

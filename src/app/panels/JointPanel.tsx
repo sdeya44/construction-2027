@@ -21,6 +21,7 @@ import { CompareTab, CompsTab } from './StudioTabs';
 import { ConnectorBox, StudioStale } from './ConnectorBox';
 import { DimRow, Flex } from './DimCard';
 import { isStudio } from '../../connect/studio';
+import { openFullLibrary } from '../connector';
 
 const useDots = () => { const on = useStore(activeChecks); return { on, stateOf: (j: JointState) => jointDot(j, on) }; };
 
@@ -37,6 +38,7 @@ function JointList() {
     <header className="ph"><h2>מחברים</h2><p>{all.length ? `${he(all.length)} צמתים זוהו לפי הגאומטריה` : 'אין צמתים. מוסיפים מבנה או מציירים אלמנטים שנפגשים.'}</p></header>
     <div className="stats">{on.has('connections') && <><span><Status s="ok" />{all.filter((j) => stateOf(j) === 'ok').length} עומדים במה שנבדק</span><span><Status s="warn" />{all.filter((j) => stateOf(j) === 'warn').length} בלי מסקנה</span></>}{(on.size > 0 || bad > 0) && <span><Status s="bad" />{bad} עם בעיה</span>}</div>
     <Btn kind="main" onClick={() => openLibrary()}>ספריית המחברים</Btn>
+    <Btn onClick={() => void openFullLibrary()} title="133 מחברים עם עריכה וחישוב, בחלון נפרד">ספריית המחולל המלאה</Btn>
     <StudioStale />
     <Check label="לחבר אוטומטית כל צומת" value={p.autoConnect} onChange={(v) => commit((q) => ({ ...q, autoConnect: v }))} hint="התוכנה בוחרת מחבר לפי סוג המפגש, הפרופילים והזווית" />
     {[...groups].map(([f, g]) => { const rule = p.rules[f], n = [...g.values()].reduce((a, l) => a + l.length, 0); return <Section key={f} title={`${FAMILY_NAME[f]} (${n})`} open={groups.size < 5} extra={<button type="button" className="lnk" aria-pressed={ui.family === f} onClick={() => setUi({ family: ui.family === f ? null : f })}>{ui.family === f ? 'הצגת הכול' : 'סימון במודל'}</button>}>

@@ -153,6 +153,7 @@ export interface StudioDetail {
   format: 'k27-detail/1'; engine: string; skill: string; id: string; family: string; name: string; problems: string[]; warnings: string[]; notes: string[]; offset: number;
   /** מידות לקשיחות ולבדיקת ההאנץ׳ */ num: Record<string, number>;
   plates: { k: string; d: string; o: V3; x: V3; y: V3; t: Mm; c: number[][] }[];
+  /** פרופילים קצרים שהם חלק מהפרט: זוויתנים, זיזים. a,b: קצות הציר, v,n: כיווני הגובה והרוחב */ profs?: { k: string; d: string; p: string; a: V3; b: V3; v: V3; n: V3 }[];
   bolts: { k: string; p: V3; x: V3; d: Mm; h: Mm; g: Mm; on: string[]; emb?: Mm; grout?: Mm; gr?: string }[];
   welds: { a: string; b: string; t: Mm; L: Mm; f: V3; e: V3; butt?: 1; flare?: 1 }[];
   cuts: { m: 'sec' | 'main'; p: V3; n: V3 }[]; slots: { m: 'sec' | 'main'; p: V3; a: V3; n: V3; L: Mm; w: Mm }[]; copes: { m: 'sec' | 'main'; up: V3; c: Mm; d: Mm }[];
