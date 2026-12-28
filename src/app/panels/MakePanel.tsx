@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { allTables, KIND_NAME, nesting, productionZip, sheetSet, type PackParts, type SheetKind } from '../../drawing/set';
 import { commitNumbering } from '../../fab/marks';
 import { toXlsx, type Table } from '../../fab/export';
@@ -18,7 +18,7 @@ import { ExternalBox } from './ExternalBox';
 
 type Tab = 'pack' | 'lists' | 'nest';
 export function MakePanel() {
-  const [tab, setTab] = useState<Tab>('pack'), m = useStore((s) => s.m), has = m.elems.length > 0;
+  const [tab, setTab] = useState<Tab>('pack'), focus = useStore((s) => s.ui.focus), m = useStore((s) => s.m), has = m.elems.length > 0; useEffect(() => { if (focus?.startsWith('make:')) { setTab(focus.slice(5) as Tab); setUi({ focus: null }); } }, [focus]);
   return <><header className="ph"><h2>ייצור</h2><p>שרטוטים, קובצי חיתוך ורשימות, ישירות מהמודל.</p></header>
     {!has ? <p className="note">אין עדיין מודל להפיק ממנו.</p> : <><Seg<Tab> label="תוצרים" value={tab} options={[{ v: 'pack', label: 'חבילה' }, { v: 'lists', label: 'רשימות' }, { v: 'nest', label: 'חיתוך' }]} onChange={setTab} />{tab === 'pack' ? <Pack /> : tab === 'lists' ? <Lists /> : <Nest />}</>}</>;
 }

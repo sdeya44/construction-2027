@@ -12,16 +12,20 @@ import { addElement, moveElements, patchObj } from '../actions';
 import { dist, norm, scale, sub, add, v3, type Vec3 } from '../../core/vec';
 import { activeChecks, get, goto, openJoint, select, setUi, toast, useStore, viewApi, type State } from '../store';
 import { fmt, evalNumber, mtr } from '../ui/text';
+import { ElementMenu, menuAt } from '../panels/Actions';
 import { DimLayer, dimFrame } from './DimLayer';
 import { Scene3, type Palette, type Snap } from './scene';
 
-const palette = (): Palette => { const s = getComputedStyle(document.documentElement), c = (k: string) => s.getPropertyValue(`--v-${k}`).trim(); return { bg: c('bg'), grid: c('grid'), edge: c('edge'), steel: c('steel'), light: c('light'), second: c('second'), plate: c('plate'), bolt: c('bolt'), select: c('select'), ok: c('ok'), warn: c('warn'), bad: c('bad'), none: c('none') }; };
+const palette = (): Palette => { const s = getComputedStyle(document.documentElement), c = (k: string) => s.getPropertyValue(`--v-${k}`).trim(); return { bg: c('bg'), bg2: c('bg2'), grid: c('grid'), edge: c('edge'), steel: c('steel'), light: c('light'), second: c('second'), plate: c('plate'), bolt: c('bolt'), select: c('select'), ok: c('ok'), warn: c('warn'), bad: c('bad'), none: c('none') }; };
 
 /** חלון התצוגה: בחירה, ציור, הזזה ומדידה */
 export function Viewport({ readOnly }: { readOnly: boolean }) {
   const cv = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null), tags = useRef<HTMLDivElement>(null), pins = useRef<HTMLDivElement>(null), sc = useRef<Scene3 | null>(null);
   const s = useStore((x) => x), { ui, m, env, p } = s, [fail, setFail] = useState(false);
   const pts = useRef<Vec3[]>([]), [snap, setSnap] = useState<(Snap & { x: number; y: number }) | null>(null), [typed, setTyped] = useState(''), typedR = useRef(''), snapR = useRef<Snap | null>(null), [rect, setRect] = useState<number[] | null>(null), [hover, setHover] = useState(''), lastFit = useRef('');
+  const right = useRef<{ x: number; y: number } | null>(null), [menu, setMenu] = useState<{ x: number; y: number; id: string } | null>(null);
+  /** התפריט נפתח בשחרור הכפתור: בלינוקס אירוע contextmenu מגיע כבר בלחיצה, לפני שיודעים אם זו גרירה */
+  const context = (e: React.PointerEvent) => { const r0 = right.current; right.current = null; if (!r0 || ui.tool || readOnly || ui.jointId || ui.put || Math.hypot(r0.x - e.clientX, r0.y - e.clientY) > 5) return; const r = cv.current!.getBoundingClientRect(), h = sc.current?.pick(e.clientX - r.left, e.clientY - r.top, false), q = h?.kind === 'member' ? m.byId.get(h.id) : null; if (q?.role) { menuAt(q.id); setMenu({ x: e.clientX - r.left, y: e.clientY - r.top, id: q.id }); } };
   const type = (t: string) => { typedR.current = t; setTyped(t); };
 
   useEffect(() => {
@@ -111,8 +115,9 @@ export function Viewport({ readOnly }: { readOnly: boolean }) {
   const dbl = () => { const x = m.byId.get(ui.sel[0] ?? ''); if (x?.objId && !ui.tool && ui.ws === 'model') select([], x.objId); };
   const a = pts.current[0], b = pts.current[1] ?? target(), delta = a && b ? sub(b, a) : null;
   return <div className={`vp ${ui.tool ? 'tooling' : ''}`} ref={box}>
-    <canvas ref={cv} aria-label="תצוגת המודל" onPointerDown={(e) => { const q = xy(e), bx = e.shiftKey && e.button === 0 && !ui.tool && ui.ws === 'model' && !readOnly; down.current = { ...q, box: bx }; if (bx) sc.current!.ctl.enabled = false; else if (e.button === 0 && !readOnly && sc.current && grab(sc.current, q.x, q.y)) e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={move} onPointerUp={up} onPointerLeave={() => { sc.current?.hover(null); setHover(''); }} onDoubleClick={dbl} onContextMenu={(e) => { e.preventDefault(); if (ui.tool && !pts.current.length) setUi({ tool: null }); else { pts.current = []; draw(); } }} />
+    <canvas ref={cv} aria-label="תצוגת המודל" onPointerDown={(e) => { if (e.button === 2) right.current = { x: e.clientX, y: e.clientY }; const q = xy(e), bx = e.shiftKey && e.button === 0 && !ui.tool && ui.ws === 'model' && !readOnly; down.current = { ...q, box: bx }; if (bx) sc.current!.ctl.enabled = false; else if (e.button === 0 && !readOnly && sc.current && grab(sc.current, q.x, q.y)) e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={move} onPointerUp={(e) => { if (e.button === 2) context(e); up(e); }} onPointerLeave={() => { sc.current?.hover(null); setHover(''); }} onDoubleClick={dbl} onContextMenu={(e) => { e.preventDefault(); if (ui.tool && !pts.current.length) setUi({ tool: null }); else { pts.current = []; draw(); } }} />
     <div className="tags" ref={tags} aria-hidden dir="ltr" /><div className="pins" ref={pins} aria-hidden dir="ltr" />{ui.jointId && ui.dims && !ui.partId && !ui.lib && !ui.put && <DimLayer id={ui.jointId} readOnly={readOnly} redraw={() => sc.current?.draw()} />}
+    {menu && <ElementMenu key={`${menu.id}${menu.x}`} {...menu} onClose={() => setMenu(null)} />}
     {rect && <div className="lasso" style={{ left: rect[0], top: rect[1], width: rect[2], height: rect[3] }} />}
     {ui.tool && snap && <div className={`snap ${snap.x > (box.current?.clientWidth ?? 0) - 230 ? 'flip' : ''}`} style={{ left: snap.x, top: snap.y }}><i /><span>{snap.name}{delta && <b dir="ltr">{typed ? `${typed} m` : `${(dist(a!, b!) / 1000).toFixed(3)} m`}</b>}</span></div>}
     <div className="vp-info">{ui.tool ? <><b>{hint(s, pts.current.length)}</b>{delta && <span dir="ltr">{`X ${fmt(delta.x / 1000)}  Y ${fmt(delta.y / 1000)}  Z ${fmt(delta.z / 1000)}`}</span>}<span>Shift נועל לציר, Esc יוצא</span></> : <span>{hover || (ui.ws === 'model' && !readOnly && m.elems.length ? 'לחיצה בוחרת אלמנט, לחיצה כפולה את כל המבנה, Shift וגרירה בוחרים אזור' : ui.ws === 'joints' && !ui.jointId && m.elems.length ? 'לחיצה על נקודה פותחת את המחבר' : ui.ws === 'envelope' && m.elems.length ? 'לחיצה על משטח פותחת את הגדרותיו' : '')}</span>}</div>

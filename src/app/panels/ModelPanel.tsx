@@ -10,6 +10,7 @@ import { keepChecks } from '../checks';
 import { jointDot, ownerOf } from '../../checks/centre';
 import { activeChecks, commit, focusIssue, get, issueKey, openJoint, select, setUi, toast, useStore, viewApi, type Tool } from '../store';
 import { Deflection } from './Deflection';
+import { ElemCard } from './ElemCard';
 import { Btn, Check, Field, Num, ProfilePick, Section, Seg, Select, Status, Text } from '../ui/kit';
 import { fmt, he, mtr, parseSpans, pct, showSpans } from '../ui/text';
 
@@ -107,16 +108,18 @@ function ElemPanel({ ids }: { ids: string[] }) {
   const js = one ? [...m.joints.values()].filter((j) => j.site.sec.id === one.id || j.site.main?.id === one.id || j.site.sec2?.id === one.id) : [];
   return <>
     <header className="ph back"><button type="button" onClick={() => select([])}>המודל</button><h2>{one ? `${ROLE_NAME[one.role]} ${one.profile}` : `${es.length} אלמנטים`}</h2><p>{one ? `${mtr(L)} מ', ${he(kg, 1)} ק"ג` : `סה"כ ${mtr(L)} מ', ${he(kg)} ק"ג`}{obj && <>, חלק מ<button type="button" className="lnk" onClick={() => select([], obj.id)}>{obj.name}</button></>}</p></header>
+    <ElemCard ids={ids} es={es} profile={pr} />
     <Section title="חתך וחומר">
       <ProfilePick label="פרופיל" value={pr ?? ''} onChange={(v) => A.editElements(ids, { profile: v })} />
       <Select<Steel | ''> label="פלדה" value={mat ?? ''} options={[...(mat ? [] : [{ v: '' as const, label: 'שונים' }]), { v: 'S235', label: 'S235' }, { v: 'S275', label: 'S275' }, { v: 'S355', label: 'S355' }]} onChange={(v) => v && A.editElements(ids, { material: v })} />
       <Field label="סיבוב החתך"><div className="row-s">{[0, 90, 180, 270].map((r) => { const cur = one ? (one.objId ? p.overrides[one.id]?.roll ?? 0 : one.roll ?? 0) : null; return <Btn small key={r} on={cur === r} onClick={() => A.editElements(ids, { roll: r })}>{r}°</Btn>; })}</div></Field>
       {over && <Btn kind="ghost" onClick={() => A.resetElements(ids)}>חזרה להגדרת המבנה</Btn>}
     </Section>
+    {js.length > 0 && <Section title={`מחברים (${js.length})`} open={js.length < 9}><ul className="list">{js.map((j) => <li key={j.id}><button type="button" onClick={() => openJoint(j.id)}><Status s={jointDot(j, on)} /><b>{jointName(j) || 'ללא מחבר'}</b><small dir="ltr">{j.site.main?.id === one?.id ? j.site.sec.profile : j.site.main?.profile ?? ''}</small></button></li>)}</ul></Section>}
     {one && <Strength e={one} />}
     {one && <Deflection id={one.id} />}
-    <Section title="בחירת דומים"><div className="chips"><Btn small onClick={() => like((e) => e.profile)}>אותו פרופיל</Btn><Btn small onClick={() => like((e) => e.role)}>אותו תפקיד</Btn><Btn small onClick={() => like((e) => `${e.role}|${e.profile}|${Math.round(dist(e.a, e.b))}`)}>זהים לגמרי</Btn><Btn small onClick={() => setUi({ solo: ids })}>הצגה לבד</Btn><Btn small onClick={() => viewApi.zoom?.()}>התמקדות</Btn></div></Section>
-    <Section title="הזזה והעתקה">
+    <Section title="בחירת דומים"><div className="chips"><Btn small onClick={() => like((e) => e.profile)}>אותו פרופיל</Btn><Btn small onClick={() => like((e) => e.role)}>אותו תפקיד</Btn><Btn small onClick={() => viewApi.zoom?.()}>התמקדות</Btn></div></Section>
+    <Section title="הזזה והעתקה" open={false}>
       <div className="row2"><Btn onClick={() => setUi({ tool: { k: 'move', copy: false } })}>הזזה בין נקודות</Btn><Btn onClick={() => setUi({ tool: { k: 'move', copy: true } })}>העתקה בין נקודות</Btn></div>
       <div className="xyz">{(['x', 'y', 'z'] as const).map((k) => <Num key={k} label={k.toUpperCase()} unit="מ׳" scale={1000} step={0.5} value={d[k]} onChange={(v) => setD({ ...d, [k]: v ?? 0 })} />)}</div>
       <Num label="מספר עותקים" unit="" min={1} max={200} value={n} onChange={(v) => setN(Math.round(v ?? 1))} />
@@ -128,7 +131,6 @@ function ElemPanel({ ids }: { ids: string[] }) {
       <div className="row2"><Btn disabled={at === undefined} onClick={() => at !== undefined && A.splitElement(one.id, at)} title="שני אלמנטים נפרדים">פיצול</Btn><Btn disabled={at === undefined} onClick={() => at !== undefined && A.setSplices(one.id, [...(p.splices[one.id.replace(/~\d+$/, '')] ?? []), at].sort((x, y) => x - y))} title="האלמנט נשאר אחד ומקבל מחבר המשך">חיבור המשך</Btn></div>
       {one.objId && <p className="note">שינוי מיקום של אלמנט ממבנה הופך אותו לאלמנט חופשי. שאר המבנה ממשיך להתעדכן.</p>}
     </Section>}
-    {js.length > 0 && <Section title={`מחברים (${js.length})`} open={js.length < 9}><ul className="list">{js.map((j) => <li key={j.id}><button type="button" onClick={() => openJoint(j.id)}><Status s={jointDot(j, on)} /><b>{jointName(j) || 'ללא מחבר'}</b><small dir="ltr">{j.site.main?.id === one?.id ? j.site.sec.profile : j.site.main?.profile ?? ''}</small></button></li>)}</ul></Section>}
     <Btn kind="danger" onClick={() => A.deleteElements(ids)}>מחיקה</Btn>
   </>;
 }

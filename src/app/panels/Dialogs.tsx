@@ -12,7 +12,7 @@ import { Btn, Field, Modal, Num, Section, Select, Text } from '../ui/kit';
 import { parseSpans, showSpans } from '../ui/text';
 import { startDraw } from './ModelPanel';
 
-const close = () => setUi({ dialog: null });
+const close = () => setUi({ dialog: null, focus: null });
 
 // ───────── בחירת מבנה ─────────
 const icons = new Map<string, string[]>();
@@ -46,7 +46,7 @@ export function applyTheme(v: string) { if (v === 'auto') delete document.docume
 
 // ───────── שרטוטים ─────────
 export function SheetsDialog() {
-  const p = useStore(shownInput), m = useStore((s) => s.m), ui = useStore((s) => s.ui), calcBusy = useStore((s) => s.busy), why = useWhy('draft'), draft = useWhy('production'), refs = useMemo(() => sheetSet(p, m, fabrication()), [p, m]), i = Math.max(0, refs.findIndex((r) => r.id === ui.sheetId)), r = refs[i], [q, setQ] = useState(''), [busy, setBusy] = useState(false), [z, setZ] = useState({ k: 1, x: 0, y: 0 }), drag = useRef<number[] | null>(null), pane = useRef<HTMLDivElement>(null);
+  const p = useStore(shownInput), m = useStore((s) => s.m), ui = useStore((s) => s.ui), calcBusy = useStore((s) => s.busy), why = useWhy('draft'), draft = useWhy('production'), refs = useMemo(() => sheetSet(p, m, fabrication()), [p, m]), i = Math.max(0, refs.findIndex((r) => (ui.sheetId ? r.id === ui.sheetId : r.kind === ui.focus?.slice(7)))), r = refs[i], [q, setQ] = useState(''), [busy, setBusy] = useState(false), [z, setZ] = useState({ k: 1, x: 0, y: 0 }), drag = useRef<number[] | null>(null), pane = useRef<HTMLDivElement>(null);
   const svg = useMemo(() => { try { return r ? sheetToSvg(r.make()) : ''; } catch (e) { return `<p>השרטוט לא נוצר: ${(e as Error).message}</p>`; } }, [r]);
   const go = (d: number) => { const n = refs[(i + d + refs.length) % refs.length]; if (n) { setUi({ sheetId: n.id }); setZ({ k: 1, x: 0, y: 0 }); } };
   useEffect(() => { const k = (e: KeyboardEvent) => { if ((e.target as HTMLElement).tagName === 'INPUT') return; if (e.key === 'ArrowLeft' || e.key === 'PageDown') go(1); else if (e.key === 'ArrowRight' || e.key === 'PageUp') go(-1); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); });

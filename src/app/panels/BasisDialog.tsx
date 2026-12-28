@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { entryOf, gaps, GROUPS, invalid, isChanged, itemOf, ITEMS, LIMIT_SOURCE, note, problems, STANDARDS, unused, valueOf, type Evidence, type GroupId, type Item, type Value } from '../../basis';
 import type { Project, Steel } from '../../model/types';
 import * as A from '../actions';
-import { commit, setUi, useStore } from '../store';
+import { commit, get, setUi, useStore } from '../store';
 import { Check, Modal, Num, Seg, Select, Text } from '../ui/kit';
 
 /** על מה נשען הערך המוצג. "נקרא מהתקן" נאמר רק על ערך שנקרא מהמסמך עצמו. */
@@ -13,10 +13,10 @@ type Filter = 'all' | 'gaps' | 'changed';
 const show = (i: Item | undefined, v: Value): string => (v === null ? 'חסר' : typeof v === 'boolean' ? (v ? 'כן' : 'לא') : i?.options?.find((o) => o.v === v)?.label ?? `${v}`);
 
 export function BasisDialog() {
-  const p = useStore((s) => s.p), ran = useStore((s) => !!s.p.forces), b = p.basis, [tab, setTab] = useState<Tab>('applies'), [filter, setFilter] = useState<Filter>('all');
+  const p = useStore((s) => s.p), ran = useStore((s) => !!s.p.forces), b = p.basis, [tab, setTab] = useState<Tab>(() => (get().ui.focus?.startsWith('basis:') ? (get().ui.focus!.slice(6) as Tab) : 'applies')), [filter, setFilter] = useState<Filter>('all');
   const gap = new Map(gaps(b).map((g) => [g.id, g.text])), bad = problems(b), ch = ITEMS.filter((i) => isChanged(b, i)), rows = filter === 'gaps' ? ITEMS.filter((i) => gap.has(i.id)) : filter === 'changed' ? ch : ITEMS.filter((i) => i.group === tab && !unused(b, i.id));
   const eff = [...new Set(rows.filter((i) => !i.fixed).map((i) => i.affects))].filter((e) => e !== 'none' && (e !== 'analysis' || ran)), pick = (t: Tab) => { setTab(t); setFilter('all'); };
-  return <Modal wide title="הגדרות הנדסיות" onClose={() => setUi({ dialog: null })}><div className="basis">
+  return <Modal wide title="הגדרות הנדסיות" onClose={() => setUi({ dialog: null, focus: null })}><div className="basis">
     <nav aria-label="קבוצות"><button type="button" aria-current={filter === 'all' && tab === 'standards'} onClick={() => pick('standards')}>תקנים ומסמכים</button>
       {GROUPS.map((g) => { const n = ITEMS.filter((i) => i.group === g.id && gap.has(i.id)).length; return <button type="button" key={g.id} aria-current={filter === 'all' && tab === g.id} onClick={() => pick(g.id)}>{g.name}{n > 0 && <b title={`${n} עדיין פתוחים`}>{n}</b>}</button>; })}
       <button type="button" aria-current={filter === 'all' && tab === 'log'} onClick={() => pick('log')}>יומן שינויים{b.log.length > 0 && <small>{b.log.length}</small>}</button></nav>

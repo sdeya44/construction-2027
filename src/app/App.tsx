@@ -9,6 +9,7 @@ import { BasisDialog } from './panels/BasisDialog';
 import { applyTheme, savedTheme, Gallery, GenGrid, HelpDialog, SettingsDialog, SheetsDialog } from './panels/Dialogs';
 import { EnvelopePanel } from './panels/EnvelopePanel';
 import { JointPanel } from './panels/JointPanel';
+import { ActionsDialog } from './panels/Actions';
 import { AltStrip } from './panels/AltStrip';
 import { LibraryView } from './panels/LibraryView';
 import { PlateEditor } from './panels/PlateEditor';
@@ -45,7 +46,7 @@ export function App() {
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement, typing = !!el.closest('input,select,textarea'), c = e.ctrlKey || e.metaKey, u = get().ui;
-      if (c && e.code === 'KeyS') { e.preventDefault(); void save(e.shiftKey); return; } if (c && e.code === 'KeyO') { e.preventDefault(); void open(); return; }
+      if (c && e.code === 'KeyS') { e.preventDefault(); void save(e.shiftKey); return; } if (c && e.code === 'KeyK' && !phone) { e.preventDefault(); setUi({ dialog: get().ui.dialog === 'actions' ? null : 'actions' }); return; } if (c && e.code === 'KeyO') { e.preventDefault(); void open(); return; }
       if (phone) return;
       if (c && e.code === 'KeyZ' && !typing) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; } if (c && e.code === 'KeyY' && !typing) { e.preventDefault(); redo(); return; }
       if (c && e.code === 'KeyA' && !typing && u.ws === 'model' && !u.dialog) { e.preventDefault(); setUi({ sel: get().m.elems.map((x) => x.id), objId: null }); return; }
@@ -65,7 +66,7 @@ export function App() {
     <header className="top">
       <div className="brand"><Mark /><input aria-label="שם הפרויקט" key={p.id + p.meta.name} defaultValue={p.meta.name} onBlur={(e) => { const name = exportName(e.target.value); if (name !== p.meta.name) commit((q) => ({ ...q, meta: { ...q.meta, name } })); }} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} /><small title={s.fileName ?? ''}>{s.dirty ? 'לא נשמר לקובץ' : s.fileName ? 'נשמר' : ''}</small></div>
       <nav aria-label="שלבי עבודה">{TABS.map(([k, l]) => <button type="button" key={k} aria-current={ui.ws === k ? 'page' : undefined} onClick={() => goto(k)}>{l}{k === 'check' && errs > 0 ? <b className="badge">{errs}</b> : flow.state[k] === 'done' ? <i className="st done" role="img" aria-label="הושלם" /> : flow.state[k] === 'bad' ? <i className="st bad" role="img" aria-label="דורש טיפול" /> : null}</button>)}</nav>
-      <div className="acts"><Btn kind="ghost" onClick={undo} disabled={!s.canUndo} title="ביטול (Ctrl+Z)">ביטול</Btn><Btn kind="ghost" onClick={redo} disabled={!s.canRedo} title="חזרה (Ctrl+Y)">חזרה</Btn><i /><Btn kind="ghost" onClick={fresh}>חדש</Btn><Btn kind="ghost" onClick={open} title="Ctrl+O">פתיחה</Btn><Btn onClick={() => save()} title="Ctrl+S">שמירה</Btn><i /><Btn kind="ghost" onClick={() => setUi({ dialog: 'basis' })} title="תקנים, עומסים, מקדמים וגבולות">הגדרות הנדסיות</Btn><Btn kind="ghost" onClick={() => setUi({ dialog: 'settings' })}>הגדרות</Btn><Btn kind="ghost" onClick={() => setUi({ dialog: 'help' })} title="קיצורים ועזרה">?</Btn></div>
+      <div className="acts"><button type="button" className="ask" onClick={() => setUi({ dialog: 'actions' })}><svg viewBox="0 0 20 20" aria-hidden><path d="M9 3.500a5.500 5.500 0 1 0 .1 0M13 13L17.500 17.500" /></svg><span>כל הפעולות</span><kbd dir="ltr">Ctrl+K</kbd></button><Btn kind="ghost" onClick={undo} disabled={!s.canUndo} title="ביטול (Ctrl+Z)"><svg className="ic" viewBox="0 0 20 20" aria-hidden><path d="M7 4L3.500 7.500L7 11M3.500 7.500H11.500a4.500 4.500 0 0 1 0 9H8" /></svg><span className="vh">ביטול</span></Btn><Btn kind="ghost" onClick={redo} disabled={!s.canRedo} title="חזרה (Ctrl+Y)"><svg className="ic" viewBox="0 0 20 20" aria-hidden><path d="M13 4L16.500 7.500L13 11M16.500 7.500H8.500a4.500 4.500 0 0 0 0 9H12" /></svg><span className="vh">חזרה</span></Btn><i /><Btn kind="ghost" onClick={fresh}>חדש</Btn><Btn kind="ghost" onClick={open} title="Ctrl+O">פתיחה</Btn><Btn onClick={() => save()} title="Ctrl+S">שמירה</Btn><i /><Btn kind="ghost" onClick={() => setUi({ dialog: 'basis' })} title="תקנים, עומסים, מקדמים וגבולות">הגדרות הנדסיות</Btn><Btn kind="ghost" onClick={() => setUi({ dialog: 'settings' })}>הגדרות</Btn><Btn kind="ghost" onClick={() => setUi({ dialog: 'help' })} title="קיצורים ועזרה">?</Btn></div>
     </header>
     <main className={panel ? '' : 'wide'}>
       {panel && <div className="side"><aside className="panel" aria-label="הגדרות">{ui.ws === 'model' ? <ModelPanel /> : ui.ws === 'joints' ? <JointPanel /> : ui.ws === 'analysis' ? <AnalysisPanel /> : ui.ws === 'envelope' ? <EnvelopePanel /> : ui.ws === 'check' ? <CheckPanel /> : <MakePanel />}</aside>{!empty && flow.next && <div className="next" role="status"><small>הצעד הבא</small><p>{flow.next.text}</p>{flow.next.label && <Btn small kind="main" onClick={flow.next.go}>{flow.next.label}</Btn>}</div>}</div>}
@@ -77,7 +78,7 @@ export function App() {
       </div>
       {ui.ws === 'joints' && ui.lib && <LibraryView v={ui.lib} />}
     </main>
-    {ui.dialog === 'gallery' && <Gallery />}{ui.dialog === 'settings' && <SettingsDialog />}{ui.dialog === 'basis' && <BasisDialog />}{ui.dialog === 'sheets' && <SheetsDialog />}{ui.dialog === 'help' && <HelpDialog />}
+    {ui.dialog === 'gallery' && <Gallery />}{ui.dialog === 'settings' && <SettingsDialog />}{ui.dialog === 'basis' && <BasisDialog />}{ui.dialog === 'sheets' && <SheetsDialog />}{ui.dialog === 'help' && <HelpDialog />}{ui.dialog === 'actions' && <ActionsDialog file={{ save: (as) => void save(as), open: () => void open(), fresh }} />}
     <Toast />
   </div>;
 }
