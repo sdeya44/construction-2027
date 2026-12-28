@@ -40,7 +40,7 @@ export function endPlateResistance(i: EndPlateInput): EndPlateResult {
     if (!ext) F = Math.min(F, (L.l1 * b.tw * mb.fy) / C.GAMMA.M0);
     if (c) {
       const Lc = C.leffRow(mcf, ecc);
-      F = Math.min(F, mcf > 0 && ecc > 0 ? C.tstub(Lc, c.tf, mc.fy, mcf, ecc, FtE) : 0, i.stiffened ? Infinity : C.colWebTension(c, Lc.l1, mc.fy, beta));
+      F = Math.min(F, mcf > 0 && ecc > 0 ? C.tstub(Lc, c.tf, mc.fy, mcf, ecc, FtE) : 0, C.colWebTension(c, Lc.l1, mc.fy, beta));
     }
     return { y, F, ext, m };
   });
@@ -51,7 +51,7 @@ export function endPlateResistance(i: EndPlateInput): EndPlateResult {
   const types = (n: number, first: C.RowType): C.RowType[] => [first, ...Array.from({ length: n - 2 }, (): C.RowType => 'inner'), 'end'];
   if (c) limit(rows.map((_, n) => n), (idx) => {
     const L = C.leffGroup(types(idx.length, 'end'), mcf, ecc, pitches(idx));
-    return Math.min(C.tstub(L, c.tf, mc.fy, mcf, ecc, FtE, 2 * idx.length), i.stiffened ? Infinity : C.colWebTension(c, L.l1, mc.fy, beta));
+    return Math.min(C.tstub(L, c.tf, mc.fy, mcf, ecc, FtE, 2 * idx.length), C.colWebTension(c, L.l1, mc.fy, beta));
   });
   const below = rows.map((_, n) => n).filter((n) => !rows[n]!.ext);
   if (below.length > 1) limit(below, (idx) => {
