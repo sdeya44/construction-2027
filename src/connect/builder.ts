@@ -1,3 +1,6 @@
+import { cutKey, localOwner, weldOwner } from './feature-keys';
+import type { RecipeFeatures } from './recipe';
+import type {RigidFrame,PoseEvidence} from './pose-solver';
 import { add, cross, dot, norm, scale, sub, type Plane, type Vec3 } from '../core/vec';
 import type { StudioDetail, BoltEdit, BoltInfo, Connection, CopeEnd, Member, PlateEdit, Saddle, SlotCut, WeldInfo } from '../model/types';
 import type { Surf } from './comps';
@@ -57,12 +60,23 @@ export interface BoltRef { key: string; p: Vec3; x: Vec3; y: Vec3; d: number; ho
  * וכאן הם הופכים לאלמנטים רגילים שכל שאר התוכנה כבר יודעת לשרטט, לספור ולחתוך.
  */
 export class JointBuilder {
+  topologyAudit?: import('./topology-audit').TopologyAudit;
+  readonly featureRaw:Record<string,number>={};
+  readonly frames:Record<string,{frame:RigidFrame;name:string;part:string}>={};
+  readonly assemblyOffsets:Record<string,number>={};
+  readonly assemblyAngles:Record<string,number>={};
+  assemblyEvidence?: import('./assembly-closure').AssemblyEvidence;
+  readonly poseEvidence:Record<string,PoseEvidence>={};
+  readonly fitEvidence:Record<string,{ok:boolean;offset:number;station:number;cut:string;detail:string}>={};
   readonly parts: Member[] = [];
   readonly plates: PlateRef[] = [];
   readonly bolts: BoltInfo[] = [];
   readonly welds: WeldInfo[] = [];
   readonly holes: NonNullable<Connection['holes']> = [];
   readonly slots: SlotCut[] = [];
+  dimensionEvidence?:import('./core-dimensions').DimensionEvidence;
+  readonly machining:import('../model/types').ResolvedCoreCut[]=[];
+  readonly machiningEvidence:import('./core-machining').MachiningEvidence[]=[];
   readonly cuts: Cut[] = [];
   readonly reaches: { memberId: string; end: EndKey; point: Vec3 }[] = [];
   readonly copes: { memberId: string; end: EndKey; cope: CopeEnd }[] = [];
@@ -73,13 +87,14 @@ export class JointBuilder {
   /** הפרט שהגיע מהמחולל */ studio?: StudioDetail | 'missing';
   /** שגיאות ברכיבים שהמשתמש הוסיף, לפי מזהה הרכיב */
   readonly compErrors: Record<string, string> = {};
-  constructor(readonly site: Site, readonly material: string, readonly grade: string, private edits: Record<string, PlateEdit> = {}, private boltEdits: Record<string, BoltEdit> = {}) {}
+  constructor(readonly site: Site, readonly material: string, readonly grade: string, private edits: Record<string, PlateEdit> = {}, private boltEdits: Record<string, BoltEdit> = {}, private features?:RecipeFeatures) {}
 
   private pid(key: string) { return `${this.site.id}#${key}`; }
 
   plate(sp: PlateSpec): PlateRef {
-    const e = this.edits[sp.key] ?? {};
-    const contour = edited(sp.contour, e);
+    const e = this.edits[sp.key] ?? {}, f=this.features?.plate(sp);
+    if(f?.width!==undefined&&e.addW||f?.height!==undefined&&e.addH||(f?.width!==undefined||f?.height!==undefined)&&(e.chamfer||e.corners))throw Error('התנגשות בין עריכה ידנית למשוואת פלטה '+sp.key);
+    const contour = edited(sp.contour, { ...e, ...(f?.width!==undefined?{addW:f.width}:{}), ...(f?.height!==undefined?{addH:f.height}:{}) });
     const xs = contour.map((q) => q[0]), ys = contour.map((q) => q[1]);
     const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), yc = (y0 + y1) / 2;
     const n = norm(cross(sp.x, sp.y)), base = add(sp.o, scale(sp.y, yc));
@@ -110,7 +125,9 @@ export class JointBuilder {
 
   /** בורג דרך שכבות. head = פני השכבה הראשונה, axis אל האום. */
   bolt(key: string, head: Vec3, axis: Vec3, d: number, grip: number, plies: string[], location: 'site' | 'shop' = 'site', hole = holeD(d), grade = this.grade): void {
-    const ed = this.boltEdits[key], pl0 = this.plates.find((q) => plies.includes(q.id)), bx = pl0 ? pl0.x : norm(cross(Math.abs(axis.z) > 0.9 ? { x: 1, y: 0, z: 0 } : { x: 0, y: 0, z: 1 }, axis)), by = pl0 ? pl0.y : cross(axis, bx);
+    const input = this.boltEdits[key], dx=this.features?.value('bolt',key,'dx',0,plies.map(id=>localOwner(this,id)).join('|')),dy=this.features?.value('bolt',key,'dy',0,plies.map(id=>localOwner(this,id)).join('|'));
+    if(dx!==undefined&&input?.dx||dy!==undefined&&input?.dy)throw Error('התנגשות בין עריכה ידנית למשוואת בורג '+key);
+    const ed = input||dx!==undefined||dy!==undefined ? {...input,...(dx!==undefined?{dx}:{}),...(dy!==undefined?{dy}:{})}:undefined, pl0 = this.plates.find((q) => plies.includes(q.id)), bx = pl0 ? pl0.x : norm(cross(Math.abs(axis.z) > 0.9 ? { x: 1, y: 0, z: 0 } : { x: 0, y: 0, z: 1 }, axis)), by = pl0 ? pl0.y : cross(axis, bx);
     this.boltRefs.push({ key, p: head, x: bx, y: by, d, hole, plies, off: !!ed?.off });
     if (ed?.off) return;
     if (ed) head = add(head, add(scale(bx, ed.dx ?? 0), scale(by, ed.dy ?? 0)));
@@ -143,12 +160,16 @@ export class JointBuilder {
   }
 
   weld(a: string, b: string, throat: number, from: Vec3, to: Vec3, length?: number, location: 'shop' | 'site' = 'shop'): void {
+    const key='W'+(this.welds.length+1), driven=this.features?.value('weld',key,'throat',throat,weldOwner(this,{between:[a,b]}));
+    if(driven!==undefined){if(driven<3||driven>20)throw Error('גרון ריתוך מחוץ לתחום 3–20');throat=driven;}
     const L = length ?? Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
     this.welds.push({ id: this.pid(`W${this.welds.length + 1}`), connId: this.site.id, type: 'fillet', a: throat, length: r1(L), location, between: [a, b], from, to });
   }
 
   /** חיתוך קצה אלמנט במישור; saddle לצינור עגול על צינור עגול */
-  cut(m: Member, end: EndKey, point: Vec3, normal: Vec3, saddle?: Saddle): void { this.cuts.push({ memberId: m.id, end, plane: { point, normal }, ...(saddle ? { saddle } : {}) }); }
+  cut(m: Member, end: EndKey, point: Vec3, normal: Vec3, saddle?: Saddle): void { const offset=this.features?.value('cut',cutKey(this,{memberId:m.id,end}),'offset',0);
+    if(offset!==undefined){if(saddle)throw Error('אין תמיכה בהזזת חיתוך אוכף');if(Math.abs(offset)>1500)throw Error('הזזת חיתוך מחוץ לתחום');point=add(point,scale(norm(normal),offset));}
+    this.cuts.push({ memberId: m.id, end, plane: { point, normal }, ...(saddle ? { saddle } : {}) }); }
   /** האלמנט חייב להגיע לפחות עד הנקודה (עמוד מתארך עד ראש פלטת הקצה); כשכמה מחברים מבקשים, הרחוק קובע */
   reach(m: Member, end: EndKey, point: Vec3): void { this.reaches.push({ memberId: m.id, end, point }); }
   cope(m: Member, end: EndKey, cope: CopeEnd): void { this.copes.push({ memberId: m.id, end, cope }); }

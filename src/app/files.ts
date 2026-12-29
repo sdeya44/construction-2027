@@ -1,3 +1,4 @@
+import {parseAutoPolicy} from '../model/auto-connection-policy';
 import { parseExternal } from '../external';
 import { parseChecks } from '../checks/centre';
 import { fromLegacy, parseBasis } from '../basis';
@@ -63,7 +64,7 @@ export function parseProject(text: string): Project {
     ...d, ...rest, schemaVersion: SCHEMA, app: 'construction-2027', meta: { ...d.meta, ...rec(o.meta) },
     settings: { ...d.settings, ...own, gutter: { ...d.settings.gutter, ...rec(s.gutter) }, plant: { ...d.settings.plant, ...rec(s.plant) } },
     grid: { x: arr(o.grid?.x), y: arr(o.grid?.y), levels: arr(o.grid?.levels) }, objects: arr(o.objects), elements: arr(o.elements), library: arr(o.library), dismissed: arr(o.dismissed), external: parseExternal(o.external), approval: o.approval && typeof o.approval === 'object' && [o.approval.rev, o.approval.key, o.approval.by, o.approval.ref].every((x) => typeof x === 'string' && x) ? { ...o.approval, license: String(o.approval.license ?? ''), at: String(o.approval.at ?? ''), open: arr(o.approval.open) } : null,
-    overrides: rec(o.overrides), rules: rec(o.rules), joints: rec(o.joints), loads: rec(o.loads), forces: o.forces && typeof o.forces === 'object' && typeof o.forces.modelKey === 'string' && o.forces.joints ? o.forces : null, fixity: rec(o.fixity), ...(o.details && typeof o.details === 'object' ? { details: readDetails(o.details) } : {}), checks: parseChecks(o.checks), basis: o.basis ? parseBasis(o.basis) : fromLegacy(actions, s), surfaces: rec(o.surfaces), splices: rec(o.splices), marks: { ...emptyMarks(), ...rec(o.marks) }, revision: { ...d.revision, ...rec(o.revision) },
+    autoConnectionPolicy:parseAutoPolicy(o.autoConnectionPolicy), overrides: rec(o.overrides), rules: rec(o.rules), joints: rec(o.joints), loads: rec(o.loads), forces: o.forces && typeof o.forces === 'object' && typeof o.forces.modelKey === 'string' && o.forces.joints ? o.forces : null, fixity: rec(o.fixity), ...(o.details && typeof o.details === 'object' ? { details: readDetails(o.details) } : {}), checks: parseChecks(o.checks), basis: o.basis ? parseBasis(o.basis) : fromLegacy(actions, s), surfaces: rec(o.surfaces), splices: rec(o.splices), marks: { ...emptyMarks(), ...rec(o.marks) }, revision: { ...d.revision, ...rec(o.revision) },
   };
   if (v < SCHEMA) converted.add(out);
   return out;
@@ -115,4 +116,20 @@ export async function readLogo(): Promise<string | null> {
   try { await img.decode(); } catch { URL.revokeObjectURL(url); throw new Error('לא ניתן לקרוא את התמונה'); }
   const k = Math.min(1, 700 / img.naturalWidth, 300 / img.naturalHeight), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
   c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); return c.toDataURL('image/png');
+}
+
+/** Diagnostic data only; no fabrication/production artifacts. */
+export function exportTopologyEvidence(r:import('./topology-lab').TopologyResult){
+ download('KAYAN-topology-evidence.json',JSON.stringify({format:'kayan-topology/1',scope:'Geometric composition; no structural approval',id:r.id,spec:r.spec,rows:r.rows,complete:r.complete,done:r.done,total:r.total},null,2),'application/json');
+}
+
+/** Architect evaluation evidence only. Excludes project snapshots and production data. */
+export function exportArchitectEvidence(r:import('./architect').ArchitectRun){
+ download('KAYAN-architect-evidence.json',JSON.stringify({format:'kayan-architect/1',scope:'Finite concept screening; no engineering or fabrication approval',joint:r.id,targets:r.targets,complete:r.complete,done:r.done,total:r.total,reason:r.reason,rows:r.rows.map(({plan,...x})=>x)},null,2),'application/json');
+}
+
+/** Intent study diagnostics, explicitly not a production artifact. */
+export function exportIntentEvidence(r:import('./intent').IntentRun){
+ const {base,...data}=r;
+ download('KAYAN-intent-evidence.json',JSON.stringify({format:'kayan-intent/1',scope:'finite geometry checks; not structural or fabrication release',project:base.meta.name,...data},null,2),'application/json');
 }

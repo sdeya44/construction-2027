@@ -9,6 +9,7 @@ import * as A from '../actions';
 import { keepChecks } from '../checks';
 import { jointDot, ownerOf } from '../../checks/centre';
 import { activeChecks, commit, focusIssue, get, issueKey, openJoint, select, setUi, toast, useStore, viewApi, type Tool } from '../store';
+import { ShedLayoutPanel } from './ShedLayoutPanel';
 import { Deflection } from './Deflection';
 import { ElemCard } from './ElemCard';
 import { Btn, Check, Field, Num, ProfilePick, Section, Seg, Select, Status, Text } from '../ui/kit';
@@ -64,6 +65,7 @@ function ObjPanel({ o }: { o: StructObj }) {
   const g = generatorOf(o.gen), def = defaultParams(g), P = { ...def, ...Object.fromEntries(g.params.flatMap((d) => (d.old === undefined ? [] : [[d.key, d.old]]))), ...o.params }, groups = [...new Set(g.params.map((d) => d.group))], p = useStore((s) => s.p), hid = A.hiddenCount(p, o.id), kids = useMemo(() => buildStructure(o, p.settings.stockLength).elems.length, [o]);
   return <>
     <header className="ph back"><button type="button" onClick={() => select([])}>המודל</button><h2>{o.name}</h2><p>{g.desc}</p></header>
+    {o.gen==='shed'&&<ShedLayoutPanel o={o}/>}
     {groups.map((k, i) => { const ds = g.params.filter((d) => d.group === k && (!d.when || d.when(P))); return ds.length ? <Section key={k} title={k} open={i < 2}>{ds.map((d) => { const v = P[d.key]!, ch = JSON.stringify(v) !== JSON.stringify(d.def); const f = <ParamField key={d.key} d={d} v={v} changed={ch} onReset={() => A.setParam(o.id, d.key, d.def)} onChange={(x) => A.setParam(o.id, d.key, x)} />; return ['bays', 'bx', 'by'].includes(d.key) ? <Fragment key={d.key}>{f}<div className="chips"><Btn small title="המסגרות הקיימות נשארות במקומן, עם ההגדרות שלהן" onClick={() => A.editFirst(o.id, d.key, true)}>הוספה בהתחלה</Btn><Btn small disabled={(v as number[]).length < 2} onClick={() => A.editFirst(o.id, d.key, false)}>הסרת הראשון</Btn></div></Fragment> : f; })}</Section> : null; })}
     <Section title="שם ומיקום" open={false}>
       <Text label="שם המבנה" value={o.name} onChange={(name) => A.patchObj(o.id, { name: name || g.name })} />

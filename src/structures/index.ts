@@ -23,7 +23,7 @@ export function buildStructure(o: StructObj, stock = 12000): Built {
   if (hit && hit.stock === stock) return hit.built;
   const g = generatorOf(o.gen), b = new Builder(o, stock);
   g.build(b, new Reader(o, g.params));
-  const built: Built = { elems: b.elems, surfaces: b.surfaces, grid: b.grid };
+  const built: Built = { issues: b.issues, elems: b.elems, surfaces: b.surfaces, grid: b.grid };
   cache.set(o, { stock, built });
   return built;
 }

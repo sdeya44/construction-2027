@@ -1,3 +1,4 @@
+import {excludedAt} from '../model/auto-connection-policy';
 import type { JointState, Model } from '../connect/engine';
 import { hash53 } from '../core/hash';
 import type { Envelope } from '../envelope';
@@ -33,6 +34,7 @@ function sig(p: Project): string { const f = p.forces; if (!f) return ''; let k 
  */
 export function keyOf(id: RunId, p: Project, m: Model, env: Envelope): string {
   const s = p.settings, D = m.design, shape = [p.grid, p.objects, p.elements, p.overrides, p.autoConnect, p.rules, p.joints, p.splices, p.surfaces, s.steel, s.boltGrade, s.stockLength, s.stockLengths, s.gutter];
+  const policy=[...m.sites.keys()].map(id=>[id,excludedAt(p,id)] as const).filter(([,v])=>v.length);if(policy.length)shape.push(policy as never);
   const own = [...m.issues, ...env.issues].filter((i) => ownerOf(i) === id || (id === 'geometry' && ownerOf(i) === 'build')).map((i) => [i.code, i.message, i.jointId, i.elementId]);
   const dep = id === 'geometry' ? [shape, D.clash, D.contact] : id === 'members' ? [shape, p.fixity, sig(p), m.forces.state, D.gamma] : id === 'thin' ? [shape, p.fixity, sig(p), m.forces.state, D.gamma, D.thin] : id === 'connections' ? [shape, p.fixity, p.loads, sig(p), m.forces.state, D.gamma, D.fck, D.minor, D.foot, D.ground] : id === 'deflection' ? [m.analysisKey, sig(p), m.forces.state, D.limits] : [shape, s.kerf];
   return `k1-${id}-${hash53(JSON.stringify([dep, own]))}`;

@@ -1,3 +1,4 @@
+import {machinedSolid} from './kernel';
 import {splitCopeSeams} from './copeSeams';
 import { ShapeUtils, Vector2 } from 'three';
 import { add, cross, dot, linePlaneT, scale, sub, type Plane, type Vec3 } from '../core/vec';
@@ -25,6 +26,7 @@ export interface Solid {
  * כל קודקוד של החתך מוקרן לאורך ציר האלמנט אל מישור החיתוך — חיתוך מישורי מדויק לפריזמה.
  */
 export function memberSolid(m: Member, slots?: SlotCut[]): Solid {
+  if(slots===undefined&&m.machining?.length)return machinedSolid(m);
   const sl = slots ?? slotReg.get(m);
   if (sl && sl.length) { const r = slottedSolid(m, sl); if (r) return r; }
   return baseSolid(m);

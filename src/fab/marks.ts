@@ -1,4 +1,6 @@
 import { add, dot, scale, sub, type Vec3 } from '../core/vec';
+import { coreMarkKey } from './core-review';
+import { machiningMeasures } from '../geometry/kernel';
 import { stamp } from '../core/source';
 import { localFrame } from '../geometry/frame';
 import { clipRing, contourArea, memberSolid } from '../geometry/solid';
@@ -291,14 +293,17 @@ export function computeFabrication(project: Project, d: DerivedModel): Fabricati
     };
     const cur = build(r2, true), old = build(r1, false);
     legacySig.set(p.id, old.sig);
-    const { sig, isRev, hShape, ss, cont } = cur;
+    const { isRev, hShape, ss, cont } = cur;
+    const core=m.machining?.length?{signature:'CORE|'+coreMarkKey(m),weight:machiningMeasures(m).at(-1)!.after*getMaterial(p.material).density/1e9}:undefined;
+    const sig=core?.signature??cur.sig;
+    if(core)legacySig.set(p.id,sig);
     // לסבולת מספור: צורה ללא אורך ומיקומי חורים לאורך, ומיקומי החורים בכיוון הקנוני
     const tCanon = holes.filter((h) => h.face !== 'section').map((h) => (isRev ? p.length - h.t : h.t)).sort((a, b) => a - b);
-    shapes.set(p.id, { key: [m.kind, p.profile, p.material, isRev ? cutEnd : cutStart, isRev ? cutStart : cutEnd, [...hShape].sort().join(';'), cont, ...(slots.length ? [`S${ss(isRev)}`] : [])].join('|'), length: p.length, ts: tCanon });
+    shapes.set(p.id, { key: core?core.signature:[m.kind, p.profile, p.material, isRev ? cutEnd : cutStart, isRev ? cutStart : cutEnd, [...hShape].sort().join(';'), cont, ...(slots.length ? [`S${ss(isRev)}`] : [])].join('|'), length: p.length, ts: tCanon });
     parts.push({
       ...p, mark: '', provisional: false, kind: m.kind, desc: plateDesc(m, m.partDesc ?? `${m.profile}`),
-      weight: (m.contour ? (contourArea(m.contour) * pr.dims.t * getMaterial(p.material).density) / 1e9 : (massPerMeter(pr, getMaterial(p.material).density) * p.length) / 1000) - copeLoss(m, pr, first, last, getMaterial(p.material).density),
-      holes, slots, cutStart, cutEnd, assembly: '', signature: sig, legacySignature: old.sig,
+      weight: core?.weight??((m.contour ? (contourArea(m.contour) * pr.dims.t * getMaterial(p.material).density) / 1e9 : (massPerMeter(pr, getMaterial(p.material).density) * p.length) / 1000) - copeLoss(m, pr, first, last, getMaterial(p.material).density)),
+      holes, slots, cutStart, cutEnd, assembly: '', signature: sig, legacySignature: core?undefined:old.sig,
     });
   }
   // סבולת מספור (settings.markTol): חלקים באותה צורה שאורכם ומיקומי חוריהם שונים עד הסבולת — חתימה אחת

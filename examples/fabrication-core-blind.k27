@@ -1,0 +1,246 @@
+{
+  "schemaVersion": 2,
+  "app": "construction-2027",
+  "id": "prj-my6d8s9r57flz1b",
+  "meta": {
+    "name": "KAYAN CORE | BLIND POCKET DEMO",
+    "number": "",
+    "client": "",
+    "address": "",
+    "designer": "",
+    "drawnBy": ""
+  },
+  "settings": {
+    "steel": "S275",
+    "boltGrade": "8.8",
+    "stockLength": 12000,
+    "stockLengths": [
+      6000,
+      12000
+    ],
+    "kerf": 4,
+    "markTol": 0,
+    "sheetW": 3000,
+    "sheetH": 1500,
+    "nestMargin": 10,
+    "checkedBy": "",
+    "approvedBy": "",
+    "execClass": "EXC2",
+    "finish": "גלוון חם",
+    "paper": "A3",
+    "gutter": {
+      "width": 160,
+      "back": 180,
+      "front": 140,
+      "lip": 15,
+      "t": 1.5,
+      "pieceLength": 3000,
+      "overlap": 50,
+      "downD": 110,
+      "areaPerDown": 120,
+      "hangerStep": 1000
+    },
+    "plant": {
+      "name": "",
+      "details": ""
+    }
+  },
+  "grid": {
+    "x": [],
+    "y": [],
+    "levels": []
+  },
+  "objects": [],
+  "elements": [
+    {
+      "id": "C",
+      "role": "column",
+      "profile": "HEB300",
+      "a": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "b": {
+        "x": 0,
+        "y": 0,
+        "z": 5000
+      }
+    },
+    {
+      "id": "R",
+      "role": "brace",
+      "profile": "RHS80x80x4",
+      "a": {
+        "x": 0,
+        "y": 0,
+        "z": 1500
+      },
+      "b": {
+        "x": 3200,
+        "y": 0,
+        "z": 3400
+      }
+    }
+  ],
+  "overrides": {},
+  "autoConnect": true,
+  "rules": {},
+  "joints": {
+    "R:a": {
+      "type": "custom",
+      "params": {
+        "gap": 75,
+        "square": false
+      },
+      "comps": [
+        {
+          "id": "K1",
+          "k": "plate",
+          "name": "פלטת בדיקה",
+          "on": "main.near",
+          "mode": "stand",
+          "shape": "rect",
+          "x": 0,
+          "y": 0,
+          "w": 200,
+          "h": 50,
+          "t": 10,
+          "rot": 0,
+          "a": 0
+        }
+      ],
+      "coreCuts": [
+        {
+          "id": "box1",
+          "label": "box",
+          "target": "K1",
+          "datum": {
+            "kind": "plate",
+            "owner": "K1"
+          },
+          "rotation": 0,
+          "pieces": 1,
+          "offset": [
+            0,
+            25,
+            0
+          ],
+          "shape": {
+            "kind": "box",
+            "w": 20,
+            "h": 14,
+            "depth": 20
+          }
+        },
+        {
+          "id": "hole1",
+          "label": "round",
+          "target": "K1",
+          "datum": {
+            "kind": "plate",
+            "owner": "K1"
+          },
+          "rotation": 0,
+          "pieces": 1,
+          "offset": [
+            -60,
+            25,
+            0
+          ],
+          "shape": {
+            "kind": "round",
+            "d": 12,
+            "depth": 20
+          }
+        },
+        {
+          "id": "poly1",
+          "label": "polygon",
+          "target": "K1",
+          "datum": {
+            "kind": "plate",
+            "owner": "K1"
+          },
+          "rotation": 0,
+          "pieces": 1,
+          "offset": [
+            60,
+            25,
+            0
+          ],
+          "shape": {
+            "kind": "polygon",
+            "depth": 20,
+            "pts": [
+              [
+                -10,
+                -10
+              ],
+              [
+                10,
+                -10
+              ],
+              [
+                0,
+                10
+              ]
+            ]
+          }
+        },
+        {
+          "id": "blind",
+          "label": "כיס עיוור",
+          "target": "K1",
+          "datum": {
+            "kind": "plate",
+            "owner": "K1"
+          },
+          "offset": [
+            35,
+            25,
+            4
+          ],
+          "rotation": 0,
+          "shape": {
+            "kind": "box",
+            "w": 8,
+            "h": 8,
+            "depth": 4
+          },
+          "pieces": 1
+        }
+      ]
+    }
+  },
+  "loads": {},
+  "forces": null,
+  "basis": {
+    "annex": "",
+    "set": {},
+    "log": []
+  },
+  "fixity": {},
+  "library": [],
+  "surfaces": {},
+  "splices": {},
+  "marks": {
+    "parts": {},
+    "assemblies": {},
+    "counters": {},
+    "lastByPart": {},
+    "history": []
+  },
+  "revision": {
+    "current": "A",
+    "locked": false,
+    "log": []
+  },
+  "dismissed": [],
+  "approval": null,
+  "external": [],
+  "checks": {
+    "runs": {},
+    "defer": {}
+  }
+}

@@ -1,0 +1,14 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> construction-2027@9.0.0 test
+> vitest run
+
+
+ RUN  v4.1.12 /workspace/scratch/bf10f9789567/visual/KAYAN-2027-PRO-9.0.0-CONNECTION-STUDIO
+
+
+ Test Files  64 passed | 2 skipped (66)
+      Tests  1015 passed | 156 skipped (1171)
+   Start at  00:43:09
+   Duration  99.67s (transform 13.42s, setup 12.88s, import 72.09s, tests 568.43s, environment 9ms)
+

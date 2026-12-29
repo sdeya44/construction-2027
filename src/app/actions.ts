@@ -1,10 +1,11 @@
+import {blockedTypes,getCuration} from './catalog-curation';
 import { setValue, valueOf, type Value } from '../basis';
 import { makeApproval } from '../approval';
 import { makeExternal, type NewExternal } from '../external';
 import { record, statuses } from '../checks/centre';
-import { onSite, strengthen } from '../connect/design';
+import { strengthen } from '../connect/design';
 import type { ForcesStatus } from '../analysis/contract';
-import { derive, orphans, statusOf } from '../connect/engine';
+import { orphans, statusOf } from '../connect/engine';
 import { FAMILY_NAME } from '../connect/registry';
 import { isStudio } from '../connect/studio';
 import { applyStudio, compute, computeStale, sizeStudio } from './connector';
@@ -15,7 +16,9 @@ import type { BucklingInput, ConnChoice, ConnParams, BoltEdit, Elem, Family, Fix
 import { buildStructure, defaultParams, generatorOf, keepIds } from '../structures';
 import { addFirst, axisIds, dropFirst, reconcile } from '../structures/axes';
 import { Reader } from '../structures/kit';
-import { addShared, dropShared } from './library';
+import { addShared, dropShared, validDefinition } from './library';
+import { canCommitBatch, planBatch } from './batch';
+import { standardChoice } from './standard';
 import { commit, get, openJoint, releaseRefusals, select, setUi, toast } from './store';
 
 /*
@@ -173,9 +176,10 @@ export function patchJoint(id: string, f: (c: ConnChoice) => ConnChoice, key = '
 /** עריכת פרט: בצומת של הפרויקט, או בפרט שבספרייה */
 export interface Editor { c: ConnChoice | null; patch: (f: (c: ConnChoice) => ConnChoice, key?: string) => void }
 export const jointEditor = (id: string): Editor => ({ c: current(id), patch: (f, key) => patchJoint(id, f, key) });
-export const withParamOf = (c: ConnChoice, k: string, v: ConnParams[string] | undefined): ConnChoice => { const params = { ...c.params }; if (v === undefined) delete params[k]; else params[k] = v; return { ...c, params }; };
+export const withParamOf = (c: ConnChoice, k: string, v: ConnParams[string] | undefined): ConnChoice => { if(c.drives?.[k])return c; const params = { ...c.params }; if (v === undefined) delete params[k]; else params[k] = v; return { ...c, params }; };
 /** קובע מה קובע את המידה: מספר, קשר, או מספר נעול. תמיד אחד מהם */
 export function drive(c: ConnChoice, k: string, by: { v: number } | { link: ParamLink } | { lock: number }): ConnChoice {
+  if(c.drives?.[k])return c;
   const links = { ...c.links }, params = { ...c.params }, locked = (c.locked ?? []).filter((x) => x !== k); delete links[k];
   if ('link' in by) { links[k] = by.link; delete params[k]; } else if ('lock' in by) { params[k] = by.lock; locked.push(k); } else params[k] = by.v;
   return { ...c, params, links, locked };
@@ -184,43 +188,43 @@ export const withLimit = (c: ConnChoice, k: string, side: 'min' | 'max', b: Para
 export const withComp = (c: ConnChoice, q: JointComp): ConnChoice => ({ ...c, comps: c.comps?.some((x) => x.id === q.id) ? c.comps.map((x) => (x.id === q.id ? q : x)) : [...(c.comps ?? []), q] });
 export const withoutComp = (c: ConnChoice, k: string): ConnChoice => ({ ...c, comps: (c.comps ?? []).filter((x) => x.id !== k), ...(c.edits ? { edits: dropKeys(c.edits, (e) => e.replace(/['.].*$/, '') === k) } : {}), ...(c.bolts ? { bolts: dropKeys(c.bolts, (e) => e.replace(/['.].*$/, '') === k) } : {}) });
 const emptyEdit = (e: PlateEdit) => !e.addW && !e.addH && !e.chamfer && !e.holes?.length && !Object.values(e.corners ?? {}).some(([x, y]) => x || y);
-export function setPlateEdit(id: string, key: string, e: PlateEdit) { patchJoint(id, (c) => { const edits = { ...c.edits }; if (emptyEdit(e)) delete edits[key]; else edits[key] = e; return { ...c, edits }; }, `pe-${id}-${key}`); }
-export function setBolts(id: string, b: Record<string, BoltEdit | null>, key = '') { patchJoint(id, (c) => { const bolts = { ...c.bolts }; for (const [k, e] of Object.entries(b)) if (!e || (!e.off && !e.dx && !e.dy)) delete bolts[k]; else bolts[k] = e; return { ...c, bolts }; }, key); }
+export function setPlateEdit(id: string, key: string, e: PlateEdit) {
+  const q=current(id)?.featureDrives??[];if(q.some(f=>f.kind==='plate'&&f.key===key&&(f.field==='width'&&e.addW||f.field==='height'&&e.addH||e.corners||e.chamfer))){toast('המתאר נשלט במשוואה. שנה אותה במחולל לפני עריכה ידנית',true);return;}
+  patchJoint(id, (c) => { const edits = { ...c.edits }; if (emptyEdit(e)) delete edits[key]; else edits[key] = e; return { ...c, edits }; }, `pe-${id}-${key}`); }
+export function setBolts(id: string, b: Record<string, BoltEdit | null>, key = '') {
+  const q=current(id)?.featureDrives??[];if(q.some(f=>f.kind==='bolt'&&b[f.key]&&(b[f.key]!.off||f.field==='dx'&&b[f.key]!.dx||f.field==='dy'&&b[f.key]!.dy))){toast('הבורג נשלט במשוואה. שנה אותה במחולל לפני עריכה ידנית',true);return;}
+  patchJoint(id, (c) => { const bolts = { ...c.bolts }; for (const [k, e] of Object.entries(b)) if (!e || (!e.off && !e.dx && !e.dy)) delete bolts[k]; else bolts[k] = e; return { ...c, bolts }; }, key); }
 /** צמתים מאותה משפחה עם אותם פרופילים */
 export function similar(id: string): string[] { const { m } = get(), j = m.joints.get(id); if (!j) return []; const k = (x: typeof j) => `${x.family}|${x.site.sec.profile}|${x.site.main?.profile ?? ''}|${x.site.sec.role}|${x.site.main?.role ?? ''}|${x.site.mate?.profile ?? ''}`; return [...m.joints.values()].filter((x) => x.id !== id && k(x) === k(j)).map((x) => x.id); }
-/** החלה על צמתים. צומת שהפרט יוצר בו בעיה גאומטרית חדשה (למשל אלכסון שכן) נשאר כפי שהיה, והמשתמש מקבל על כך הודעה. */
-export function applyTo(s: string[], c: ConnChoice, more = false): number {
-  if (isStudio(c.type)) { void applyStudio(s, c); return s.length; }
-  const before = get(), bad = (m: typeof before.m, x: string) => { const j = m.joints.get(x); return !j || !!j.error || j.problems.length > 0; };
-  // מידות היסוד הן של המקום, ולכן כל צומת שומר על שלו
-  const at = (x: string) => { const j = before.m.joints.get(x); return j ? onSite(j, structuredClone(c)) : structuredClone(c); };
-  const joints = (skip: Set<string>) => { const o = { ...before.p.joints }; for (const x of s) if (!skip.has(x)) o[x] = at(x); return o; };
-  const skip = new Set<string>();
-  for (let k = 0; k < 4; k++) { const m = derive({ ...before.p, joints: joints(skip) }), add = s.filter((x) => !skip.has(x) && bad(m, x) && !bad(before.m, x)); if (!add.length) break; add.forEach((x) => skip.add(x)); }
-  const n = s.length - skip.size;
-  if (!n) { toast(more ? 'הפרט לא נכנס באף אחד מהצמתים הזהים, ולכן לא הוחל' : 'הפרט לא נכנס באף אחד מהצמתים, ולכן לא הוחל', true); return 0; }
-  commit((p) => ({ ...p, joints: joints(skip) }));
-  toast(`הוחל על ${more ? 'עוד ' : ''}${n} צמתים${skip.size ? `. ב-${skip.size} צמתים הפרט מתנגש בחלק שכן, והם נשארו כפי שהיו` : ''}`, false, true); return n;
+/** The older quick-apply controls use the same all-or-nothing transaction as the workbench.
+ * Direct editing remains a separate draft workflow. */
+export async function applyTo(ids: string[], c: ConnChoice, more = false): Promise<number> {
+  if(isStudio(c.type))return applyStudio(ids,c);
+  const before=get();if(before.busy||before.failed){toast('המודל עדיין מחושב',true);return 0;}
+  const plan=planBatch(before.p,before.m,ids,c),why=plan.blockers[0];
+  if(!canCommitBatch(plan,get().p)){toast('החלה נחסמה: '+(why??'המודל השתנה'),true);return 0;}
+  commit(()=>plan.next);toast(`הוחל על ${more?'עוד ':''}${plan.rows.length} צמתים. נדרשת בדיקה מחדש.`,false,true);return plan.rows.length;
 }
-export function applySimilar(id: string) { const c = current(id); if (c) applyTo(similar(id), c, true); }
+export function applySimilar(id: string) { const c = current(id); if (c) void applyTo(similar(id), c, true); }
 export function setRule(f: Family, c: ConnChoice | null) { commit((p) => { const r = { ...p.rules }; if (c) r[f] = c; else delete r[f]; return { ...p, rules: r }; }); }
 export function applyRule(id: string) { const j = get().m.joints.get(id), c = current(id); if (!j || !c) return; setRule(j.family, c); if (isStudio(c.type)) void computeStale(); toast(`נקבע ככלל לכל הצמתים מסוג ${FAMILY_NAME[j.family]}. צומת שלא מתאים לו נשאר בבחירה אוטומטית.`, false, true); }
 /** שמירה בפרויקט ובספרייה של המחשב, כדי שהפרט יהיה זמין גם בפרויקט הבא */
-export function saveLibrary(id: string, name: string) {
-  const j = get().m.joints.get(id), c = current(id); if (!j?.type || !c) return;
-  saveDetail({ ...structuredClone(c), params: { ...j.params, ...c.params }, id: uid('lib'), name, family: j.family });
+export function saveLibrary(id: string, name: string, fixed = false) {
+  const j = get().m.joints.get(id), c = j && standardChoice(j, j.choice, fixed); if (!j?.type || !c || !name.trim() || j.error || j.problems.length) { toast('לא ניתן לשמור פרט לא תקין או ללא שם',true); return; }
+  saveDetail({ ...c, id: uid('lib'), name: name.trim(), family: j.family });
 }
 /** פרט חדש בספרייה, או עדכון של פרט קיים. צמתים שכבר משתמשים בו אינם משתנים */
 export function saveDetail(x: LibraryItem) {
-  const { name } = x; commit((p) => ({ ...p, library: [...p.library.filter((q) => q.id !== x.id), x] })); toast(addShared([x]) ? `${name} נשמר בספרייה ויופיע גם בפרויקטים אחרים` : `${name} נשמר בפרויקט הזה בלבד: הדפדפן חוסם אחסון`);
+  if(!validDefinition(x)){toast('הגדרת פרט חברה אינה תקינה',true);return;} const { name } = x; commit((p) => ({ ...p, library: [...p.library.filter((q) => q.id !== x.id), x] })); toast(addShared([x]) ? `${name} נשמר בספרייה ויופיע גם בפרויקטים אחרים` : `${name} נשמר בפרויקט הזה בלבד: הדפדפן חוסם אחסון`);
 }
-export function deleteLibrary(id: string) { dropShared(id); if (get().p.library.some((x) => x.id === id)) commit((p) => ({ ...p, library: p.library.filter((x) => x.id !== id) })); }
-export const applyLibrary = (id: string, { id: _, name, family: _f, ...c }: LibraryItem) => { const j = get().m.joints.get(id), x: ConnChoice = { ...structuredClone(c), label: name }; setJoint([id], j ? onSite(j, x) : x); };
+export function deleteLibrary(id: string) { const saved=dropShared(id); if (get().p.library.some((x) => x.id === id)) commit((p) => ({ ...p, library: p.library.filter((x) => x.id !== id) })); if(!saved)toast('האחסון המקומי חסום; המחיקה מהספרייה המקומית אינה מובטחת לאחר רענון',true); }
+export const applyLibrary = (id: string, { id: _, name, family: _f, ...c }: LibraryItem) => { const x: ConnChoice = { ...structuredClone(c), label: name }; void applyTo([id],x); };
 export function autoStrengthen(id: string) {
+  const c=current(id);if(c&&(Object.keys(c.drives??{}).length||Object.keys(c.studio?.drives??{}).length||c.featureDrives?.length||c.constraints?.length)){toast('פרט מבוקר במשוואות או נעילות: שנה את המידות בעורך ואמת מחדש',true);return;}
   if (isStudio(get().m.joints.get(id)?.type?.key)) { void sizeStudio(id); return; }
   setUi({ toast: { text: 'מחפש פרט שעומד בכוחות…' } });
   setTimeout(() => {
-    const was = get().m.joints.get(id)?.type?.name, r = strengthen(get().p, id);
+    const was = get().m.joints.get(id)?.type?.name, r = strengthen(get().p, id,blockedTypes(getCuration()));
     if (!r) { toast('לא נמצא חיזוק שעובר את כל הבדיקות. כדאי להחליף פרופיל או סוג מחבר.', true); return; }
     setJoint([id], r.choice); const now = r.choice.type; toast(`נמצא פרט שעובר את מה שנבדק, ניצול ${(r.report.maxUtil * 100).toFixed(0)}%${get().m.joints.get(id)?.type?.key !== now && was ? '. סוג המחבר הוחלף.' : ''}${r.report.onlyMinor ? '. נשארו רכיבי כוח שלא נבדקו' : ''}`, false, true);
   }, 30);

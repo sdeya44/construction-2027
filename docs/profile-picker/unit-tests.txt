@@ -1,0 +1,10 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+ RUN  v4.1.12 /workspace/scratch/bf10f9789567/visual/KAYAN-2027-PRO-9.1.0-PROFILE-PICKER
+
+
+ Test Files  2 passed (2)
+      Tests  8 passed (8)
+   Start at  00:55:39
+   Duration  2.75s (transform 2.33s, setup 792ms, import 2.14s, tests 97ms, environment 0ms)
+

@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 2,
+  "app": "construction-2027",
+  "id": "prj-my7h4zr3rcgtwd3",
+  "meta": {
+    "name": "סככה - עריכה לפי צירים",
+    "number": "",
+    "client": "",
+    "address": "",
+    "designer": "",
+    "drawnBy": ""
+  },
+  "settings": {
+    "steel": "S275",
+    "boltGrade": "8.8",
+    "stockLength": 12000,
+    "stockLengths": [
+      6000,
+      12000
+    ],
+    "kerf": 4,
+    "markTol": 0,
+    "sheetW": 3000,
+    "sheetH": 1500,
+    "nestMargin": 10,
+    "checkedBy": "",
+    "approvedBy": "",
+    "execClass": "EXC2",
+    "finish": "גלוון חם",
+    "paper": "A3",
+    "gutter": {
+      "width": 160,
+      "back": 180,
+      "front": 140,
+      "lip": 15,
+      "t": 1.5,
+      "pieceLength": 3000,
+      "overlap": 50,
+      "downD": 110,
+      "areaPerDown": 120,
+      "hangerStep": 1000
+    },
+    "plant": {
+      "name": "",
+      "details": ""
+    }
+  },
+  "grid": {
+    "x": [],
+    "y": [],
+    "levels": []
+  },
+  "objects": [
+    {
+      "id": "S",
+      "gen": "shed",
+      "name": "סככה 10 × 15 מ׳",
+      "origin": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "rot": 0,
+      "params": {
+        "layout": "",
+        "span": 10000,
+        "nspan": 1,
+        "bays": [
+          4000,
+          5000,
+          6000
+        ],
+        "height": 6000,
+        "roof": "gable",
+        "slope": 10,
+        "column": "HEA240",
+        "rafter": "IPE300",
+        "eave": "RHS120x80x5",
+        "purlin": "Z200x80x20x2",
+        "purlinStep": 1500,
+        "girts": false,
+        "girt": "Z260x67x24x3",
+        "girtStep": 1500,
+        "girtTop": true,
+        "gable": false,
+        "post": "HEA200",
+        "postStep": 6000,
+        "over": 150,
+        "braced": "none",
+        "brace": "L70x7",
+        "braceTop": "below",
+        "strut": "HEA140",
+        "fly": 0,
+        "flyCol": 0,
+        "flyP": "L60x6",
+        "hang": false,
+        "lines": 0,
+        "hangP": "L60x6"
+      }
+    }
+  ],
+  "elements": [],
+  "overrides": {},
+  "autoConnect": true,
+  "rules": {},
+  "joints": {},
+  "loads": {},
+  "forces": null,
+  "basis": {
+    "annex": "",
+    "set": {},
+    "log": []
+  },
+  "fixity": {},
+  "library": [],
+  "surfaces": {},
+  "splices": {},
+  "marks": {
+    "parts": {},
+    "assemblies": {},
+    "counters": {},
+    "lastByPart": {},
+    "history": []
+  },
+  "revision": {
+    "current": "A",
+    "locked": false,
+    "log": []
+  },
+  "dismissed": [],
+  "approval": null,
+  "external": [],
+  "checks": {
+    "runs": {},
+    "defer": {}
+  }
+}

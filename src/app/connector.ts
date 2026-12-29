@@ -5,6 +5,7 @@ import { sizeStudioJoint, usable } from '../connect/design';
 import { detailKey, isStudio, mergeDetail, missingCases, newIntent, parseDetail, request, STUDIO_TYPES, STUDIO_VERSION } from '../connect/studio';
 import type { ConnChoice, ParamValue, Project, StudioDetail, StudioIntent } from '../model/types';
 import { commit, get, settled, toast } from './store';
+import { canCommitBatch,planUnifiedBatch } from './batch';
 
 /*
  * החיבור למחולל המחברים. הוא רץ באותו מחשב, מאחורי השירות המקומי של התוכנה, בכתובת /connector/.
@@ -26,8 +27,8 @@ export async function probeConnector(): Promise<boolean> {
     set({ state: 'on', why: '' }); return true;
   } catch { set({ state: 'off', why: 'המנוע אינו פועל. יש לסגור את החלון ולהפעיל שוב את KAYAN 2027' }); return false; }
 }
-export async function ask(body: unknown): Promise<{ detail: unknown; form?: Form; model?: Record<string, unknown> }> {
-  let r: Response; try { r = await fetch('/connector/api/node/k27', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); } catch { set({ state: 'off', why: 'הקשר למחולל נותק' }); throw new Error('אין קשר למחולל'); }
+export async function ask(body: unknown, signal?: AbortSignal): Promise<{ detail: unknown; form?: Form; model?: Record<string, unknown> }> {
+  let r: Response; try { r = await fetch('/connector/api/node/k27', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal }); } catch (e) { if (signal?.aborted) throw e; set({ state: 'off', why: 'הקשר למחולל נותק' }); throw new Error('אין קשר למחולל'); }
   const x = (await r.json().catch(() => ({}))) as { error?: string; detail: unknown }; if (!r.ok) throw new Error(x.error ?? `המחולל החזיר שגיאה ${r.status}`); return x;
 }
 const choiceOf = (p: Project, id: string): ConnChoice | undefined => { const j = get().m.joints.get(id); return p.joints[id] ?? (j ? p.rules[j.family] : undefined); };
@@ -40,11 +41,11 @@ export function requestOf(id: string, intent?: StudioIntent) {
 export async function compute(ids: string[]): Promise<number> {
   if (L.state !== 'on' && !(await probeConnector())) { toast(L.why, true); return 0; }
   await idle(); const jobs = new Map<string, { req: NonNullable<ReturnType<typeof requestOf>>['req']; ids: string[] }>(), errors = { ...L.errors };
-  for (const id of ids) { delete errors[id]; const r = requestOf(id); if (!r) continue; const o = jobs.get(r.key); if (o) { o.ids.push(id); const has = new Set(o.req.cases.map((c) => c.key)); o.req.cases.push(...r.req.cases.filter((c) => !has.has(c.key))); } else jobs.set(r.key, { req: r.req, ids: [id] }); }
+  for (const id of ids) { delete errors[id]; let r:ReturnType<typeof requestOf>; try{r=requestOf(id)}catch(e){errors[id]=(e as Error).message;continue;} if (!r) continue; const o = jobs.get(r.key); if (o) { o.ids.push(id); const has = new Set(o.req.cases.map((c) => c.key)); o.req.cases.push(...r.req.cases.filter((c) => !has.has(c.key))); } else jobs.set(r.key, { req: r.req, ids: [id] }); }
   set({ busy: [...new Set([...L.busy, ...ids])], errors }); let done = 0;
   for (const [key, q] of jobs) {
     try {
-      const x = await ask(q.req), d = parseDetail(x.detail); if (x.form) set({ forms: { ...L.forms, [key]: x.form } });
+      const x = await ask(q.req), d = parseDetail(x.detail); if(q.req.driven&&d.engine!==STUDIO_VERSION)throw Error('דרוש מנוע מעודכן'); if(d.id!==q.req.id||d.family!==q.req.intent.family)throw Error('תשובה אינה תואמת לצומת'); if (x.form) set({ forms: { ...L.forms, [key]: x.form } });
       commit((p) => ({ ...p, details: prune({ ...p, details: { ...p.details, [key]: mergeDetail(p.details?.[key], d) } }, key) }), 'studio'); done += q.ids.length;
     } catch (e) { const why = (e as Error).message; set({ errors: { ...L.errors, ...Object.fromEntries(q.ids.map((i) => [i, why])) } }); if (jobs.size === 1) toast(why, true); }
     set({ busy: L.busy.filter((b) => !q.ids.includes(b)) });
@@ -64,13 +65,17 @@ export function stale(): string[] {
 }
 /** משלים את כל מה שחסר, אם המחולל זמין. נקרא גם אחרי אנליזה, כי הכוחות השתנו */
 export async function computeStale(): Promise<number> { await idle(); const ids = stale(); return ids.length && (await probeConnector()) ? compute(ids) : 0; }
-/** החלה על צמתים דומים. צומת שהפרט אינו מתאים לו, או יוצר בו בעיה גאומטרית, חוזר למה שהיה */
-export async function applyStudio(ids: string[], c: ConnChoice): Promise<void> {
-  await idle(); const was = get().p.joints, t = STUDIO_TYPES.find((x) => x.key === c.type), fit = ids.filter((id) => { const j = get().m.joints.get(id); return !!j && !t?.fits(j.site); }); if (!fit.length) { toast('הפרט אינו מתאים לאף אחד מהצמתים הדומים', true); return; }
-  commit((p) => ({ ...p, joints: { ...p.joints, ...Object.fromEntries(fit.map((id) => [id, structuredClone(c)])) } })); await idle(); const need = new Set(stale()); if (need.size) await compute(fit.filter((id) => need.has(id))); await idle();
-  const bad = fit.filter((id) => { const j = get().m.joints.get(id); return !j || !!j.error || j.problems.length > 0; });
-  if (bad.length) commit((p) => { const joints = { ...p.joints }; for (const id of bad) { const o = was[id]; if (o) joints[id] = o; else delete joints[id]; } return { ...p, joints }; });
-  toast(`הוחל על עוד ${fit.length - bad.length} צמתים${ids.length - fit.length + bad.length ? `. ב-${ids.length - fit.length + bad.length} צמתים הפרט אינו נכנס, והם נשארו כפי שהיו` : ''}`, bad.length === fit.length, true);
+/** Quick application from older screens uses the same draft transaction; no intermediate writes. */
+export async function applyStudio(ids:string[],c:ConnChoice):Promise<number>{
+  await idle();const before=get();
+  if(before.failed||!(await probeConnector())){toast(L.why||'המודל לא חושב',true);return 0;}
+  set({busy:[...new Set([...L.busy,...ids])]});
+  try{
+    const plan=await planUnifiedBatch(before.p,before.m,ids,c,ask);
+    const now=get();
+    if(now.failed||now.busy||!canCommitBatch(plan,now.p)){toast('החלה נחסמה: '+(plan.blockers[0]??'המודל השתנה'),true);return 0;}
+    commit(()=>plan.next);toast('הוחלו '+plan.rows.length+' פרטים. יש לבצע בדיקה מחדש.',false,true);return plan.rows.length;
+  }finally{set({busy:L.busy.filter(x=>!ids.includes(x))})}
 }
 /** התאמה לכוחות של קבוצת צמתים. צמתים עם אותו פרט מקבלים פרט אחד, לפי החמור שבהם */
 export async function sizeGroup(p0: Project, ids: string[]): Promise<{ joints: Record<string, ConnChoice>; details: NonNullable<Project['details']> }> {
@@ -95,16 +100,15 @@ export async function ownConnectors(): Promise<OwnConnector[]> {
   } catch { return []; }
 }
 /** מחבר שמור נכנס לפרויקט עם ההגדרה שלו, ולכן שינוי מאוחר בספרייה אינו משנה מבנה קיים */
-export async function chooseOwn(id: string, c: OwnConnector) {
-  try {
+export async function loadOwnChoice(c: OwnConnector): Promise<ConnChoice> {
     const r = await fetch('/connector/api/node/library', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ do: 'get', id: c.id }) }), x = (await r.json()) as { model?: Record<string, unknown>; error?: string }; if (!r.ok || !x.model) throw new Error(x.error ?? 'המחבר לא נקרא');
-    const { design: _, ...model } = x.model; put(id, { type: `s.lib.${c.base}`, studio: { family: `lib:${c.id}`, model } }); await compute([id]);
-  } catch (e) { toast((e as Error).message, true); }
+    const { design: _, ...model } = x.model; return { type: `s.lib.${c.base}`, label: c.name, studio: { family: `lib:${c.base}`, model } };
 }
+export async function chooseOwn(id: string,c:OwnConnector){try{put(id,await loadOwnChoice(c));await compute([id]);}catch(e){toast((e as Error).message,true)}}
 /** הספרייה המלאה בחלון נפרד: כל המחברים, עריכה, חישוב ושמירה. אינה קשורה לצומת */
-export async function openFullLibrary() { if (!(await probeConnector())) { toast(L.why, true); return; } if (!window.open('/connector/index.html?library=1', 'kayan-library')) toast('הדפדפן חסם את חלון הספרייה. יש לאשר חלונות קופצים לכתובת הזו', true); }
+export async function openFullLibrary(id?: string) { if (!(await probeConnector())) { toast(L.why, true); return; } openCADDialog('/connector/index.html?library=1'+(id?'&detail='+encodeURIComponent(id):''),'ספריית תבניות CAD'); }
 export async function patchIntent(id: string, f: (i: StudioIntent) => StudioIntent) { const c = choiceOf(get().p, id); if (!c?.studio) return; put(id, { ...c, studio: f(c.studio) }, `st-${id}`); await compute([id]); }
-export const setIntentParam = (id: string, k: string, v: ParamValue | undefined) => patchIntent(id, (i) => { const params = { ...i.params }; if (v === undefined) delete params[k]; else params[k] = v; const { params: _, ...r } = i; if (i.model) { const m = structuredClone(i.model) as { params: Record<string, { v: ParamValue }> }; if (v !== undefined && m.params[k]) m.params[k]!.v = v; return { ...i, model: m }; } return { ...r, ...(Object.keys(params).length ? { params } : {}) }; });
+export const setIntentParam = (id: string, k: string, v: ParamValue | undefined) => patchIntent(id, (i) => { if(i.drives?.[k])return i; const params = { ...i.params }; if (v === undefined) delete params[k]; else params[k] = v; const { params: _, ...r } = i; if (i.model) { const m = structuredClone(i.model) as { params: Record<string, { v: ParamValue }> }; if (v !== undefined && m.params[k]) m.params[k]!.v = v; return { ...i, model: m }; } return { ...r, ...(Object.keys(params).length ? { params } : {}) }; });
 /** מגדיל את הפרט עד שהוא נושא את כל הכוחות. המחולל עובר על סולם חיזוקים, והתוצאה נבדקת שוב כאן, גם מול החישוב של התוכנה */
 export async function sizeStudio(id: string): Promise<void> {
   if (L.state !== 'on' && !(await probeConnector())) { toast(L.why, true); return; }
@@ -119,17 +123,36 @@ export async function sizeStudio(id: string): Promise<void> {
   } catch (e) { set({ errors: { ...L.errors, [id]: (e as Error).message } }); toast((e as Error).message, true); } finally { set({ busy: L.busy.filter((b) => b !== id) }); }
 }
 export const setIntentOption = (id: string, k: string, v: ParamValue) => patchIntent(id, (i) => ({ ...i, options: { ...i.options, [k]: v } }));
-export async function loadForm(id: string) { const r = requestOf(id); if (!r || L.forms[r.key] || L.busy.includes(id) || L.errors[id]) return; try { const x = await ask({ ...r.req, cases: [] }); if (x.form) set({ forms: { ...L.forms, [r.key]: x.form } }); } catch (e) { set({ errors: { ...L.errors, [id]: (e as Error).message } }); } }
+export async function loadForm(id: string) { let r:ReturnType<typeof requestOf>;try{r=requestOf(id)}catch(e){set({errors:{...L.errors,[id]:(e as Error).message}});return;} if (!r || L.forms[r.key] || L.busy.includes(id) || L.errors[id]) return; try { const x = await ask({ ...r.req, cases: [] }); if (x.form) set({ forms: { ...L.forms, [r.key]: x.form } }); } catch (e) { set({ errors: { ...L.errors, [id]: (e as Error).message } }); } }
 
-// ───────── עריכה מלאה בחלון המחולל ─────────
-let win: Window | null = null, editing: string | null = null;
-/** פותח את המחולל על הצומת. החלון מקבל את הבקשה, ומחזיר כוונה בלבד. החישוב והקליטה נשארים כאן */
-export function openEditor(id: string) {
-  if (!requestOf(id)) return; editing = id; win = window.open('/connector/index.html?k27=1', 'kayan-connector'); if (!win) toast('הדפדפן חסם את חלון המחולל. יש לאשר חלונות קופצים לכתובת הזו', true);
+// Advanced topology editor embedded in the same project workspace. It supplies a candidate intent.
+let win:Window|null=null,editing:string|null=null,dialog:HTMLDialogElement|null=null,editingBase:Project|null=null;
+function closeCAD(){dialog?.close();}
+function openCADDialog(url:string,title:string,id?:string){
+  closeCAD();
+  const dlg=document.createElement('dialog');dlg.className='rw-cad-dialog';dlg.setAttribute('aria-label',title);
+  const top=document.createElement('header'),h=document.createElement('strong'),close=document.createElement('button');
+  h.textContent=title;close.textContent='סגור ובטל';close.type='button';close.onclick=()=>dlg.close();top.append(h,close);
+  const frame=document.createElement('iframe');frame.title=title;frame.src=url;
+  dlg.append(top,frame);document.body.appendChild(dlg);dialog=dlg;editing=id??null;editingBase=id?get().p:null;win=frame.contentWindow;
+  dlg.addEventListener('close',()=>{if(dialog===dlg){dialog=null;editing=null;editingBase=null;win=null;}dlg.remove();},{once:true});
+  dlg.showModal();
 }
-if (typeof window !== 'undefined') window.addEventListener('message', (e: MessageEvent) => {
-  if (e.origin !== location.origin || !win || e.source !== win || !editing) return; const x = e.data as { type?: string; intent?: StudioIntent } | null, id = editing;
-  if (x?.type === 'k27-ready') { const r = requestOf(id); if (r) win.postMessage({ type: 'k27-joint', request: r.req }, location.origin); }
-  if (x?.type === 'k27-return' && x.intent && typeof x.intent.family === 'string') { const was = choiceOf(get().p, id); if (was?.studio?.family !== x.intent.family) return; const n = x.intent; void patchIntent(id, () => n).then(() => { if (!L.errors[id]) toast('הפרט חזר מהמחולל ונקלט בצומת', false, true); }); window.focus(); }
+export function openEditor(id:string){
+  try{const r=requestOf(id);if(!r)return;const c=choiceOf(get().p,id);if(Object.keys(c?.studio?.drives??{}).length){toast('יש להסיר משוואות מונעות לפני עריכת מבנה התבנית',true);return;}openCADDialog('/connector/index.html?k27=1','עורך מבנה מחבר',id);}
+  catch(e){toast((e as Error).message,true);}
+}
+if(typeof window!=='undefined')window.addEventListener('message',(e:MessageEvent)=>{
+  if(e.origin!==location.origin||!win||e.source!==win||!editing)return;
+  const x=e.data as {type?:string;intent?:StudioIntent}|null,id=editing;
+  if(x?.type==='k27-ready'){try{const r=requestOf(id);if(r)win.postMessage({type:'k27-joint',request:r.req},location.origin);}catch(e){toast((e as Error).message,true);closeCAD();}}
+  if(x?.type==='k27-return'&&x.intent&&typeof x.intent.family==='string'){
+    const before=get(),was=choiceOf(before.p,id);
+    if(before.p!==editingBase||before.busy||was?.studio?.family!==x.intent.family){toast('הפרויקט השתנה; העריכה לא נקלטה',true);closeCAD();return;}
+    const n=x.intent;if(Object.keys(was.studio.drives??{}).length){toast('המשוואות נשמרו ללא שינוי',true);closeCAD();return;}
+    closeCAD();
+    // Draft editing is explicit. The returned shape is regenerated and remains subject to all model/release checks.
+    void patchIntent(id,()=>n).then(()=>{if(!L.errors[id])toast('התבנית נקלטה כטיוטה. יש לבדוק את כלל הצומת.',false,true);});
+  }
 });
 export type { StudioDetail };

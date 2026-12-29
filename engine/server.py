@@ -63,9 +63,12 @@ class Job:
 class Engines:
     """הספריות הכבדות נטענות ברקע, והחלון נפתח מיד. מי ששואל עליהן ממתין לסוף הטעינה"""
 
-    def __init__(self, lazy):
+    def __init__(self, lazy, cad_only=False):
         self.ready, self.info, self.error = threading.Event(), None, None
-        if lazy:
+        if cad_only:
+            self.error = RuntimeError("מצב CAD בלבד: שירות האנליזה אינו פעיל")
+            self.ready.set()
+        elif lazy:
             threading.Thread(target=self._load, daemon=True).start()
         else:
             self._load()
@@ -122,14 +125,15 @@ def handler(job, app, port, eng, link, files, seen):
         def log_message(self, *_):
             pass
 
-        def send(self, code, body, kind='application/json; charset=utf-8'):
+        def send(self, code, body, kind='application/json; charset=utf-8', frame=False):
             b = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode()
             self.send_response(code)
             self.send_header('Content-Type', kind)
             self.send_header('Content-Length', str(len(b)))
             self.send_header('Cache-Control', 'no-store')
             self.send_header('X-Content-Type-Options', 'nosniff')
-            self.send_header('X-Frame-Options', 'DENY')
+            self.send_header('X-Frame-Options', 'SAMEORIGIN' if frame else 'DENY')
+            if frame: self.send_header('Content-Security-Policy', "frame-ancestors 'self'")
             self.end_headers()
             self.wfile.write(b)
 
@@ -153,7 +157,7 @@ def handler(job, app, port, eng, link, files, seen):
             except RuntimeError as x:
                 return self.send(503, {'error': str(x)})
             kind = next((v for k, v in head.items() if k.lower() == 'content-type'), 'application/octet-stream')
-            self.send(code, out, kind)
+            self.send(code, out, kind, frame=method == 'GET' and self.path.split('?')[0] == '/connector/index.html' and kind.startswith('text/html'))
 
         def do_GET(self):
             if not self.allowed():
@@ -211,6 +215,10 @@ def handler(job, app, port, eng, link, files, seen):
                     return self.send(409, {'error': f'הקובץ לא נשמר: {x}'})
             if self.path != '/api/run':
                 return self.send(404, {'error': 'לא נמצא'})
+            # A missing/disabled analysis engine must reject before creating a job.
+            eng.ready.wait(120)
+            if eng.info is None:
+                return self.send(503, {'error': f'מנוע החישוב לא נטען: {eng.error}'})
             try:
                 n = int(self.headers.get('Content-Length') or 0)
             except ValueError:
@@ -233,8 +241,8 @@ class Local(ThreadingHTTPServer):
     allow_reuse_address = sys.platform != 'win32'
 
 
-def serve(port, app, lazy=False):
-    eng = Engines(lazy)  # בלי lazy ספרייה חסרה נכשלת כאן, לפני שהדף נפתח
+def serve(port, app, lazy=False, cad_only=False):
+    eng = Engines(lazy, cad_only)  # בלי lazy ספרייה חסרה נכשלת כאן, לפני שהדף נפתח
     s = Local(('127.0.0.1', port), None)
     s.daemon_threads = True
     s.link = Connector()
@@ -248,10 +256,11 @@ if __name__ == '__main__':
     a.add_argument('--port', type=int, default=8727)
     a.add_argument('--app', default=os.path.join(HERE, '..', 'dist-single', 'index.html'))
     a.add_argument('--no-browser', action='store_true')
+    a.add_argument('--cad-only', action='store_true', help='Start the model and local CAD connector without structural analysis')
     a = a.parse_args()
     if not os.path.isfile(a.app):
         sys.exit(f'לא נמצא קובץ התוכנה: {a.app}\nיש להריץ קודם: npm run build:single')
-    s = serve(a.port, a.app)
+    s = serve(a.port, a.app, cad_only=a.cad_only)
     url = f'http://127.0.0.1:{s.server_address[1]}/'
     print(f'קונסטרוקציה 2027 פועלת בכתובת {url}\nלסגירה: Ctrl+C', flush=True)
     if not a.no_browser:

@@ -10,6 +10,7 @@ import type { Grid, Member, Project } from '../../model/types';
 import { jointDir, pictureDir, type JointView } from './angle';
 import { jointDot } from '../../checks/centre';
 import { activeChecks, get } from '../store';
+import { axisDimensions } from './axis-dimensions';
 import type { Show, Ui, ViewKind } from '../store';
 
 /** צבעי התצוגה, לפי ערכת הנושא */
@@ -37,8 +38,11 @@ export class Scene3 {
   private jointPts: { id: string; p: THREE.Vector3 }[] = [];
   private raf = 0;
   private readonly key = new THREE.DirectionalLight(0xfff6e8, 2.6);
+  private readonly fillLight = new THREE.DirectionalLight(0xdfe9f5, 0.7);
+  private readonly ambient = new THREE.HemisphereLight(0xffffff, 0xb4bcc4, 1.35);
   private env: THREE.Texture | null = null;
   private planes: THREE.Plane[] = [];
+  private showAxisDims=true;
   private grid: Grid = { x: [], y: [], levels: [] };
   private model: Model | null = null;
   private pal!: Palette;
@@ -59,13 +63,13 @@ export class Scene3 {
     this.ctl.addEventListener('change', () => this.draw());
     // הצללים מחושבים רק כשהמודל משתנה ולא בכל תנועה של המצלמה, ולכן הסיבוב נשאר מהיר
     Object.assign(this.ren.shadowMap, { enabled: true, type: THREE.PCFSoftShadowMap, autoUpdate: false });
-    const fill = new THREE.DirectionalLight(0xdfe9f5, 0.7); fill.position.set(1, 0.7, 0.4); this.key.castShadow = false; this.key.shadow.mapSize.set(4096, 4096);
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xb4bcc4, 1.35), this.key, this.key.target, fill, this.grp, this.temp);
+    this.fillLight.position.set(1, 0.7, 0.4); this.key.castShadow = false; this.key.shadow.mapSize.set(4096, 4096);
+    this.scene.add(this.ambient, this.key, this.key.target, this.fillLight, this.grp, this.temp);
     this.palette(pal);
   }
   palette(p: Palette) { this.pal = p; const c = document.createElement('canvas'); c.width = 2; c.height = 256; const x = c.getContext('2d')!, g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, p.bg); g.addColorStop(0.55, p.bg); g.addColorStop(1, p.bg2); x.fillStyle = g; x.fillRect(0, 0, 2, 256); this.sky?.dispose(); this.sky = new THREE.CanvasTexture(c); this.sky.colorSpace = THREE.SRGBColorSpace; this.scene.background = this.sky; }
   private sky: THREE.CanvasTexture | null = null;
-  dispose() { cancelAnimationFrame(this.raf); this.ctl.dispose(); this.clear(this.grp); this.clear(this.temp); this.env?.dispose(); this.key.shadow.map?.dispose(); this.ren.dispose(); }
+  dispose() { cancelAnimationFrame(this.raf); this.ctl.dispose(); this.clear(this.grp); this.clear(this.temp); this.env?.dispose(); this.sky?.dispose(); this.key.shadow.map?.dispose(); this.ren.dispose(); }
   private lift = 0;
   /** מרים את מרכז התצוגה מעל עורך הפלטה, כדי שהצומת לא יוסתר */
   setLift(px: number) { if (px === this.lift) return; this.lift = px; this.offset(); this.draw(); }
@@ -81,7 +85,7 @@ export class Scene3 {
 
   // ───────── בניית התצוגה ─────────
   update(p: Project, m: Model, env: Envelope, ui: Ui) {
-    this.model = m; this.grid = effectiveGrid(p); this.level = ui.level;
+    this.model = m; this.grid = effectiveGrid(p); this.level = ui.level; this.showAxisDims=ui.show.axisDims!==false;
     this.clear(this.grp); this.surfaces = []; this.ranges = []; this.jointPts = []; this.steel = null;
     const joint = ui.jointId ? m.joints.get(ui.jointId) : undefined, conn = joint ? m.connById.get(joint.id) : undefined;
     const only = joint ? new Set([joint.site.sec.id, joint.site.main?.id, joint.site.sec2?.id, joint.type?.corner ? joint.site.mate?.id : undefined, ...(conn?.parts ?? [])]) : ui.solo ? new Set(ui.solo) : null;
@@ -90,40 +94,57 @@ export class Scene3 {
     if (ui.show.clad && !joint) this.clad(env, ui, p);
     if (ui.show.grid && !joint) this.gridLines(ui);
     if (!joint && (ui.ws === 'joints' || ui.ws === 'check')) this.markers(m, ui);
-    if (!joint && ui.view.k === '3d' && visible.length) this.ground(); this.sun(!!joint, visible.length > 0 || this.surfaces.length > 0); this.draw();
-  }
-  /** הרצפה עצמה שקופה, ורואים עליה רק את הצל */
-  private ground() {
-    const b = this.bounds(), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), r = Math.max(s.x, s.y, s.z) * 2.2, k = new THREE.Mesh(new THREE.PlaneGeometry(r, r), new THREE.ShadowMaterial({ color: 0x1d2a35, opacity: 0.16, depthWrite: false })); k.position.set(c.x, c.y, Math.min(0, b.min.z) - 2); k.receiveShadow = true; k.renderOrder = -1; this.grp.add(k);
+    /* Ground shadows disturb the model and dimension chains. Keep local joint lighting only. */ this.ren.shadowMap.enabled=!!joint; this.sun(!!joint, visible.length > 0 || this.surfaces.length > 0); this.draw();
   }
   /** האור מכסה בדיוק את מה שמוצג, כדי שהצל יהיה חד גם בצומת וגם בסככה שלמה */
   private sun(joint: boolean, any: boolean) {
     // מסך הפתיחה ריק. התאורה והצל מוכנים רק כשיש מה להאיר, אחרת הם מאטים את העלייה
-    this.key.castShadow = any; if (!any) return;
-    if (!this.env) { const g = new THREE.PMREMGenerator(this.ren); this.env = g.fromScene(new RoomEnvironment(), 0.04).texture; g.dispose(); this.scene.environment = this.env; this.scene.environmentIntensity = 0.45; }
+    this.key.castShadow = joint && any; if (!any) return;
+    if (!this.env) { const g = new THREE.PMREMGenerator(this.ren); this.env = g.fromScene(new RoomEnvironment(), 0.04).texture; g.dispose(); this.scene.environment = this.env; }
+    // Neutral studio illumination with reflections from a procedural room, not a visible floor.
+    // Keep the connection editor's original lighting and semantic colors.
+    this.key.color.set(joint ? 0xfff6e8 : 0xffffff); this.key.intensity = joint ? 2.6 : 2.1;
+    this.fillLight.color.set(joint ? 0xdfe9f5 : 0xe9eef3); this.fillLight.intensity = joint ? 0.7 : 0.65;
+    this.ambient.intensity = joint ? 1.35 : 0.85; this.scene.environmentIntensity = joint ? 0.45 : 0.92;
     const b = this.bounds(), c = b.getCenter(new THREE.Vector3()), r = Math.max(400, b.getSize(new THREE.Vector3()).length() / 2), k = this.key.shadow, cam = k.camera; this.key.position.copy(c).add(new THREE.Vector3(-0.45, -0.75, 1.1).normalize().multiplyScalar(r * 2)); this.key.target.position.copy(c);
     Object.assign(cam, { left: -r, right: r, top: r, bottom: -r, near: r * 0.5, far: r * 3.5 }); cam.updateProjectionMatrix(); k.bias = -0.0004; k.normalBias = joint ? 1.5 : Math.max(2, r / 1600); this.ren.shadowMap.needsUpdate = true;
   }
   private shown(x: Member, s: Show, joint: boolean) { if (joint) return true; if (x.kind === 'bolt' || x.kind === 'anchor') return s.bolts; if (x.kind === 'plate' || x.kind === 'cleat') return s.plates || !!x.role; return true; }
-  private colorOf(x: Member): string { const p = this.pal; return x.kind === 'bolt' || x.kind === 'anchor' ? p.bolt : (x.kind === 'plate' || x.kind === 'cleat') && !x.role ? p.plate : x.role && LIGHT.has(x.role) ? p.light : x.role && SECOND.has(x.role) ? p.second : p.steel; }
+  private colorOf(x: Member, joint: boolean): string {
+    // These are visual finishes, not material grades or fabrication/coating specifications.
+    if (!joint) {
+      if (x.kind === 'bolt' || x.kind === 'anchor') return '#666a6d';
+      if ((x.kind === 'plate' || x.kind === 'cleat') && !x.role) return '#777b7e';
+      if (x.role && LIGHT.has(x.role)) return '#abb0b2';
+      if (x.role && SECOND.has(x.role)) return '#8a8e91';
+      return '#85898c';
+    }
+    const p = this.pal; return x.kind === 'bolt' || x.kind === 'anchor' ? p.bolt : (x.kind === 'plate' || x.kind === 'cleat') && !x.role ? p.plate : x.role && LIGHT.has(x.role) ? p.light : x.role && SECOND.has(x.role) ? p.second : p.steel; }
   private steelMesh(ms: Member[], ui: Ui, joint: string | null) {
     const ghost = !!joint && ui.xray, order = ghost ? [...ms.filter((x) => !x.role), ...ms.filter((x) => x.role)] : ms, chosen = (x: Member) => !!ui.partId && (x.id === ui.partId || x.id.startsWith(`${ui.partId}.`) && (x.kind === 'bolt' || x.kind === 'anchor'));
     const parts = order.map((x) => ({ x, s: memberSolid(x) })), n = parts.reduce((a, q) => a + q.s.tris.length, 0), pos = new Float32Array(n), col = new Uint8Array(n), sel = new Set(ui.sel);
-    let o = 0; const lines: number[] = [];
+    let o = 0; const lines: number[] = [], selectedLines: number[] = [];
     const selected = (x: Member) => sel.has(x.id) || (!!ui.objId && x.objId === ui.objId);
     for (const { x, s } of parts) {
-      const c = new THREE.Color(this.colorOf(x)); if (sel.has(x.id) || chosen(x)) c.set(this.pal.select); else if (selected(x)) c.lerp(new THREE.Color(this.pal.plate), 0.2); if (joint && x.role) c.lerp(new THREE.Color(this.pal.bg), 0.18);
+      const c = new THREE.Color(this.colorOf(x, !!joint)); if (sel.has(x.id) || chosen(x)) c.set(this.pal.select); else if (selected(x) && (joint || !ui.show.edges)) c.lerp(new THREE.Color(joint ? this.pal.plate : this.pal.select), joint ? 0.2 : 0.20); if (joint && x.role) c.lerp(new THREE.Color(this.pal.bg), 0.18);
       const box = new THREE.Box3(); pos.set(s.tris, o);
       for (let i = 0; i < s.tris.length; i += 3) box.expandByPoint(new THREE.Vector3(s.tris[i], s.tris[i + 1], s.tris[i + 2]));
       this.ranges.push({ m: x, start: o / 3, count: s.tris.length / 3, box, color: c }); this.fill(col, o, s.tris.length, c); o += s.tris.length;
-      if (ui.show.edges && (joint || (x.kind !== 'bolt' && x.kind !== 'anchor'))) for (const e of s.edges) lines.push(e);
+      if (ui.show.edges && (joint || (x.kind !== 'bolt' && x.kind !== 'anchor'))) for (const e of s.edges) (!joint && ui.objId && x.objId === ui.objId ? selectedLines : lines).push(e);
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3, true));
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.6, metalness: 0.15, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: joint ? 0.6 : 0.44, metalness: joint ? 0.15 : 0.62, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
     mat.clippingPlanes = this.planes;
     const solid = parts.filter((q) => !q.x.role).reduce((a, q) => a + q.s.tris.length / 3, 0), pale = ghost ? new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, transparent: true, opacity: 0.16, depthWrite: false }) : null; if (pale) { g.addGroup(0, solid, 0); g.addGroup(solid, n / 3 - solid, 1); }
     this.ghosted = ghost; this.steel = new THREE.Mesh(g, pale ? [mat, pale] : mat); this.steel.frustumCulled = false; this.steel.castShadow = !ghost; this.steel.receiveShadow = true; this.grp.add(this.steel);
-    if (lines.length) { const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3)); const lm = new THREE.LineBasicMaterial({ color: this.pal.edge, transparent: true, opacity: joint ? 0.5 : 0.28 }); lm.clippingPlanes = this.planes; const l = new THREE.LineSegments(lg, lm); l.frustumCulled = false; this.grp.add(l); }
+    if (lines.length) { const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3)); const lm = new THREE.LineBasicMaterial({ color: this.pal.edge, transparent: true, opacity: joint ? 0.5 : 0.34 }); lm.clippingPlanes = this.planes; const l = new THREE.LineSegments(lg, lm); l.frustumCulled = false; this.grp.add(l); }
+    // Object selection keeps the neutral steel finish; highlight the outline instead.
+    if (selectedLines.length) {
+      const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(selectedLines, 3));
+      const lm = new THREE.LineBasicMaterial({ color: this.pal.select, transparent: true, opacity: 0.68 });
+      lm.clippingPlanes = this.planes;
+      const ls = new THREE.LineSegments(lg, lm); ls.frustumCulled = false; this.grp.add(ls);
+    }
   }
   private fill(col: Uint8Array, o: number, n: number, c: THREE.Color) { const r = Math.round(c.r * 255), g = Math.round(c.g * 255), b = Math.round(c.b * 255); for (let i = o; i < o + n; i += 3) { col[i] = r; col[i + 1] = g; col[i + 2] = b; } }
   hover(id: string | null) {
@@ -162,12 +183,17 @@ export class Scene3 {
     else { const at = (h: number, v: number) => (w.k === 'x' ? [w.at, h, v] : [h, w.at, v]), ax = w.k === 'x' ? this.grid.y : this.grid.x, h0 = w.k === 'x' ? b.y0 : b.x0, h1 = w.k === 'x' ? b.y1 : b.x1; for (const a of ax) L(at(a.pos, -e), at(a.pos, b.z1 + e)); for (const l of [0, ...this.grid.levels.map((x) => x.z)]) L(at(h0 - e, l), at(h1 + e, l)); }
     if (!pts.length) return;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); this.grp.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: this.pal.grid })));
+    if(this.showAxisDims){const data:number[]=[];const put=(a:Vec3,b:Vec3)=>data.push(a.x,a.y,a.z,b.x,b.y,b.z);
+      for(const d of axisDimensions(this.grid,w,e)){put(d.a,d.b);for(const p of [d.a,d.b])put(sub(p,d.tick),add(p,d.tick));}
+      const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.Float32BufferAttribute(data,3));const ls=new THREE.LineSegments(q,new THREE.LineBasicMaterial({color:0x25828c,depthTest:false}));ls.renderOrder=3;this.grp.add(ls);
+    }
   }
   /** שמות הצירים, למיקום מעל הקנבס */
-  tags(): { t: string; p: Vec3; lvl?: boolean }[] {
-    const b = this.gridBox(), e = this.pad() * 1.25, w = this.view, o: { t: string; p: Vec3; lvl?: boolean }[] = [];
+  tags(): { t: string; p: Vec3; lvl?: boolean; dim?:boolean }[] {
+    const b = this.gridBox(), e = this.pad() * 1.25, w = this.view, o: { t: string; p: Vec3; lvl?: boolean; dim?:boolean }[] = [];
     if (w.k === '3d' || w.k === 'plan') { const z = w.k === 'plan' ? w.z : 0; for (const a of this.grid.x) o.push({ t: a.label, p: v3(a.pos, b.y0 - e, z) }); for (const a of this.grid.y) o.push({ t: a.label, p: v3(b.x0 - e, a.pos, z) }); }
     else { const at = (h: number, v: number) => (w.k === 'x' ? v3(w.at, h, v) : v3(h, w.at, v)); for (const a of w.k === 'x' ? this.grid.y : this.grid.x) o.push({ t: a.label, p: at(a.pos, -e) }); for (const l of [0, ...this.grid.levels.map((x) => x.z)]) o.push({ t: `${l >= 0 ? '+' : ''}${(l / 1000).toFixed(2)}`, p: at((w.k === 'x' ? b.y1 : b.x1) + e, l), lvl: true }); }
+    if(this.showAxisDims)for(const d of axisDimensions(this.grid,w,this.pad()))o.push({t:d.text,p:d.label,dim:true});
     return o;
   }
   private markers(m: Model, ui: Ui) {

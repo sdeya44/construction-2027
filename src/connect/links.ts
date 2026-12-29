@@ -1,3 +1,4 @@
+import { nativeDimensions } from './parametric';
 import type { ConnChoice, ConnParams, ParamBound, ParamLimit, ParamLink } from '../model/types';
 import { sec as secOf } from '../profiles/sec';
 import { BOLT_SIZES, holeD } from './builder';
@@ -37,6 +38,7 @@ export function apply(l: ParamLink, src: number, d?: ConnParamDef): number { con
 
 /** מידות אחרי הקשרים. נעולות מוחזרות לערך שנקבע. שגיאה: קשר למידה שאינה קיימת, או מעגל */
 export function settle(t: ConnType, s: Site, p: ConnParams, c: ConnChoice | null | undefined): { params: ConnParams; error?: string } {
+  if(c?.drives&&Object.keys(c.drives).length){try{return {params:nativeDimensions(t,s,p,c)}}catch(e){return {params:p,error:(e as Error).message}}}
   if (!c?.links && !c?.locked?.length) return { params: p };
   const out = { ...p }; for (const k of c.locked ?? []) if (c.params?.[k] !== undefined) out[k] = c.params[k]!;
   const env = given(s, out), links = c.links ?? {}, done = new Set<string>(), busy = new Set<string>(); let error: string | undefined;

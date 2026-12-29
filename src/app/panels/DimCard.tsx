@@ -8,7 +8,7 @@ import type { ParamBound } from '../../model/types';
 import { catalogNames, tryProfile } from '../../profiles/library';
 import * as A from '../actions';
 import { get, setUi, toast, useStore } from '../store';
-import { Btn, Num, Section, Seg, Select } from '../ui/kit';
+import { Btn, Num, Section, Seg, Select, ProfilePick } from '../ui/kit';
 import { DetailPic } from './DetailPic';
 
 const n2 = (x: number) => String(Math.round(x * 100) / 100);
@@ -54,10 +54,10 @@ export function Flex({ j }: { j: JointState }) {
   const series = (name: string) => { const f = tryProfile(name)?.family, l = catalogNames().find((g) => g.family === f)?.names ?? []; return l.includes(name) ? l : [name, ...l]; };
   const local = useMemo(() => { const q = aroundJoint({ ...p, forces: null }, j); return { ...q, elements: q.elements.map((e) => (e.id === j.site.sec.id && sec ? { ...e, profile: sec } : e.id === j.site.main?.id && main ? { ...e, profile: main } : e)) }; }, [p, j.id, sec, main]);
   const choice = c && d ? { ...c, params: { ...c.params, d } } : c, r = useMemo(() => (sec || main || d ? derive({ ...local, joints: { ...local.joints, ...(choice ? { [j.id]: choice } : {}) } }, true).joints.get(j.id) : undefined), [local, d]);
-  const diff = r ? t.params.filter((x) => x.kind === 'mm' && r.params[x.key] !== j.params[x.key]) : [], hasD = t.params.some((x) => x.kind === 'bolt' && x.key === 'd'), opt = (name: string) => series(name).map((x) => ({ v: x, label: x }));
+  const diff = r ? t.params.filter((x) => x.kind === 'mm' && r.params[x.key] !== j.params[x.key]) : [], hasD = t.params.some((x) => x.kind === 'bolt' && x.key === 'd');
   return <Section title="בדיקת הקשרים"><p className="note">מחליפים פרופיל או בורג ורואים מה זז. הפרויקט לא משתנה.</p>
-    <Select label="האלמנט המחובר" value={sec ?? j.site.sec.profile} options={opt(j.site.sec.profile)} onChange={(x) => setSec(x === j.site.sec.profile ? null : x)} />
-    {j.site.main && <Select label="הנושא" value={main ?? j.site.main.profile} options={opt(j.site.main.profile)} onChange={(x) => setMain(x === j.site.main!.profile ? null : x)} />}
+    <ProfilePick label="האלמנט המחובר" value={sec ?? j.site.sec.profile} only={series(j.site.sec.profile)} onChange={(x) => setSec(x === j.site.sec.profile ? null : x)} />
+    {j.site.main && <ProfilePick label="הנושא" value={main ?? j.site.main.profile} only={series(j.site.main.profile)} onChange={(x) => setMain(x === j.site.main!.profile ? null : x)} />}
     {hasD && <Select label="בורג" value={String(d ?? j.params.d)} options={BOLT_SIZES.map((b) => ({ v: String(b), label: `M${b}` }))} onChange={(x) => setD(Number(x) === j.params.d ? null : Number(x))} />}
     {r === undefined ? (sec || main || d) && <p className="bad-t">בפרופילים האלה הצומת אינו מזוהה כאותו חיבור.</p> : <div className="flex"><DetailPic local={local} id={j.id} choice={choice} alt="הפרט בפרופילים שנבחרו" />
       {diff.length ? <ul>{diff.map((x) => <li key={x.key}><span>{x.label}</span><bdi dir="ltr">{n2(Number(j.params[x.key]))} → <b>{n2(Number(r.params[x.key]))}</b></bdi></li>)}</ul> : <p className="note">אף מידה לא השתנתה.</p>}

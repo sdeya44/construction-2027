@@ -39,6 +39,8 @@ const issued = new WeakMap<object, () => Project>();
 export function refusals({ kind, p, m, env, current, failed, fab }: ReleaseInput): Refusal[] {
   if (failed) return [{ code: 'INVALID_MODEL', message: `החישוב לא הושלם: ${failed}` }];
   if (current() !== p || sourceOf(m) !== p || sourceOf(env) !== p || (fab && sourceOf(fab) !== p)) return [{ code: 'STALE_MODEL', message: 'המודל המחושב אינו תואם לקלט הנוכחי' }];
+  if(Object.values(p.joints).some(c=>c.coreCuts?.length))return [{code:'OPEN_CHECKS',message:'הפקת ייצור רגילה חסומה: פעולות הליבה זמינות בתיק גאומטריה נמדד, ללא אישור חוזק, קובצי מכונה או שרטוטי ייצור מלאים'}];
+  if(kind==='production'&&m.issues.some(i=>i.code==='SHED_REVIEW'))return [{code:'OPEN_CHECKS',message:'תצורת סככה מורחבת דורשת אימות מסלול עומסים, חיבורים ותכן לפני שחרור לייצור'}];
   const n = [...m.issues, ...env.issues].filter((i) => i.severity === 'error' && !(kind === 'draft' && isDesign(i))).length, what = kind === 'draft' ? 'טיוטה' : 'הוצאה לייצור';
   if (n) return [{ code: 'RELEASE_BLOCKED', message: n === 1 ? `בעיה אחת חוסמת ${what}` : `${n} בעיות חוסמות ${what}` }];
   const open = kind === 'production' ? openChecks(p, m, coverage(m, env)) : [];

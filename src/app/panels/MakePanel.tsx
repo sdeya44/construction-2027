@@ -14,11 +14,13 @@ import { deliver } from '../deliver';
 import { commit, fabrication, get, goto, releaseRefusals, setUi, shownInput, toast, useStore, useWhy } from '../store';
 import { Btn, Check, Section, Seg, Text } from '../ui/kit';
 import { he } from '../ui/text';
+import {CoreReviewPanel} from './CoreReviewPanel';
 import { ExternalBox } from './ExternalBox';
 
 type Tab = 'pack' | 'lists' | 'nest';
 export function MakePanel() {
-  const [tab, setTab] = useState<Tab>('pack'), focus = useStore((s) => s.ui.focus), m = useStore((s) => s.m), has = m.elems.length > 0; useEffect(() => { if (focus?.startsWith('make:')) { setTab(focus.slice(5) as Tab); setUi({ focus: null }); } }, [focus]);
+  const [tab, setTab] = useState<Tab>('pack'), focus = useStore((s) => s.ui.focus), m = useStore((s) => s.m), hasCore=useStore(s=>Object.values(s.p.joints).some(c=>c.coreCuts?.length)), has = m.elems.length > 0; useEffect(() => { if (focus?.startsWith('make:')) { setTab(focus.slice(5) as Tab); setUi({ focus: null }); } }, [focus]);
+  if(hasCore)return <><header className="ph"><h2>ייצור · ביקורת גאומטרית</h2><p>פעולות ליבה מאותה גאומטריה.</p></header><CoreReviewPanel/></>;
   return <><header className="ph"><h2>ייצור</h2><p>שרטוטים, קובצי חיתוך ורשימות, ישירות מהמודל.</p></header>
     {!has ? <p className="note">אין עדיין מודל להפיק ממנו.</p> : <><Seg<Tab> label="תוצרים" value={tab} options={[{ v: 'pack', label: 'חבילה' }, { v: 'lists', label: 'רשימות' }, { v: 'nest', label: 'חיתוך' }]} onChange={setTab} />{tab === 'pack' ? <Pack /> : tab === 'lists' ? <Lists /> : <Nest />}</>}</>;
 }

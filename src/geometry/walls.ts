@@ -1,3 +1,4 @@
+import {machinedInside,machinedSpans} from './kernel';
 import { add, cross, dot, linePlaneT, scale, sub, type Vec3 } from '../core/vec';
 import type { Member } from '../model/types';
 import { getProfile } from '../profiles/library';
@@ -22,6 +23,7 @@ export function axialRange(m: Member, u = 0, v = 0): [number, number] {
 
 /** דפנות החלק לאורך הקו p + t·a. קו שאינו ניצב לציר הפרופיל אינו נתמך ומחזיר ריק. */
 export function spans(m: Member, p: Vec3, a: Vec3): Span[] {
+  if(m.machining?.length)return machinedSpans(m,p,a);
   const f = localFrame(m), r = sub(p, m.start);
   if (m.contour) {
     const t = getProfile(m.profile).dims.t!, k = dot(a, f.v); if (Math.abs(k) < 0.98) return [];
@@ -45,6 +47,7 @@ export function spans(m: Member, p: Vec3, a: Vec3): Span[] {
 
 /** האם הנקודה בתוך החומר של החלק */
 export function inside(m: Member, p: Vec3): boolean {
+  if(m.machining?.length)return machinedInside(m,p);
   const f = localFrame(m), r = sub(p, m.start), s = dot(r, f.ex), u = dot(r, f.u), v = dot(r, f.v);
   if (m.contour) return Math.abs(v) <= getProfile(m.profile).dims.t! / 2 && insidePoly(m.contour.map((x): Pt => [x.s, x.u]), s, u);
   const [s0, s1] = axialRange(m, u, v), ol = getProfile(m.profile).outline;

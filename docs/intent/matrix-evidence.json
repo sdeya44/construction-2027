@@ -1,0 +1,5383 @@
+{
+  "scope": "finite geometry checks, not structural or fabrication authorization",
+  "spec": {
+    "structure": "auto",
+    "stiff": "auto",
+    "thickness": [
+      15
+    ],
+    "rows": [
+      2,
+      3
+    ],
+    "pitch": [
+      55
+    ],
+    "diameter": 16,
+    "edge": 30,
+    "gap": 15,
+    "throat": 4,
+    "minBolts": 2
+  },
+  "total": 240,
+  "passed": 208,
+  "failed": 32,
+  "results": [
+    {
+      "scenarios": [
+        {
+          "sec": "IPE300",
+          "main": "HEB300",
+          "angle": 0
+        },
+        {
+          "sec": "IPE330",
+          "main": "HEB340",
+          "angle": 30
+        },
+        {
+          "sec": "IPE330",
+          "main": "HEB340",
+          "angle": -30
+        },
+        {
+          "sec": "IPE270",
+          "main": "HEB300",
+          "angle": 0.01
+        },
+        {
+          "sec": "IPE270",
+          "main": "HEB300",
+          "angle": -0.01
+        }
+      ],
+      "total": 60,
+      "passedTrials": 60,
+      "passedCandidates": 12,
+      "rows": [
+        {
+          "id": "web1-N-15-2-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 1.0155937499999999,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30,
+                  "slack": 15,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE330",
+                "main": "HEB340",
+                "angle": 30
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 1.3248577090880223,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 67.83865662978103,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 50.51814855409225,
+                  "slack": 17.320508075688778,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE330",
+                "main": "HEB340",
+                "angle": -30
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 1.3248577090880223,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 67.83865662978101,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 50.51814855409224,
+                  "slack": 17.32050807568877,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE270",
+                "main": "HEB300",
+                "angle": 0.01
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 1.0156587526159537,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45.00480034088092,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30.004800112417858,
+                  "slack": 15.000000228463062,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE270",
+                "main": "HEB300",
+                "angle": -0.01
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 1.0156587526159537,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45.00480034088092,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30.004800112417858,
+                  "slack": 15.000000228463062,
+                  "active": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "web1-N-15-3-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 1.5013124999999998,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30,
+                  "slack": 15,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE330",
+                "main": "HEB340",
+                "angle": 30
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 2.2763058069579833,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 83.71578903249574,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 66.39528095680696,
+                  "slack": 17.320508075688778,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE330",
+                "main": "HEB340",
+                "angle": -30
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 2.2763058069579825,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 83.7157890324957,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 66.39528095680694,
+                  "slack": 17.320508075688764,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE270",
+                "main": "HEB300",
+                "angle": 0.01
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 1.5015046679273891,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45.00959999637264,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30.009599767909574,
+                  "slack": 15.000000228463069,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE270",
+                "main": "HEB300",
+                "angle": -0.01
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 1.5015046679273893,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45.00959999637264,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30.009599767909574,
+                  "slack": 15.000000228463069,
+                  "active": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "web1-S-15-2-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 18.14256675,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30,
+                  "slack": 15,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE330",
+                "main": "HEB340",
+                "angle": 30
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 20.792700709088024,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 67.83865662978103,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 50.51814855409225,
+                  "slack": 17.320508075688778,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE330",
+                "main": "HEB340",
+                "angle": -30
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 20.792700709088024,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 67.83865662978101,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 50.51814855409224,
+                  "slack": 17.32050807568877,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE270",
+                "main": "HEB300",
+                "angle": 0.01
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 18.142631752615955,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45.00480034088092,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30.004800112417858,
+                  "slack": 15.000000228463062,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE270",
+                "main": "HEB300",
+                "angle": -0.01
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 18.142631752615955,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45.00480034088092,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30.004800112417858,
+                  "slack": 15.000000228463062,
+                  "active": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "web1-S-15-3-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 18.6282855,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30,
+                  "slack": 15,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE330",
+                "main": "HEB340",
+                "angle": 30
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 21.744148806957984,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 83.71578903249574,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 66.39528095680696,
+                  "slack": 17.320508075688778,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE330",
+                "main": "HEB340",
+                "angle": -30
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 21.744148806957984,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 83.7157890324957,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 66.39528095680694,
+                  "slack": 17.320508075688764,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE270",
+                "main": "HEB300",
+                "angle": 0.01
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 18.62847766792739,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45.00959999637264,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30.009599767909574,
+                  "slack": 15.000000228463069,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE270",
+                "main": "HEB300",
+                "angle": -0.01
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 18.62847766792739,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45.00959999637264,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30.009599767909574,
+                  "slack": 15.000000228463069,
+                  "active": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "web2-N-15-2-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 2.0311874999999997,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30,
+                  "slack": 15,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE330",
+                "main": "HEB340",
+                "angle": 30
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 2.6497154181760445,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 67.83865662978103,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 50.51814855409225,
+                  "slack": 17.320508075688778,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE330",
+                "main": "HEB340",
+                "angle": -30
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 2.6497154181760445,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 67.83865662978101,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 50.51814855409224,
+                  "slack": 17.32050807568877,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE270",
+                "main": "HEB300",
+                "angle": 0.01
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 2.0313175052319075,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45.00480034088092,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30.004800112417858,
+                  "slack": 15.000000228463062,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE270",
+                "main": "HEB300",
+                "angle": -0.01
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 2.0313175052319075,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45.00480034088092,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30.004800112417858,
+                  "slack": 15.000000228463062,
+                  "active": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "web2-N-15-3-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 3.0026249999999997,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30,
+                  "slack": 15,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE330",
+                "main": "HEB340",
+                "angle": 30
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 4.552611613915967,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 83.71578903249574,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 66.39528095680696,
+                  "slack": 17.320508075688778,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE330",
+                "main": "HEB340",
+                "angle": -30
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 4.552611613915965,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 83.7157890324957,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 66.39528095680694,
+                  "slack": 17.320508075688764,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE270",
+                "main": "HEB300",
+                "angle": 0.01
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 3.0030093358547783,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45.00959999637264,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30.009599767909574,
+                  "slack": 15.000000228463069,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE270",
+                "main": "HEB300",
+                "angle": -0.01
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 3.0030093358547787,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45.00959999637264,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30.009599767909574,
+                  "slack": 15.000000228463069,
+                  "active": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "web2-S-15-2-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 19.1581605,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30,
+                  "slack": 15,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE330",
+                "main": "HEB340",
+                "angle": 30
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 22.117558418176046,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 67.83865662978103,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 50.51814855409225,
+                  "slack": 17.320508075688778,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE330",
+                "main": "HEB340",
+                "angle": -30
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 22.117558418176046,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 67.83865662978101,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 50.51814855409224,
+                  "slack": 17.32050807568877,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE270",
+                "main": "HEB300",
+                "angle": 0.01
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 19.158290505231907,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45.00480034088092,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30.004800112417858,
+                  "slack": 15.000000228463062,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE270",
+                "main": "HEB300",
+                "angle": -0.01
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 19.158290505231907,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45.00480034088092,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30.004800112417858,
+                  "slack": 15.000000228463062,
+                  "active": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "web2-S-15-3-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 20.129598,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30,
+                  "slack": 15,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE330",
+                "main": "HEB340",
+                "angle": 30
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 24.020454613915966,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 83.71578903249574,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 66.39528095680696,
+                  "slack": 17.320508075688778,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE330",
+                "main": "HEB340",
+                "angle": -30
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 24.020454613915966,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 83.7157890324957,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 66.39528095680694,
+                  "slack": 17.320508075688764,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE270",
+                "main": "HEB300",
+                "angle": 0.01
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 20.129982335854777,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45.00959999637264,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30.009599767909574,
+                  "slack": 15.000000228463069,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE270",
+                "main": "HEB300",
+                "angle": -0.01
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 20.129982335854777,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45.00959999637264,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30.009599767909574,
+                  "slack": 15.000000228463069,
+                  "active": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "end-N-15-2-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 9.1315125
+            },
+            {
+              "scenario": {
+                "sec": "IPE330",
+                "main": "HEB340",
+                "angle": 30
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 10.771121844231912
+            },
+            {
+              "scenario": {
+                "sec": "IPE330",
+                "main": "HEB340",
+                "angle": -30
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 10.771121844231912
+            },
+            {
+              "scenario": {
+                "sec": "IPE270",
+                "main": "HEB300",
+                "angle": 0.01
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 8.54865007989753
+            },
+            {
+              "scenario": {
+                "sec": "IPE270",
+                "main": "HEB300",
+                "angle": -0.01
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 8.54865007989753
+            }
+          ]
+        },
+        {
+          "id": "end-N-15-3-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 10.200093749999999
+            },
+            {
+              "scenario": {
+                "sec": "IPE330",
+                "main": "HEB340",
+                "angle": 30
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 11.846179344231912
+            },
+            {
+              "scenario": {
+                "sec": "IPE330",
+                "main": "HEB340",
+                "angle": -30
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 11.846179344231912
+            },
+            {
+              "scenario": {
+                "sec": "IPE270",
+                "main": "HEB300",
+                "angle": 0.01
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 9.617231329897532
+            },
+            {
+              "scenario": {
+                "sec": "IPE270",
+                "main": "HEB300",
+                "angle": -0.01
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 9.617231329897532
+            }
+          ]
+        },
+        {
+          "id": "end-S-15-2-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 26.2584855
+            },
+            {
+              "scenario": {
+                "sec": "IPE330",
+                "main": "HEB340",
+                "angle": 30
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 30.238964844231912
+            },
+            {
+              "scenario": {
+                "sec": "IPE330",
+                "main": "HEB340",
+                "angle": -30
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 30.238964844231912
+            },
+            {
+              "scenario": {
+                "sec": "IPE270",
+                "main": "HEB300",
+                "angle": 0.01
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 25.675623079897527
+            },
+            {
+              "scenario": {
+                "sec": "IPE270",
+                "main": "HEB300",
+                "angle": -0.01
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 25.675623079897527
+            }
+          ]
+        },
+        {
+          "id": "end-S-15-3-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 27.327066749999993
+            },
+            {
+              "scenario": {
+                "sec": "IPE330",
+                "main": "HEB340",
+                "angle": 30
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 31.314022344231912
+            },
+            {
+              "scenario": {
+                "sec": "IPE330",
+                "main": "HEB340",
+                "angle": -30
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 31.314022344231912
+            },
+            {
+              "scenario": {
+                "sec": "IPE270",
+                "main": "HEB300",
+                "angle": 0.01
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 26.744204329897528
+            },
+            {
+              "scenario": {
+                "sec": "IPE270",
+                "main": "HEB300",
+                "angle": -0.01
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 26.744204329897528
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scenarios": [
+        {
+          "sec": "IPE300",
+          "main": "HEB300",
+          "angle": 0
+        },
+        {
+          "sec": "IPE240",
+          "main": "HEB280",
+          "angle": 10
+        },
+        {
+          "sec": "IPE240",
+          "main": "HEB280",
+          "angle": -10
+        },
+        {
+          "sec": "IPE200",
+          "main": "HEB240",
+          "angle": 20
+        },
+        {
+          "sec": "IPE200",
+          "main": "HEB240",
+          "angle": -20
+        }
+      ],
+      "total": 60,
+      "passedTrials": 52,
+      "passedCandidates": 8,
+      "rows": [
+        {
+          "id": "web1-N-15-2-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 1.0155937499999999,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30,
+                  "slack": 15,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE240",
+                "main": "HEB280",
+                "angle": 10
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 1.0906554648756617,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 50.54318950434131,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 35.31179032605514,
+                  "slack": 15.231399178286175,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE240",
+                "main": "HEB280",
+                "angle": -10
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 1.0906554648756617,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 50.54318950434131,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 35.31179032605514,
+                  "slack": 15.231399178286175,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE200",
+                "main": "HEB240",
+                "angle": 20
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 1.1902377049750983,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 57.89718120373661,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 41.93451461659793,
+                  "slack": 15.962666587138678,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE200",
+                "main": "HEB240",
+                "angle": -20
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 1.1902377049750983,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 57.897181203736615,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 41.93451461659794,
+                  "slack": 15.962666587138678,
+                  "active": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "web1-N-15-3-55",
+          "ok": false,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 1.5013124999999998,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30,
+                  "slack": 15,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE240",
+                "main": "HEB280",
+                "angle": 10
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 1.7093379926522734,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 55.392181473824095,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 40.16078229553792,
+                  "slack": 15.231399178286175,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE240",
+                "main": "HEB280",
+                "angle": -10
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 1.7093379926522734,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 55.392181473824095,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 40.16078229553792,
+                  "slack": 15.231399178286175,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE200",
+                "main": "HEB240",
+                "angle": 20
+              },
+              "ok": false,
+              "issues": [
+                "מעטפת בין רדיוסי האגפים: האילוץ לא החזיר 1",
+                "קורה IPE200 נכנס לפלטת גוף א׳ PL15×121×204 בעומק 1.5 מ\"מ"
+              ],
+              "mass": 1.9598406142674494,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 67.90636264605718,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 51.9436960589185,
+                  "slack": 15.962666587138678,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE200",
+                "main": "HEB240",
+                "angle": -20
+              },
+              "ok": false,
+              "issues": [
+                "מעטפת בין רדיוסי האגפים: האילוץ לא החזיר 1",
+                "קורה IPE200 נכנס לפלטת גוף א׳ PL15×121×204 בעומק 1.5 מ\"מ"
+              ],
+              "mass": 1.9598406142674498,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 67.90636264605719,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 51.943696058918505,
+                  "slack": 15.962666587138685,
+                  "active": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "web1-S-15-2-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 18.14256675,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30,
+                  "slack": 15,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE240",
+                "main": "HEB280",
+                "angle": 10
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 15.94222746487566,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 50.54318950434131,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 35.31179032605514,
+                  "slack": 15.231399178286175,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE240",
+                "main": "HEB280",
+                "angle": -10
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 15.94222746487566,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 50.54318950434131,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 35.31179032605514,
+                  "slack": 15.231399178286175,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE200",
+                "main": "HEB240",
+                "angle": 20
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 11.905016704975097,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 57.89718120373661,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 41.93451461659793,
+                  "slack": 15.962666587138678,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE200",
+                "main": "HEB240",
+                "angle": -20
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 11.905016704975097,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 57.897181203736615,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 41.93451461659794,
+                  "slack": 15.962666587138678,
+                  "active": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "web1-S-15-3-55",
+          "ok": false,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 18.6282855,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30,
+                  "slack": 15,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE240",
+                "main": "HEB280",
+                "angle": 10
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 16.560909992652274,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 55.392181473824095,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 40.16078229553792,
+                  "slack": 15.231399178286175,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE240",
+                "main": "HEB280",
+                "angle": -10
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 16.560909992652274,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 55.392181473824095,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 40.16078229553792,
+                  "slack": 15.231399178286175,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE200",
+                "main": "HEB240",
+                "angle": 20
+              },
+              "ok": false,
+              "issues": [
+                "מעטפת בין רדיוסי האגפים: האילוץ לא החזיר 1",
+                "קורה IPE200 נכנס לפלטת גוף א׳ PL15×121×204 בעומק 1.5 מ\"מ"
+              ],
+              "mass": 12.67461961426745,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 67.90636264605718,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 51.9436960589185,
+                  "slack": 15.962666587138678,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE200",
+                "main": "HEB240",
+                "angle": -20
+              },
+              "ok": false,
+              "issues": [
+                "מעטפת בין רדיוסי האגפים: האילוץ לא החזיר 1",
+                "קורה IPE200 נכנס לפלטת גוף א׳ PL15×121×204 בעומק 1.5 מ\"מ"
+              ],
+              "mass": 12.67461961426745,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 67.90636264605719,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 51.943696058918505,
+                  "slack": 15.962666587138685,
+                  "active": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "web2-N-15-2-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 2.0311874999999997,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30,
+                  "slack": 15,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE240",
+                "main": "HEB280",
+                "angle": 10
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 2.1813109297513233,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 50.54318950434131,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 35.31179032605514,
+                  "slack": 15.231399178286175,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE240",
+                "main": "HEB280",
+                "angle": -10
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 2.1813109297513233,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 50.54318950434131,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 35.31179032605514,
+                  "slack": 15.231399178286175,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE200",
+                "main": "HEB240",
+                "angle": 20
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 2.3804754099501966,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 57.89718120373661,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 41.93451461659793,
+                  "slack": 15.962666587138678,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE200",
+                "main": "HEB240",
+                "angle": -20
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 2.3804754099501966,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 57.897181203736615,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 41.93451461659794,
+                  "slack": 15.962666587138678,
+                  "active": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "web2-N-15-3-55",
+          "ok": false,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 3.0026249999999997,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30,
+                  "slack": 15,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE240",
+                "main": "HEB280",
+                "angle": 10
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 3.4186759853045467,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 55.392181473824095,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 40.16078229553792,
+                  "slack": 15.231399178286175,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE240",
+                "main": "HEB280",
+                "angle": -10
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 3.4186759853045467,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 55.392181473824095,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 40.16078229553792,
+                  "slack": 15.231399178286175,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE200",
+                "main": "HEB240",
+                "angle": 20
+              },
+              "ok": false,
+              "issues": [
+                "מעטפת בין רדיוסי האגפים: האילוץ לא החזיר 1",
+                "קורה IPE200 נכנס לפלטת גוף ב׳ PL15×121×204 בעומק 1.5 מ\"מ",
+                "קורה IPE200 נכנס לפלטת גוף א׳ PL15×121×204 בעומק 1.5 מ\"מ"
+              ],
+              "mass": 3.9196812285348988,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 67.90636264605718,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 51.9436960589185,
+                  "slack": 15.962666587138678,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE200",
+                "main": "HEB240",
+                "angle": -20
+              },
+              "ok": false,
+              "issues": [
+                "מעטפת בין רדיוסי האגפים: האילוץ לא החזיר 1",
+                "קורה IPE200 נכנס לפלטת גוף ב׳ PL15×121×204 בעומק 1.5 מ\"מ",
+                "קורה IPE200 נכנס לפלטת גוף א׳ PL15×121×204 בעומק 1.5 מ\"מ"
+              ],
+              "mass": 3.9196812285348996,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 67.90636264605719,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 51.943696058918505,
+                  "slack": 15.962666587138685,
+                  "active": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "web2-S-15-2-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 19.1581605,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30,
+                  "slack": 15,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE240",
+                "main": "HEB280",
+                "angle": 10
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 17.032882929751324,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 50.54318950434131,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 35.31179032605514,
+                  "slack": 15.231399178286175,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE240",
+                "main": "HEB280",
+                "angle": -10
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 17.032882929751324,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 50.54318950434131,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 35.31179032605514,
+                  "slack": 15.231399178286175,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE200",
+                "main": "HEB240",
+                "angle": 20
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 13.095254409950195,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 57.89718120373661,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 41.93451461659793,
+                  "slack": 15.962666587138678,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE200",
+                "main": "HEB240",
+                "angle": -20
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 13.095254409950195,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 57.897181203736615,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 41.93451461659794,
+                  "slack": 15.962666587138678,
+                  "active": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "web2-S-15-3-55",
+          "ok": false,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 20.129598,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30,
+                  "slack": 15,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE240",
+                "main": "HEB280",
+                "angle": 10
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 18.270247985304547,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 55.392181473824095,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 40.16078229553792,
+                  "slack": 15.231399178286175,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE240",
+                "main": "HEB280",
+                "angle": -10
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 18.270247985304547,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 55.392181473824095,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 40.16078229553792,
+                  "slack": 15.231399178286175,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE200",
+                "main": "HEB240",
+                "angle": 20
+              },
+              "ok": false,
+              "issues": [
+                "מעטפת בין רדיוסי האגפים: האילוץ לא החזיר 1",
+                "קורה IPE200 נכנס לפלטת גוף ב׳ PL15×121×204 בעומק 1.5 מ\"מ",
+                "קורה IPE200 נכנס לפלטת גוף א׳ PL15×121×204 בעומק 1.5 מ\"מ"
+              ],
+              "mass": 14.634460228534898,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 67.90636264605718,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 51.9436960589185,
+                  "slack": 15.962666587138678,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE200",
+                "main": "HEB240",
+                "angle": -20
+              },
+              "ok": false,
+              "issues": [
+                "מעטפת בין רדיוסי האגפים: האילוץ לא החזיר 1",
+                "קורה IPE200 נכנס לפלטת גוף ב׳ PL15×121×204 בעומק 1.5 מ\"מ",
+                "קורה IPE200 נכנס לפלטת גוף א׳ PL15×121×204 בעומק 1.5 מ\"מ"
+              ],
+              "mass": 14.634460228534898,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 67.90636264605719,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 51.943696058918505,
+                  "slack": 15.962666587138685,
+                  "active": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "end-N-15-2-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 9.1315125
+            },
+            {
+              "scenario": {
+                "sec": "IPE240",
+                "main": "HEB280",
+                "angle": 10
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 7.721082784224748
+            },
+            {
+              "scenario": {
+                "sec": "IPE240",
+                "main": "HEB280",
+                "angle": -10
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 7.721082784224748
+            },
+            {
+              "scenario": {
+                "sec": "IPE200",
+                "main": "HEB240",
+                "angle": 20
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 6.851990754354774
+            },
+            {
+              "scenario": {
+                "sec": "IPE200",
+                "main": "HEB240",
+                "angle": -20
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 6.851990754354775
+            }
+          ]
+        },
+        {
+          "id": "end-N-15-3-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 10.200093749999999
+            },
+            {
+              "scenario": {
+                "sec": "IPE240",
+                "main": "HEB280",
+                "angle": 10
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 8.747568409224748
+            },
+            {
+              "scenario": {
+                "sec": "IPE240",
+                "main": "HEB280",
+                "angle": -10
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 8.747568409224748
+            },
+            {
+              "scenario": {
+                "sec": "IPE200",
+                "main": "HEB240",
+                "angle": 20
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 7.836380754354774
+            },
+            {
+              "scenario": {
+                "sec": "IPE200",
+                "main": "HEB240",
+                "angle": -20
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 7.836380754354774
+            }
+          ]
+        },
+        {
+          "id": "end-S-15-2-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 26.2584855
+            },
+            {
+              "scenario": {
+                "sec": "IPE240",
+                "main": "HEB280",
+                "angle": 10
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 22.57265478422475
+            },
+            {
+              "scenario": {
+                "sec": "IPE240",
+                "main": "HEB280",
+                "angle": -10
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 22.57265478422475
+            },
+            {
+              "scenario": {
+                "sec": "IPE200",
+                "main": "HEB240",
+                "angle": 20
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 17.566769754354773
+            },
+            {
+              "scenario": {
+                "sec": "IPE200",
+                "main": "HEB240",
+                "angle": -20
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 17.566769754354773
+            }
+          ]
+        },
+        {
+          "id": "end-S-15-3-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 27.327066749999993
+            },
+            {
+              "scenario": {
+                "sec": "IPE240",
+                "main": "HEB280",
+                "angle": 10
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 23.59914040922475
+            },
+            {
+              "scenario": {
+                "sec": "IPE240",
+                "main": "HEB280",
+                "angle": -10
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 23.59914040922475
+            },
+            {
+              "scenario": {
+                "sec": "IPE200",
+                "main": "HEB240",
+                "angle": 20
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 18.551159754354774
+            },
+            {
+              "scenario": {
+                "sec": "IPE200",
+                "main": "HEB240",
+                "angle": -20
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 18.551159754354774
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scenarios": [
+        {
+          "sec": "IPE300",
+          "main": "HEB300",
+          "angle": 0
+        },
+        {
+          "sec": "IPE400",
+          "main": "HEB400",
+          "angle": 25
+        },
+        {
+          "sec": "IPE400",
+          "main": "HEB400",
+          "angle": -25
+        },
+        {
+          "sec": "IPE360",
+          "main": "HEB340",
+          "angle": 15
+        },
+        {
+          "sec": "IPE360",
+          "main": "HEB340",
+          "angle": -15
+        }
+      ],
+      "total": 60,
+      "passedTrials": 60,
+      "passedCandidates": 12,
+      "rows": [
+        {
+          "id": "web1-N-15-2-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 1.0155937499999999,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30,
+                  "slack": 15,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE400",
+                "main": "HEB400",
+                "angle": 25
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 1.25223341687155,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 62.47546695257458,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 45.9247981681372,
+                  "slack": 16.550668784437377,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE400",
+                "main": "HEB400",
+                "angle": -25
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 1.2522334168715505,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 62.47546695257459,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 45.924798168137215,
+                  "slack": 16.550668784437377,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE360",
+                "main": "HEB340",
+                "angle": 15
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 1.1368696035642298,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 53.95603091030961,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 38.42688820415837,
+                  "slack": 15.52914270615124,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE360",
+                "main": "HEB340",
+                "angle": -15
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 1.13686960356423,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 53.95603091030961,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 38.42688820415837,
+                  "slack": 15.52914270615124,
+                  "active": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "web1-N-15-3-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 1.5013124999999998,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30,
+                  "slack": 15,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE400",
+                "main": "HEB400",
+                "angle": 25
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 2.107821282268898,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 75.29892755183702,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 58.748258767399655,
+                  "slack": 16.55066878443737,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE400",
+                "main": "HEB400",
+                "angle": -25
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 2.107821282268898,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 75.29892755183705,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 58.74825876739967,
+                  "slack": 16.550668784437384,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE360",
+                "main": "HEB340",
+                "angle": 15
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 1.8280908551330979,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 61.324633702165485,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 45.79549099601424,
+                  "slack": 15.529142706151248,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE360",
+                "main": "HEB340",
+                "angle": -15
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 1.8280908551330977,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 61.324633702165485,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 45.79549099601424,
+                  "slack": 15.529142706151248,
+                  "active": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "web1-S-15-2-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 18.14256675,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30,
+                  "slack": 15,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE400",
+                "main": "HEB400",
+                "angle": 25
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 24.232794416871545,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 62.47546695257458,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 45.9247981681372,
+                  "slack": 16.550668784437377,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE400",
+                "main": "HEB400",
+                "angle": -25
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 24.232794416871545,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 62.47546695257459,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 45.924798168137215,
+                  "slack": 16.550668784437377,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE360",
+                "main": "HEB340",
+                "angle": 15
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 20.60471260356423,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 53.95603091030961,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 38.42688820415837,
+                  "slack": 15.52914270615124,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE360",
+                "main": "HEB340",
+                "angle": -15
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 20.60471260356423,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 53.95603091030961,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 38.42688820415837,
+                  "slack": 15.52914270615124,
+                  "active": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "web1-S-15-3-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 18.6282855,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30,
+                  "slack": 15,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE400",
+                "main": "HEB400",
+                "angle": 25
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 25.088382282268896,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 75.29892755183702,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 58.748258767399655,
+                  "slack": 16.55066878443737,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE400",
+                "main": "HEB400",
+                "angle": -25
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 25.088382282268896,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 75.29892755183705,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 58.74825876739967,
+                  "slack": 16.550668784437384,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE360",
+                "main": "HEB340",
+                "angle": 15
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 21.295933855133097,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 61.324633702165485,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 45.79549099601424,
+                  "slack": 15.529142706151248,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE360",
+                "main": "HEB340",
+                "angle": -15
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 21.295933855133097,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 61.324633702165485,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 45.79549099601424,
+                  "slack": 15.529142706151248,
+                  "active": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "web2-N-15-2-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 2.0311874999999997,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30,
+                  "slack": 15,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE400",
+                "main": "HEB400",
+                "angle": 25
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 2.5044668337431,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 62.47546695257458,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 45.9247981681372,
+                  "slack": 16.550668784437377,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE400",
+                "main": "HEB400",
+                "angle": -25
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 2.504466833743101,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 62.47546695257459,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 45.924798168137215,
+                  "slack": 16.550668784437377,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE360",
+                "main": "HEB340",
+                "angle": 15
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 2.2737392071284597,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 53.95603091030961,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 38.42688820415837,
+                  "slack": 15.52914270615124,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE360",
+                "main": "HEB340",
+                "angle": -15
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 2.27373920712846,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 53.95603091030961,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 38.42688820415837,
+                  "slack": 15.52914270615124,
+                  "active": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "web2-N-15-3-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 3.0026249999999997,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30,
+                  "slack": 15,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE400",
+                "main": "HEB400",
+                "angle": 25
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 4.215642564537796,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 75.29892755183702,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 58.748258767399655,
+                  "slack": 16.55066878443737,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE400",
+                "main": "HEB400",
+                "angle": -25
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 4.215642564537796,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 75.29892755183705,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 58.74825876739967,
+                  "slack": 16.550668784437384,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE360",
+                "main": "HEB340",
+                "angle": 15
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 3.6561817102661958,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 61.324633702165485,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 45.79549099601424,
+                  "slack": 15.529142706151248,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE360",
+                "main": "HEB340",
+                "angle": -15
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 3.6561817102661953,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 61.324633702165485,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 45.79549099601424,
+                  "slack": 15.529142706151248,
+                  "active": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "web2-S-15-2-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 19.1581605,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30,
+                  "slack": 15,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE400",
+                "main": "HEB400",
+                "angle": 25
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 25.485027833743096,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 62.47546695257458,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 45.9247981681372,
+                  "slack": 16.550668784437377,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE400",
+                "main": "HEB400",
+                "angle": -25
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 25.485027833743096,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 62.47546695257459,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 45.924798168137215,
+                  "slack": 16.550668784437377,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE360",
+                "main": "HEB340",
+                "angle": 15
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 21.74158220712846,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 53.95603091030961,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 38.42688820415837,
+                  "slack": 15.52914270615124,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE360",
+                "main": "HEB340",
+                "angle": -15
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 21.74158220712846,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 53.95603091030961,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 38.42688820415837,
+                  "slack": 15.52914270615124,
+                  "active": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "web2-S-15-3-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 20.129598,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30,
+                  "slack": 15,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE400",
+                "main": "HEB400",
+                "angle": 25
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 27.196203564537793,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 75.29892755183702,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 58.748258767399655,
+                  "slack": 16.55066878443737,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE400",
+                "main": "HEB400",
+                "angle": -25
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 27.196203564537793,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 75.29892755183705,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 58.74825876739967,
+                  "slack": 16.550668784437384,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE360",
+                "main": "HEB340",
+                "angle": 15
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 23.124024710266195,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 61.324633702165485,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 45.79549099601424,
+                  "slack": 15.529142706151248,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE360",
+                "main": "HEB340",
+                "angle": -15
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 23.124024710266195,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 61.324633702165485,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 45.79549099601424,
+                  "slack": 15.529142706151248,
+                  "active": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "end-N-15-2-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 9.1315125
+            },
+            {
+              "scenario": {
+                "sec": "IPE400",
+                "main": "HEB400",
+                "angle": 25
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 12.957587996964003
+            },
+            {
+              "scenario": {
+                "sec": "IPE400",
+                "main": "HEB400",
+                "angle": -25
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 12.957587996964003
+            },
+            {
+              "scenario": {
+                "sec": "IPE360",
+                "main": "HEB340",
+                "angle": 15
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 10.863485738889182
+            },
+            {
+              "scenario": {
+                "sec": "IPE360",
+                "main": "HEB340",
+                "angle": -15
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 10.863485738889182
+            }
+          ]
+        },
+        {
+          "id": "end-N-15-3-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 10.200093749999999
+            },
+            {
+              "scenario": {
+                "sec": "IPE400",
+                "main": "HEB400",
+                "angle": 25
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 14.123312996964003
+            },
+            {
+              "scenario": {
+                "sec": "IPE400",
+                "main": "HEB400",
+                "angle": -25
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 14.123312996964003
+            },
+            {
+              "scenario": {
+                "sec": "IPE360",
+                "main": "HEB340",
+                "angle": 15
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 11.964448238889181
+            },
+            {
+              "scenario": {
+                "sec": "IPE360",
+                "main": "HEB340",
+                "angle": -15
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 11.964448238889181
+            }
+          ]
+        },
+        {
+          "id": "end-S-15-2-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 26.2584855
+            },
+            {
+              "scenario": {
+                "sec": "IPE400",
+                "main": "HEB400",
+                "angle": 25
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 35.938148996964
+            },
+            {
+              "scenario": {
+                "sec": "IPE400",
+                "main": "HEB400",
+                "angle": -25
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 35.938148996964
+            },
+            {
+              "scenario": {
+                "sec": "IPE360",
+                "main": "HEB340",
+                "angle": 15
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 30.331328738889184
+            },
+            {
+              "scenario": {
+                "sec": "IPE360",
+                "main": "HEB340",
+                "angle": -15
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 30.331328738889184
+            }
+          ]
+        },
+        {
+          "id": "end-S-15-3-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 27.327066749999993
+            },
+            {
+              "scenario": {
+                "sec": "IPE400",
+                "main": "HEB400",
+                "angle": 25
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 37.103873996964
+            },
+            {
+              "scenario": {
+                "sec": "IPE400",
+                "main": "HEB400",
+                "angle": -25
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 37.103873996964
+            },
+            {
+              "scenario": {
+                "sec": "IPE360",
+                "main": "HEB340",
+                "angle": 15
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 31.43229123888918
+            },
+            {
+              "scenario": {
+                "sec": "IPE360",
+                "main": "HEB340",
+                "angle": -15
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 31.43229123888918
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scenarios": [
+        {
+          "sec": "IPE300",
+          "main": "HEB300",
+          "angle": 0
+        },
+        {
+          "sec": "IPE100",
+          "main": "HEB200",
+          "angle": 5
+        },
+        {
+          "sec": "IPE100",
+          "main": "HEB200",
+          "angle": -5
+        },
+        {
+          "sec": "IPE160",
+          "main": "HEB200",
+          "angle": 29.9
+        },
+        {
+          "sec": "IPE160",
+          "main": "HEB200",
+          "angle": -29.9
+        }
+      ],
+      "total": 60,
+      "passedTrials": 36,
+      "passedCandidates": 4,
+      "rows": [
+        {
+          "id": "web1-N-15-2-55",
+          "ok": false,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 1.0155937499999999,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30,
+                  "slack": 15,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE100",
+                "main": "HEB200",
+                "angle": 5
+              },
+              "ok": false,
+              "issues": [
+                "מעטפת בין רדיוסי האגפים: האילוץ לא החזיר 1",
+                "קורה IPE100 נכנס לפלטת גוף א׳ PL15×82×122 בעומק 12.5 מ\"מ"
+              ],
+              "mass": 1.0505008031677097,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 47.57783093641354,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 32.52053337326333,
+                  "slack": 15.057297563150208,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE100",
+                "main": "HEB200",
+                "angle": -5
+              },
+              "ok": false,
+              "issues": [
+                "מעטפת בין רדיוסי האגפים: האילוץ לא החזיר 1",
+                "קורה IPE100 נכנס לפלטת גוף א׳ PL15×82×122 בעומק 12.5 מ\"מ"
+              ],
+              "mass": 1.0505008031677097,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 47.57783093641354,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 32.52053337326333,
+                  "slack": 15.057297563150208,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE160",
+                "main": "HEB200",
+                "angle": 29.9
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 1.3232847681890838,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 67.72249742003758,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 50.419398731044495,
+                  "slack": 17.30309868899309,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE160",
+                "main": "HEB200",
+                "angle": -29.9
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 1.3232847681890838,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 67.72249742003758,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 50.419398731044495,
+                  "slack": 17.30309868899309,
+                  "active": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "web1-N-15-3-55",
+          "ok": false,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 1.5013124999999998,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30,
+                  "slack": 15,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE100",
+                "main": "HEB200",
+                "angle": 5
+              },
+              "ok": false,
+              "issues": [
+                "אין רצף חיבור מתועד מהקורה לעמוד",
+                "רכיבים ללא רצף חיבור: IW1",
+                "לא כל קבוצות הברגים עברו עקיבת שכבות",
+                "רצף חיבור מתועד: IW1 ↔ main (weld)",
+                "עקיבת שכבות ואחיזה: 0 צירי ברגים",
+                "רצף חיבור מתועד: האילוץ לא החזיר 1",
+                "שכבות ואחיזה נמדדות: האילוץ לא החזיר 1",
+                "כמות ברגים מזערית: האילוץ לא החזיר 1",
+                "קוטר ברגים בפועל · מינימום: משתנה לא מוכר \"intent.dMin\"",
+                "קוטר ברגים בפועל · מקסימום: משתנה לא מוכר \"intent.dMax\"",
+                "כמות IB: משתנה לא מוכר \"intent.IB.count\"",
+                "שכבות IB: משתנה לא מוכר \"intent.IB.layers\"",
+                "בעלות sec · IB: משתנה לא מוכר \"intent.IB.own_sec\"",
+                "בעלות IW1 · IB: משתנה לא מוכר \"intent.IB.own_IW1\"",
+                "מרחק מרכז קדח לשפה · IW1: משתנה לא מוכר \"plate.fIW1.edgeMin\"",
+                "פסיעה בפועל · IW1: משתנה לא מוכר \"plate.fIW1.pitchMin\"",
+                "מעטפת בין רדיוסי האגפים: האילוץ לא החזיר 1",
+                "מרחק מרכזי ברגים ממישור חיתוך בפועל: משתנה לא מוכר \"intent.webCutClear\"",
+                "מרכז קבוצת ברגים על ציר גובה הקורה: ייחוס חסר, לא חד-משמעי או שטופולוגייתו השתנתה",
+                "מספר ברגים מחויב: האילוץ לא החזיר 1",
+                "קבוצת ברגים בציר גוף: הבורג עובר בחלק אחד בלבד ואינו מחבר דבר",
+                "קורה IPE100 נכנס לפלטת גוף א׳ PL15×87×177 בעומק 12.5 מ\"מ"
+              ],
+              "mass": 1.6010750996282377,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 49.983769183376445,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 34.92647162022624,
+                  "slack": 15.057297563150208,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE100",
+                "main": "HEB200",
+                "angle": -5
+              },
+              "ok": false,
+              "issues": [
+                "אין רצף חיבור מתועד מהקורה לעמוד",
+                "רכיבים ללא רצף חיבור: IW1",
+                "לא כל קבוצות הברגים עברו עקיבת שכבות",
+                "רצף חיבור מתועד: IW1 ↔ main (weld)",
+                "עקיבת שכבות ואחיזה: 0 צירי ברגים",
+                "רצף חיבור מתועד: האילוץ לא החזיר 1",
+                "שכבות ואחיזה נמדדות: האילוץ לא החזיר 1",
+                "כמות ברגים מזערית: האילוץ לא החזיר 1",
+                "קוטר ברגים בפועל · מינימום: משתנה לא מוכר \"intent.dMin\"",
+                "קוטר ברגים בפועל · מקסימום: משתנה לא מוכר \"intent.dMax\"",
+                "כמות IB: משתנה לא מוכר \"intent.IB.count\"",
+                "שכבות IB: משתנה לא מוכר \"intent.IB.layers\"",
+                "בעלות sec · IB: משתנה לא מוכר \"intent.IB.own_sec\"",
+                "בעלות IW1 · IB: משתנה לא מוכר \"intent.IB.own_IW1\"",
+                "מרחק מרכז קדח לשפה · IW1: משתנה לא מוכר \"plate.fIW1.edgeMin\"",
+                "פסיעה בפועל · IW1: משתנה לא מוכר \"plate.fIW1.pitchMin\"",
+                "מעטפת בין רדיוסי האגפים: האילוץ לא החזיר 1",
+                "מרחק מרכזי ברגים ממישור חיתוך בפועל: משתנה לא מוכר \"intent.webCutClear\"",
+                "מרכז קבוצת ברגים על ציר גובה הקורה: ייחוס חסר, לא חד-משמעי או שטופולוגייתו השתנתה",
+                "מספר ברגים מחויב: האילוץ לא החזיר 1",
+                "קבוצת ברגים בציר גוף: הבורג עובר בחלק אחד בלבד ואינו מחבר דבר",
+                "קורה IPE100 נכנס לפלטת גוף א׳ PL15×87×177 בעומק 12.5 מ\"מ"
+              ],
+              "mass": 1.6010750996282377,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 49.983769183376445,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 34.92647162022624,
+                  "slack": 15.057297563150208,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE160",
+                "main": "HEB200",
+                "angle": 29.9
+              },
+              "ok": false,
+              "issues": [
+                "מעטפת בין רדיוסי האגפים: האילוץ לא החזיר 1",
+                "קורה IPE160 נכנס לפלטת גוף א׳ PL15×141×228 בעומק 14.5 מ\"מ",
+                "קדח M16 קרוב לאגף של קורה IPE160"
+              ],
+              "mass": 2.272700850190447,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 83.5356987730959,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 66.23260008410281,
+                  "slack": 17.30309868899309,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE160",
+                "main": "HEB200",
+                "angle": -29.9
+              },
+              "ok": false,
+              "issues": [
+                "מעטפת בין רדיוסי האגפים: האילוץ לא החזיר 1",
+                "קורה IPE160 נכנס לפלטת גוף א׳ PL15×141×228 בעומק 14.5 מ\"מ",
+                "קדח M16 קרוב לאגף של קורה IPE160"
+              ],
+              "mass": 2.272700850190447,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 83.5356987730959,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 66.23260008410281,
+                  "slack": 17.30309868899309,
+                  "active": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "web1-S-15-2-55",
+          "ok": false,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 18.14256675,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30,
+                  "slack": 15,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE100",
+                "main": "HEB200",
+                "angle": 5
+              },
+              "ok": false,
+              "issues": [
+                "מעטפת בין רדיוסי האגפים: האילוץ לא החזיר 1",
+                "קורה IPE100 נכנס לפלטת גוף א׳ PL15×82×122 בעומק 12.5 מ\"מ"
+              ],
+              "mass": 8.308610803167708,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 47.57783093641354,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 32.52053337326333,
+                  "slack": 15.057297563150208,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE100",
+                "main": "HEB200",
+                "angle": -5
+              },
+              "ok": false,
+              "issues": [
+                "מעטפת בין רדיוסי האגפים: האילוץ לא החזיר 1",
+                "קורה IPE100 נכנס לפלטת גוף א׳ PL15×82×122 בעומק 12.5 מ\"מ"
+              ],
+              "mass": 8.308610803167708,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 47.57783093641354,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 32.52053337326333,
+                  "slack": 15.057297563150208,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE160",
+                "main": "HEB200",
+                "angle": 29.9
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 8.581394768189083,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 67.72249742003758,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 50.419398731044495,
+                  "slack": 17.30309868899309,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE160",
+                "main": "HEB200",
+                "angle": -29.9
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 8.581394768189083,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 67.72249742003758,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 50.419398731044495,
+                  "slack": 17.30309868899309,
+                  "active": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "web1-S-15-3-55",
+          "ok": false,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 18.6282855,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30,
+                  "slack": 15,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE100",
+                "main": "HEB200",
+                "angle": 5
+              },
+              "ok": false,
+              "issues": [
+                "אין רצף חיבור מתועד מהקורה לעמוד",
+                "רכיבים ללא רצף חיבור: IW1, IS1a, IS1b, IS2a, IS2b",
+                "לא כל קבוצות הברגים עברו עקיבת שכבות",
+                "רצף חיבור מתועד: IS1a ↔ main (weld) · IS1b ↔ main (weld) · IS2a ↔ main (weld) · IS2b ↔ main (weld) · IW1 ↔ main (weld)",
+                "עקיבת שכבות ואחיזה: 0 צירי ברגים",
+                "רצף חיבור מתועד: האילוץ לא החזיר 1",
+                "שכבות ואחיזה נמדדות: האילוץ לא החזיר 1",
+                "כמות ברגים מזערית: האילוץ לא החזיר 1",
+                "קוטר ברגים בפועל · מינימום: משתנה לא מוכר \"intent.dMin\"",
+                "קוטר ברגים בפועל · מקסימום: משתנה לא מוכר \"intent.dMax\"",
+                "כמות IB: משתנה לא מוכר \"intent.IB.count\"",
+                "שכבות IB: משתנה לא מוכר \"intent.IB.layers\"",
+                "בעלות sec · IB: משתנה לא מוכר \"intent.IB.own_sec\"",
+                "בעלות IW1 · IB: משתנה לא מוכר \"intent.IB.own_IW1\"",
+                "מרחק מרכז קדח לשפה · IW1: משתנה לא מוכר \"plate.fIW1.edgeMin\"",
+                "פסיעה בפועל · IW1: משתנה לא מוכר \"plate.fIW1.pitchMin\"",
+                "מעטפת בין רדיוסי האגפים: האילוץ לא החזיר 1",
+                "מרחק מרכזי ברגים ממישור חיתוך בפועל: משתנה לא מוכר \"intent.webCutClear\"",
+                "מרכז קבוצת ברגים על ציר גובה הקורה: ייחוס חסר, לא חד-משמעי או שטופולוגייתו השתנתה",
+                "מספר ברגים מחויב: האילוץ לא החזיר 1",
+                "קבוצת ברגים בציר גוף: הבורג עובר בחלק אחד בלבד ואינו מחבר דבר",
+                "קורה IPE100 נכנס לפלטת גוף א׳ PL15×87×177 בעומק 12.5 מ\"מ"
+              ],
+              "mass": 8.859185099628236,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 49.983769183376445,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 34.92647162022624,
+                  "slack": 15.057297563150208,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE100",
+                "main": "HEB200",
+                "angle": -5
+              },
+              "ok": false,
+              "issues": [
+                "אין רצף חיבור מתועד מהקורה לעמוד",
+                "רכיבים ללא רצף חיבור: IW1, IS1a, IS1b, IS2a, IS2b",
+                "לא כל קבוצות הברגים עברו עקיבת שכבות",
+                "רצף חיבור מתועד: IS1a ↔ main (weld) · IS1b ↔ main (weld) · IS2a ↔ main (weld) · IS2b ↔ main (weld) · IW1 ↔ main (weld)",
+                "עקיבת שכבות ואחיזה: 0 צירי ברגים",
+                "רצף חיבור מתועד: האילוץ לא החזיר 1",
+                "שכבות ואחיזה נמדדות: האילוץ לא החזיר 1",
+                "כמות ברגים מזערית: האילוץ לא החזיר 1",
+                "קוטר ברגים בפועל · מינימום: משתנה לא מוכר \"intent.dMin\"",
+                "קוטר ברגים בפועל · מקסימום: משתנה לא מוכר \"intent.dMax\"",
+                "כמות IB: משתנה לא מוכר \"intent.IB.count\"",
+                "שכבות IB: משתנה לא מוכר \"intent.IB.layers\"",
+                "בעלות sec · IB: משתנה לא מוכר \"intent.IB.own_sec\"",
+                "בעלות IW1 · IB: משתנה לא מוכר \"intent.IB.own_IW1\"",
+                "מרחק מרכז קדח לשפה · IW1: משתנה לא מוכר \"plate.fIW1.edgeMin\"",
+                "פסיעה בפועל · IW1: משתנה לא מוכר \"plate.fIW1.pitchMin\"",
+                "מעטפת בין רדיוסי האגפים: האילוץ לא החזיר 1",
+                "מרחק מרכזי ברגים ממישור חיתוך בפועל: משתנה לא מוכר \"intent.webCutClear\"",
+                "מרכז קבוצת ברגים על ציר גובה הקורה: ייחוס חסר, לא חד-משמעי או שטופולוגייתו השתנתה",
+                "מספר ברגים מחויב: האילוץ לא החזיר 1",
+                "קבוצת ברגים בציר גוף: הבורג עובר בחלק אחד בלבד ואינו מחבר דבר",
+                "קורה IPE100 נכנס לפלטת גוף א׳ PL15×87×177 בעומק 12.5 מ\"מ"
+              ],
+              "mass": 8.859185099628236,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 49.983769183376445,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 34.92647162022624,
+                  "slack": 15.057297563150208,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE160",
+                "main": "HEB200",
+                "angle": 29.9
+              },
+              "ok": false,
+              "issues": [
+                "מעטפת בין רדיוסי האגפים: האילוץ לא החזיר 1",
+                "קורה IPE160 נכנס לפלטת גוף א׳ PL15×141×228 בעומק 14.5 מ\"מ",
+                "קדח M16 קרוב לאגף של קורה IPE160"
+              ],
+              "mass": 9.530810850190447,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 83.5356987730959,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 66.23260008410281,
+                  "slack": 17.30309868899309,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE160",
+                "main": "HEB200",
+                "angle": -29.9
+              },
+              "ok": false,
+              "issues": [
+                "מעטפת בין רדיוסי האגפים: האילוץ לא החזיר 1",
+                "קורה IPE160 נכנס לפלטת גוף א׳ PL15×141×228 בעומק 14.5 מ\"מ",
+                "קדח M16 קרוב לאגף של קורה IPE160"
+              ],
+              "mass": 9.530810850190447,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 83.5356987730959,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 66.23260008410281,
+                  "slack": 17.30309868899309,
+                  "active": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "web2-N-15-2-55",
+          "ok": false,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 2.0311874999999997,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30,
+                  "slack": 15,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE100",
+                "main": "HEB200",
+                "angle": 5
+              },
+              "ok": false,
+              "issues": [
+                "מעטפת בין רדיוסי האגפים: האילוץ לא החזיר 1",
+                "קורה IPE100 נכנס לפלטת גוף ב׳ PL15×82×122 בעומק 12.5 מ\"מ",
+                "קורה IPE100 נכנס לפלטת גוף א׳ PL15×82×122 בעומק 12.5 מ\"מ"
+              ],
+              "mass": 2.1010016063354193,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 47.57783093641354,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 32.52053337326333,
+                  "slack": 15.057297563150208,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE100",
+                "main": "HEB200",
+                "angle": -5
+              },
+              "ok": false,
+              "issues": [
+                "מעטפת בין רדיוסי האגפים: האילוץ לא החזיר 1",
+                "קורה IPE100 נכנס לפלטת גוף ב׳ PL15×82×122 בעומק 12.5 מ\"מ",
+                "קורה IPE100 נכנס לפלטת גוף א׳ PL15×82×122 בעומק 12.5 מ\"מ"
+              ],
+              "mass": 2.1010016063354193,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 47.57783093641354,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 32.52053337326333,
+                  "slack": 15.057297563150208,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE160",
+                "main": "HEB200",
+                "angle": 29.9
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 2.6465695363781676,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 67.72249742003758,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 50.419398731044495,
+                  "slack": 17.30309868899309,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE160",
+                "main": "HEB200",
+                "angle": -29.9
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 2.6465695363781676,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 67.72249742003758,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 50.419398731044495,
+                  "slack": 17.30309868899309,
+                  "active": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "web2-N-15-3-55",
+          "ok": false,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 3.0026249999999997,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30,
+                  "slack": 15,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE100",
+                "main": "HEB200",
+                "angle": 5
+              },
+              "ok": false,
+              "issues": [
+                "אין רצף חיבור מתועד מהקורה לעמוד",
+                "רכיבים ללא רצף חיבור: IW1, IW2",
+                "לא כל קבוצות הברגים עברו עקיבת שכבות",
+                "רצף חיבור מתועד: IW1 ↔ main (weld) · IW2 ↔ main (weld)",
+                "עקיבת שכבות ואחיזה: 0 צירי ברגים",
+                "רצף חיבור מתועד: האילוץ לא החזיר 1",
+                "שכבות ואחיזה נמדדות: האילוץ לא החזיר 1",
+                "כמות ברגים מזערית: האילוץ לא החזיר 1",
+                "קוטר ברגים בפועל · מינימום: משתנה לא מוכר \"intent.dMin\"",
+                "קוטר ברגים בפועל · מקסימום: משתנה לא מוכר \"intent.dMax\"",
+                "כמות IB: משתנה לא מוכר \"intent.IB.count\"",
+                "שכבות IB: משתנה לא מוכר \"intent.IB.layers\"",
+                "בעלות sec · IB: משתנה לא מוכר \"intent.IB.own_sec\"",
+                "בעלות IW1 · IB: משתנה לא מוכר \"intent.IB.own_IW1\"",
+                "בעלות IW2 · IB: משתנה לא מוכר \"intent.IB.own_IW2\"",
+                "מרחק מרכז קדח לשפה · IW1: משתנה לא מוכר \"plate.fIW1.edgeMin\"",
+                "פסיעה בפועל · IW1: משתנה לא מוכר \"plate.fIW1.pitchMin\"",
+                "מרחק מרכז קדח לשפה · IW2: משתנה לא מוכר \"plate.fIW2.edgeMin\"",
+                "פסיעה בפועל · IW2: משתנה לא מוכר \"plate.fIW2.pitchMin\"",
+                "מעטפת בין רדיוסי האגפים: האילוץ לא החזיר 1",
+                "מרחק מרכזי ברגים ממישור חיתוך בפועל: משתנה לא מוכר \"intent.webCutClear\"",
+                "מרכז קבוצת ברגים על ציר גובה הקורה: ייחוס חסר, לא חד-משמעי או שטופולוגייתו השתנתה",
+                "מספר ברגים מחויב: האילוץ לא החזיר 1",
+                "קבוצת ברגים בציר גוף: הבורג עובר בחלק אחד בלבד ואינו מחבר דבר",
+                "קורה IPE100 נכנס לפלטת גוף ב׳ PL15×87×177 בעומק 12.5 מ\"מ",
+                "קורה IPE100 נכנס לפלטת גוף א׳ PL15×87×177 בעומק 12.5 מ\"מ"
+              ],
+              "mass": 3.2021501992564754,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 49.983769183376445,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 34.92647162022624,
+                  "slack": 15.057297563150208,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE100",
+                "main": "HEB200",
+                "angle": -5
+              },
+              "ok": false,
+              "issues": [
+                "אין רצף חיבור מתועד מהקורה לעמוד",
+                "רכיבים ללא רצף חיבור: IW1, IW2",
+                "לא כל קבוצות הברגים עברו עקיבת שכבות",
+                "רצף חיבור מתועד: IW1 ↔ main (weld) · IW2 ↔ main (weld)",
+                "עקיבת שכבות ואחיזה: 0 צירי ברגים",
+                "רצף חיבור מתועד: האילוץ לא החזיר 1",
+                "שכבות ואחיזה נמדדות: האילוץ לא החזיר 1",
+                "כמות ברגים מזערית: האילוץ לא החזיר 1",
+                "קוטר ברגים בפועל · מינימום: משתנה לא מוכר \"intent.dMin\"",
+                "קוטר ברגים בפועל · מקסימום: משתנה לא מוכר \"intent.dMax\"",
+                "כמות IB: משתנה לא מוכר \"intent.IB.count\"",
+                "שכבות IB: משתנה לא מוכר \"intent.IB.layers\"",
+                "בעלות sec · IB: משתנה לא מוכר \"intent.IB.own_sec\"",
+                "בעלות IW1 · IB: משתנה לא מוכר \"intent.IB.own_IW1\"",
+                "בעלות IW2 · IB: משתנה לא מוכר \"intent.IB.own_IW2\"",
+                "מרחק מרכז קדח לשפה · IW1: משתנה לא מוכר \"plate.fIW1.edgeMin\"",
+                "פסיעה בפועל · IW1: משתנה לא מוכר \"plate.fIW1.pitchMin\"",
+                "מרחק מרכז קדח לשפה · IW2: משתנה לא מוכר \"plate.fIW2.edgeMin\"",
+                "פסיעה בפועל · IW2: משתנה לא מוכר \"plate.fIW2.pitchMin\"",
+                "מעטפת בין רדיוסי האגפים: האילוץ לא החזיר 1",
+                "מרחק מרכזי ברגים ממישור חיתוך בפועל: משתנה לא מוכר \"intent.webCutClear\"",
+                "מרכז קבוצת ברגים על ציר גובה הקורה: ייחוס חסר, לא חד-משמעי או שטופולוגייתו השתנתה",
+                "מספר ברגים מחויב: האילוץ לא החזיר 1",
+                "קבוצת ברגים בציר גוף: הבורג עובר בחלק אחד בלבד ואינו מחבר דבר",
+                "קורה IPE100 נכנס לפלטת גוף ב׳ PL15×87×177 בעומק 12.5 מ\"מ",
+                "קורה IPE100 נכנס לפלטת גוף א׳ PL15×87×177 בעומק 12.5 מ\"מ"
+              ],
+              "mass": 3.2021501992564754,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 49.983769183376445,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 34.92647162022624,
+                  "slack": 15.057297563150208,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE160",
+                "main": "HEB200",
+                "angle": 29.9
+              },
+              "ok": false,
+              "issues": [
+                "מעטפת בין רדיוסי האגפים: האילוץ לא החזיר 1",
+                "קורה IPE160 נכנס לפלטת גוף ב׳ PL15×141×228 בעומק 14.5 מ\"מ",
+                "קורה IPE160 נכנס לפלטת גוף א׳ PL15×141×228 בעומק 14.5 מ\"מ",
+                "קדח M16 קרוב לאגף של קורה IPE160"
+              ],
+              "mass": 4.545401700380894,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 83.5356987730959,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 66.23260008410281,
+                  "slack": 17.30309868899309,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE160",
+                "main": "HEB200",
+                "angle": -29.9
+              },
+              "ok": false,
+              "issues": [
+                "מעטפת בין רדיוסי האגפים: האילוץ לא החזיר 1",
+                "קורה IPE160 נכנס לפלטת גוף ב׳ PL15×141×228 בעומק 14.5 מ\"מ",
+                "קורה IPE160 נכנס לפלטת גוף א׳ PL15×141×228 בעומק 14.5 מ\"מ",
+                "קדח M16 קרוב לאגף של קורה IPE160"
+              ],
+              "mass": 4.545401700380894,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 83.5356987730959,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 66.23260008410281,
+                  "slack": 17.30309868899309,
+                  "active": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "web2-S-15-2-55",
+          "ok": false,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 19.1581605,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30,
+                  "slack": 15,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE100",
+                "main": "HEB200",
+                "angle": 5
+              },
+              "ok": false,
+              "issues": [
+                "מעטפת בין רדיוסי האגפים: האילוץ לא החזיר 1",
+                "קורה IPE100 נכנס לפלטת גוף ב׳ PL15×82×122 בעומק 12.5 מ\"מ",
+                "קורה IPE100 נכנס לפלטת גוף א׳ PL15×82×122 בעומק 12.5 מ\"מ"
+              ],
+              "mass": 9.359111606335418,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 47.57783093641354,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 32.52053337326333,
+                  "slack": 15.057297563150208,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE100",
+                "main": "HEB200",
+                "angle": -5
+              },
+              "ok": false,
+              "issues": [
+                "מעטפת בין רדיוסי האגפים: האילוץ לא החזיר 1",
+                "קורה IPE100 נכנס לפלטת גוף ב׳ PL15×82×122 בעומק 12.5 מ\"מ",
+                "קורה IPE100 נכנס לפלטת גוף א׳ PL15×82×122 בעומק 12.5 מ\"מ"
+              ],
+              "mass": 9.359111606335418,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 47.57783093641354,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 32.52053337326333,
+                  "slack": 15.057297563150208,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE160",
+                "main": "HEB200",
+                "angle": 29.9
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 9.904679536378168,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 67.72249742003758,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 50.419398731044495,
+                  "slack": 17.30309868899309,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE160",
+                "main": "HEB200",
+                "angle": -29.9
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 9.904679536378168,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 67.72249742003758,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 50.419398731044495,
+                  "slack": 17.30309868899309,
+                  "active": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "web2-S-15-3-55",
+          "ok": false,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 20.129598,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 45,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 30,
+                  "slack": 15,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE100",
+                "main": "HEB200",
+                "angle": 5
+              },
+              "ok": false,
+              "issues": [
+                "אין רצף חיבור מתועד מהקורה לעמוד",
+                "רכיבים ללא רצף חיבור: IW1, IW2, IS1a, IS1b, IS2a, IS2b",
+                "לא כל קבוצות הברגים עברו עקיבת שכבות",
+                "רצף חיבור מתועד: IS1a ↔ main (weld) · IS1b ↔ main (weld) · IS2a ↔ main (weld) · IS2b ↔ main (weld) · IW1 ↔ main (weld) · IW2 ↔ main (weld)",
+                "עקיבת שכבות ואחיזה: 0 צירי ברגים",
+                "רצף חיבור מתועד: האילוץ לא החזיר 1",
+                "שכבות ואחיזה נמדדות: האילוץ לא החזיר 1",
+                "כמות ברגים מזערית: האילוץ לא החזיר 1",
+                "קוטר ברגים בפועל · מינימום: משתנה לא מוכר \"intent.dMin\"",
+                "קוטר ברגים בפועל · מקסימום: משתנה לא מוכר \"intent.dMax\"",
+                "כמות IB: משתנה לא מוכר \"intent.IB.count\"",
+                "שכבות IB: משתנה לא מוכר \"intent.IB.layers\"",
+                "בעלות sec · IB: משתנה לא מוכר \"intent.IB.own_sec\"",
+                "בעלות IW1 · IB: משתנה לא מוכר \"intent.IB.own_IW1\"",
+                "בעלות IW2 · IB: משתנה לא מוכר \"intent.IB.own_IW2\"",
+                "מרחק מרכז קדח לשפה · IW1: משתנה לא מוכר \"plate.fIW1.edgeMin\"",
+                "פסיעה בפועל · IW1: משתנה לא מוכר \"plate.fIW1.pitchMin\"",
+                "מרחק מרכז קדח לשפה · IW2: משתנה לא מוכר \"plate.fIW2.edgeMin\"",
+                "פסיעה בפועל · IW2: משתנה לא מוכר \"plate.fIW2.pitchMin\"",
+                "מעטפת בין רדיוסי האגפים: האילוץ לא החזיר 1",
+                "מרחק מרכזי ברגים ממישור חיתוך בפועל: משתנה לא מוכר \"intent.webCutClear\"",
+                "מרכז קבוצת ברגים על ציר גובה הקורה: ייחוס חסר, לא חד-משמעי או שטופולוגייתו השתנתה",
+                "מספר ברגים מחויב: האילוץ לא החזיר 1",
+                "קבוצת ברגים בציר גוף: הבורג עובר בחלק אחד בלבד ואינו מחבר דבר",
+                "קורה IPE100 נכנס לפלטת גוף ב׳ PL15×87×177 בעומק 12.5 מ\"מ",
+                "קורה IPE100 נכנס לפלטת גוף א׳ PL15×87×177 בעומק 12.5 מ\"מ"
+              ],
+              "mass": 10.460260199256476,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 49.983769183376445,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 34.92647162022624,
+                  "slack": 15.057297563150208,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE100",
+                "main": "HEB200",
+                "angle": -5
+              },
+              "ok": false,
+              "issues": [
+                "אין רצף חיבור מתועד מהקורה לעמוד",
+                "רכיבים ללא רצף חיבור: IW1, IW2, IS1a, IS1b, IS2a, IS2b",
+                "לא כל קבוצות הברגים עברו עקיבת שכבות",
+                "רצף חיבור מתועד: IS1a ↔ main (weld) · IS1b ↔ main (weld) · IS2a ↔ main (weld) · IS2b ↔ main (weld) · IW1 ↔ main (weld) · IW2 ↔ main (weld)",
+                "עקיבת שכבות ואחיזה: 0 צירי ברגים",
+                "רצף חיבור מתועד: האילוץ לא החזיר 1",
+                "שכבות ואחיזה נמדדות: האילוץ לא החזיר 1",
+                "כמות ברגים מזערית: האילוץ לא החזיר 1",
+                "קוטר ברגים בפועל · מינימום: משתנה לא מוכר \"intent.dMin\"",
+                "קוטר ברגים בפועל · מקסימום: משתנה לא מוכר \"intent.dMax\"",
+                "כמות IB: משתנה לא מוכר \"intent.IB.count\"",
+                "שכבות IB: משתנה לא מוכר \"intent.IB.layers\"",
+                "בעלות sec · IB: משתנה לא מוכר \"intent.IB.own_sec\"",
+                "בעלות IW1 · IB: משתנה לא מוכר \"intent.IB.own_IW1\"",
+                "בעלות IW2 · IB: משתנה לא מוכר \"intent.IB.own_IW2\"",
+                "מרחק מרכז קדח לשפה · IW1: משתנה לא מוכר \"plate.fIW1.edgeMin\"",
+                "פסיעה בפועל · IW1: משתנה לא מוכר \"plate.fIW1.pitchMin\"",
+                "מרחק מרכז קדח לשפה · IW2: משתנה לא מוכר \"plate.fIW2.edgeMin\"",
+                "פסיעה בפועל · IW2: משתנה לא מוכר \"plate.fIW2.pitchMin\"",
+                "מעטפת בין רדיוסי האגפים: האילוץ לא החזיר 1",
+                "מרחק מרכזי ברגים ממישור חיתוך בפועל: משתנה לא מוכר \"intent.webCutClear\"",
+                "מרכז קבוצת ברגים על ציר גובה הקורה: ייחוס חסר, לא חד-משמעי או שטופולוגייתו השתנתה",
+                "מספר ברגים מחויב: האילוץ לא החזיר 1",
+                "קבוצת ברגים בציר גוף: הבורג עובר בחלק אחד בלבד ואינו מחבר דבר",
+                "קורה IPE100 נכנס לפלטת גוף ב׳ PL15×87×177 בעומק 12.5 מ\"מ",
+                "קורה IPE100 נכנס לפלטת גוף א׳ PL15×87×177 בעומק 12.5 מ\"מ"
+              ],
+              "mass": 10.460260199256476,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 49.983769183376445,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 34.92647162022624,
+                  "slack": 15.057297563150208,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE160",
+                "main": "HEB200",
+                "angle": 29.9
+              },
+              "ok": false,
+              "issues": [
+                "מעטפת בין רדיוסי האגפים: האילוץ לא החזיר 1",
+                "קורה IPE160 נכנס לפלטת גוף ב׳ PL15×141×228 בעומק 14.5 מ\"מ",
+                "קורה IPE160 נכנס לפלטת גוף א׳ PL15×141×228 בעומק 14.5 מ\"מ",
+                "קדח M16 קרוב לאגף של קורה IPE160"
+              ],
+              "mass": 11.803511700380895,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 83.5356987730959,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 66.23260008410281,
+                  "slack": 17.30309868899309,
+                  "active": false
+                }
+              ]
+            },
+            {
+              "scenario": {
+                "sec": "IPE160",
+                "main": "HEB200",
+                "angle": -29.9
+              },
+              "ok": false,
+              "issues": [
+                "מעטפת בין רדיוסי האגפים: האילוץ לא החזיר 1",
+                "קורה IPE160 נכנס לפלטת גוף ב׳ PL15×141×228 בעומק 14.5 מ\"מ",
+                "קורה IPE160 נכנס לפלטת גוף א׳ PL15×141×228 בעומק 14.5 מ\"מ",
+                "קדח M16 קרוב לאגף של קורה IPE160"
+              ],
+              "mass": 11.803511700380895,
+              "bounds": [
+                {
+                  "name": "cornerBound",
+                  "value": 83.5356987730959,
+                  "slack": 0,
+                  "active": true
+                },
+                {
+                  "name": "rootBound",
+                  "value": 66.23260008410281,
+                  "slack": 17.30309868899309,
+                  "active": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "end-N-15-2-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 9.1315125
+            },
+            {
+              "scenario": {
+                "sec": "IPE100",
+                "main": "HEB200",
+                "angle": 5
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 4.616434395125571
+            },
+            {
+              "scenario": {
+                "sec": "IPE100",
+                "main": "HEB200",
+                "angle": -5
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 4.616434395125571
+            },
+            {
+              "scenario": {
+                "sec": "IPE160",
+                "main": "HEB200",
+                "angle": 29.9
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 6.05377783323942
+            },
+            {
+              "scenario": {
+                "sec": "IPE160",
+                "main": "HEB200",
+                "angle": -29.9
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 6.05377783323942
+            }
+          ]
+        },
+        {
+          "id": "end-N-15-3-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 10.200093749999999
+            },
+            {
+              "scenario": {
+                "sec": "IPE100",
+                "main": "HEB200",
+                "angle": 5
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 5.5554906451255714
+            },
+            {
+              "scenario": {
+                "sec": "IPE100",
+                "main": "HEB200",
+                "angle": -5
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 5.5554906451255714
+            },
+            {
+              "scenario": {
+                "sec": "IPE160",
+                "main": "HEB200",
+                "angle": 29.9
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 6.99283408323942
+            },
+            {
+              "scenario": {
+                "sec": "IPE160",
+                "main": "HEB200",
+                "angle": -29.9
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 6.99283408323942
+            }
+          ]
+        },
+        {
+          "id": "end-S-15-2-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 26.2584855
+            },
+            {
+              "scenario": {
+                "sec": "IPE100",
+                "main": "HEB200",
+                "angle": 5
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 11.874544395125572
+            },
+            {
+              "scenario": {
+                "sec": "IPE100",
+                "main": "HEB200",
+                "angle": -5
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 11.874544395125572
+            },
+            {
+              "scenario": {
+                "sec": "IPE160",
+                "main": "HEB200",
+                "angle": 29.9
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 13.311887833239421
+            },
+            {
+              "scenario": {
+                "sec": "IPE160",
+                "main": "HEB200",
+                "angle": -29.9
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 13.311887833239421
+            }
+          ]
+        },
+        {
+          "id": "end-S-15-3-55",
+          "ok": true,
+          "trials": [
+            {
+              "scenario": {
+                "sec": "IPE300",
+                "main": "HEB300",
+                "angle": 0
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 27.327066749999993
+            },
+            {
+              "scenario": {
+                "sec": "IPE100",
+                "main": "HEB200",
+                "angle": 5
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 12.813600645125572
+            },
+            {
+              "scenario": {
+                "sec": "IPE100",
+                "main": "HEB200",
+                "angle": -5
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 12.813600645125572
+            },
+            {
+              "scenario": {
+                "sec": "IPE160",
+                "main": "HEB200",
+                "angle": 29.9
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 14.250944083239421
+            },
+            {
+              "scenario": {
+                "sec": "IPE160",
+                "main": "HEB200",
+                "angle": -29.9
+              },
+              "ok": true,
+              "issues": [],
+              "mass": 14.250944083239421
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

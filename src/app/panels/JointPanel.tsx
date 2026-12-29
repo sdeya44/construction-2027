@@ -1,3 +1,5 @@
+import {CadIcon} from '../ui/CadIcon';
+import {useCuration,isArchived} from '../catalog-curation';
 import { useEffect, useMemo, useState } from 'react';
 import { jointName, type JointState } from '../../connect/engine';
 import { BOLT_SIZES } from '../../connect/builder';
@@ -11,17 +13,18 @@ import type { StrengthReport } from '../../checks/report';
 import * as A from '../actions';
 import { hasForces, onSite, tried, usable } from '../../connect/design';
 import { suggestPad, suggestPile } from '../../connect/foot';
-import { exportLibrary, importLibrary, useShared } from '../library';
+import { useShared } from '../library';
 import { jointDot } from '../../checks/centre';
-import { activeChecks, commit, fabrication, get, openJoint, setUi, shownInput, toast, useStore } from '../store';
+import { activeChecks, commit, fabrication, get, openJoint, openConnectionEditor, setUi, shownInput, toast, useStore } from '../store';
 import { Btn, Check, Num, ProfilePick, Section, Seg, Select, Status } from '../ui/kit';
 import { he, pct } from '../ui/text';
 import { openLibrary } from './LibraryView';
-import { CompareTab, CompsTab } from './StudioTabs';
+import { CompareTab } from './StudioTabs';
+import { GeneratorWorkbench } from './GeneratorWorkbench';
 import { ConnectorBox, StudioStale } from './ConnectorBox';
 import { DimRow, Flex } from './DimCard';
 import { isStudio } from '../../connect/studio';
-import { openFullLibrary } from '../connector';
+import { ConnectionCenter } from './ConnectionCenter';
 
 const useDots = () => { const on = useStore(activeChecks); return { on, stateOf: (j: JointState) => jointDot(j, on) }; };
 
@@ -31,55 +34,51 @@ export function JointPanel() {
 }
 
 function JointList() {
+  const [center, setCenter] = useState(false),prefs=useCuration();
   const m = useStore((s) => s.m), p = useStore((s) => s.p), ui = useStore((s) => s.ui), { on, stateOf } = useDots();
   const groups = useMemo(() => { const g = new Map<Family, Map<string, JointState[]>>(); for (const j of m.joints.values()) { const a = g.get(j.family) ?? new Map<string, JointState[]>(); g.set(j.family, a); const k = `${jointName(j) || 'ללא מחבר'}|${j.site.sec.profile}|${j.site.main?.profile ?? ''}`; const l = a.get(k); if (l) l.push(j); else a.set(k, [j]); } return g; }, [m]);
   const all = [...m.joints.values()], bad = all.filter((j) => stateOf(j) === 'bad').length;
   return <>
     <header className="ph"><h2>מחברים</h2><p>{all.length ? `${he(all.length)} צמתים זוהו לפי הגאומטריה` : 'אין צמתים. מוסיפים מבנה או מציירים אלמנטים שנפגשים.'}</p></header>
     <div className="stats">{on.has('connections') && <><span><Status s="ok" />{all.filter((j) => stateOf(j) === 'ok').length} עומדים במה שנבדק</span><span><Status s="warn" />{all.filter((j) => stateOf(j) === 'warn').length} בלי מסקנה</span></>}{(on.size > 0 || bad > 0) && <span><Status s="bad" />{bad} עם בעיה</span>}</div>
-    <Btn kind="main" onClick={() => openLibrary()}>ספריית המחברים</Btn>
-    <Btn onClick={() => void openFullLibrary()} title="133 מחברים עם עריכה וחישוב, בחלון נפרד">ספריית המחולל המלאה</Btn>
+    <div className="cs-entry cad-project-tools" role="group" aria-label="כלי מחברים">
+<button className="cs-entry-main" title="בדיקה והחלה על צמתים במבנה" onClick={()=>setCenter(true)}><CadIcon name="list" size={23}/><b>ניהול מחברים</b></button>
+<button title="בחירה, יצירה ופרטי החברה" onClick={()=>openLibrary()}><CadIcon name="library" size={23}/><b>ספריית מחברים</b></button>
+<button disabled={!all.length} title="בחר צומת מהרשימה או פתח את הצומת הראשון" onClick={()=>{const first=all[0];if(first)openConnectionEditor(first.id)}}><CadIcon name="drawing" size={23}/><b>מחולל מחברים</b></button>
+</div>
+    {center && <ConnectionCenter close={() => setCenter(false)} />}
     <StudioStale />
     <Check label="לחבר אוטומטית כל צומת" value={p.autoConnect} onChange={(v) => commit((q) => ({ ...q, autoConnect: v }))} hint="התוכנה בוחרת מחבר לפי סוג המפגש, הפרופילים והזווית" />
     {[...groups].map(([f, g]) => { const rule = p.rules[f], n = [...g.values()].reduce((a, l) => a + l.length, 0); return <Section key={f} title={`${FAMILY_NAME[f]} (${n})`} open={groups.size < 5} extra={<button type="button" className="lnk" aria-pressed={ui.family === f} onClick={() => setUi({ family: ui.family === f ? null : f })}>{ui.family === f ? 'הצגת הכול' : 'סימון במודל'}</button>}>
-      <Select label="כלל לכל המשפחה" value={rule?.type ?? 'auto'} options={[{ v: 'auto', label: 'אוטומטי' }, ...typesFor(f).filter((t) => (t.key !== 'custom' && !isStudio(t.key)) || rule?.type === t.key).map((t) => ({ v: t.key, label: t.key === 'custom' ? 'פרט מורכב שנקבע ככלל' : t.name })), { v: 'none', label: 'ללא מחבר' }]} onChange={(v) => v !== rule?.type && A.setRule(f, v === 'auto' ? null : { type: v })} />
+      <Select label="כלל לכל המשפחה" value={rule?.type ?? 'auto'} options={[{ v: 'auto', label: 'אוטומטי' }, ...typesFor(f).filter((t) => (t.key !== 'custom' && !isStudio(t.key)&&!isArchived(prefs,'type:'+t.key)) || rule?.type === t.key).map((t) => ({ v: t.key, label: t.key === 'custom' ? 'פרט מורכב שנקבע ככלל' : t.name })), { v: 'none', label: 'ללא מחבר' }]} onChange={(v) => v !== rule?.type && A.setRule(f, v === 'auto' ? null : { type: v })} />
       <ul className="list">{[...g].map(([k, l]) => { const j = l.find((x) => stateOf(x) === 'bad') ?? l[0]!, [name, a, b] = k.split('|'); return <li key={k}><button type="button" onClick={() => openJoint(j.id)}><Status s={stateOf(j)} /><b>{name}</b><small><span dir="ltr">{a}{b ? ` / ${b}` : ''}</span></small><em>{l.length}</em></button></li>; })}</ul>
     </Section>; })}
-    <Library />
   </>;
 }
 /** הספרייה של המחשב יחד עם מה שנשמר בתוך הפרויקט */
 export const useLibrary = () => { const own = useStore((s) => s.p.library), all = useShared(); return useMemo(() => [...own, ...all.filter((x) => !own.some((q) => q.id === x.id))], [own, all]); };
-function Library() {
-  const lib = useLibrary();
-  const take = async () => { try { const r = await importLibrary(); if (r) toast(`${r.n} מחברים נוספו לספרייה${r.bad ? `, ${r.bad} לא תקינים ולא נוספו` : ''}`); } catch (e) { toast((e as Error).message, true); } };
-  return <Section title={`הפרטים של החברה (${lib.length})`} open={false}>
-    {!lib.length && <p className="note">מחבר ששומרים מתוך הסטודיו מופיע כאן, גם בפרויקטים אחרים במחשב הזה.</p>}
-    <ul className="list">{lib.map((x) => <li key={x.id} className="with-x"><span><b>{x.name}</b><small>{FAMILY_NAME[x.family]}</small></span><button type="button" className="x" aria-label={`מחיקת ${x.name}`} onClick={() => A.deleteLibrary(x.id)}>✕</button></li>)}</ul>
-    <div className="chips"><Btn small disabled={!lib.length} onClick={() => exportLibrary(lib)}>שמירה לקובץ</Btn><Btn small onClick={() => void take()}>טעינה מקובץ</Btn></div>
-  </Section>;
-}
-
 type Tab = 'detail' | 'comps' | 'loads' | 'compare' | 'apply';
 let lastTab: Tab = 'detail';
 function Studio({ raw }: { raw: JointState }) {
   const p = useStore((s) => s.p), m = useStore((s) => s.m), { j, trial } = useMemo(() => tried(p, m, raw), [p, m, raw]), on = useStore(activeChecks), s = j.site, sim = useMemo(() => A.similar(j.id), [m, j.id]), making = useStore((q) => (q.ui.making?.id === j.id ? q.ui.making : null)), [tab, setTabState] = useState<Tab>(lastTab), setTab = (t: Tab) => { lastTab = t; setTabState(t); if (t !== 'comps') setUi({ put: null }); };
   useEffect(() => { if (!making) return; setTab('comps'); document.querySelector('.side .panel, .panel')?.scrollTo(0, 0); }, [!!making]);
+  const busy=useStore(q=>q.busy),[quick,Q]=useState(false);
   const idx = sim.length ? [j.id, ...sim].sort() : [], next = idx.length ? idx[(idx.indexOf(j.id) + 1) % idx.length]! : null;
   return <>
     <header className="ph back"><button type="button" onClick={() => setUi({ jointId: null, partId: null })}>כל המחברים</button><h2>{FAMILY_NAME[j.family]}</h2><p><span dir="ltr">{s.sec.profile}{s.main ? ` → ${s.main.profile}` : ''}</span>{next && <>. עוד {sim.length} זהים, <button type="button" className="lnk" onClick={() => openJoint(next)}>לצומת הבא</button></>}</p></header>
     {making && <Making j={j} sim={sim} before={making.before} />}
     <Verdict j={j} trial={trial} />
-    <Seg label="חלקי הסטודיו" value={tab} onChange={setTab} options={[{ v: 'detail', label: 'פרט' }, { v: 'comps', label: 'בנייה' }, { v: 'loads', label: 'חוזק' }, { v: 'compare', label: 'השוואה' }, { v: 'apply', label: 'החלה' }]} />
+    <div className="cs-entry"><button className="cs-entry-main" disabled={busy} onClick={()=>openConnectionEditor(j.id)}><b>מחולל מחברים</b><span>עריכה, אילוצים, התאמה חכמה ובדיקה בטיוטה אחת</span></button><button onClick={()=>openLibrary(j.id)}><b>ספריית מחברים</b><span>בחר תבנית אחרת לצומת</span></button><button onClick={()=>setUi({jointId:null,partId:null})}><b>ניהול מחברים</b><span>חזרה לכל הצמתים</span></button></div>
+    <Seg label="מידע על המחבר" value={tab==='comps'?'detail':tab} onChange={setTab} options={[{ v: 'detail', label: 'פרט' }, { v: 'loads', label: 'חוזק' }, { v: 'compare', label: 'השוואה' }, { v: 'apply', label: 'החלה' }]} />
     {j.problems.length > 0 && <div className="alert bad" role="alert"><b>הפרט אינו תקין</b>{j.problems.slice(0, 5).map((t) => <p key={t}>{t}</p>)}</div>}
     {j.report?.status === 'fail' && (tab === 'loads' || on.has('connections')) && <div className="alert bad"><b>הפרט אינו עומד בכוחות: {j.report.governing}{Number.isFinite(j.report.maxUtil) ? `, ${pct(j.report.maxUtil)}` : ''}</b><Btn small kind="main" onClick={() => A.autoStrengthen(j.id)}>חיזוק אוטומטי</Btn></div>}
-    {tab === 'detail' ? <DetailTab j={j} /> : tab === 'comps' ? <CompsTab j={j} ed={A.jointEditor(j.id)} place /> : tab === 'loads' ? <LoadsTab j={j} sim={sim} /> : tab === 'compare' ? <CompareTab j={j} /> : <ApplyTab j={j} sim={sim} />}
+    {tab==='detail'||tab==='comps'?<><Composition j={j} edited={A.current(j.id)}/><details className="cs-compat" open={quick||!!making}><summary onClick={e=>{e.preventDefault();Q(!quick)}}>עריכה ישירה במודל (תאימות)</summary>{(quick||making)&&<><p className="note">השינויים כאן חלים מיד על הצומת. למחבר פרמטרי חדש או לעריכת טיוטה השתמש במחולל.</p><DetailTab j={j}/><GeneratorWorkbench j={j} onCatalog={()=>openLibrary(j.id)}/></>}</details></>:tab==='loads'?<LoadsTab j={j} sim={sim}/>:tab==='compare'?<CompareTab j={j}/>:<ApplyTab j={j} sim={sim}/>}
   </>;
 }
 
 /** פרט חדש לספרייה נבנה על צומת אמיתי, עם הפרופילים והכוחות שלו. ביטול מחזיר את מה שהיה */
 function Making({ j, sim, before }: { j: JointState; sim: string[]; before: ConnChoice | null }) {
-  const [name, setName] = useState(''), empty = !j.b?.parts.length, bad = j.problems.length > 0;
+  const [name, setName] = useState(''), empty = !j.b?.parts.length, bad = !!j.error || j.problems.length > 0;
   const save = () => { const n = name.trim(); if (!n || empty || bad) return; A.saveLibrary(j.id, n); const c = A.current(j.id); if (c) A.setJoint([j.id], { ...c, label: n }); setUi({ making: null, put: null }); };
   return <form className="making" onSubmit={(e) => { e.preventDefault(); save(); }}><b>בניית פרט חדש</b><p>הפרט נבנה על הצומת הזה. אחרי השמירה הוא מופיע בספרייה לכל חיבור מאותו סוג{sim.length ? `, ואפשר להחיל אותו על ${sim.length} הצמתים הזהים` : ''}.</p>
     <input className="txt" aria-label="שם הפרט החדש" placeholder="שם הפרט, למשל ברך של החברה" value={name} onChange={(e) => setName(e.target.value)} />
@@ -94,7 +93,7 @@ function Verdict({ j, trial }: { j: JointState; trial: boolean }) {
 }
 
 function DetailTab({ j }: { j: JointState }) {
-  const own = useStore((s) => s.p.joints[j.id]), s = j.site, types = typesFor(j.family).filter((t) => t.key !== 'custom' && !isStudio(t.key)), free = typesFor(j.family).find((t) => t.key === 'custom'), tpls = TEMPLATES.filter((t) => t.families.includes(j.family)), lib = useLibrary().filter((x) => x.family === j.family), edited = A.current(j.id);
+  const prefs=useCuration(),own = useStore((s) => s.p.joints[j.id]), s = j.site, types = typesFor(j.family).filter((t) => t.key !== 'custom' && !isStudio(t.key)&&!isArchived(prefs,'type:'+t.key)), free = typesFor(j.family).find((t) => t.key === 'custom'), tpls = TEMPLATES.filter((t) => t.families.includes(j.family)&&!isArchived(prefs,'tpl:'+t.key)), lib = useLibrary().filter((x) => x.family === j.family&&!isArchived(prefs,'lib:'+x.id)), edited = A.current(j.id);
   const fit = <T extends { fits: (x: typeof s) => string | null }>(l: T[]) => l.filter((t) => !t.fits(s)), unfit = [...types, ...tpls].filter((t) => t.fits(s));
   return <>
     <Composition j={j} edited={edited} />
@@ -128,6 +127,7 @@ function Composition({ j, edited }: { j: JointState; edited: ConnChoice | null }
 export function ParamFields({ j, ed, own }: { j: JointState; ed: A.Editor; own: ConnChoice | undefined }) {
   const def = useMemo(() => { try { return j.type?.defaults(j.site) ?? {}; } catch { return {}; } }, [j]); if (!j.type) return null;
   return <>{j.type.params.map((d) => { const v = j.params[d.key], ch = own?.params?.[d.key] !== undefined && own.params[d.key] !== def[d.key], put = (x: number | string | boolean | undefined) => ed.patch((c) => A.withParamOf(c, d.key, x), `jp-${j.id}-${d.key}`), c = { changed: ch, onReset: () => put(undefined), ...(d.hint ? { hint: d.hint } : {}) };
+    if(ed.c?.drives?.[d.key])return <div className="rw-driven" key={d.key}><b>{d.label}</b><bdi>{String(v)} · ƒx</bdi></div>;
     if (d.kind === 'bool') return <Check key={d.key} label={d.label} value={v === true} onChange={put} {...(d.hint ? { hint: d.hint } : {})} />;
     if (d.kind === 'bolt') return <Select key={d.key} label={d.label} value={String(v)} options={BOLT_SIZES.map((b) => ({ v: String(b), label: `M${b}` }))} onChange={(x) => put(Number(x))} {...c} />;
     if (d.kind === 'profile') return <ProfilePick key={d.key} label={d.label} value={String(v)} onChange={put} {...(d.profiles ? { only: d.profiles } : {})} {...c} />;
@@ -151,10 +151,10 @@ function LoadsTab({ j, sim }: { j: JointState; sim: string[] }) {
 }
 
 function ApplyTab({ j, sim }: { j: JointState; sim: string[] }) {
-  const m = useStore((s) => s.m), conn = m.connById.get(j.id), [name, setName] = useState<string | null>(null);
+  const m = useStore((s) => s.m), conn = m.connById.get(j.id), [name, setName] = useState<string | null>(null), [center,setCenter]=useState(false);
   const sheet = () => { const r = sheetSet(shownInput(get()), m, fabrication()).find((x) => x.joints?.includes(j.id)); if (r) setUi({ dialog: 'sheets', sheetId: r.id }); else toast('לצומת בלי ברגים אין שרטוט צומת. הריתוכים מופיעים בשרטוט ההרכבה.'); };
   return <Section title="החלה ושמירה">
-    <div className="col">{sim.length > 0 && <Btn kind="main" disabled={!j.type} onClick={() => A.applySimilar(j.id)}>החלה על {sim.length} הצמתים הזהים</Btn>}<Btn disabled={!j.type} onClick={() => A.applyRule(j.id)}>קביעה ככלל לכל {FAMILY_NAME[j.family]}</Btn>
+    {center&&<ConnectionCenter close={()=>setCenter(false)} initialJoint={j.id}/>}<div className="col">{sim.length > 0 && <Btn kind="main" disabled={!j.type} onClick={() => setCenter(true)}>בדיקה והחלה קבוצתית ({sim.length})</Btn>}<Btn disabled={!j.type} onClick={() => A.applyRule(j.id)}>קביעה ככלל לכל {FAMILY_NAME[j.family]}</Btn>
       {name === null ? <Btn disabled={!j.type} onClick={() => setName(`${jointName(j)} ${j.site.sec.profile}`)}>שמירה בספרייה</Btn> : <form className="inline" onSubmit={(e) => { e.preventDefault(); if (name.trim()) { A.saveLibrary(j.id, name.trim()); setName(null); } }}><input className="txt" autoFocus aria-label="שם המחבר בספרייה" value={name} onChange={(e) => setName(e.target.value)} /><button className="btn main small">שמירה</button></form>}
       <Btn disabled={!conn} onClick={sheet}>שרטוט הצומת</Btn></div>
     {conn && <p className="note">{conn.bolts.length ? `${conn.bolts.length} ברגים (${[...new Set(conn.bolts.map((b) => `M${b.d}x${b.length}`))].join(', ')}). ` : ''}{conn.welds.length ? `${(conn.welds.reduce((a, w) => a + w.length, 0) / 1000).toFixed(2)} מ' ריתוך.` : ''}</p>}

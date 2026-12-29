@@ -72,6 +72,7 @@ export interface Sized { choice: ConnChoice; report: StrengthReport; state: Join
 const inRange = (p: Project, id: string, t: ConnType, r: StrengthReport) => !t.stiff || t.families.includes('base') || p.fixity[id] !== undefined || r.rows.every((x) => !x.name.includes('מומנט: קבוצות') || x.util <= 2 / 3 + 1e-9);
 /** מתאים בחירה אחת לכוחות, או null אם לא נמצא פרט שעובר גם חוזק וגם גאומטריה */
 function sizeChoice(p: Project, j0: JointState, t: ConnType, choice: ConnChoice, limit: number): Sized | null {
+  if(choice.drives&&Object.keys(choice.drives).length||choice.featureDrives?.length||choice.constraints?.length)return null;
   const id = j0.id, cases = casesOf(p, j0.site, t, choice, true), base = { ...t.defaults(j0.site), ...choice.params }, tryIt = (c: ConnChoice): Sized | null => { const j = derive({ ...p, joints: { ...p.joints, [id]: c } }, true).joints.get(id); return j && !j.problems.length && holds(j.report) && inRange(p, id, t, j.report) ? { choice: c, report: j.report, state: j } : null; };
   if (!t.check || handEdited(choice)) {
     // פרט שנערך נבדק רק מהגאומטריה שלו, ולכן כל צעד נבנה במלואו
@@ -113,13 +114,13 @@ export function tried(p: Project, m: Model, j: JointState): { j: JointState; tri
   const x = withBasis(p.basis, () => derive(aroundJoint(p, j), true).joints.get(j.id)); return x?.report ? { j: { ...j, report: x.report }, trial: true } : { j, trial: false };
 }
 /** חיזוק: מגדיל ברגים, עובי וריתוך עד שכל מה שנבדק עובר ואין בעיה גאומטרית. מחליף סוג רק כשהנוכחי אינו מספיק. */
-export const strengthen = (p: Project, id: string): Sized | null => withBasis(p.basis, () => strengthen0(p, id));
-function strengthen0(p0: Project, id: string): Sized | null {
+export const strengthen = (p: Project, id: string, blocked:string[]=[]): Sized | null => withBasis(p.basis, () => strengthen0(p, id, blocked));
+function strengthen0(p0: Project, id: string, blocked:string[]): Sized | null {
   const m = derive(p0), j0 = m.joints.get(id); if (!j0?.type || !hasForces(p0, id, usable(m, j0))) return null;
   const p = usable(m, j0) ? p0 : { ...p0, forces: null };
   const q = aroundJoint(p, j0), cur = j0.choice ?? { type: j0.type.key }, own = sizeChoice(q, j0, j0.type, { ...cur, type: j0.type.key, params: j0.params }, limitOf(j0.type, q, j0));
   if (own) return own;
-  for (const t of typesFor(j0.family)) if (t !== j0.type && !isStudio(t.key) && t.check && !t.fits(j0.site)) { const r = sizeChoice(q, j0, t, onSite(j0, { type: t.key }), limitOf(t, q, j0)); if (r) return r; }
+  for (const t of typesFor(j0.family)) if (t !== j0.type && !blocked.includes(t.key) && !isStudio(t.key) && t.check && !t.fits(j0.site)) { const r = sizeChoice(q, j0, t, onSite(j0, { type: t.key }), limitOf(t, q, j0)); if (r) return r; }
   return null;
 }
 
@@ -129,7 +130,7 @@ export interface StudioSized { choice: ConnChoice; key: string; detail: StudioDe
  * אם הבדיקה כאן מחמירה יותר, או שהפרט פוגע במבנה, המחולל ממשיך מהצעד הבא. ask שולח בקשה למחולל ומחזיר את תשובתו.
  */
 export async function sizeStudioJoint(p0: Project, id: string, ask: (req: object) => Promise<unknown>): Promise<StudioSized | null> {
-  const m = derive(p0), j = m.joints.get(id), c = j?.choice ?? null, intent = c?.studio; if (!j?.type || !c || !intent || !hasForces(p0, id, usable(m, j))) return null;
+  const m = derive(p0), j = m.joints.get(id), c = j?.choice ?? null, intent = c?.studio; if (!j?.type || !c || !intent || Object.keys(intent.drives??{}).length || c.featureDrives?.length || c.constraints?.length || !hasForces(p0, id, usable(m, j))) return null;
   const p = aroundJoint(usable(m, j) ? p0 : { ...p0, forces: null }, j), t = j.type, req = withBasis(p.basis, () => request(p, j.site, intent, casesOf(p, j.site, t, c, true))); let best: StudioSized | null = null;
   for (let from = 0; ; ) {
     let x: { detail: unknown; intent: StudioIntent; passed: boolean; step: number; steps: number }; try { x = (await ask({ ...req, size: true, from })) as typeof x; } catch (e) { if (best) break; throw e; }

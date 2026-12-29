@@ -1,5 +1,4 @@
 import type { GroupId } from '../basis';
-import { openFullLibrary } from './connector';
 import { GROUPS } from '../basis';
 import { PICKS, statuses } from '../checks/centre';
 import { FAMILY_NAME } from '../connect/registry';
@@ -51,7 +50,7 @@ export function commands(file: { save: (as?: boolean) => void; open: () => void;
   add('עומסים וחישוב', 'run', 'הרצת אנליזה', runNow, { top: true, off: empty, words: 'חישוב כוחות OpenSees' }); add('עומסים וחישוב', 'size', 'הצעת פרופילים', sizeNow, { top: true, off: forced, words: 'חיסכון משקל ניצול תכן' }); add('עומסים וחישוב', 'results', 'תוצאות האנליזה', () => goto('analysis'), { off: empty, words: 'כוחות צירופים היסט' });
   add('עומסים וחישוב', 'import', 'קליטת קובץ כוחות', () => void pickFile('.json,application/json').then(async (f) => f && take(await f.text())), { off: empty }); add('עומסים וחישוב', 'clear', 'מחיקת כוחות האנליזה', A.clearForces, { off: () => (get().p.forces ? null : 'אין כוחות שמורים') });
 
-  add('מחברים', 'joints', 'רשימת המחברים', () => goto('joints'), { top: true, off: empty, words: 'צומת' }); add('מחברים', 'library', 'ספריית המחברים', () => openLibrary(), { top: true, words: 'פרט תמונות קטלוג' }); add('מחברים', 'fullLibrary', 'ספריית המחולל המלאה', () => void openFullLibrary(), { words: 'מחולל סטודיו 133 מחברים פרט' });
+  add('מחברים', 'joints', 'רשימת המחברים', () => goto('joints'), { top: true, off: empty, words: 'צומת' }); add('מחברים', 'library', 'ספריית המחברים', () => openLibrary(), { top: true, words: 'פרט תמונות קטלוג' });
   add('מחברים', 'auto', 'חיבור אוטומטי של כל הצמתים', () => { commit((q) => ({ ...q, autoConnect: !q.autoConnect })); toast(get().p.autoConnect ? 'חיבור אוטומטי פועל' : 'חיבור אוטומטי כבוי', false, true); }, { top: true });
   for (const f of FAMS) add('מחברים', `fam-${f}`, `מחבר ${FAMILY_NAME[f]}`, () => { goto('joints'); const j = [...get().m.joints.values()].find((x) => x.family === f); if (j) setUi({ jointId: j.id }); }, { off: () => ([...get().m.joints.values()].some((x) => x.family === f) ? null : 'אין צומת כזה במודל'), words: 'פלטה בורג ריתוך' });
   add('מחברים', 'lib-in', 'טעינת ספרייה מקובץ', () => void importLibrary().then((r) => r && toast(`${r.n} מחברים נוספו לספרייה`)).catch((e: Error) => toast(e.message, true))); add('מחברים', 'strong', 'חיזוק כל המחברים שנכשלו', () => { goto('check'); void strengthenAll(); }, { off: forced, words: 'ניצול כשל' });

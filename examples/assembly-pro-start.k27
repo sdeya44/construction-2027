@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 2,
+  "app": "construction-2027",
+  "id": "prj-my7h4vijm8xyh51",
+  "meta": {
+    "name": "KAYAN 4.0 | התחלת עבודה",
+    "number": "",
+    "client": "",
+    "address": "",
+    "designer": "",
+    "drawnBy": ""
+  },
+  "settings": {
+    "steel": "S275",
+    "boltGrade": "8.8",
+    "stockLength": 12000,
+    "stockLengths": [
+      6000,
+      12000
+    ],
+    "kerf": 4,
+    "markTol": 0,
+    "sheetW": 3000,
+    "sheetH": 1500,
+    "nestMargin": 10,
+    "checkedBy": "",
+    "approvedBy": "",
+    "execClass": "EXC2",
+    "finish": "גלוון חם",
+    "paper": "A3",
+    "gutter": {
+      "width": 160,
+      "back": 180,
+      "front": 140,
+      "lip": 15,
+      "t": 1.5,
+      "pieceLength": 3000,
+      "overlap": 50,
+      "downD": 110,
+      "areaPerDown": 120,
+      "hangerStep": 1000
+    },
+    "plant": {
+      "name": "",
+      "details": ""
+    }
+  },
+  "grid": {
+    "x": [],
+    "y": [],
+    "levels": []
+  },
+  "objects": [],
+  "elements": [
+    {
+      "id": "C",
+      "role": "column",
+      "profile": "HEB300",
+      "a": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "b": {
+        "x": 0,
+        "y": 0,
+        "z": 5000
+      }
+    },
+    {
+      "id": "B",
+      "role": "beam",
+      "profile": "IPE300",
+      "a": {
+        "x": 0,
+        "y": 0,
+        "z": 2500
+      },
+      "b": {
+        "x": 4500,
+        "y": 0,
+        "z": 2500
+      }
+    }
+  ],
+  "overrides": {},
+  "autoConnect": true,
+  "rules": {},
+  "joints": {
+    "B:a": {
+      "type": "fin"
+    }
+  },
+  "loads": {},
+  "forces": null,
+  "basis": {
+    "annex": "",
+    "set": {},
+    "log": []
+  },
+  "fixity": {},
+  "library": [],
+  "surfaces": {},
+  "splices": {},
+  "marks": {
+    "parts": {},
+    "assemblies": {},
+    "counters": {},
+    "lastByPart": {},
+    "history": []
+  },
+  "revision": {
+    "current": "A",
+    "locked": false,
+    "log": []
+  },
+  "dismissed": [],
+  "approval": null,
+  "external": [],
+  "checks": {
+    "runs": {},
+    "defer": {}
+  }
+}

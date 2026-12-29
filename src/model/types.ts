@@ -126,6 +126,58 @@ export type ParamBound = [string, number];
 export interface ParamLimit { min?: ParamBound; max?: ParamBound }
 
 /** בחירת מחבר: סוג + פרמטרים ששונו + עריכות פלטה */
+/** A one-way driving equation. A locked value is a literal, never an equation. */
+export interface DimensionDrive { expr: Val; min?: Val; max?: Val; locked?: boolean }
+/** A check on regenerated feature geometry; nonzero means satisfied. */
+/** Semantic, regenerable reference to a planar face, mid-plane, contour edge or real axis. */
+export type GeometryRef =
+ | {kind:'surface';key:string;signature?:string}
+ | {kind:'plateMid'|'plateCenter';key:string}
+ | {kind:'plateVertex';key:string;index:number;vertices:number}
+ | {kind:'plateAxis';key:string;axis:'x'|'y'}
+ | {kind:'framePoint'|'frameAxis'|'framePlane';key:string;axis?:'x'|'y'|'n'}
+ | {kind:'jointPoint';key:'joint'}
+ | {kind:'worldPlane';key:'X'|'Y'|'Z'}
+ | {kind:'plateEdge';key:string;index:number;vertices:number}
+ | {kind:'profileMid';key:'sec.u'|'sec.v'|'main.u'|'main.v';signature:string}
+ | {kind:'boltAxis'|'weldAxis'|'cutPlane';key:string};
+export interface GeometryRelation {
+ a:GeometryRef; b:GeometryRef; type:'parallel'|'perpendicular'|'offset'|'coincident'|'angle';
+ /** Signed perpendicular offset along B normal, mm (distance of parallel axes is unsigned). */
+ offset:number;
+ /** Optional evaluated signed offset expression, only in the common solver. */
+ offsetExpr?:Val;
+ /** Acute undirected angle between semantic planes/axes, degrees (0–90). */
+ angleTarget?:number;
+ /** Optional pre-assembly expression for the angle target. */
+ angleExpr?:Val;
+ /** Explicit numerical comparison tolerances, not fabrication tolerances. */
+ linearTol:number; angleTol:number;
+ /** The owner of the moving datum; references of the source must already exist. */
+ drive?:string;
+ /** Legacy slide is translation only; mounted preserves the mounting condition
+  * and permits only component-specific DOFs; free permits 6 plate DOFs without auto weld. */
+ motion?:'mounted'|'free'|'assemblyMounted'|'assemblyFree';
+}
+/** Explicit replacement of an existing custom-recipe end cut; never creates an
+ * unowned cut on a continuous supporting member. */
+export interface EndFit {id:string;owner:'sec'|'main';source:GeometryRef;offset:Val}
+export interface GeometryConstraint { id: string; label: string; expr: Val; relation?:GeometryRelation }
+/** Shared geometry overrides: stable generated keys, local axes, expressions in mm. */
+export interface FeatureDrive { kind: 'plate' | 'bolt' | 'weld' | 'cut'; key: string; field: 'width' | 'height' | 'dx' | 'dy' | 'throat' | 'offset'; drive: DimensionDrive; owner?: string }
+/** Explicit adjustable dimensions, not an implicit change to approved parameters. */
+export interface CoreUnknown { name:string; seed:Val; min:Val; max:Val }
+export interface CoreEquation { id:string; left:Val; right:Val; tolerance:number }
+export interface CoreDimensions { unknowns:CoreUnknown[]; equations:CoreEquation[] }
+/** References resolve afresh before the operation. Member axes: X along stock, U width, V height.
+ * The datum plane at a trimmed end passes through the cut/axis intersection. */
+export type CoreDatum = {kind:'memberStart'|'memberEnd';owner:'sec'|'main';plane:'uv'|'xu'|'xv'} | {kind:'plate';owner:string};
+export type CutPrimitive = {kind:'box';w:Val;h:Val;depth:Val} | {kind:'round';d:Val;depth:Val} | {kind:'polygon';pts:[Val,Val][];depth:Val};
+export type CoreCut =
+ | {id:string;label:string;target:string;family?:string;datum:CoreDatum;offset:[Val,Val,Val];rotation:Val;shape:CutPrimitive;pieces?:number}
+ | {id:string;label:string;target:string;family?:string;datum:{kind:'plate';owner:string};shape:{kind:'fit';gap:Val;margin:Val};pieces: number};
+/** Runtime-only, explicitly owned removal volume. Shared by display, boolean checks, and material tracing. */
+export interface ResolvedCoreCut { id:string; jointId:string; target:string; kind:'box'|'round'|'polygon'|'fit'; origin:Vec3; x:Vec3; y:Vec3; n:Vec3; contour:[number,number][]; depth:number; pieces?:number; source?:string; gap?:number; margin?:number }
 export interface ConnChoice {
   type: string;
   /** מידות שנקבעות לפי מידה אחרת, גבולות, ומידות נעולות שאף התאמה אוטומטית אינה משנה */
@@ -142,9 +194,15 @@ export interface ConnChoice {
   vars?: JointVar[];
   /** פרט ממחולל המחברים: מה המשתמש קבע. התוצאה המחושבת נמצאת ב-details */
   studio?: StudioIntent;
+  drives?: Record<string, DimensionDrive>;
+  featureDrives?: FeatureDrive[];
+  constraints?: GeometryConstraint[];
+  endFits?:EndFit[];
+  coreDimensions?:CoreDimensions;
+  coreCuts?:CoreCut[];
 }
 /** options, params: רק מה ששונה מברירת המחדל. model: מבנה שנערך ידנית במחולל. design: נתונים לחישוב, כמו מקדם קריסה */
-export interface StudioIntent { family: string; options?: Record<string, ParamValue>; params?: Record<string, ParamValue>; design?: Record<string, ParamValue>; model?: Record<string, unknown> }
+export interface StudioIntent { family: string; drives?: Record<string, DimensionDrive>; options?: Record<string, ParamValue>; params?: Record<string, ParamValue>; design?: Record<string, ParamValue>; model?: Record<string, unknown> }
 type V3 = [number, number, number];
 /** r: [בדיקה, Ed, Rd]. b: חסמים. x: המלצות שלא מתקיימות. m: כוחות חסרים */
 export type StudioCases = Record<string, { r?: [number, number, number][]; b?: number[]; x?: number[]; m?: string[] }>;
@@ -311,6 +369,8 @@ export interface Project {
   overrides: Record<string, ElemOverride>;
   /** מחברים מופעלים בפרויקט */
   autoConnect: boolean;
+  /** מדיניות סוגי מחברים אוטומטיים לצמתים חדשים, עם שימור הצמתים הקיימים. */
+  autoConnectionPolicy?: import('./auto-connection-policy').AutoConnectionPolicy;
   /** כלל לכל המשפחה */
   rules: Partial<Record<Family, ConnChoice>>;
   /** חריג לצומת יחיד */
@@ -367,6 +427,7 @@ export interface Member {
   contour?: { s: number; u: number }[];
   cope?: { start?: CopeEnd; end?: CopeEnd };
   snip?: { side: -1 | 1; c: number };
+  machining?:ResolvedCoreCut[];
   source: 'generated' | 'manual';
   manualPlacement: boolean;
   /** לחלקי חיבור: מזהה הצומת ומפתח החלק בתוך המחבר */

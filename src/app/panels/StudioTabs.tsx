@@ -1,3 +1,4 @@
+import {useCuration,allowedForAutomatic} from '../catalog-curation';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { BOLT_SIZES } from '../../connect/builder';
 import { allVars, compVars, surfaces, VAR_HELP } from '../../connect/comps';
@@ -34,7 +35,7 @@ const NEW: { label: string; make: (id: string, j: JointState, c: ConnChoice) => 
   { label: 'צלעות בין אגפים', make: (id, j) => ({ id, name: 'צלעות', k: 'stiff', on: j.site.main ? 'main' : 'sec', x: 0, t: 8, a: 4, sides: 'both' }) },
 ];
 const near = (j: JointState) => !!j.site.main && !['apex', 'splice'].includes(j.family);
-const SHAPE = [{ v: 'rect', label: 'מלבן' }, { v: 'tri', label: 'משולש' }, { v: 'rib', label: 'צלע עם אף' }, { v: 'round', label: 'עיגול' }] as const;
+const SHAPE = [{ v: 'rect', label: 'מלבן' }, { v: 'tri', label: 'משולש' }, { v: 'rib', label: 'צלע עם אף' }, { v: 'round', label: 'עיגול' }, { v: 'free', label: 'מתאר חופשי' }] as const;
 
 const TOOL: { k: PutKind; d: string }[] = [{ k: 'stand', d: 'M3 27H37M20 27V6M17 27V6H23V27' }, { k: 'flat', d: 'M3 27H37M10 27V22H30V27' }, { k: 'rib', d: 'M3 27H37M12 27V6H16L32 23V27' }, { k: 'bolts', d: 'M13 8a4 4 0 1 0 .1 0M27 8a4 4 0 1 0 .1 0M13 20a4 4 0 1 0 .1 0M27 20a4 4 0 1 0 .1 0' }, { k: 'angle', d: 'M10 5V27H32V22H15V5Z' }, { k: 'stiff', d: 'M6 5H34M6 27H34M20 5V27M12 5V27M28 5V27' }];
 const OLD: Record<PutKind, string> = { stand: 'פלטה', flat: 'פלטה', rib: 'צלע', bolts: 'ברגים', angle: 'זוויתן', stiff: 'צלעות בין אגפים' };
@@ -85,8 +86,8 @@ function CompForm({ j, ed, q, v, surf, err, holes, onDone, onCopy, onDelete }: {
   const both = q.k !== 'stiff' && <Check label="גם על המשטח הנגדי" value={!!q.both} onChange={(x) => put({ both: x } as Partial<JointComp>)} />;
   const plate = (c: CompPlate) => <>
     <Select label="הנחה" value={c.mode} options={[{ v: 'stand', label: 'ניצבת למשטח' }, { v: 'flat', label: 'שוכבת על המשטח' }]} onChange={(x) => put({ mode: x })} />
-    <Select label="צורה" value={c.shape} options={[...SHAPE, ...(c.shape === 'free' ? [{ v: 'free' as const, label: 'חופשית' }] : [])]} onChange={(x) => put({ shape: x })} />
-    <div className="grid2">{F('w', c.shape === 'round' ? 'קוטר' : c.mode === 'stand' ? 'אורך הבסיס' : 'רוחב')}{c.shape !== 'round' && F('h', c.mode === 'stand' ? 'בליטה' : 'גובה')}{F('t', 'עובי')}{F('a', 'גרון ריתוך')}{F('x', 'מיקום לאורך')}{F('y', 'מיקום לרוחב')}{F('rot', 'סיבוב', '°')}{c.shape !== 'round' && F('snip', 'קיטום פינה')}{F('n', 'כמות', '')}{F('step', 'מרווח')}</div></>;
+    <Select label="צורה" value={c.shape} options={[...SHAPE]} onChange={(x) => put({ shape: x, ...(x==='free'&&!c.pts?{pts:[[-num(c.w,v)/2,c.mode==='stand'?0:-num(c.h,v)/2],[num(c.w,v)/2,c.mode==='stand'?0:-num(c.h,v)/2],[num(c.w,v)/2,c.mode==='stand'?num(c.h,v):num(c.h,v)/2],[-num(c.w,v)/2,c.mode==='stand'?num(c.h,v):num(c.h,v)/2]]}: {}) })} />
+    <div className="grid2">{F('w', c.shape === 'round' ? 'קוטר' : c.mode === 'stand' ? 'אורך הבסיס' : 'רוחב')}{c.shape !== 'round' && F('h', c.mode === 'stand' ? 'בליטה' : 'גובה')}{F('t', 'עובי')}{F('a', 'גרון ריתוך')}{F('x', 'מיקום לאורך')}{F('y', 'מיקום לרוחב')}{F('rot', 'סיבוב', '°')}{c.shape !== 'round' && F('snip', 'קיטום פינה')}{F('n', 'כמות', '')}{F('step', 'מרווח')}</div>{c.shape==='free'&&<ContourForm points={c.pts??[]} vars={v} onChange={pts=>put({pts})}/>}</>;
   const bolts = (c: CompBolts) => <><div className="grid2">{F('nx', 'ברגים לאורך', '')}{F('ny', 'ברגים לרוחב', '')}{F('px', 'מרווח לאורך')}{F('py', 'מרווח לרוחב')}{F('x', 'מיקום לאורך')}{F('y', 'מיקום לרוחב')}</div>
     <Select label="בורג" value={BOLT_SIZES.map(String).includes(String(c.d)) ? String(c.d) : 'd'} options={[{ v: 'd', label: `לפי הפרט (M${v.d ?? ''})` }, ...BOLT_SIZES.map((b) => ({ v: String(b), label: `M${b}` }))]} onChange={(x) => put({ d: x === 'd' ? 'd' : Number(x) })} />
     <Select label="הרכבה" value={c.loc} options={[{ v: 'site', label: 'באתר' }, { v: 'shop', label: 'במפעל' }]} onChange={(x) => put({ loc: x })} /><Check label="בורג עובר דרך צינור" value={!!c.through} onChange={(x) => put({ through: x })} /></>;
@@ -97,6 +98,7 @@ function CompForm({ j, ed, q, v, surf, err, holes, onDone, onCopy, onDelete }: {
     {q.k === 'plate' ? plate({ ...q, snip: q.snip ?? 0, n: q.n ?? 1, step: q.step ?? 0 }) : q.k === 'bolts' ? bolts(q) : q.k === 'angle' ? <><ProfilePick label="פרופיל" value={q.profile} families={['L']} onChange={(x) => put({ profile: x })} /><div className="grid2">{F('len', 'אורך')}{F('a', 'גרון ריתוך')}{F('x', 'מיקום לאורך')}{F('y', 'מיקום לרוחב')}{F('rot', 'סיבוב', '°')}</div></>
       : <><Select label="באלמנט" value={q.on} options={[...(j.site.main ? [{ v: 'main' as const, label: 'הנושא' }] : []), { v: 'sec' as const, label: 'האלמנט המחובר' }]} onChange={(x) => put({ on: x })} /><Select label="צד" value={q.sides} options={[{ v: 'both', label: 'שני הצדדים' }, { v: 'a', label: 'צד א' }, { v: 'b', label: 'צד ב' }]} onChange={(x) => put({ sides: x })} /><div className="grid2">{F('x', 'מיקום לאורך האלמנט')}{F('t', 'עובי')}{F('a', 'גרון ריתוך')}</div></>}
     {both}
+    {adv&&<Formula label="תנאי קיום (0=מוסתר, 1=פעיל)" value={q.when??1} vars={v} unit="" onChange={x=>put({when:x})}/>}
     <Check label="הצגת נוסחאות" value={adv} onChange={setAdv} hint="לפרט שמידותיו נגזרות מהפרופיל" />
   </Section>;
 }
@@ -106,17 +108,17 @@ const SORT = [{ v: 'util', label: 'ניצול' }, { v: 'plateKg', label: 'משק
 const seen = new Map<string, Map<string, Alt>>();
 /** כל החלופות לצומת, מותאמות לכוחות שלו ושל הצמתים הזהים. מחושבות ברקע אחת אחת, והמסך נשאר פעיל. */
 export function useAlternatives(j: JointState | undefined, on = true): { rows: Alt[]; left: number; loaded: boolean; group: number } {
-  const p = useStore((s) => s.p), m = useStore((s) => s.m), valid = !!j && usable(m, j), id = j?.id ?? '', same = useMemo(() => (id ? A.similar(id) : []), [m, id]), loaded = !!j && hasForces(p, id, valid), [out, setOut] = useState<{ id: string; rows: Alt[]; left: number }>({ id: '', rows: [], left: 1 });
+  const prefs=useCuration(),p = useStore((s) => s.p), m = useStore((s) => s.m), valid = !!j && usable(m, j), id = j?.id ?? '', same = useMemo(() => (id ? A.similar(id) : []), [m, id]), loaded = !!j && hasForces(p, id, valid), [out, setOut] = useState<{ id: string; rows: Alt[]; left: number }>({ id: '', rows: [], left: 1 });
   useEffect(() => {
     if (!on || !j) return; let stop = () => {};
     const t = setTimeout(() => {
-      const { job, env } = altJob(p, m.joints, id, same, valid, shared()), done = seen.get(env) ?? new Map<string, Alt>(), all = job.list.map(altId), todo = job.list.filter((_, i) => !done.has(all[i]!));
+      const { job, env } = altJob(p, m.joints, id, same, valid, shared()), done = seen.get(env) ?? new Map<string, Alt>(), allowed=job.list.filter(c=>allowedForAutomatic(prefs,c.kind==='type'?'type:'+c.key:c.key)), all = allowed.map(altId), todo = allowed.filter((_, i) => !done.has(all[i]!));
       seen.delete(env); seen.set(env, done); if (seen.size > 24) seen.delete(seen.keys().next().value!);
       const show = (end = false) => { const rows = all.flatMap((k) => done.get(k) ?? []); setOut({ id, rows, left: end ? 0 : all.length - rows.length }); }; show();
       let i = 0; if (todo.length) stop = startAlt({ ...job, list: todo }, (x) => { if (x) done.set(altId(todo[i++]!), x); show(!x); });
     }, 30);
     return () => { clearTimeout(t); stop(); };
-  }, [p, m, id, on]);
+  }, [p, m, id, on,prefs]);
   const mine = out.id === id ? out : { rows: [], left: 1 }, isNow = (x: Alt) => (x.kind === 'type' ? j?.type?.key === x.key && !j.choice?.label : !!j?.choice?.label && j.choice.label === x.name);
   return { rows: useMemo(() => mine.rows.map((x) => ({ ...x, current: isNow(x) })), [out, id, j]), left: mine.left, loaded, group: same.filter((x) => hasForces(p, x, valid)).length };
 }
@@ -134,4 +136,14 @@ export function CompareTab({ j }: { j: JointState }) {
     {fail.length > 0 && <><button type="button" className="lnk" aria-expanded={bad} onClick={() => setBad(!bad)}>{fail.length} חלופות לא מתאימות</button>{bad && <ul className="alts">{fail.map((r) => <li key={r.key}><div><b>{r.name}</b></div><p>{r.note}</p></li>)}</ul>}</>}
     {loaded && <p className="note">הניצול הוא במה שנבדק בכל סוג. טרום-תכן, לאשר מול מהנדס.</p>}
   </Section>;
+}
+
+/** Formula-driven polygon coordinates. The same points are consumed by outline() and the production model. */
+function ContourForm({points,vars,onChange}:{points:[Val,Val][];vars:Vars;onChange:(p:[Val,Val][])=>void}){
+ const [selected,setSelected]=useState(0);
+ const out=points.map(q=>[num(q[0],vars),num(q[1],vars)] as const),xs=out.map(q=>q[0]),ys=out.map(q=>q[1]),x0=Math.min(...xs,0),x1=Math.max(...xs,0),y0=Math.min(...ys,0),y1=Math.max(...ys,0),d=Math.max(x1-x0,y1-y0,1),pad=d*.12,at=(x:number,y:number)=>[x,-y];
+ const cur=points[selected];
+ return <div className="rw-contour"><svg viewBox={`${x0-pad} ${-y1-pad} ${x1-x0+2*pad} ${y1-y0+2*pad}`} role="img" aria-label="תצוגת מתאר הפלטה"><path d={`M ${x0-pad} 0 H ${x1+pad} M 0 ${-y1-pad} V ${-y0+pad}`} className="axis"/><polygon points={out.map(q=>at(q[0],q[1]).join(',')).join(' ')}/>{out.map((q,i)=><g key={i} onClick={()=>setSelected(i)} role="button" aria-label={`נקודה ${i+1}`} tabIndex={0} onKeyDown={e=>{if(e.key==='Enter'||e.key===' ')setSelected(i)}}><circle cx={q[0]} cy={-q[1]} r={d*.025} className={selected===i?'selected':''}/><text x={q[0]+d*.04} y={-q[1]-d*.035} fontSize={d*.05}>{i+1}</text></g>)}</svg>
+ <div className="chips">{points.map((_,i)=><Btn small key={i} on={i===selected} onClick={()=>setSelected(i)}>{i+1}</Btn>)}</div>{cur&&<div className="grid2"><Formula key={selected+'x'} label="X" value={cur[0]} vars={vars} onChange={x=>onChange(points.map((p,i)=>i===selected?[x,p[1]]:p))}/><Formula key={selected+'y'} label="Y" value={cur[1]} vars={vars} onChange={y=>onChange(points.map((p,i)=>i===selected?[p[0],y]:p))}/></div>}
+ <div className="chips"><Btn small disabled={points.length>=60} onClick={()=>{const a=out[selected]??[0,0],b=out[(selected+1)%out.length]??[20,20];onChange([...points.slice(0,selected+1),[Math.round((a[0]+b[0])/2),Math.round((a[1]+b[1])/2)],...points.slice(selected+1)]);setSelected(selected+1)}}>+ נקודה בין קודקודים</Btn><Btn small disabled={points.length<=3} onClick={()=>{onChange(points.filter((_,i)=>i!==selected));setSelected(Math.max(0,selected-1))}}>מחק נקודה</Btn></div></div>;
 }

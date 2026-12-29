@@ -1,0 +1,1274 @@
+{
+  "app": "construction-2027",
+  "kind": "library",
+  "version": 1,
+  "items": [
+    {
+      "type": "custom",
+      "label": "INTENT · פלטת גוף אחת · 15/2/55 + צלעות",
+      "params": {
+        "gap": 15,
+        "d": 16,
+        "square": false
+      },
+      "vars": [
+        {
+          "name": "tp",
+          "label": "עובי נבחר",
+          "expr": 15
+        },
+        {
+          "name": "nr",
+          "label": "כמות שורות נבחרת",
+          "expr": 2
+        },
+        {
+          "name": "ps",
+          "label": "פסיעה נבחרת",
+          "expr": 55
+        },
+        {
+          "name": "er",
+          "label": "מרחק מרכז קדח מהשפה",
+          "expr": 30
+        },
+        {
+          "name": "aw",
+          "label": "גרון ריתוך מוצע",
+          "expr": 4
+        },
+        {
+          "name": "alpha",
+          "label": "שיפוע בפועל",
+          "expr": "joint.angle"
+        },
+        {
+          "name": "halfH",
+          "label": "חצי מעטפת קבוצת הקדחים",
+          "expr": "(nr-1)*ps/2+er"
+        },
+        {
+          "name": "cornerBound",
+          "label": "תחנת בורג פנימי לפי חיתוך",
+          "expr": "(gap+er+((nr-1)*ps/2)*abs(sin(alpha)))/cos(alpha)"
+        },
+        {
+          "name": "rootBound",
+          "label": "תחנה לפי מרחק משפת השורש",
+          "expr": "(er+((nr-1)*ps/2)*abs(sin(alpha)))/cos(alpha)"
+        },
+        {
+          "name": "station",
+          "label": "תחנת קבוצת ברגים",
+          "expr": "max(cornerBound,rootBound)"
+        },
+        {
+          "name": "reach",
+          "label": "קצה פלטה לאורך הקורה",
+          "expr": "station+er"
+        }
+      ],
+      "comps": [
+        {
+          "id": "IW1",
+          "k": "plate",
+          "name": "פלטת גוף א׳",
+          "on": "main.near",
+          "mode": "stand",
+          "shape": "free",
+          "x": 0,
+          "y": "tw/2+tp/2",
+          "w": "2*halfH/cos(alpha)",
+          "h": "reach+halfH*abs(sin(alpha))",
+          "t": "tp",
+          "rot": 0,
+          "a": "aw",
+          "pts": [
+            [
+              "-halfH/cos(alpha)",
+              0
+            ],
+            [
+              "halfH/cos(alpha)",
+              0
+            ],
+            [
+              "reach*sin(alpha)+halfH*cos(alpha)",
+              "reach*cos(alpha)-halfH*sin(alpha)"
+            ],
+            [
+              "reach*sin(alpha)-halfH*cos(alpha)",
+              "reach*cos(alpha)+halfH*sin(alpha)"
+            ]
+          ]
+        },
+        {
+          "id": "IB",
+          "name": "קבוצת ברגים בציר גוף",
+          "k": "bolts",
+          "on": "sec.a",
+          "x": "station",
+          "y": 0,
+          "nx": 1,
+          "ny": "nr",
+          "px": 0,
+          "py": "ps",
+          "d": "d",
+          "loc": "site"
+        },
+        {
+          "id": "IS1",
+          "name": "זוג צלעות 1",
+          "k": "stiff",
+          "on": "main",
+          "x": "h/(2*cos(alpha))",
+          "t": "tp",
+          "a": "aw",
+          "sides": "both"
+        },
+        {
+          "id": "IS2",
+          "name": "זוג צלעות 2",
+          "k": "stiff",
+          "on": "main",
+          "x": "-h/(2*cos(alpha))",
+          "t": "tp",
+          "a": "aw",
+          "sides": "both"
+        }
+      ],
+      "constraints": [
+        {
+          "id": "in_domain",
+          "label": "תחום ייחוס למחבר",
+          "expr": "intent.domain==1"
+        },
+        {
+          "id": "in_path",
+          "label": "רצף חיבור מתועד",
+          "expr": "intent.connected==1"
+        },
+        {
+          "id": "in_stack",
+          "label": "שכבות ואחיזה נמדדות",
+          "expr": "intent.stackOk==1"
+        },
+        {
+          "id": "in_holes",
+          "label": "התאמת כל קדחי הפלטות",
+          "expr": "intent.holes==1"
+        },
+        {
+          "id": "in_root",
+          "label": "מגע קצה פלטת גוף בפאה סופית",
+          "expr": "intent.root==1"
+        },
+        {
+          "id": "in_weld",
+          "label": "בעלות רשומות ריתוך",
+          "expr": "intent.weldOwners==1"
+        },
+        {
+          "id": "in_cut",
+          "label": "מישור חיתוך בבעלות המחבר",
+          "expr": "intent.cutPlane==1"
+        },
+        {
+          "id": "in_gap",
+          "label": "מרווח חיתוך בפועל",
+          "expr": "abs(intent.cutGap-gap)<=0.1"
+        },
+        {
+          "id": "in_minB",
+          "label": "כמות ברגים מזערית",
+          "expr": "bolt.count>=2"
+        },
+        {
+          "id": "in_throat",
+          "label": "גרון ריתוך אינו עבה מהפלטה",
+          "expr": "aw<=tp"
+        },
+        {
+          "id": "in_weldAmin",
+          "label": "גרון ריתוך בפועל · מינימום",
+          "expr": "intent.aMin==aw"
+        },
+        {
+          "id": "in_weldAmax",
+          "label": "גרון ריתוך בפועל · מקסימום",
+          "expr": "intent.aMax==aw"
+        },
+        {
+          "id": "in_diamMin",
+          "label": "קוטר ברגים בפועל · מינימום",
+          "expr": "intent.dMin==d"
+        },
+        {
+          "id": "in_diamMax",
+          "label": "קוטר ברגים בפועל · מקסימום",
+          "expr": "intent.dMax==d"
+        },
+        {
+          "id": "in_IB_quantity",
+          "label": "כמות IB",
+          "expr": "intent.IB.count==2"
+        },
+        {
+          "id": "in_IB_layers",
+          "label": "שכבות IB",
+          "expr": "intent.IB.layers==4"
+        },
+        {
+          "id": "in_IB_sec",
+          "label": "בעלות sec · IB",
+          "expr": "intent.IB.own_sec==2"
+        },
+        {
+          "id": "in_IB_IW1",
+          "label": "בעלות IW1 · IB",
+          "expr": "intent.IB.own_IW1==2"
+        },
+        {
+          "id": "in_IW1_edge",
+          "label": "מרחק מרכז קדח לשפה · IW1",
+          "expr": "plate.fIW1.edgeMin>=er-0.00001"
+        },
+        {
+          "id": "in_IW1_pitch",
+          "label": "פסיעה בפועל · IW1",
+          "expr": "plate.fIW1.pitchMin>=ps-0.00001"
+        },
+        {
+          "id": "in_web_clear",
+          "label": "מעטפת בין רדיוסי האגפים",
+          "expr": "2*halfH<=h-2*tf-2*r"
+        },
+        {
+          "id": "in_web_cut",
+          "label": "מרחק מרכזי ברגים ממישור חיתוך בפועל",
+          "expr": "intent.webCutClear>=er-0.00001"
+        },
+        {
+          "id": "in_center",
+          "label": "מרכז קבוצת ברגים על ציר גובה הקורה",
+          "expr": "grel2.rin_5f_center.ok",
+          "relation": {
+            "a": {
+              "kind": "framePoint",
+              "key": "IB"
+            },
+            "b": {
+              "kind": "profileMid",
+              "key": "sec.v",
+              "signature": "IPE"
+            },
+            "type": "coincident",
+            "offset": 0,
+            "linearTol": 0.1,
+            "angleTol": 0.1,
+            "drive": "IB",
+            "motion": "mounted"
+          }
+        },
+        {
+          "id": "in_plate_count",
+          "label": "מספר פלטות מחויב",
+          "expr": "plate.count==5"
+        },
+        {
+          "id": "in_bolt_count",
+          "label": "מספר ברגים מחויב",
+          "expr": "bolt.count==2"
+        },
+        {
+          "id": "IntentCut",
+          "label": "חיתוך קצה מקושר לפאת הנושא",
+          "expr": "fit2.IntentCut.ok"
+        }
+      ],
+      "endFits": [
+        {
+          "id": "IntentCut",
+          "owner": "sec",
+          "source": {
+            "kind": "surface",
+            "key": "main.near",
+            "signature": "HEB|הנושא: אגף בצד החיבור"
+          },
+          "offset": "gap"
+        }
+      ],
+      "id": "demo-web1-S-15-2-55",
+      "family": "beamColumn",
+      "name": "INTENT · פלטת גוף אחת · 15/2/55 + צלעות"
+    },
+    {
+      "type": "custom",
+      "label": "INTENT · זוג פלטות גוף סימטריות · 15/2/55 + צלעות",
+      "params": {
+        "gap": 15,
+        "d": 16,
+        "square": false
+      },
+      "vars": [
+        {
+          "name": "tp",
+          "label": "עובי נבחר",
+          "expr": 15
+        },
+        {
+          "name": "nr",
+          "label": "כמות שורות נבחרת",
+          "expr": 2
+        },
+        {
+          "name": "ps",
+          "label": "פסיעה נבחרת",
+          "expr": 55
+        },
+        {
+          "name": "er",
+          "label": "מרחק מרכז קדח מהשפה",
+          "expr": 30
+        },
+        {
+          "name": "aw",
+          "label": "גרון ריתוך מוצע",
+          "expr": 4
+        },
+        {
+          "name": "alpha",
+          "label": "שיפוע בפועל",
+          "expr": "joint.angle"
+        },
+        {
+          "name": "halfH",
+          "label": "חצי מעטפת קבוצת הקדחים",
+          "expr": "(nr-1)*ps/2+er"
+        },
+        {
+          "name": "cornerBound",
+          "label": "תחנת בורג פנימי לפי חיתוך",
+          "expr": "(gap+er+((nr-1)*ps/2)*abs(sin(alpha)))/cos(alpha)"
+        },
+        {
+          "name": "rootBound",
+          "label": "תחנה לפי מרחק משפת השורש",
+          "expr": "(er+((nr-1)*ps/2)*abs(sin(alpha)))/cos(alpha)"
+        },
+        {
+          "name": "station",
+          "label": "תחנת קבוצת ברגים",
+          "expr": "max(cornerBound,rootBound)"
+        },
+        {
+          "name": "reach",
+          "label": "קצה פלטה לאורך הקורה",
+          "expr": "station+er"
+        }
+      ],
+      "comps": [
+        {
+          "id": "IW1",
+          "k": "plate",
+          "name": "פלטת גוף א׳",
+          "on": "main.near",
+          "mode": "stand",
+          "shape": "free",
+          "x": 0,
+          "y": "tw/2+tp/2",
+          "w": "2*halfH/cos(alpha)",
+          "h": "reach+halfH*abs(sin(alpha))",
+          "t": "tp",
+          "rot": 0,
+          "a": "aw",
+          "pts": [
+            [
+              "-halfH/cos(alpha)",
+              0
+            ],
+            [
+              "halfH/cos(alpha)",
+              0
+            ],
+            [
+              "reach*sin(alpha)+halfH*cos(alpha)",
+              "reach*cos(alpha)-halfH*sin(alpha)"
+            ],
+            [
+              "reach*sin(alpha)-halfH*cos(alpha)",
+              "reach*cos(alpha)+halfH*sin(alpha)"
+            ]
+          ]
+        },
+        {
+          "id": "IW2",
+          "k": "plate",
+          "name": "פלטת גוף ב׳",
+          "on": "main.near",
+          "mode": "stand",
+          "shape": "free",
+          "x": 0,
+          "y": "-tw/2-tp/2",
+          "w": "2*halfH/cos(alpha)",
+          "h": "reach+halfH*abs(sin(alpha))",
+          "t": "tp",
+          "rot": 0,
+          "a": "aw",
+          "pts": [
+            [
+              "-halfH/cos(alpha)",
+              0
+            ],
+            [
+              "halfH/cos(alpha)",
+              0
+            ],
+            [
+              "reach*sin(alpha)+halfH*cos(alpha)",
+              "reach*cos(alpha)-halfH*sin(alpha)"
+            ],
+            [
+              "reach*sin(alpha)-halfH*cos(alpha)",
+              "reach*cos(alpha)+halfH*sin(alpha)"
+            ]
+          ]
+        },
+        {
+          "id": "IB",
+          "name": "קבוצת ברגים בציר גוף",
+          "k": "bolts",
+          "on": "sec.a",
+          "x": "station",
+          "y": 0,
+          "nx": 1,
+          "ny": "nr",
+          "px": 0,
+          "py": "ps",
+          "d": "d",
+          "loc": "site"
+        },
+        {
+          "id": "IS1",
+          "name": "זוג צלעות 1",
+          "k": "stiff",
+          "on": "main",
+          "x": "h/(2*cos(alpha))",
+          "t": "tp",
+          "a": "aw",
+          "sides": "both"
+        },
+        {
+          "id": "IS2",
+          "name": "זוג צלעות 2",
+          "k": "stiff",
+          "on": "main",
+          "x": "-h/(2*cos(alpha))",
+          "t": "tp",
+          "a": "aw",
+          "sides": "both"
+        }
+      ],
+      "constraints": [
+        {
+          "id": "in_domain",
+          "label": "תחום ייחוס למחבר",
+          "expr": "intent.domain==1"
+        },
+        {
+          "id": "in_path",
+          "label": "רצף חיבור מתועד",
+          "expr": "intent.connected==1"
+        },
+        {
+          "id": "in_stack",
+          "label": "שכבות ואחיזה נמדדות",
+          "expr": "intent.stackOk==1"
+        },
+        {
+          "id": "in_holes",
+          "label": "התאמת כל קדחי הפלטות",
+          "expr": "intent.holes==1"
+        },
+        {
+          "id": "in_root",
+          "label": "מגע קצה פלטת גוף בפאה סופית",
+          "expr": "intent.root==1"
+        },
+        {
+          "id": "in_weld",
+          "label": "בעלות רשומות ריתוך",
+          "expr": "intent.weldOwners==1"
+        },
+        {
+          "id": "in_cut",
+          "label": "מישור חיתוך בבעלות המחבר",
+          "expr": "intent.cutPlane==1"
+        },
+        {
+          "id": "in_gap",
+          "label": "מרווח חיתוך בפועל",
+          "expr": "abs(intent.cutGap-gap)<=0.1"
+        },
+        {
+          "id": "in_minB",
+          "label": "כמות ברגים מזערית",
+          "expr": "bolt.count>=2"
+        },
+        {
+          "id": "in_throat",
+          "label": "גרון ריתוך אינו עבה מהפלטה",
+          "expr": "aw<=tp"
+        },
+        {
+          "id": "in_weldAmin",
+          "label": "גרון ריתוך בפועל · מינימום",
+          "expr": "intent.aMin==aw"
+        },
+        {
+          "id": "in_weldAmax",
+          "label": "גרון ריתוך בפועל · מקסימום",
+          "expr": "intent.aMax==aw"
+        },
+        {
+          "id": "in_diamMin",
+          "label": "קוטר ברגים בפועל · מינימום",
+          "expr": "intent.dMin==d"
+        },
+        {
+          "id": "in_diamMax",
+          "label": "קוטר ברגים בפועל · מקסימום",
+          "expr": "intent.dMax==d"
+        },
+        {
+          "id": "in_IB_quantity",
+          "label": "כמות IB",
+          "expr": "intent.IB.count==2"
+        },
+        {
+          "id": "in_IB_layers",
+          "label": "שכבות IB",
+          "expr": "intent.IB.layers==6"
+        },
+        {
+          "id": "in_IB_sec",
+          "label": "בעלות sec · IB",
+          "expr": "intent.IB.own_sec==2"
+        },
+        {
+          "id": "in_IB_IW1",
+          "label": "בעלות IW1 · IB",
+          "expr": "intent.IB.own_IW1==2"
+        },
+        {
+          "id": "in_IB_IW2",
+          "label": "בעלות IW2 · IB",
+          "expr": "intent.IB.own_IW2==2"
+        },
+        {
+          "id": "in_IW1_edge",
+          "label": "מרחק מרכז קדח לשפה · IW1",
+          "expr": "plate.fIW1.edgeMin>=er-0.00001"
+        },
+        {
+          "id": "in_IW1_pitch",
+          "label": "פסיעה בפועל · IW1",
+          "expr": "plate.fIW1.pitchMin>=ps-0.00001"
+        },
+        {
+          "id": "in_IW2_edge",
+          "label": "מרחק מרכז קדח לשפה · IW2",
+          "expr": "plate.fIW2.edgeMin>=er-0.00001"
+        },
+        {
+          "id": "in_IW2_pitch",
+          "label": "פסיעה בפועל · IW2",
+          "expr": "plate.fIW2.pitchMin>=ps-0.00001"
+        },
+        {
+          "id": "in_web_clear",
+          "label": "מעטפת בין רדיוסי האגפים",
+          "expr": "2*halfH<=h-2*tf-2*r"
+        },
+        {
+          "id": "in_web_cut",
+          "label": "מרחק מרכזי ברגים ממישור חיתוך בפועל",
+          "expr": "intent.webCutClear>=er-0.00001"
+        },
+        {
+          "id": "in_symmetry",
+          "label": "סימטריה פיזית של זוג הפלטות",
+          "expr": "intent.symmetry==1"
+        },
+        {
+          "id": "in_center",
+          "label": "מרכז קבוצת ברגים על ציר גובה הקורה",
+          "expr": "grel2.rin_5f_center.ok",
+          "relation": {
+            "a": {
+              "kind": "framePoint",
+              "key": "IB"
+            },
+            "b": {
+              "kind": "profileMid",
+              "key": "sec.v",
+              "signature": "IPE"
+            },
+            "type": "coincident",
+            "offset": 0,
+            "linearTol": 0.1,
+            "angleTol": 0.1,
+            "drive": "IB",
+            "motion": "mounted"
+          }
+        },
+        {
+          "id": "in_plate_count",
+          "label": "מספר פלטות מחויב",
+          "expr": "plate.count==6"
+        },
+        {
+          "id": "in_bolt_count",
+          "label": "מספר ברגים מחויב",
+          "expr": "bolt.count==2"
+        },
+        {
+          "id": "IntentCut",
+          "label": "חיתוך קצה מקושר לפאת הנושא",
+          "expr": "fit2.IntentCut.ok"
+        }
+      ],
+      "endFits": [
+        {
+          "id": "IntentCut",
+          "owner": "sec",
+          "source": {
+            "kind": "surface",
+            "key": "main.near",
+            "signature": "HEB|הנושא: אגף בצד החיבור"
+          },
+          "offset": "gap"
+        }
+      ],
+      "id": "demo-web2-S-15-2-55",
+      "family": "beamColumn",
+      "name": "INTENT · זוג פלטות גוף סימטריות · 15/2/55 + צלעות"
+    },
+    {
+      "type": "custom",
+      "label": "INTENT · פלטת קצה · 15/2/55 + צלעות",
+      "params": {
+        "gap": 15,
+        "d": 16,
+        "square": false
+      },
+      "vars": [
+        {
+          "name": "tp",
+          "label": "עובי נבחר",
+          "expr": 15
+        },
+        {
+          "name": "nr",
+          "label": "כמות שורות נבחרת",
+          "expr": 2
+        },
+        {
+          "name": "ps",
+          "label": "פסיעה נבחרת",
+          "expr": 55
+        },
+        {
+          "name": "er",
+          "label": "מרחק מרכז קדח מהשפה",
+          "expr": 30
+        },
+        {
+          "name": "aw",
+          "label": "גרון ריתוך מוצע",
+          "expr": 4
+        },
+        {
+          "name": "alpha",
+          "label": "שיפוע בפועל",
+          "expr": "joint.angle"
+        },
+        {
+          "name": "eh",
+          "label": "גובה הקורה על מישור הקצה",
+          "expr": "h/cos(alpha)"
+        },
+        {
+          "name": "outer",
+          "label": "מרווח טור חיצוני מעבר לאגף",
+          "expr": "max(er,ps)"
+        },
+        {
+          "name": "gage",
+          "label": "מרחק בין הטורים",
+          "expr": "max(ps,mtw+2*mr+2.5*d,tw+2*r+2.5*d)"
+        },
+        {
+          "name": "epw",
+          "label": "רוחב פלטה",
+          "expr": "max(b,gage+2*er)"
+        },
+        {
+          "name": "eph",
+          "label": "גובה פלטה",
+          "expr": "eh+2*(outer+er)+(nr-2)*ps"
+        }
+      ],
+      "comps": [
+        {
+          "id": "IE",
+          "k": "plate",
+          "name": "פלטת קצה",
+          "on": "sec.end",
+          "mode": "flat",
+          "shape": "rect",
+          "x": 0,
+          "y": 0,
+          "w": "eph",
+          "h": "epw",
+          "t": "tp",
+          "rot": 0,
+          "a": "aw"
+        },
+        {
+          "id": "IEB",
+          "name": "ברגי קצה חיצוניים",
+          "k": "bolts",
+          "on": "IE+",
+          "x": 0,
+          "y": 0,
+          "nx": 2,
+          "ny": 2,
+          "px": "eh+2*outer+(nr-2)*ps",
+          "py": "gage",
+          "d": "d",
+          "loc": "site"
+        },
+        {
+          "id": "IS1",
+          "name": "זוג צלעות 1",
+          "k": "stiff",
+          "on": "main",
+          "x": "h/(2*cos(alpha))",
+          "t": "tp",
+          "a": "aw",
+          "sides": "both"
+        },
+        {
+          "id": "IS2",
+          "name": "זוג צלעות 2",
+          "k": "stiff",
+          "on": "main",
+          "x": "-h/(2*cos(alpha))",
+          "t": "tp",
+          "a": "aw",
+          "sides": "both"
+        }
+      ],
+      "constraints": [
+        {
+          "id": "in_domain",
+          "label": "תחום ייחוס למחבר",
+          "expr": "intent.domain==1"
+        },
+        {
+          "id": "in_path",
+          "label": "רצף חיבור מתועד",
+          "expr": "intent.connected==1"
+        },
+        {
+          "id": "in_stack",
+          "label": "שכבות ואחיזה נמדדות",
+          "expr": "intent.stackOk==1"
+        },
+        {
+          "id": "in_holes",
+          "label": "התאמת כל קדחי הפלטות",
+          "expr": "intent.holes==1"
+        },
+        {
+          "id": "in_root",
+          "label": "מגע קצה פלטת גוף בפאה סופית",
+          "expr": "intent.root==1"
+        },
+        {
+          "id": "in_weld",
+          "label": "בעלות רשומות ריתוך",
+          "expr": "intent.weldOwners==1"
+        },
+        {
+          "id": "in_cut",
+          "label": "מישור חיתוך בבעלות המחבר",
+          "expr": "intent.cutPlane==1"
+        },
+        {
+          "id": "in_gap",
+          "label": "מרווח חיתוך בפועל",
+          "expr": "abs(intent.cutGap-gap)<=0.1"
+        },
+        {
+          "id": "in_minB",
+          "label": "כמות ברגים מזערית",
+          "expr": "bolt.count>=2"
+        },
+        {
+          "id": "in_throat",
+          "label": "גרון ריתוך אינו עבה מהפלטה",
+          "expr": "aw<=tp"
+        },
+        {
+          "id": "in_weldAmin",
+          "label": "גרון ריתוך בפועל · מינימום",
+          "expr": "intent.aMin==aw"
+        },
+        {
+          "id": "in_weldAmax",
+          "label": "גרון ריתוך בפועל · מקסימום",
+          "expr": "intent.aMax==aw"
+        },
+        {
+          "id": "in_diamMin",
+          "label": "קוטר ברגים בפועל · מינימום",
+          "expr": "intent.dMin==d"
+        },
+        {
+          "id": "in_diamMax",
+          "label": "קוטר ברגים בפועל · מקסימום",
+          "expr": "intent.dMax==d"
+        },
+        {
+          "id": "in_contactGap",
+          "label": "פלטת קצה חייבת למלא בדיוק את מרווח החיתוך",
+          "expr": "abs(tp-gap)<=0.000001"
+        },
+        {
+          "id": "in_endContact",
+          "label": "התאמת פלטת קצה בפועל לפאת העמוד",
+          "expr": "intent.endContact==1"
+        },
+        {
+          "id": "in_IEB_quantity",
+          "label": "כמות IEB",
+          "expr": "intent.IEB.count==4"
+        },
+        {
+          "id": "in_IEB_layers",
+          "label": "שכבות IEB",
+          "expr": "intent.IEB.layers==8"
+        },
+        {
+          "id": "in_IEB_main",
+          "label": "בעלות main · IEB",
+          "expr": "intent.IEB.own_main==4"
+        },
+        {
+          "id": "in_IEB_IE",
+          "label": "בעלות IE · IEB",
+          "expr": "intent.IEB.own_IE==4"
+        },
+        {
+          "id": "in_IE_edge",
+          "label": "מרחק מרכז קדח לשפה · IE",
+          "expr": "plate.fIE.edgeMin>=er-0.00001"
+        },
+        {
+          "id": "in_IE_pitch",
+          "label": "פסיעה בפועל · IE",
+          "expr": "plate.fIE.pitchMin>=ps-0.00001"
+        },
+        {
+          "id": "in_end_width",
+          "label": "רוחב פלטת קצה בתוך אגף העמוד",
+          "expr": "epw<=mb"
+        },
+        {
+          "id": "in_plate_count",
+          "label": "מספר פלטות מחויב",
+          "expr": "plate.count==5"
+        },
+        {
+          "id": "in_bolt_count",
+          "label": "מספר ברגים מחויב",
+          "expr": "bolt.count==4"
+        },
+        {
+          "id": "IntentCut",
+          "label": "חיתוך קצה מקושר לפאת הנושא",
+          "expr": "fit2.IntentCut.ok"
+        }
+      ],
+      "endFits": [
+        {
+          "id": "IntentCut",
+          "owner": "sec",
+          "source": {
+            "kind": "surface",
+            "key": "main.near",
+            "signature": "HEB|הנושא: אגף בצד החיבור"
+          },
+          "offset": "gap"
+        }
+      ],
+      "id": "demo-end-S-15-2-55",
+      "family": "beamColumn",
+      "name": "INTENT · פלטת קצה · 15/2/55 + צלעות"
+    },
+    {
+      "type": "custom",
+      "label": "INTENT · זוג פלטות גוף סימטריות · 10/3/55 + צלעות",
+      "params": {
+        "gap": 15,
+        "d": 16,
+        "square": false
+      },
+      "vars": [
+        {
+          "name": "tp",
+          "label": "עובי נבחר",
+          "expr": 10
+        },
+        {
+          "name": "nr",
+          "label": "כמות שורות נבחרת",
+          "expr": 3
+        },
+        {
+          "name": "ps",
+          "label": "פסיעה נבחרת",
+          "expr": 55
+        },
+        {
+          "name": "er",
+          "label": "מרחק מרכז קדח מהשפה",
+          "expr": 30
+        },
+        {
+          "name": "aw",
+          "label": "גרון ריתוך מוצע",
+          "expr": 4
+        },
+        {
+          "name": "alpha",
+          "label": "שיפוע בפועל",
+          "expr": "joint.angle"
+        },
+        {
+          "name": "halfH",
+          "label": "חצי מעטפת קבוצת הקדחים",
+          "expr": "(nr-1)*ps/2+er"
+        },
+        {
+          "name": "cornerBound",
+          "label": "תחנת בורג פנימי לפי חיתוך",
+          "expr": "(gap+er+((nr-1)*ps/2)*abs(sin(alpha)))/cos(alpha)"
+        },
+        {
+          "name": "rootBound",
+          "label": "תחנה לפי מרחק משפת השורש",
+          "expr": "(er+((nr-1)*ps/2)*abs(sin(alpha)))/cos(alpha)"
+        },
+        {
+          "name": "station",
+          "label": "תחנת קבוצת ברגים",
+          "expr": "max(cornerBound,rootBound)"
+        },
+        {
+          "name": "reach",
+          "label": "קצה פלטה לאורך הקורה",
+          "expr": "station+er"
+        }
+      ],
+      "comps": [
+        {
+          "id": "IW1",
+          "k": "plate",
+          "name": "פלטת גוף א׳",
+          "on": "main.near",
+          "mode": "stand",
+          "shape": "free",
+          "x": 0,
+          "y": "tw/2+tp/2",
+          "w": "2*halfH/cos(alpha)",
+          "h": "reach+halfH*abs(sin(alpha))",
+          "t": "tp",
+          "rot": 0,
+          "a": "aw",
+          "pts": [
+            [
+              "-halfH/cos(alpha)",
+              0
+            ],
+            [
+              "halfH/cos(alpha)",
+              0
+            ],
+            [
+              "reach*sin(alpha)+halfH*cos(alpha)",
+              "reach*cos(alpha)-halfH*sin(alpha)"
+            ],
+            [
+              "reach*sin(alpha)-halfH*cos(alpha)",
+              "reach*cos(alpha)+halfH*sin(alpha)"
+            ]
+          ]
+        },
+        {
+          "id": "IW2",
+          "k": "plate",
+          "name": "פלטת גוף ב׳",
+          "on": "main.near",
+          "mode": "stand",
+          "shape": "free",
+          "x": 0,
+          "y": "-tw/2-tp/2",
+          "w": "2*halfH/cos(alpha)",
+          "h": "reach+halfH*abs(sin(alpha))",
+          "t": "tp",
+          "rot": 0,
+          "a": "aw",
+          "pts": [
+            [
+              "-halfH/cos(alpha)",
+              0
+            ],
+            [
+              "halfH/cos(alpha)",
+              0
+            ],
+            [
+              "reach*sin(alpha)+halfH*cos(alpha)",
+              "reach*cos(alpha)-halfH*sin(alpha)"
+            ],
+            [
+              "reach*sin(alpha)-halfH*cos(alpha)",
+              "reach*cos(alpha)+halfH*sin(alpha)"
+            ]
+          ]
+        },
+        {
+          "id": "IB",
+          "name": "קבוצת ברגים בציר גוף",
+          "k": "bolts",
+          "on": "sec.a",
+          "x": "station",
+          "y": 0,
+          "nx": 1,
+          "ny": "nr",
+          "px": 0,
+          "py": "ps",
+          "d": "d",
+          "loc": "site"
+        },
+        {
+          "id": "IS1",
+          "name": "זוג צלעות 1",
+          "k": "stiff",
+          "on": "main",
+          "x": "h/(2*cos(alpha))",
+          "t": "tp",
+          "a": "aw",
+          "sides": "both"
+        },
+        {
+          "id": "IS2",
+          "name": "זוג צלעות 2",
+          "k": "stiff",
+          "on": "main",
+          "x": "-h/(2*cos(alpha))",
+          "t": "tp",
+          "a": "aw",
+          "sides": "both"
+        }
+      ],
+      "constraints": [
+        {
+          "id": "in_domain",
+          "label": "תחום ייחוס למחבר",
+          "expr": "intent.domain==1"
+        },
+        {
+          "id": "in_path",
+          "label": "רצף חיבור מתועד",
+          "expr": "intent.connected==1"
+        },
+        {
+          "id": "in_stack",
+          "label": "שכבות ואחיזה נמדדות",
+          "expr": "intent.stackOk==1"
+        },
+        {
+          "id": "in_holes",
+          "label": "התאמת כל קדחי הפלטות",
+          "expr": "intent.holes==1"
+        },
+        {
+          "id": "in_root",
+          "label": "מגע קצה פלטת גוף בפאה סופית",
+          "expr": "intent.root==1"
+        },
+        {
+          "id": "in_weld",
+          "label": "בעלות רשומות ריתוך",
+          "expr": "intent.weldOwners==1"
+        },
+        {
+          "id": "in_cut",
+          "label": "מישור חיתוך בבעלות המחבר",
+          "expr": "intent.cutPlane==1"
+        },
+        {
+          "id": "in_gap",
+          "label": "מרווח חיתוך בפועל",
+          "expr": "abs(intent.cutGap-gap)<=0.1"
+        },
+        {
+          "id": "in_minB",
+          "label": "כמות ברגים מזערית",
+          "expr": "bolt.count>=2"
+        },
+        {
+          "id": "in_throat",
+          "label": "גרון ריתוך אינו עבה מהפלטה",
+          "expr": "aw<=tp"
+        },
+        {
+          "id": "in_weldAmin",
+          "label": "גרון ריתוך בפועל · מינימום",
+          "expr": "intent.aMin==aw"
+        },
+        {
+          "id": "in_weldAmax",
+          "label": "גרון ריתוך בפועל · מקסימום",
+          "expr": "intent.aMax==aw"
+        },
+        {
+          "id": "in_diamMin",
+          "label": "קוטר ברגים בפועל · מינימום",
+          "expr": "intent.dMin==d"
+        },
+        {
+          "id": "in_diamMax",
+          "label": "קוטר ברגים בפועל · מקסימום",
+          "expr": "intent.dMax==d"
+        },
+        {
+          "id": "in_IB_quantity",
+          "label": "כמות IB",
+          "expr": "intent.IB.count==3"
+        },
+        {
+          "id": "in_IB_layers",
+          "label": "שכבות IB",
+          "expr": "intent.IB.layers==9"
+        },
+        {
+          "id": "in_IB_sec",
+          "label": "בעלות sec · IB",
+          "expr": "intent.IB.own_sec==3"
+        },
+        {
+          "id": "in_IB_IW1",
+          "label": "בעלות IW1 · IB",
+          "expr": "intent.IB.own_IW1==3"
+        },
+        {
+          "id": "in_IB_IW2",
+          "label": "בעלות IW2 · IB",
+          "expr": "intent.IB.own_IW2==3"
+        },
+        {
+          "id": "in_IW1_edge",
+          "label": "מרחק מרכז קדח לשפה · IW1",
+          "expr": "plate.fIW1.edgeMin>=er-0.00001"
+        },
+        {
+          "id": "in_IW1_pitch",
+          "label": "פסיעה בפועל · IW1",
+          "expr": "plate.fIW1.pitchMin>=ps-0.00001"
+        },
+        {
+          "id": "in_IW2_edge",
+          "label": "מרחק מרכז קדח לשפה · IW2",
+          "expr": "plate.fIW2.edgeMin>=er-0.00001"
+        },
+        {
+          "id": "in_IW2_pitch",
+          "label": "פסיעה בפועל · IW2",
+          "expr": "plate.fIW2.pitchMin>=ps-0.00001"
+        },
+        {
+          "id": "in_web_clear",
+          "label": "מעטפת בין רדיוסי האגפים",
+          "expr": "2*halfH<=h-2*tf-2*r"
+        },
+        {
+          "id": "in_web_cut",
+          "label": "מרחק מרכזי ברגים ממישור חיתוך בפועל",
+          "expr": "intent.webCutClear>=er-0.00001"
+        },
+        {
+          "id": "in_symmetry",
+          "label": "סימטריה פיזית של זוג הפלטות",
+          "expr": "intent.symmetry==1"
+        },
+        {
+          "id": "in_center",
+          "label": "מרכז קבוצת ברגים על ציר גובה הקורה",
+          "expr": "grel2.rin_5f_center.ok",
+          "relation": {
+            "a": {
+              "kind": "framePoint",
+              "key": "IB"
+            },
+            "b": {
+              "kind": "profileMid",
+              "key": "sec.v",
+              "signature": "IPE"
+            },
+            "type": "coincident",
+            "offset": 0,
+            "linearTol": 0.1,
+            "angleTol": 0.1,
+            "drive": "IB",
+            "motion": "mounted"
+          }
+        },
+        {
+          "id": "in_plate_count",
+          "label": "מספר פלטות מחויב",
+          "expr": "plate.count==6"
+        },
+        {
+          "id": "in_bolt_count",
+          "label": "מספר ברגים מחויב",
+          "expr": "bolt.count==3"
+        },
+        {
+          "id": "IntentCut",
+          "label": "חיתוך קצה מקושר לפאת הנושא",
+          "expr": "fit2.IntentCut.ok"
+        }
+      ],
+      "endFits": [
+        {
+          "id": "IntentCut",
+          "owner": "sec",
+          "source": {
+            "kind": "surface",
+            "key": "main.near",
+            "signature": "HEB|הנושא: אגף בצד החיבור"
+          },
+          "offset": "gap"
+        }
+      ],
+      "id": "demo-complex-web2",
+      "name": "זוג פלטות גוף + שתי זוגות צלעות + 3 ברגים",
+      "family": "beamColumn"
+    }
+  ]
+}

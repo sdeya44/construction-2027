@@ -1,0 +1,29 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> construction-2027@0.12.0 build
+> tsc --noEmit && vite build
+
+vite v6.4.6 building for production...
+transforming...
+[plugin vite:resolve] Module "node:module" has been externalized for browser compatibility, imported by "/workspace/scratch/bf10f9789567/audit/KAYAN-2027-source-0.11.0/node_modules/manifold-3d/manifold.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin vite:resolve] Module "node:module" has been externalized for browser compatibility, imported by "/workspace/scratch/bf10f9789567/audit/KAYAN-2027-source-0.11.0/node_modules/manifold-3d/manifold.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+✓ 405 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                                        0.85 kB │ gzip:     0.56 kB
+dist/assets/ibm-plex-sans-hebrew-hebrew-400-normal-kTAPcSoX.woff2      5.09 kB
+dist/assets/ibm-plex-sans-hebrew-hebrew-700-normal-DBS2-qqc.woff2      5.22 kB
+dist/assets/ibm-plex-sans-hebrew-hebrew-600-normal-4wE9kfmc.woff2      5.31 kB
+dist/assets/ibm-plex-sans-hebrew-latin-400-normal-CKymJcb8.woff2      18.84 kB
+dist/assets/ibm-plex-sans-hebrew-latin-700-normal-m2B2qfXF.woff2      19.03 kB
+dist/assets/ibm-plex-sans-hebrew-latin-600-normal-Dj8glSk4.woff2      20.09 kB
+dist/assets/manifold-BjgfFrW-.wasm                                   601.95 kB │ gzip:   227.01 kB
+dist/assets/index-BbdkowiZ.css                                        54.75 kB │ gzip:    11.31 kB
+dist/assets/__vite-browser-external-BIHI7g3E.js                        0.03 kB │ gzip:     0.05 kB
+dist/assets/index-BQpsjJcL.js                                      5,441.84 kB │ gzip: 2,384.08 kB
+
+(!) Some chunks are larger than 4000 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 14.20s

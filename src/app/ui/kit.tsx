@@ -1,5 +1,7 @@
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { catalogNames, getProfile, massPerMeter, tryProfile } from '../../profiles/library';
+import { useEffect, useId, useMemo, useRef, useState, useLayoutEffect, type ReactNode, type KeyboardEvent } from 'react';
+import { FAMILY_LABEL, massPerMeter, tryProfile } from '../../profiles/library';
+import {createPortal} from 'react-dom';
+import {profileGroups,sectionSizes,scopedNames,customProfile,familyOf} from './profile-selection';
 import type { Family } from '../../profiles/library';
 import { evalNumber, fmt } from './text';
 
@@ -45,23 +47,49 @@ export const Check = ({ label, value, onChange, hint, disabled }: { label: strin
   <label className="chk"><input type="checkbox" checked={value} disabled={disabled} onChange={(e) => onChange(e.target.checked)} /><i aria-hidden /><span>{label}{hint && <small>{hint}</small>}</span></label>;
 export function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: { v: T; label: ReactNode; title?: string }[]; onChange: (v: T) => void; label: string }) { return <div className="seg" role="group" aria-label={label}>{options.map((o) => <button type="button" key={o.v} aria-pressed={o.v === value} title={o.title} onClick={() => onChange(o.v)}>{o.label}</button>)}</div>; }
 
-let groups: { family: Family; names: string[] }[] | null = null;
-const GROUPS = () => (groups ??= catalogNames().map((g) => ({ family: g.family, names: [...new Set(g.names)] })));
-/** בחירת פרופיל: סדרות, חיפוש, משקל, וגם שם חופשי שהתוכנה יודעת לפענח */
-export function ProfilePick({ label, value, onChange, families, only, changed, onReset, hint }: { label: string; value: string; onChange: (v: string) => void; families?: Family[]; only?: string[]; changed?: boolean; onReset?: () => void; hint?: string }) {
-  const [open, setOpen] = useState(false), [q, setQ] = useState(''), box = useRef<HTMLDivElement>(null), cur = tryProfile(value)?.family, gs = useMemo(() => GROUPS().filter((g) => !families?.length || families.includes(g.family)), [families]);
-  const [fam, setFam] = useState<Family>(cur && gs.some((g) => g.family === cur) ? cur : gs[0]?.family ?? 'IPE'), id = useId();
-  useEffect(() => { if (!open) return; if (cur && gs.some((g) => g.family === cur)) setFam(cur); const f = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); }; document.addEventListener('pointerdown', f); return () => document.removeEventListener('pointerdown', f); }, [open]);
-  const key = (s: string) => s.toUpperCase().replace(/[\s×*]/g, (c) => (c === ' ' ? '' : 'X')), k = key(q);
-  const list = only ?? (k ? gs.flatMap((g) => g.names).filter((n) => key(n).includes(k)).slice(0, 80) : gs.find((g) => g.family === fam)?.names ?? []), free = k && !only ? tryProfile(q.trim()) : null, okFree = free && (!families?.length || families.includes(free.family)) && !list.includes(free.name) ? free : null;
-  const kg = (n: string) => { const p = tryProfile(n); return p ? `${massPerMeter(p, 7850).toFixed(1)}` : ''; }, pickIt = (n: string) => { onChange(n); setOpen(false); setQ(''); };
-  return <Field label={label} id={id} {...(hint ? { hint } : {})} {...(changed ? { changed } : {})} {...(onReset ? { onReset } : {})}><div className="pp" ref={box} onKeyDown={(e) => { if (e.key === 'Escape' && open) { e.stopPropagation(); setOpen(false); } }}>
-    <button type="button" id={id} className="pp-b" dir="ltr" aria-expanded={open} aria-haspopup="listbox" onClick={() => setOpen(!open)}><i className="chev open" aria-hidden />{value || 'שונים'}</button>
-    {open && <div className="pp-pop">
-      {!only && <input autoFocus dir="ltr" placeholder="IPE300, SHS100x5…" aria-label="חיפוש פרופיל" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { const n = okFree?.name ?? list[0]; if (n) pickIt(n); } }} />}
-      {!only && !k && <div className="pp-f" dir="ltr">{gs.map((g) => <button type="button" key={g.family} aria-pressed={g.family === fam} onClick={() => setFam(g.family)}>{g.family}</button>)}</div>}
-      <div className="pp-l" role="listbox" dir="ltr">{okFree && <button type="button" role="option" aria-selected={false} onClick={() => pickIt(okFree.name)}><b>{okFree.name}</b><span>{massPerMeter(getProfile(okFree.name), 7850).toFixed(1)} kg/m</span></button>}{list.map((n) => <button type="button" role="option" aria-selected={n === value} key={n} onClick={() => pickIt(n)}><b>{n}</b><span>{kg(n)} kg/m</span></button>)}{!list.length && !okFree && <p dir="rtl">אין פרופיל כזה</p>}</div>
-    </div>}</div></Field>;
+type ProfileControlProps={label:string;value:string;onChange:(v:string)=>void;families?:Family[];only?:string[];disabled?:boolean;id?:string};
+/** A single reusable chooser for forms, tables and scenario controls. */
+export function ProfileControl({label,value,onChange,families,only,disabled,id}:ProfileControlProps){
+ const ownId=useId(),controlId=id??ownId, listId=ownId+'list', titleId=ownId+'title';
+ const trigger=useRef<HTMLButtonElement>(null),pop=useRef<HTMLDivElement>(null),search=useRef<HTMLInputElement>(null);
+ const gs=useMemo(()=>profileGroups(value,families,only),[value,families,only]);
+ const [open,O]=useState(false),[fam,F]=useState<Family|undefined>(),[q,Q]=useState(''),[size,S]=useState(''),[limit,L]=useState(70),[pos,P]=useState({left:0,top:0,width:410,maxHeight:510});
+ const group=gs.find(g=>g.family===fam),sizes=useMemo(()=>sectionSizes(group),[group]),names=useMemo(()=>scopedNames(group,q,size),[group,q,size]),free=useMemo(()=>customProfile(group,q,size,!!only),[group,q,size,only]);
+ const target=trigger.current?.closest('dialog:modal')??document.body;
+ const close=(focus=false)=>{O(false);if(focus)trigger.current?.focus()};
+ const openPicker=()=>{if(disabled)return;const cur=tryProfile(value)?.family??familyOf(value);F(gs.some(g=>g.family===cur)?cur:gs.length===1?gs[0]!.family:undefined);S('');Q('');L(70);O(true)};
+ const changeFamily=(f:Family)=>{F(f);Q('');S('');L(70);requestAnimationFrame(()=>search.current?.focus())};
+ const pick=(n:string)=>{if(!group||disabled||!(names.includes(n)||free?.name===n))return;onChange(n);close(true)};
+ const move=()=>{const r=trigger.current?.getBoundingClientRect();if(!r)return;const width=Math.min(440,window.innerWidth-24),maxHeight=Math.min(560,window.innerHeight-24),left=Math.max(12,Math.min(r.right-width,window.innerWidth-width-12));const down=window.innerHeight-r.bottom-10,up=r.top-10;const top=down>=Math.min(420,maxHeight)?r.bottom+5:up>=Math.min(420,maxHeight)?r.top-Math.min(up,maxHeight):Math.max(12,Math.min(r.bottom+5,window.innerHeight-maxHeight-12));P({left,top,width,maxHeight:Math.min(maxHeight,window.innerHeight-top-12)})};
+ useLayoutEffect(()=>{if(open)move()},[open,fam]);
+ useEffect(()=>{if(!open)return;const pointer=(e:PointerEvent)=>{const node=e.target as Node;if(!trigger.current?.contains(node)&&!pop.current?.contains(node))close()};const reposition=()=>move();document.addEventListener('pointerdown',pointer,true);window.addEventListener('resize',reposition);window.addEventListener('scroll',reposition,true);return()=>{document.removeEventListener('pointerdown',pointer,true);window.removeEventListener('resize',reposition);window.removeEventListener('scroll',reposition,true)}},[open]);
+ useEffect(()=>{if(disabled&&open)close()},[disabled,open]);
+ const kg=(n:string)=>{const p=tryProfile(n);return p?massPerMeter(p,7850).toFixed(1)+' kg/m':''};
+ const keydown=(e:KeyboardEvent)=>{if(e.key==='Escape'&&open){e.preventDefault();e.stopPropagation();close(true)}};
+ return <div className="pp" onKeyDown={keydown}>
+  <button type="button" ref={trigger} id={controlId} className="pp-b" dir="ltr" aria-label={label} aria-expanded={open} aria-haspopup="dialog" disabled={disabled} onClick={()=>open?close():openPicker()}><i className="chev open" aria-hidden/><span>{value||'בחר פרופיל'}</span></button>
+  {open&&createPortal(<div ref={pop} className="pp-pop pp-floating" role="dialog" aria-modal="false" aria-labelledby={titleId} style={pos} dir="rtl" onKeyDown={keydown}>
+   <div className="pp-head"><div><b id={titleId}>{label}</b><small>נוכחי: <bdi>{value||'טרם נבחר'}</bdi></small></div><button type="button" className="pp-close" aria-label="סגור בחירת פרופיל" onClick={()=>close(true)}>×</button></div>
+   <div className="pp-caption">1. משפחת פרופילים</div>
+   <div className="pp-f" dir="ltr" role="group" aria-label="משפחת פרופילים">{gs.map(g=><button type="button" key={g.family} title={FAMILY_LABEL[g.family]} aria-label={'משפחת '+g.family} aria-pressed={g.family===fam} onClick={()=>changeFamily(g.family)}>{g.family}</button>)}</div>
+   {!group?<p className="pp-message">{gs.length?'בחר משפחה כדי להציג את המידות שלה.':'אין פרופילים מותרים לבחירה.'}</p>:<>
+    <div className="pp-caption pp-size-head"><span>2. מידות {group.family}</span><span className="pp-count">{names.length}{free?' + 1 מותאם':''} חתכים</span></div>
+    {sizes.length>1&&<label className="pp-envelope">מידת חתך (ללא עובי)<select aria-label="מידת חתך" dir="ltr" value={size} onChange={e=>{S(e.target.value);L(70)}}><option value="">כל המידות</option>{sizes.map(s=><option key={s} value={s}>{s}</option>)}</select></label>}
+    <input ref={search} className="pp-search" type="search" dir="ltr" placeholder={group.family+' …'} aria-label="חיפוש פרופיל" value={q} onChange={e=>{Q(e.target.value);L(70)}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();const n=free?.name??names[0];if(n)pick(n)}else if(e.key==='ArrowDown'){e.preventDefault();pop.current?.querySelector<HTMLButtonElement>('[role=option]')?.focus()}}}/>
+    <div className="pp-list-head"><span>חתך</span><span>משקל למטר</span></div>
+    <div className="pp-l" id={listId} role="listbox" aria-label={'מידות '+group.family} dir="ltr" onKeyDown={e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const bs=[...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role=option]')],i=bs.indexOf(document.activeElement as HTMLButtonElement),next=bs[i+(e.key==='ArrowDown'?1:-1)];if(next)next.focus();else if(e.key==='ArrowUp')search.current?.focus()}}}>
+     {names.slice(0,limit).map(n=><button type="button" role="option" aria-selected={n===value} key={n} onClick={()=>pick(n)}><b>{n}</b><span>{kg(n)}</span></button>)}
+     {free&&<button type="button" role="option" aria-selected={false} onClick={()=>pick(free.name)}><b>{free.name} <small dir="rtl">מידה מיוחדת</small></b><span>{massPerMeter(free,7850).toFixed(1)} kg/m</span></button>}
+     {!names.length&&!free&&<p dir="rtl">{only?'אין מידות מתאימות במשפחה זו.':'אין מידה תואמת במשפחה זו. אפשר להקליד שם חתך מלא תקין.'}</p>}
+    </div>
+    {names.length>limit&&<button className="pp-more" type="button" onClick={()=>L(v=>v+70)}>הצג עוד {Math.min(70,names.length-limit)} מידות</button>}
+    {size&&<button className="pp-clear" type="button" onClick={()=>{S('');L(70)}}>הצג את כל מידות {group.family}</button>}
+   </>}
+  </div>,target)}
+ </div>
+}
+export function ProfilePick({label,value,onChange,families,only,changed,onReset,hint,disabled}:{label:string;value:string;onChange:(v:string)=>void;families?:Family[];only?:string[];changed?:boolean;onReset?:()=>void;hint?:string;disabled?:boolean}){
+ const id=useId();return <Field label={label} id={id} hint={hint} changed={changed} onReset={onReset}><ProfileControl id={id} label={label} value={value} onChange={onChange} families={families} only={only} disabled={disabled}/></Field>
 }
 export function Modal({ title, children, onClose, wide, foot }: { title: string; children: ReactNode; onClose: () => void; wide?: boolean; foot?: ReactNode }) {
   const r = useRef<HTMLDialogElement>(null); useEffect(() => { const d = r.current!; if (!d.open) d.showModal(); d.querySelector<HTMLElement>('[data-first]')?.focus(); return () => d.close(); }, []);

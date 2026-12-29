@@ -1,7 +1,7 @@
 import { add, cross, lerp, norm, scale, sub, v3, type Vec3 } from '../core/vec';
 import type { Family } from '../profiles/library';
 import { sec } from '../profiles/sec';
-import type { Elem, Role, StructObj } from '../model/types';
+import type { Elem, Role, StructObj, ValidationIssue } from '../model/types';
 import { axisIds, firstLines, lineIds, reconcileLines, type Anchor, type Lines } from './axes';
 
 /** הגדרת פרמטר של מחולל. כל הערכים נשמרים במ"מ; 'm' מוצג למשתמש במטרים. */
@@ -24,7 +24,7 @@ export type Params = StructObj['params'];
 
 /** משטח מעטפת: q0→q1 הקצה הנמוך, q3 מעל q0. מבט מבחוץ. */
 export interface Surface { id: string; objId: string; kind: 'roof' | 'wall' | 'floor'; name: string; q: [Vec3, Vec3, Vec3, Vec3] | Vec3[]; n: Vec3 }
-export interface Built { elems: Elem[]; surfaces: Surface[]; grid: { x: number[]; y: number[]; z: number[] } }
+export interface Built { issues: ValidationIssue[]; elems: Elem[]; surfaces: Surface[]; grid: { x: number[]; y: number[]; z: number[] } }
 
 export interface Generator {
   key: string;
@@ -74,6 +74,8 @@ export const between = (cuts: number[]): number[] => cuts.slice(1).map((x, i) =>
 /** בונה אלמנטים במערכת המקומית של המבנה וממיר לעולם */
 export class Builder {
   readonly elems: Elem[] = [];
+  readonly issues: ValidationIssue[] = [];
+  problem(code:string,message:string, severity:ValidationIssue["severity"]="error"){ this.issues.push({code,severity,message: this.obj.name+": "+message}); }
   readonly surfaces: Surface[] = [];
   readonly grid = { x: [] as number[], y: [] as number[], z: [] as number[] };
   private c: number; private s: number;
@@ -101,12 +103,19 @@ export class Builder {
   }
 
   /** קו רציף על סמכים: מפוצל מעל סמך כך שאף יחידה אינה ארוכה מחומר הגלם. at: זהות כל סמך; היחידה נקראת לפי הסמך שממנו היא מתחילה. */
-  line(key: string, role: Role, profile: string, pts: Vec3[], up?: Vec3, over = 0, at?: string[]): void {
+  line(key: string, role: Role, profile: string, pts: Vec3[], up?: Vec3, over = 0, at?: string[], special?: {start:number;end:number;stock:number}): void {
+    if(pts.length<2)return;
     const ds = pts.map((q) => Math.hypot(...Object.values(sub(q, pts[0]!)) as [number, number, number]));
     const dir = norm(sub(pts[pts.length - 1]!, pts[0]!));
     let i = 0; const units: { i: number; a: Vec3; b: Vec3 }[] = [];
     while (i < pts.length - 1) {
       let j = i + 1;
+      if(special){
+        const length=(k:number)=>ds[k]!-ds[i]!+(i===0?special.start:0)+(k===pts.length-1?special.end:0);
+        while(j<pts.length-1&&length(j+1)<=special.stock+1e-6)j++;
+        if(length(j)>special.stock+1e-6)this.problem('SHED_STOCK','קו '+key+': אין סמך מתאים לפיצול במוט '+special.stock+' מ״מ. נדרש תכנון חיבור המשך.');
+        units.push({i,a:i===0?add(pts[0]!,scale(dir,-special.start)):pts[i]!,b:j===pts.length-1?add(pts[j]!,scale(dir,special.end)):pts[j]!});i=j;continue;
+      }
       while (j < pts.length - 1 && ds[j + 1]! - ds[i]! <= this.stock - 2 * over) j++;
       const a = i === 0 ? add(pts[0]!, scale(dir, -over)) : pts[i]!;
       const b = j === pts.length - 1 ? add(pts[j]!, scale(dir, over)) : pts[j]!;

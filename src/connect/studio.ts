@@ -1,3 +1,4 @@
+import { resolveIntent } from './parametric';
 import type { StrengthReport, StrengthRow } from '../checks/report';
 import { design } from '../checks/code';
 import { hash53 } from '../core/hash';
@@ -20,7 +21,7 @@ import { nearEnd, pairOf, studioSecond, studioStiffness } from './types/endplate
  * כל שינוי בפרופיל, בזווית או בכוונה נותן חתימה אחרת, ולכן אין מצב שבו פרט ישן יושב על צומת חדש.
  * הפרט נשמר בצירי הצומת: ראשית על פני הנושא, X החוצה, Y לאורך גובה האלמנט. צמתים זהים חולקים פרט אחד.
  */
-export const STUDIO_VERSION = '0.13.0';
+export const STUDIO_VERSION = '0.14.0';
 export const isStudio = (type?: string): boolean => !!type?.startsWith('s.');
 export interface Frame { O: Vec3; X: Vec3; Y: Vec3; Z: Vec3 }
 const world = (f: Frame, q: readonly number[]): Vec3 => add(f.O, turn(f, q));
@@ -47,7 +48,7 @@ export function describe(s: Site) {
 const coarse = (x: unknown): unknown => (typeof x === 'number' ? Math.round(x * 1e3) / 1e3 + 0 : Array.isArray(x) ? x.map(coarse) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, y]) => [k, coarse(y)])) : x);
 const bare = (d: ReturnType<typeof describe>) => { const n = ({ mat: _, ...m }: ReturnType<typeof memberOf>) => m; return { ...d, sec: n(d.sec), ...(d.main ? { main: n(d.main) } : {}) }; };
 /** חתימת הפרט: גרסה, גאומטריית הצומת, הכוונה, ויסוד בבסיס. הכוחות והחומרים נבדקים בנפרד, ואינם משנים את הגאומטריה */
-export function detailKey(s: Site, i: StudioIntent): string { const F = s.family === 'base' ? design().foot : 0; return `d1-${hash53(JSON.stringify(coarse([STUDIO_VERSION, bare(describe(s)), i, F])))}`; }
+export function detailKey(s: Site, i: StudioIntent): string { const F = s.family === 'base' ? design().foot : 0; return `d1-${hash53(JSON.stringify(coarse([i.drives&&Object.keys(i.drives).length?STUDIO_VERSION:'0.13.0', bare(describe(s)), i, F])))}`; }
 
 const LOADS = ['V', 'T', 'C', 'M', 'Mr', 'Vy', 'Mx', 'Mz', 'A'] as const;
 /** חתימת מצב עומס יחד עם כל מה שהחוזק תלוי בו מחוץ לפרט */
@@ -58,7 +59,8 @@ const only = (l: JointLoads): JointLoads => Object.fromEntries(LOADS.flatMap((k)
 export interface StudioRequest { format: 'k27-joint/1'; id: string; key: string; intent: StudioIntent; steel: string; boltGrade: string; basis: object; cases: { key: string; loads: JointLoads }[]; [k: string]: unknown }
 export function request(p: Project, s: Site, i: StudioIntent, cases: LoadCase[]): StudioRequest {
   const D = design(), by = new Map(cases.map((c) => [caseKey(c.loads, p.settings.steel, p.settings.boltGrade, s), only(c.loads)]));
-  return { format: 'k27-joint/1', id: s.id, key: detailKey(s, i), ...describe(s), intent: i, steel: p.settings.steel, boltGrade: p.settings.boltGrade, basis: { ...D.gamma, fck: D.fck, ...(s.family === 'base' ? { foot: D.foot } : {}) }, cases: [...by].map(([key, loads]) => ({ key, loads })) };
+  const resolved = resolveIntent(s,i);
+  return { format: 'k27-joint/1', id: s.id, key: detailKey(s, i), ...describe(s), intent: resolved.intent, ...(resolved.driven ? { driven: resolved.driven } : {}), steel: p.settings.steel, boltGrade: p.settings.boltGrade, basis: { ...D.gamma, fck: D.fck, ...(s.family === 'base' ? { foot: D.foot } : {}) }, cases: [...by].map(([key, loads]) => ({ key, loads })) };
 }
 /** מצבי העומס של הצומת שעוד לא חושבו במחולל */
 export const missingCases = (d: StudioDetail, p: Project, s: Site, cases: LoadCase[]): LoadCase[] => cases.filter((c) => !d.strength.cases[caseKey(c.loads, p.settings.steel, p.settings.boltGrade, s)]);
@@ -68,7 +70,7 @@ const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFin
 /** פרט שהגיע מהשירות או מקובץ. מבנה פגום נדחה בשלמותו */
 export function parseDetail(x: unknown): StudioDetail {
   const d = x as StudioDetail, no = (why: string): never => { throw new Error(`הפרט מהמחולל אינו תקין: ${why}`); }, S = d?.strength;
-  if (d?.format !== 'k27-detail/1' || typeof d.family !== 'string') no('סוג הקובץ'); if (d.engine !== STUDIO_VERSION) no(`גרסה ${d.engine}, נדרשת ${STUDIO_VERSION}`);
+  if (d?.format !== 'k27-detail/1' || typeof d.family !== 'string') no('סוג הקובץ'); if (d.engine !== STUDIO_VERSION && d.engine !== '0.13.0') no(`גרסה ${d.engine}, נדרשת ${STUDIO_VERSION}`);
   for (const k of ['plates', 'bolts', 'welds', 'cuts', 'slots', 'copes', 'notes', 'problems', 'warnings'] as const) if (!Array.isArray(d[k]) || d[k].length > 400) no(k);
   if (d.plates.some((q) => typeof q.k !== 'string' || !/^[\w-]{1,20}$/.test(q.k) || !vec(q.o) || !vec(q.x) || !vec(q.y) || !isNum(q.t) || q.t <= 0 || !Array.isArray(q.c) || q.c.length < 3 || q.c.length > 200 || !q.c.every((c) => vec(c, 2)))) no('פלטה');
   if (d.profs !== undefined && (!Array.isArray(d.profs) || d.profs.length > 40 || d.profs.some((q) => typeof q.k !== 'string' || !/^[\w-]{1,20}$/.test(q.k) || typeof q.p !== 'string' || !tryProfile(q.p) || !vec(q.a) || !vec(q.b) || !vec(q.v) || !vec(q.n)))) no('פרופיל בתוך הפרט');

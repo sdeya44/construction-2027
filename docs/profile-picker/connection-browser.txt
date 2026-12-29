@@ -1,0 +1,3 @@
+PASS three entries, catalog without duplicate CAD records, single editor, learned rule, discarded draft leaves project unchanged
+PASS independent new-connection draft, shared catalog in editor, no project mutation
+PASS verified learned definition saved to company library and applied to real project; actual project download persists formula; zero page errors

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { cutout } from '../../connect/arrange';
-import { derive } from '../../connect/engine';
+import { allElems, derive } from '../../connect/engine';
 import { partRows } from '../../connect/parts';
 import type { Vec3 } from '../../core/vec';
 import { memberSolid } from '../../geometry/solid';
@@ -22,7 +22,7 @@ function renderer(): THREE.WebGLRenderer | null {
 }
 const cache = new Map<string, Shot | null>();
 /** מפתח התמונה: הצומת, האלמנטים שלו והפרט */
-export const shotKey = (local: Project, id: string, choice: ConnChoice | null) => JSON.stringify([id, local.elements.map((e) => [e.id, e.profile, e.a, e.b, e.roll, e.up]), choice, local.settings.steel, local.settings.boltGrade, /* פרט מהמחולל מחושב אחרי שנבחר, ואז התמונה מתחלפת */ choice?.studio ? Object.keys(local.details ?? {}) : 0]);
+export const shotKey = (local: Project, id: string, choice: ConnChoice | null) => JSON.stringify([id, allElems(local).map((e) => [e.id, e.profile, e.a, e.b, e.roll, e.up, e.mirror, e.material]), choice, local.settings.steel, local.settings.boltGrade, local.basis, local.forces, /* פרט מהמחולל מחושב אחרי שנבחר, ואז התמונה מתחלפת */ choice?.studio ? Object.keys(local.details ?? {}) : 0]);
 export const cached = (k: string) => cache.get(k);
 
 export function shoot(local: Project, id: string, choice: ConnChoice | null, w = 640, h = 480, k = shotKey(local, id, choice)): Shot | null {
@@ -31,7 +31,7 @@ export function shoot(local: Project, id: string, choice: ConnChoice | null, w =
 }
 function draw(local: Project, id: string, choice: ConnChoice | null, w: number, h: number): Shot | null {
   const R = renderer(), c = cutout(local, id, choice); if (!R || !c) return null;
-  const m = derive(c.p, true), j = m.joints.get(id); if (!j) return null;
+  const m = derive(c.p, true), j = m.joints.get(id); if (!j || (choice && (!j.b || j.type?.key !== choice.type))) return null;
   const S = new THREE.Scene(), focus = new THREE.Box3(), junk: { dispose(): void }[] = []; S.environment = env; S.environmentIntensity = 0.6;
   const mats = new Map<string, THREE.MeshStandardMaterial>(), mat = (color: string, metal: number, rough: number) => { let q = mats.get(color); if (!q) { q = new THREE.MeshStandardMaterial({ color, metalness: metal, roughness: rough, flatShading: true, side: THREE.DoubleSide }); mats.set(color, q); junk.push(q); } return q; };
   const open = j.site.sec2 && j.site.family === 'seat' ? j.site.sec2.id : '';

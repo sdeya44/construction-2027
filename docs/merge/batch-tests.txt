@@ -1,0 +1,14 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+ RUN  v4.1.12 /workspace/scratch/bf10f9789567/merge/KAYAN-2027-PRO-0.12.0/KAYAN-2027-source-0.11.0
+
+ ✓ tests/batch.test.ts > PRO connection center > catalog includes 133 actual details and 50 model-enabled routes 5ms
+ ✓ tests/batch.test.ts > PRO connection center > planning is atomic and preserves unselected existing overrides 200ms
+ ✓ tests/batch.test.ts > PRO connection center > blocks incompatible type, missing site and stale model 11ms
+ ✓ tests/batch.test.ts > PRO connection center > rejects invalid dimensions with no partial application 25ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  20:25:50
+   Duration  4.14s (transform 2.80s, setup 533ms, import 2.90s, tests 245ms, environment 0ms)
+

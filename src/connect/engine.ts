@@ -1,10 +1,12 @@
+import {excludedAt} from '../model/auto-connection-policy';
+import { RecipeFeatures, assembleRecipe } from './recipe';
 import { broken, brokenText, settle } from './links';
 import { add, dot, len, scale, sub, type Plane, type Vec3 } from '../core/vec';
 import type { StrengthReport } from '../checks/report';
 import { stamp } from '../core/source';
 import { auditContacts } from '../geometry/audit';
 import { aabb, clash } from '../geometry/clash';
-import { kernelReady, slotKey } from '../geometry/kernel';
+import { coreOverlapVolume, machiningMeasures, kernelReady, slotKey } from '../geometry/kernel';
 import { localFrame } from '../geometry/frame';
 import { buildParts } from '../geometry/parts';
 import { memberSolid, registerSlots } from '../geometry/solid';
@@ -14,7 +16,7 @@ import { tryProfile } from '../profiles/library';
 import { clearWeb, sec as secOf } from '../profiles/sec';
 import { buildStructure, type Surface } from '../structures';
 import { BOLT_SIZES, JointBuilder, type PlateRef } from './builder';
-import { allVars, buildComps } from './comps';
+import { allVars } from './comps';
 import { gaps, problems as basisProblems, type Design, type Gap } from '../basis';
 import { exceeded, head, PART_NAME, perL, ratio, sagOf } from '../checks/service';
 import { memberReports, type MemberReport } from '../checks/member/members';
@@ -29,7 +31,7 @@ import { applyExternal } from '../external';
 import { faceJoint, P, type ConnType } from './conntype';
 import { nearEnd } from './types/endplates';
 import { detect } from './detect';
-import { buildStudio, detailKey, isStudio, missingCases, studioNums } from './studio';
+import { detailKey, isStudio, missingCases, studioNums } from './studio';
 import { connType, FAMILY_NAME, LADDER, preferred } from './registry';
 import type { Site } from './site';
 
@@ -126,8 +128,8 @@ function candidates(s: Site, p: Project): { list: Candidate[]; from: JointState[
   const mk = (t: ConnType, c?: ConnChoice): Candidate[] => {
     const base = { ...safeDefaults(t, s), ...(c?.params ?? {}), ...(isStudio(t.key) ? studioNums(s, c, p.details) : {}) };
     const ch = c ? { choice: c } : {};
-    const set = (x: Candidate): Candidate => { const r = settle(t, s, x.params, c); return r.params === x.params && !r.error ? x : { ...x, params: r.params, ...(r.error ? { bad: r.error } : {}) }; };
-    return [{ type: t, params: base, tuned: null, ...ch }, ...(LADDER[t.key] ?? []).filter((l) => Object.keys(l).every((k) => c?.params?.[k] === undefined && !c?.links?.[k] && (typeof l[k] !== 'number' || k !== 'gap' || Number(l[k]) > Number(base[k])))).map((l) => ({ type: t, params: { ...base, ...l }, tuned: l, ...ch }))].map(set);
+    const set = (x: Candidate): Candidate => { const r=settle(t,s,x.params,c);return {...x,params:r.params,...(r.error?{bad:r.error}:{})}; };
+    return [{ type: t, params: base, tuned: null, ...ch }, ...(LADDER[t.key] ?? []).filter((l) => Object.keys(l).every((k) => c?.params?.[k] === undefined && !c?.links?.[k] && !c?.drives?.[k] && !c?.locked?.includes(k) && (typeof l[k] !== 'number' || k !== 'gap' || Number(l[k]) > Number(base[k])))).map((l) => ({ type: t, params: { ...base, ...l }, tuned: l, ...ch }))].map(set);
   };
   if (own) {
     if (own.type === 'none') return { list: [], from: 'none' };
@@ -138,9 +140,10 @@ function candidates(s: Site, p: Project): { list: Candidate[]; from: JointState[
     return why ? { list: [], from: 'joint', error: `${t.name}: ${why}` } : { list: mk(t, own), from: 'joint' };
   }
   if (rule?.type === 'none') return { list: [], from: 'none' };
-  const order = [...new Set([...(rule ? [rule.type] : []), ...preferred(s)])].map(connType).filter((t): t is ConnType => !!t && t.families.includes(s.family) && !t.fits(s));
+  const excluded=excludedAt(p,s.id);
+  const order = [...new Set([...(rule ? [rule.type] : []), ...preferred(s).filter(k=>!excluded.includes(k))])].map(connType).filter((t): t is ConnType => !!t && t.families.includes(s.family) && !t.fits(s));
   const list = order.flatMap((t) => mk(t, rule?.type === t.key ? rule : undefined));
-  return list.length ? { list, from: rule && order[0]?.key === rule.type ? 'rule' : 'auto' } : { list, from: 'auto', error: 'אין מחבר מוכן שמתאים לצומת הזה' };
+  return list.length ? { list, from: rule && order[0]?.key === rule.type ? 'rule' : 'auto' } : { list, from: 'auto', error: excluded.length?'אין מחבר מותר ומתאים לצומת לפי מדיניות הספרייה':'אין מחבר מוכן שמתאים לצומת הזה' };
 }
 function safeDefaults(t: ConnType, s: Site): ConnParams { return t.defaults(s); }
 
@@ -179,11 +182,13 @@ const buildCache = new Map<string, Built>();
 const memKey = (m?: Member) => (m ? `${m.id}|${m.profile}|${pt(m.start)}|${pt(m.end)}|${pt(m.refUp)}|${m.rollDeg}|${m.mirror}|${m.material}` : '');
 function buildJoint(s: Site, c: Candidate, p: Project): Built {
   const choice = c.choice;
-  const k = [s.id, s.family, s.end, s.mainEnd ?? '', c.type.key, JSON.stringify(c.params), c.bad ?? '', JSON.stringify(choice?.limits ?? 0), JSON.stringify([choice?.edits, choice?.bolts, choice?.comps, choice?.vars, isStudio(c.type.key) ? [choice?.studio, studioStamp(s, c, p)] : 0]), p.settings.steel, p.settings.boltGrade, memKey(s.sec), memKey(s.main), memKey(s.sec2), memKey(s.mate)].join('¦');
+  const k = [s.id, s.family, s.end, s.mainEnd ?? '', c.type.key, JSON.stringify(c.params), c.bad ?? '', JSON.stringify(choice?.limits ?? 0), JSON.stringify([choice?.edits, choice?.bolts, choice?.comps, choice?.vars, choice?.drives, choice?.featureDrives, choice?.constraints, choice?.endFits, choice?.coreDimensions, choice?.coreCuts, isStudio(c.type.key) ? [choice?.studio, studioStamp(s, c, p)] : 0]), p.settings.steel, p.settings.boltGrade, memKey(s.sec), memKey(s.main), memKey(s.sec2), memKey(s.mate)].join('¦');
   return memo(buildCache, k, () => {
-    const b = new JointBuilder(s, p.settings.steel, p.settings.boltGrade, choice?.edits ?? {}, choice?.bolts ?? {}), bad = c.bad ?? invalidParam(c.type, c.params);
+    let features:RecipeFeatures|undefined;
+    try{if(choice?.featureDrives?.length)features=new RecipeFeatures(s,c.params,choice);}catch(e){return {b:new JointBuilder(s,p.settings.steel,p.settings.boltGrade),problems:[],error:(e as Error).message};}
+    const b = new JointBuilder(s, p.settings.steel, p.settings.boltGrade, choice?.edits ?? {}, choice?.bolts ?? {},features), bad = c.bad ?? invalidParam(c.type, c.params);
     if (bad) return { b, problems: [], error: bad };
-    try { if (isStudio(c.type.key)) buildStudio(b, choice, p.details); else c.type.build(b, new P(cutGap(s, c))); reachBeamTop(b); if (choice?.comps?.length || choice?.vars?.length) buildComps(b, c.params, choice); } catch (e) { const bad = new JointBuilder(s, p.settings.steel, p.settings.boltGrade); if (b.studio === 'missing') bad.studio = 'missing'; return { b: bad, problems: [], error: `המחבר לא נבנה: ${(e as Error).message}` }; }
+    try { assembleRecipe(b,c.type,cutGap(s,c),c.params,choice,p.details,()=>reachBeamTop(b),features); } catch (e) { const bad = new JointBuilder(s, p.settings.steel, p.settings.boltGrade); if (b.studio === 'missing') bad.studio = 'missing'; return { b: bad, problems: [], error: `המחבר לא נבנה: ${(e as Error).message}` }; }
     if (b.parts.some((m) => ![m.start, m.end].every((v) => [v.x, v.y, v.z].every(Number.isFinite)))) return { b: new JointBuilder(s, p.settings.steel, p.settings.boltGrade), problems: [], error: 'הגאומטריה של הצומת אינה אפשרית' };
     return { b, problems: [...Object.values(b.compErrors), ...broken(c.type, s, c.params, choice?.limits).map((x) => brokenText(c.type, s, x)), ...plateProblems(b)] };
   });
@@ -238,16 +243,19 @@ function depth(a: Member, b: Member, fit?: { wall: number }): number {
   m.set(b, { key, d }); return d;
 }
 
-interface Stage { members: Member[]; byId: Map<string, Member>; conns: Connection[] }
+interface Stage { members: Member[]; byId: Map<string, Member>; conns: Connection[]; coreProblems:{id:string;message:string}[] }
 /** שלב ההרכבה: אלמנטים אחרי חיתוכים, וכל חלקי המחברים */
 function assemble(raw: Member[], sel: Map<string, { st: JointState; built: Built | null }>): Stage {
   const ends = new Map<string, [EndCuts, EndCuts]>(), of = (id: string, e: 'a' | 'b') => { let x = ends.get(id); if (!x) ends.set(id, (x = [{}, {}])); return x[e === 'a' ? 0 : 1]; };
   const byRaw = new Map(raw.map((m) => [m.id, m])), parts: Member[] = [], conns: Connection[] = [];
+  const ops=new Map<string,import('../model/types').ResolvedCoreCut[]>(),expected=new Map<string,import('../geometry/kernel').CutMeasure>(),coreProblems:Stage['coreProblems']=[];
   const at = (m: Member, p: Plane) => { const f = localFrame(m), k = dot(f.ex, p.normal); return Math.abs(k) < 1e-6 ? 0 : dot(sub(p.point, m.start), p.normal) / k; };
   for (const { st, built } of sel.values()) {
     if (!built) continue;
     const b = built.b;
     parts.push(...b.parts);
+    for(const op of b.machining){const a=ops.get(op.target)??[];a.push(op);ops.set(op.target,a);}
+    for(const e of b.machiningEvidence)if(e.measure)expected.set(st.id+'|'+e.id,e.measure);
     for (const c of b.cuts) {
       const m = byRaw.get(c.memberId)!, e = of(c.memberId, c.end), t = at(m, c.plane);
       // שני מחברים באותו קצה: הקצר קובע
@@ -256,14 +264,36 @@ function assemble(raw: Member[], sel: Map<string, { st: JointState; built: Built
     }
     for (const c of b.reaches) { const m = byRaw.get(c.memberId)!, f = localFrame(m), t = dot(sub(c.point, m.start), f.ex), e = of(c.memberId, c.end); e.reach = e.reach === undefined ? t : c.end === 'a' ? Math.min(e.reach, t) : Math.max(e.reach, t); }
     for (const c of b.copes) of(c.memberId, c.end).cope = c.cope;
-    if (b.parts.length || b.welds.length || b.bolts.length) conns.push({
+    if (b.parts.length || b.welds.length || b.bolts.length || b.machining.length) conns.push({
       id: st.id, type: st.family, label: jointName(st), members: [st.site.sec.id, ...(st.site.main ? [st.site.main.id] : []), ...(st.site.sec2 ? [st.site.sec2.id] : []), ...(st.site.mate && st.type?.corner ? [st.site.mate.id] : [])],
       parts: b.parts.map((m) => m.id), bolts: b.bolts, welds: b.welds, ...(b.slots.length ? { slots: b.slots } : {}), ...(b.holes.length ? { holes: b.holes } : {}),
     });
   }
-  const members = [...raw.map((m) => { const e = ends.get(m.id); return e ? finalize(m, e[0], e[1]) : m; }), ...parts];
+  let members = [...raw.map((m) => { const e = ends.get(m.id); return e ? finalize(m, e[0], e[1]) : m; }), ...parts];
+  if(ops.size){
+    members=members.map(m=>{
+      const cuts=ops.get(m.id);if(!cuts)return m;
+      const next={...m,machining:cuts},owners=[...new Set(cuts.map(q=>q.jointId))];
+      try{
+        if(owners.length!==1)throw Error('עיבוד אותו חלק מצמתים שונים דורש תיאום בעלות מפורש');
+        if(conns.some(c=>c.slots?.some(q=>q.memberId===m.id))||next.cope||next.saddle||next.snip)throw Error('חיתוך ליבה מתנגש בעיבוד קיים');
+        for(const row of machiningMeasures(next)){
+          const e=expected.get(owners[0]+'|'+row.id);
+          if(!e||Math.abs(e.removed-row.removed)>Math.max(.05,e.removed*1e-6)||e.fragments!==row.fragments)throw Error('חיסור החומר השתנה במודל המורכב: '+row.id);
+        }
+        return next;
+      }catch(e){for(const id of owners)coreProblems.push({id,message:(e as Error).message});const original={...m};delete original.machining;return original;}
+    });
+    const by=new Map(members.map(m=>[m.id,m]));
+    for(const [id,cuts] of ops)for(const op of cuts)if(op.source)try{
+      const a=by.get(id),b=by.get(op.source);
+      if(!a?.machining||!b||coreOverlapVolume(a,b)>.05)throw Error('התאמת הפלטה במוצק הסופי לא התקיימה: '+op.id);
+    }catch(e){coreProblems.push({id:op.jointId,message:(e as Error).message});}
+    for(const c of conns)for(const w of c.welds)if(w.between.some(id=>ops.has(id)))coreProblems.push({id:c.id,message:'תפר ריתוך על חלק מעובד טרם אומת לאחר חיסור'});
+    for(const c of conns)for(const h of [...c.bolts.flatMap(b=>b.holesIn),...(c.holes??[]).map(h=>h.memberId)])if(ops.has(h))coreProblems.push({id:c.id,message:'קדח/בורג על חלק מעובד טרם אומת מול גבולות החומר'});
+  }
   registerSlots(members, conns);
-  return { members, byId: new Map(members.map((m) => [m.id, m])), conns };
+  return { members, byId: new Map(members.map((m) => [m.id, m])), conns, coreProblems };
 }
 
 /** בדיקת קדחים באלמנט הראשי: שפה, קצה ורדיוס שורש */
@@ -372,7 +402,7 @@ function throughCorner(p: Project, s: JointState, all: Map<string, { st: JointSt
 /** trustForces: לחישוב של צומת בודד מתוך מודל שהכוחות שלו כבר נבדקו */
 export const derive = (p: Project, trustForces = false): Model => withBasis(p.basis, () => compute(p, trustForces));
 function compute(p: Project, trustForces: boolean): Model {
-  const issues: ValidationIssue[] = [], elems = allElems(p), raw: Member[] = [];
+  const issues: ValidationIssue[] = p.objects.flatMap(o=>buildStructure(o,p.settings.stockLength).issues), elems = allElems(p), raw: Member[] = [];
   for (const e of elems) {
     const d = sub(e.b, e.a);
     if (!tryProfile(e.profile)) { issues.push({ code: 'PROFILE', severity: 'error', elementId: e.id, message: `הפרופיל ${e.profile} אינו מוכר` }); continue; }
@@ -403,6 +433,7 @@ function compute(p: Project, trustForces: boolean): Model {
     unchecked = new Map();
     hits = clashes(st, (a, b) => { unchecked.set(`${a.id}|${b.id}`, { code: 'CHECK_FAILED', severity: 'error', elementId: a.id, relatedIds: [b.id], message: `בדיקת ההתנגשות בין ${partName(a)} ל${partName(b)} לא הושלמה` }); });
     const pr = new Map<string, string[]>(), put = (id: string | undefined, msg: string) => { if (!id) return; const l = pr.get(id); if (l) { if (!l.includes(msg)) l.push(msg); } else pr.set(id, [msg]); };
+    for(const q of st.coreProblems)put(q.id,q.message);
     for (const x of sel.values()) { if (x.built) for (const q of x.built.problems) put(x.st.id, q); if (x.st.error) put(x.st.id, x.st.error); }
     for (const h of hits) {
       const msg = `${partName(h.a)} נכנס ל${partName(h.b)} בעומק ${h.depth.toFixed(1)} מ"מ`;

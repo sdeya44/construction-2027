@@ -1,3 +1,4 @@
+import {blockedTypes,getCuration} from './catalog-curation';
 import { useSyncExternalStore } from 'react';
 import { defer, needs, record, RUNS, undefer, type RunId } from '../checks/centre';
 import type { CheckId } from '../checks/coverage';
@@ -62,7 +63,7 @@ async function strengthenOnce(): Promise<boolean> {
   for (const [i, id] of own.entries()) {
     setUi({ toast: { text: `מחזק מחבר ${i + 1} מתוך ${own.length}…` } }); await new Promise((r) => setTimeout(r));
     if (get().p !== p0) { toast('הפרויקט השתנה, והחיזוק הופסק', true); return false; }
-    const r = strengthen(p0, id); if (r) got[id] = r.choice;
+    const r = strengthen(p0, id,blockedTypes(getCuration())); if (r) got[id] = r.choice;
   }
   const n = ids.filter((id) => got[id]).length, left = ids.length - n; if (n) keepChecks(() => commit((p) => ({ ...p, joints: { ...p.joints, ...got }, ...(Object.keys(details).length ? { details: { ...p.details, ...details } } : {}) })));
   if (Object.keys(sized).length) { await settled(); await compute(Object.keys(sized)); }

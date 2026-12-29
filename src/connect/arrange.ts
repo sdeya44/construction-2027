@@ -5,7 +5,7 @@ import type { Family as ProfileFamily } from '../profiles/library';
 import { sec as secOf } from '../profiles/sec';
 import { buildStructure, defaultParams, generatorOf } from '../structures';
 import { faceJoint } from './conntype';
-import { derive, type JointState } from './engine';
+import { allElems, derive, type JointState } from './engine';
 import { preferred, typesFor } from './registry';
 import { isStudio } from './studio';
 import type { Site } from './site';
@@ -125,6 +125,6 @@ export function cutout(local: Project, id: string, choice: ConnChoice | null): {
   const j = derive(choice ? { ...local, joints: { ...local.joints, [id]: choice } } : local, true).joints.get(id); if (!j) return null;
   const s = j.site, keep = new Set([s.sec.id, s.main?.id, s.sec2?.id, j.type?.corner ? s.mate?.id : undefined]), hL = Number(j.params.hL) || 0, R = Math.max(430, 1.5 * Math.max(...[s.sec, s.main, s.sec2, j.type?.corner ? s.mate : undefined].flatMap((m) => (m ? [secOf(m.profile).h] : []))) + 220, hL ? hL + 450 : 0);
   const clip = (e: Elem): Elem => { const d = norm(sub(e.b, e.a)), len = Math.hypot(e.b.x - e.a.x, e.b.y - e.a.y, e.b.z - e.a.z), t = Math.max(0, Math.min(len, dot(sub(s.p, e.a), d))), at = (k: number): Vec3 => { const q = scale(d, k); return { x: e.a.x + q.x, y: e.a.y + q.y, z: e.a.z + q.z }; }, lo = Math.max(0, t - R), hi = Math.min(len, t + R); return { ...e, a: at(lo), b: at(hi) }; };
-  const els = local.elements.filter((e) => keep.has(e.id)).map(clip); if (els.length < keep.size - (keep.has(undefined) ? 1 : 0)) return null;
+  const els = allElems(local).filter((e) => keep.has(e.id)).map(clip); if (els.length < keep.size - (keep.has(undefined) ? 1 : 0)) return null;
   return { p: { ...local, objects: [], overrides: {}, splices: {}, elements: els, joints: choice ? { [id]: choice } : local.joints[id] ? { [id]: local.joints[id]! } : {}, autoConnect: true }, id };
 }

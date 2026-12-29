@@ -1,0 +1,7 @@
+# QA 9.3.0
+- Single HTML and modular TypeScript/Vite production builds passed (existing chunk size and browser externalization warnings).
+- Full suite on first 9.3 build: 1029 passed, 156 skipped. Final source run: 1028 passed, 156 skipped, one time-out (20 s) in existing purlin movement/fly support test while browser tests ran concurrently. Exact failed test passed on isolated rerun (11.82 s tests duration); no assertion failure recorded. This is not a claim that the final concurrent run passed without timeout.
+- Final targeted suite: 9 passed (5 preview, 4 curation). All native template examples generated exact registered-type geometry; all 143 CAD catalog entries have an existing snapshot or clearly labeled source-family reference.
+- Real Chromium on a generated shed: actual thumbnail, enlarged image; independent example for incompatible entry, load blocked; CAD source images; archive in editor and restore in standalone library; existing project joints/elements/objects preserved; explicit load changes draft, discard preserves model. Zero page errors.
+- Chromium regression on company curation: archive/restore, favorite, duplicate/delete, preference export. Connection Studio regression: learning, verified new rule saved and applied, independent drafts, zero page errors.
+- No live external CAD calculation was tested during this upgrade. Source-family snapshots are not the exact recalculated CAD part on selected profiles.
