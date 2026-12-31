@@ -21,8 +21,8 @@ describe('Common assembly pose closure',()=>{
   expect(j.b!.bolts.length).toBe(16);expect(j.b!.plates.length).toBe(7);expect(recipeGraph(c,j).cycles).toEqual([]);
   expect(m.issues.filter(x=>x.severity==='error')).toEqual([]);
   expect(validDefinition({...c,id:'example',name:'global assembly',family:'beamColumn'})).toBe(true);
-  writeFileSync('examples/assembly-pro.k27',JSON.stringify({...p,meta:{...p.meta,name:'KAYAN 4.0 | הרכבה משותפת'},joints:{...p.joints,'B:a':c}},null,2));
-  writeFileSync('examples/assembly-pro-start.k27',JSON.stringify({...p,meta:{...p.meta,name:'KAYAN 4.0 | התחלת עבודה'}},null,2));
+  if(process.env.KAYAN_WRITE_DEMO==='1')writeFileSync('examples/assembly-pro.k27',JSON.stringify({...p,meta:{...p.meta,name:'KAYAN 4.0 | הרכבה משותפת'},joints:{...p.joints,'B:a':c}},null,2));
+  if(process.env.KAYAN_WRITE_DEMO==='1')writeFileSync('examples/assembly-pro-start.k27',JSON.stringify({...p,meta:{...p.meta,name:'KAYAN 4.0 | התחלת עבודה'}},null,2));
  });
  it('recalculates offsets from h after profile revision, not seed positions or literal distances',()=>{
   const p=fixture(),c=flangeClosureExample(p,derive(p).joints.get('B:a')!),a=build(p,c).joints.get('B:a')!,q=structuredClone(p);q.elements[1]!.profile='IPE330';

@@ -68,8 +68,8 @@ describe('Structure Restore 8: actual native model, not an overlay',()=>{
 it('writes valid native start and restored example projects',()=>{
  const p=newProject('סככה - עריכה לפי צירים');
  p.objects=[{...obj(undefined,{span:10000,bays:[4000,5000,6000],height:6000,column:'HEA240',rafter:'IPE300',purlin:'Z200x80x20x2',eave:'RHS120x80x5'}),name:'סככה 10 × 15 מ׳'}];
- writeFileSync('examples/structure-restore-start.k27',JSON.stringify(p,null,2));
+ if(process.env.KAYAN_WRITE_DEMO==='1')writeFileSync('examples/structure-restore-start.k27',JSON.stringify(p,null,2));
  const q=structuredClone(p),l=defaultLayout();l.left=900;l.right=600;l.front=300;l.back=450;l.customBracing=true;l.walls[cellKey(0,'0','1')]='B';l.walls[cellKey(1,'1','2')]='truss';l.roofs[bayKey('0','1')]=true;l.knees[kneeKey(0,'0',1)]=true;l.roofTrusses['3']={...trussDefault(),depth:1500,pattern:'pratt',panels:8};l.omit[colKey(0,'2')]='beam';l.transferBeam='IPE450';l.purlins.L={...purlinDefault(),mode:'even',first:200,last:200};l.purlins.R={...purlinDefault(),mode:'fixed',first:180,last:180,step:1100};
  q.meta.name='סככה מורחבת - ביקורת גאומטריה';q.objects[0]!.params.layout=JSON.stringify(l);
- const b=buildStructure(q.objects[0]!); expect(b.issues.filter(i=>i.severity==='error')).toEqual([]);writeFileSync('examples/structure-restore-demo.k27',JSON.stringify(q,null,2));
+ const b=buildStructure(q.objects[0]!); expect(b.issues.filter(i=>i.severity==='error')).toEqual([]);if(process.env.KAYAN_WRITE_DEMO==='1')writeFileSync('examples/structure-restore-demo.k27',JSON.stringify(q,null,2));
 });

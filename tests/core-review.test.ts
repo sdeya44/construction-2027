@@ -76,7 +76,7 @@ describe('Review file evidence',()=>{
    const obj=Object.keys(entries).find(k=>k.endsWith('.obj'))!;expect(strFromU8(entries[obj]!)).toEqual(reviewObj(r,q));expect(strFromU8(entries[obj]!).split('\n').filter(l=>l.startsWith('v '))).toHaveLength(q.mesh.verts.length/3);
    expect(Object.isFrozen(r.parts[0]!.mesh.verts)).toBe(true);
    expect(await coreReviewPdf(r)).toBeInstanceOf(Uint8Array);
-   writeFileSync('docs/fabrication-core/'+name+'-review.zip',file);writeFileSync('docs/fabrication-core/'+name+'-review.pdf',entries['geometry-review.pdf']!);
+   if(process.env.KAYAN_WRITE_DEMO==='1')writeFileSync('docs/fabrication-core/'+name+'-review.zip',file);if(process.env.KAYAN_WRITE_DEMO==='1')writeFileSync('docs/fabrication-core/'+name+'-review.pdf',entries['geometry-review.pdf']!);
    console.log('REVIEW',name,'pages',pdf.getPageCount(),'files',Object.keys(entries));
   }
  });

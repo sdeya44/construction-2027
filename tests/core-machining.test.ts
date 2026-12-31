@@ -42,7 +42,7 @@ describe('Geometry core: owned actual subtraction and dimensional solve',()=>{
   const {p,c}=fixture(),{j,r}=verifySlot(p,c);
   console.log('DEMO',JSON.stringify({dimensions:j.b!.dimensionEvidence,measures:r.measure,overlap:r.fit,depth:r.resolution?.depth}));
   expect(validDefinition({...c,id:'core-demo',name:'חריץ נגזר',family:'brace'})).toBe(true);
-  writeFileSync('examples/geometry-core-start.k27',JSON.stringify(p,null,2));writeFileSync('examples/geometry-core-slot.k27',JSON.stringify({...p,joints:{...p.joints,'R:a':c}},null,2));
+  if(process.env.KAYAN_WRITE_DEMO==='1')writeFileSync('examples/geometry-core-start.k27',JSON.stringify(p,null,2));if(process.env.KAYAN_WRITE_DEMO==='1')writeFileSync('examples/geometry-core-slot.k27',JSON.stringify({...p,joints:{...p.joints,'R:a':c}},null,2));
  });
  it.each([['RHS100x100x5',20],['RHS120x80x5',40],['RHS80x80x4',25]] as const)('rebuilds at %s and %s degrees using the same definition',(profile,ang)=>{
   const {p,c}=fixture();p.elements[1]!.profile=profile;p.elements[1]!.b=v3(3200,0,1500+3200*Math.tan(ang*Math.PI/180));
@@ -56,7 +56,7 @@ describe('Geometry core: owned actual subtraction and dimensional solve',()=>{
   const item={...c,id:'core-demo',name:'חריץ נגזר',family:'brace'},data={app:'construction-2027',kind:'library',version:1,items:[item]};
   expect(parseLibrary(JSON.stringify(data)).ok[0]).toEqual(item);
   const broken=structuredClone(item);broken.coreCuts![0]!.id='';expect(parseLibrary(JSON.stringify({...data,items:[broken]})).bad).toBe(1);
-  writeFileSync('examples/geometry-core.k27lib',JSON.stringify(data,null,2));
+  if(process.env.KAYAN_WRITE_DEMO==='1')writeFileSync('examples/geometry-core.k27lib',JSON.stringify(data,null,2));
  });
  it('recomputes from actual changed plate thickness and gap',()=>{
   const {p,c}=fixture();c.vars!.find(q=>q.name==='tongueT')!.expr=12;c.vars!.find(q=>q.name==='fitGap')!.expr=2;
@@ -81,7 +81,7 @@ describe('Geometry core: owned actual subtraction and dimensional solve',()=>{
   const r=rows[0]!.resolution!;expect(machinedSpans(plate,add(r.origin,scale(r.x,35)),r.n).map(q=>q.t1-q.t0)[0]).toBeCloseTo(10,5);
   expect(volume(plate)).toBeCloseTo(rows[2]!.measure!.after,2);expect(m.byId.get('R')?.machining).toBeUndefined();expect(validDefinition({...c,id:'cuts',name:'cut plate',family:'brace'})).toBe(true);
   console.log('PLATE',rows.map(q=>q.measure));
-  writeFileSync('examples/geometry-core-plate.k27',JSON.stringify({...p,joints:{...p.joints,'R:a':c}},null,2));
+  if(process.env.KAYAN_WRITE_DEMO==='1')writeFileSync('examples/geometry-core-plate.k27',JSON.stringify({...p,joints:{...p.joints,'R:a':c}},null,2));
  });
  it.each(['missing','wrong-family','bad-contour','outside','entire','repeat'] as const)('blocks invalid machining atomically: %s',kind=>{
   const {p,c,ops}=plateFixture(),q=structuredClone(ops[0]!);
