@@ -1,3 +1,4 @@
+import { piecesOf } from '../model/pieces';
 import {excludedAt} from '../model/auto-connection-policy';
 import { RecipeFeatures, assembleRecipe } from './recipe';
 import { broken, brokenText, settle } from './links';
@@ -103,8 +104,8 @@ export function allElems(p: Project): Elem[] {
     const r: Elem = o ? { ...e, ...(o.profile ? { profile: o.profile } : {}), ...(o.material ? { material: o.material } : {}), ...(o.roll !== undefined ? { roll: (e.roll ?? 0) + o.roll } : {}), ...(o.buckling ? { buckling: o.buckling } : {}) } : e;
     const cuts = p.splices[e.id];
     if (!cuts?.length) { out.push(r); return; }
-    const d = sub(r.b, r.a), L = Math.hypot(d.x, d.y, d.z), ts = [0, ...cuts.filter((t) => t > 100 && t < L - 100).sort((a, b) => a - b), L];
-    ts.slice(1).forEach((t, i) => out.push({ ...r, id: ts.length > 2 ? `${r.id}~${i + 1}` : r.id, a: add(r.a, scale(d, ts[i]! / L)), b: add(r.a, scale(d, t / L)) }));
+    const d = sub(r.b, r.a), L = Math.hypot(d.x, d.y, d.z);
+    for (const q of piecesOf(r.id, L, cuts)) out.push({ ...r, id: q.id, a: add(r.a, scale(d, q.s0 / L)), b: add(r.a, scale(d, q.s1 / L)) });
   };
   for (const o of p.objects) for (const e of buildStructure(o, p.settings.stockLength).elems) push(e);
   p.elements.forEach(push);
@@ -532,7 +533,7 @@ function compute(p: Project, trustForces: boolean): Model {
   for (const t of det.through) issues.push({ code: 'THROUGH', severity: 'warning', elementId: t.a.id, relatedIds: [t.b.id], message: `${t.a.label} ו${t.b.label} מצטלבים באמצע`, fix: { kind: 'split', label: 'פיצול בנקודת המפגש', elementId: t.b.id, at: Math.round(t.tb) } });
   const maxL = Math.max(...p.settings.stockLengths, p.settings.stockLength);
   const parts = buildParts(st.members);
-  for (const q of parts) { const m = st.byId.get(q.memberId); if (m?.role && q.length > maxL) { const n = Math.ceil(q.length / maxL); issues.push({ code: 'LENGTH', severity: 'warning', elementId: m.id, message: `${m.label} ${m.profile} באורך ${(q.length / 1000).toFixed(2)} מ' ארוך ממוט הגלם (${maxL / 1000} מ')`, fix: { kind: 'splice', label: `חלוקה ל-${n} עם חיבור המשך`, elementId: m.id.replace(/~\d+$/, ''), at: Array.from({ length: n - 1 }, (_, i) => Math.round((q.length * (i + 1)) / n / 10) * 10) } }); } }
+  for (const q of parts) { const m = st.byId.get(q.memberId); if (m?.role && q.length > maxL) { const n = Math.ceil(q.length / maxL); issues.push({ code: 'LENGTH', severity: 'warning', elementId: m.id, message: `${m.label} ${m.profile} באורך ${(q.length / 1000).toFixed(2)} מ' ארוך ממוט הגלם (${maxL / 1000} מ')`, fix: { kind: 'splice', label: `חלוקה ל-${n} עם חיבור המשך`, elementId: m.id, at: Array.from({ length: n - 1 }, (_, i) => Math.round((q.length * (i + 1)) / n / 10) * 10) } }); } }
   const noLoad = [...sel.values()].filter((x) => x.st.type && x.st.family !== 'cross' && !x.st.report).length;
   if (noLoad) issues.push({ code: 'NOLOAD', severity: 'info', message: `${noLoad} מחברים ללא כוחות תכן: נבדקה הגאומטריה בלבד, לא החוזק` });
   const g = effectiveGrid(p);

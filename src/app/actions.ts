@@ -1,3 +1,4 @@
+import { MIN_PIECE, piecesOf, rekeyPieces, renameJoints, renameKey, rootOf } from '../model/pieces';
 import {blockedTypes,getCuration} from './catalog-curation';
 import { setValue, valueOf, type Value } from '../basis';
 import { makeApproval } from '../approval';
@@ -5,12 +6,12 @@ import { makeExternal, type NewExternal } from '../external';
 import { record, statuses } from '../checks/centre';
 import { strengthen } from '../connect/design';
 import type { ForcesStatus } from '../analysis/contract';
-import { orphans, statusOf } from '../connect/engine';
+import { allElems, orphans, statusOf } from '../connect/engine';
 import { FAMILY_NAME } from '../connect/registry';
 import { isStudio } from '../connect/studio';
 import { applyStudio, compute, computeStale, sizeStudio } from './connector';
 import { uid } from '../core/ids';
-import { add, dist, norm, scale, sub, type Vec3 } from '../core/vec';
+import { add, dist, dot, norm, scale, sub, type Vec3 } from '../core/vec';
 import { frameKey, parseForces } from '../connect/forces';
 import type { BucklingInput, ConnChoice, ConnParams, BoltEdit, Elem, Family, Fixity, IssueFix, JointComp, LibraryItem, ParamBound, ParamLink, PlateEdit, Project, Role, Steel, StructObj, SurfaceSetting } from '../model/types';
 import { buildStructure, defaultParams, generatorOf, keepIds } from '../structures';
@@ -24,7 +25,7 @@ import { commit, get, openJoint, releaseRefusals, select, setUi, toast } from '.
 /*
  * כל הפעולות על הפרויקט. החלוניות קוראות לפעולות האלה בלבד.
  */
-const rid = (id: string) => id.replace(/~\d+$/, '');
+const rid = rootOf;
 
 // ───────── מבנים ─────────
 export function addStructure(gen: string) {
@@ -92,8 +93,9 @@ function own(p: Project, ids: string[]): { p: Project; ids: string[] } {
     const v = p.overrides[id], { objId: _, ...r } = src, n = `${id}'`;
     add2.push({ ...r, id: n, ...(v?.profile ? { profile: v.profile } : {}), ...(v?.material ? { material: v.material } : {}), ...(v?.roll !== undefined ? { roll: (src.roll ?? 0) + v.roll } : {}), ...(v?.buckling ? { buckling: v.buckling } : {}) }); hide[id] = { ...v, hidden: true }; out.push(n);
   }
-  const re = (r: string) => add2.reduce((s, e) => { const old = e.id.slice(0, -1); return s.replace(`${old}~`, `${e.id}~`).replace(`${old}:`, `${e.id}:`).replace(`${old}@`, `${e.id}@`); }, r);
-  return { p: add2.length ? { ...p, elements: [...p.elements, ...add2], overrides: { ...p.overrides, ...hide }, joints: Object.fromEntries(Object.entries(p.joints).map(([k, x]) => [re(k), x])), loads: Object.fromEntries(Object.entries(p.loads).map(([k, x]) => [re(k), x])), splices: Object.fromEntries(Object.entries(p.splices).map(([k, x]) => [hide[k] ? `${k}'` : k, x])) } : p, ids: out };
+  if (!add2.length) return { p, ids: out };
+  const { p: q } = renameJoints(p, (r) => { const root = rootOf(r.id); return hide[root] ? { ...r, id: `${root}'${r.id.slice(root.length)}` } : r; });
+  return { p: { ...q, elements: [...p.elements, ...add2], overrides: { ...p.overrides, ...hide }, splices: Object.fromEntries(Object.entries(p.splices).map(([k, x]) => [hide[k] ? `${k}'` : k, x])) }, ids: out };
 }
 export function addElement(role: Role, profile: string, a: Vec3, b: Vec3): string | null {
   if (dist(a, b) < 50) return null; const id = uid('e'), d = norm(sub(b, a));
@@ -108,7 +110,26 @@ export function editElements(ids: string[], v: { profile?: string; material?: St
     return { ...p, elements: p.elements.map((e) => (set.has(e.id) ? { ...e, ...v } : e)), overrides: o };
   }, key);
 }
-export function resetElements(ids: string[]) { const s = new Set(ids.map(rid)); commit((p) => ({ ...p, overrides: dropKeys(p.overrides, (k) => s.has(k)), splices: dropKeys(p.splices, (k) => s.has(k)) })); }
+/** פעולה שמעבירה הגדרות בין קטעים צריכה מודל מחושב, כדי לדעת איפה כל צומת */
+const ready = () => { if (!get().busy && !get().failed) return true; toast('המודל עדיין מחושב. יש לנסות שוב בעוד רגע', true); return false; };
+const gone = (lost: string[]) => { const n = new Set(lost).size; if (n) toast(n === 1 ? 'הגדרות של מחבר שאינו קיים עוד הוסרו. ביטול מחזיר אותן' : `הגדרות של ${n} מחברים שאינם קיימים עוד הוסרו. ביטול מחזיר אותן`, false, true); };
+/** האלמנט השלם כפי שהוא מוצג, לפני החלוקה לקטעים */
+function whole(p: Project, root: string) {
+  const e = allElems({ ...p, splices: dropKeys(p.splices, (k) => k === root) }).find((x) => x.id === root); if (!e) return null;
+  const L = dist(e.a, e.b), d = norm(sub(e.b, e.a)), sites = get().m.sites;
+  /** מקום הצומת לאורך האלמנט, מהמודל שלפני השינוי */
+  const at = (key: string) => { const s = sites.get(key); return s ? dot(sub(s.p, e.a), d) : null; };
+  return { e, L, d, at, was: piecesOf(root, L, p.splices[root]) };
+}
+/** קובע את חיבורי ההמשך של אלמנט, וההגדרות של כל צומת נשארות במקומן */
+function recut(p: Project, root: string, cuts: number[]): { p: Project; lost: string[] } {
+  const w = whole(p, root), splices = dropKeys(p.splices, (k) => k === root); if (!w) return { p: { ...p, splices }, lost: [] };
+  const now = piecesOf(root, w.L, cuts), r = rekeyPieces(p, w.was, now, w.at);
+  return { p: { ...r.p, splices: now.length > 1 ? { ...splices, [root]: now.slice(1).map((q) => q.s0) } : splices }, lost: r.lost };
+}
+export function resetElements(ids: string[]) { const s = new Set(ids.map(rid)); let lost: string[] = [];
+  if ([...s].some((id) => get().p.splices[id]) && !ready()) return;
+  commit((p) => { let q = p; for (const id of s) if (p.splices[id]) { const r = recut(q, id, []); q = r.p; lost.push(...r.lost); } return { ...q, overrides: dropKeys(q.overrides, (k) => s.has(k)) }; }); gone(lost); }
 export function deleteElements(ids: string[]) {
   const s = new Set(ids.map(rid)); if (!s.size) return;
   commit((p) => { const free = new Set(p.elements.map((e) => e.id)), o = { ...p.overrides }; for (const id of s) if (!free.has(id)) o[id] = { ...o[id], hidden: true }; return { ...p, elements: p.elements.filter((e) => !s.has(e.id)), overrides: o }; });
@@ -127,13 +148,52 @@ export function moveElements(ids: string[], d: Vec3, copy: boolean, n = 1) {
   });
   select(sel); toast(copy ? (sel.length === 1 ? 'נוצר עותק' : `נוצרו ${sel.length} עותקים`) : 'הוזז', false, true);
 }
-export function moveEnd(id: string, end: 'a' | 'b', v: Vec3) { let s: string[] = []; commit((p0) => { const o = own(p0, [id]); s = o.ids; return { ...o.p, elements: o.p.elements.map((e) => (e.id === s[0] ? { ...e, [end]: v } : e)) }; }, `end-${id}-${end}`); select(s); }
-export function splitElement(id: string, at: number) {
-  const e = get().m.elems.find((x) => x.id === id); if (!e) return; const L = dist(e.a, e.b); if (at < 100 || at > L - 100) { toast('נקודת הפיצול קרובה מדי לקצה', true); return; }
-  let s: string[] = [];
-  commit((p0) => { const o = own(p0, [id]), base = o.p.elements.find((x) => x.id === o.ids[0])!, m = add(e.a, scale(norm(sub(e.b, e.a)), at)), n: Elem = { ...base, id: uid('e'), a: m, b: e.b }; s = [base.id, n.id]; return { ...o.p, elements: [...o.p.elements.map((x) => (x.id === base.id ? { ...x, a: e.a, b: m } : x)), n] }; }); select(s);
+export function moveEnd(id: string, end: 'a' | 'b', v: Vec3) {
+  const root = rid(id), w = whole(get().p, root); if (!w) return;
+  if (w.was.length > 1) {
+    const i = w.was.findIndex((q) => q.id === id);
+    if (i >= 0 && (end === 'a' ? i > 0 : i < w.was.length - 1)) { toast('בקצה הזה יש חיבור המשך. אפשר להזיז רק את קצות האלמנט השלם', true); return; }
+    if (!ready()) return;
+  }
+  let s: string[] = [], lost: string[] = [];
+  commit((p0) => {
+    let p = p0; const x = whole(p0, root)!;
+    if (x.was.length > 1) {
+      // חיבורי ההמשך נשארים במקומם בחלל, והמרחקים נמדדים מההתחלה החדשה
+      const shift = end === 'a' ? dot(sub(v, x.e.a), x.d) : 0, L = end === 'a' ? dist(v, x.e.b) : dist(x.e.a, v);
+      const now = piecesOf(root, L, x.was.slice(1).map((q) => q.s0 - shift)), r = rekeyPieces(p0, x.was.map((q) => ({ ...q, s0: q.s0 - shift, s1: q.s1 - shift })), now, (k) => { const t = x.at(k); return t === null ? null : t - shift; });
+      lost = r.lost; const rest = dropKeys(r.p.splices, (k) => k === root); p = { ...r.p, splices: now.length > 1 ? { ...rest, [root]: now.slice(1).map((q) => q.s0) } : rest };
+    }
+    const o = own(p, [root]); s = o.ids; return { ...o.p, elements: o.p.elements.map((e) => (e.id === s[0] ? { ...e, [end]: v } : e)) };
+  }, `end-${id}-${end}`);
+  select(get().p.splices[s[0]!]?.length ? s.map((q) => (end === 'a' ? `${q}~1` : `${q}~${get().p.splices[q]!.length + 1}`)) : s); gone(lost);
 }
-export const setSplices = (id: string, at: number[]) => commit((p) => ({ ...p, splices: at.length ? { ...p.splices, [rid(id)]: at } : dropKeys(p.splices, (k) => k === rid(id)) }));
+/** שני אלמנטים נפרדים. at: מרחק מתחילת האלמנט או הקטע שנבחר. חיבורי ההמשך וההגדרות נשארים במקומם. */
+export function splitElement(id: string, at: number) {
+  const root = rid(id), w = whole(get().p, root), piece = w?.was.find((q) => q.id === id); if (!w || !piece) return;
+  if (at < MIN_PIECE || at > piece.s1 - piece.s0 - MIN_PIECE) { toast('נקודת הפיצול קרובה מדי לקצה', true); return; }
+  if (!ready()) return;
+  let s: string[] = [], lost: string[] = [];
+  commit((p0) => {
+    const { e, L, d, at: pos, was } = whole(p0, root)!, t = piece.s0 + at, cuts = was.slice(1).map((q) => q.s0), taken = new Set([...allElems(p0).map((x) => rid(x.id)), ...Object.keys(p0.overrides), ...p0.elements.map((x) => x.id)]);
+    const o = own(p0, [root]), base = o.p.elements.find((x) => x.id === o.ids[0])!;
+    // שם שנגזר מהמקור ממוין לידו, ולכן צומת עם אלמנט שלישי אינו מחליף צדדים
+    let n = 2; while (taken.has(`${base.id}.s${n}`)) n++; const nid = `${base.id}.s${n}`;
+    const left = cuts.filter((c) => c < t), right = cuts.filter((c) => c > t).map((c) => c - t), A = piecesOf(base.id, t, left), B = piecesOf(nid, L - t, right);
+    const old = was.map((q) => ({ ...q, id: base.id + q.id.slice(root.length) })), names = new Map(Object.keys({ ...p0.joints, ...p0.loads, ...p0.fixity, ...p0.autoConnectionPolicy?.existing }).map((k) => [renameKey(k, (r) => (rid(r.id) === root ? { ...r, id: base.id + r.id.slice(root.length) } : r))!.key, k]));
+    const r = rekeyPieces(o.p, old, [...A, ...B.map((q) => ({ ...q, s0: q.s0 + t, s1: q.s1 + t }))], (k) => pos(names.get(k) ?? k)); lost = r.lost;
+    const m = add(e.a, scale(d, t)), rest = dropKeys(r.p.splices, (k) => k === base.id);
+    s = [A[A.length - 1]!.id, B[0]!.id];
+    return { ...r.p, splices: { ...rest, ...(A.length > 1 ? { [base.id]: A.slice(1).map((q) => q.s0) } : {}), ...(B.length > 1 ? { [nid]: B.slice(1).map((q) => q.s0) } : {}) }, elements: [...r.p.elements.map((x) => (x.id === base.id ? { ...x, a: e.a, b: m } : x)), { ...base, id: nid, a: m, b: e.b }] };
+  }); select(s); gone(lost);
+}
+/** חיבורי המשך נוספים. at: מרחקים מתחילת האלמנט או הקטע שנבחר. חיבורים קיימים נשארים. */
+export function addSplices(id: string, at: number[]) {
+  const root = rid(id), w = whole(get().p, root), piece = w?.was.find((q) => q.id === id); if (!w || !piece || !at.length) return;
+  if (at.some((t) => t < MIN_PIECE || t > piece.s1 - piece.s0 - MIN_PIECE)) { toast('חיבור ההמשך קרוב מדי לקצה או לחיבור המשך אחר', true); return; }
+  if (!ready()) return; let lost: string[] = [];
+  commit((p) => { const x = whole(p, root)!, r = recut(p, root, [...x.was.slice(1).map((q) => q.s0), ...at.map((t) => piece.s0 + t)]); lost = r.lost; return r.p; }); select([]); gone(lost);
+}
 
 // ───────── מחברים ─────────
 export const setJoint = (ids: string[], c: ConnChoice | null, key = '') => commit((p) => { const j = { ...p.joints }; for (const id of ids) if (c) j[id] = c; else delete j[id]; return { ...p, joints: j }; }, key);
@@ -245,7 +305,7 @@ export function applyFix(f: IssueFix) {
   if (f.kind === 'forces') { clearForces(); return; }
   if (f.kind === 'studio') { void compute(f.jointIds); return; }
   if (f.kind === 'connect') { commit((p) => ({ ...p, autoConnect: true })); return; }
-  if (f.kind === 'splice') { setSplices(f.elementId, f.at); return; }
+  if (f.kind === 'splice') { addSplices(f.elementId, f.at); return; }
   if (f.kind === 'split') { splitElement(f.elementId, f.at); return; }
   if (f.type === 'auto') { setJoint(f.jointIds, null); return; }
   if (f.type) { setJoint(f.jointIds, { type: f.type, ...(f.params ? { params: f.params } : {}) }); return; }

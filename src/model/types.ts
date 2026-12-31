@@ -512,6 +512,7 @@ export interface ValidationIssue {
 /** תיקון בלחיצה: מתואר כנתונים, מבוצע במקום אחד */
 export type IssueFix =
   | { kind: 'joint'; label: string; jointIds: string[]; type?: string; params?: ConnParams }
+  /** at: מרחקים מתחילת האלמנט או הקטע elementId */
   | { kind: 'splice'; label: string; elementId: string; at: Mm[] }
   | { kind: 'connect'; label: string }
   | { kind: 'purge'; label: string }

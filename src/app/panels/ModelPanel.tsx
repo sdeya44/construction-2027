@@ -135,7 +135,7 @@ function ElemPanel({ ids }: { ids: string[] }) {
     {one && <Section title="קצוות ופיצול" open={!one.objId}>
       {(['a', 'b'] as const).map((e) => <div className="xyz" key={e}><h4>{e === 'a' ? 'התחלה' : 'סוף'}</h4>{(['x', 'y', 'z'] as const).map((k) => <Num key={k} label={k.toUpperCase()} unit="מ׳" scale={1000} step={0.1} value={one[e][k]} onChange={(v) => v !== undefined && A.moveEnd(one.id, e, { ...one[e], [k]: v })} />)}</div>)}
       <Num label="מרחק מההתחלה" unit="מ׳" scale={1000} step={0.5} optional value={at} min={100} max={Math.max(100, L - 100)} onChange={setAt} />
-      <div className="row2"><Btn disabled={at === undefined} onClick={() => at !== undefined && A.splitElement(one.id, at)} title="שני אלמנטים נפרדים">פיצול</Btn><Btn disabled={at === undefined} onClick={() => at !== undefined && A.setSplices(one.id, [...(p.splices[one.id.replace(/~\d+$/, '')] ?? []), at].sort((x, y) => x - y))} title="האלמנט נשאר אחד ומקבל מחבר המשך">חיבור המשך</Btn></div>
+      <div className="row2"><Btn disabled={at === undefined} onClick={() => at !== undefined && A.splitElement(one.id, at)} title="שני אלמנטים נפרדים">פיצול</Btn><Btn disabled={at === undefined} onClick={() => at !== undefined && A.addSplices(one.id, [at])} title="האלמנט נשאר אחד ומקבל מחבר המשך">חיבור המשך</Btn></div>
       {one.objId && <p className="note">שינוי מיקום של אלמנט ממבנה הופך אותו לאלמנט חופשי. שאר המבנה ממשיך להתעדכן.</p>}
     </Section>}
     <Btn kind="danger" onClick={() => A.deleteElements(ids)}>מחיקה</Btn>
