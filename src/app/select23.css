@@ -1,0 +1,42 @@
+.cad17 .stage .dock23{gap:5px;bottom:45px;right:16px;width:max-content;max-width:calc(100% - 203px);box-sizing:border-box;padding:9px 11px;border-radius:9px;box-shadow:0 8px 26px #0b253b22}
+.identity23,.caption23,.inspect23 header,.inspect23 button,.inspect23 label,.back23{display:flex;align-items:center;gap:10px}
+.identity23{width:100%;border-bottom:1px solid var(--line);padding-bottom:7px}
+.identity23 svg{width:40px;height:36px}
+.identity23 strong{font-size:15px;margin-inline-end:auto}
+.identity23 small,.inspect23 small{display:block;color:var(--mut);font-size:12px;font-weight:400;line-height:1.45}
+.identity23 button,.inspect23 button,.back23{border:none;background:var(--soft);color:var(--ink);padding:8px 11px;font:inherit;font-weight:600;border-radius:5px}
+.identity23 button:hover,.inspect23 button:hover{color:var(--accent);background:var(--tint)}
+.identity23 button[aria-pressed=true],.inspect23 button[aria-pressed=true],.inspect23 button[type=submit],.stage .back23{background:#086f6e;color:white}
+.stage .inspect23,.stage .back23{position:absolute;z-index:6;left:16px;top:76px}
+.stage .inspect23{background:var(--panel);color:var(--ink);width:318px;max-width:85%;box-shadow:0 9px 32px #1234512b;border:1px solid var(--line2);border-radius:9px;max-height:calc(100% - 260px);overflow:auto;font-size:14px}
+.stage:has(.inspect23) .cube22,.stage:has(.inspect23) .axis17{display:none}
+.inspect23 header{background:#132f49;color:white;padding:7px 13px;justify-content:space-between;position:sticky;top:0}
+.inspect23 header button{color:white;background:#ffffff18;font-size:18px;padding:3px 10px}
+.inspect23 section{padding:12px}
+.caption23,.inspect23 .param23{justify-content:space-between}
+.line23{width:100%;fill:var(--ink);font:bold 12px monospace}
+.line23 circle{cursor:pointer}
+.inspect23 .param23,.inspect23 .joints23 button{width:100%;margin-top:5px}
+.inspect23 .joints23 button{text-align:start}
+.inspect23 .joints23 b{border:1px solid #81bdbc;border-radius:4px;padding:4px;font:600 12px monospace}
+.inspect23 .joints23 code{margin-inline-start:auto}
+.inspect23 button[aria-pressed=true] small{color:#c1eae6}
+.inspect23 label{margin:8px 0;justify-content:space-between}
+.inspect23 input{width:128px;direction:ltr}
+.guide23{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+.impact23{font-size:13px;line-height:1.65;background:var(--tint);border-inline-start:3px solid var(--accent);padding:8px}
+.cad17 .stage .axis17 g:hover rect{fill:#0a766f}
+.cad17 .stage .axis17 g:hover text{fill:white}
+@media(max-width:1100px){.identity23{flex-wrap:wrap}.cad17 .stage .dock23{max-width:calc(100% - 48px);bottom:70px}.stage .inspect23{top:52px;max-height:calc(100% - 300px)}}
+.cad17 .status161 button.gate23{color:var(--accent);font-weight:700;background:var(--tint)}
+.report23{display:grid;gap:14px;white-space:normal;color:var(--ink);font-size:14px;min-width:min(400px,70vw)}
+.totals23,.report23 footer{display:flex;justify-content:space-between;gap:10px}
+.totals23 span{flex:1;background:var(--soft);border-radius:6px;padding:12px;text-align:center}
+.totals23 strong{font-size:23px;display:block;color:var(--accent)}
+.report23 section{padding:12px;border-inline-start:4px solid #129784;background:var(--soft)}
+.report23 section[data-block=true]{border-color:#ed9f34}
+.report23 p{margin:7px 0 0;line-height:1.5}
+.report23 details{max-height:170px;overflow:auto}
+.report23 details button{display:block;color:var(--ink);text-align:right;margin:3px 0}
+.status161 .report23 footer button{background:#0a726c;color:white;padding:9px 15px}
+.status161 .report23 small{color:var(--mut);white-space:normal;display:block}

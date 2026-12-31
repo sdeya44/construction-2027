@@ -1,3 +1,4 @@
+import {transverse,parseLayout} from '../structures/shed-layout'
 import { add, dot, len, scale, sub, type Vec3 } from '../core/vec';
 import type { JointState } from '../connect/engine';
 import { faceJoint } from '../connect/conntype';
@@ -187,7 +188,7 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
   const wind = (o: Project['objects'][number], all: Surface[], loc: (q: Vec3) => Axis, ax: Axis, ay: Axis) => {
     const no = (why = '') => { noWind.push(why ? `${o.name} (${why})` : o.name); }, E = enclosure(all, (id) => p.surfaces[id] ?? {}, D.open, loc), cano = o.gen === 'canopy', R = new Reader(o, generatorOf(o.gen).params);
     if (o.gen !== 'shed' && !cano) return no(); if (E.kind === 'none') return no(E.why);
-    const mono = cano || R.str('roof') === 'mono', n = cano ? 1 : R.num('nspan'), S = cano ? R.num('front') + R.num('back') : R.num('span') * (mono ? n : 1), sl = R.num('slope') / 100, slope = (Math.atan(sl) * 180) / Math.PI, h = R.num('height') - (cano ? R.num('back') * sl : 0);
+    const mono = cano || R.str('roof') === 'mono', n = cano ? 1 : R.num('nspan'), S = cano ? R.num('front') + R.num('back') : transverse(R.num('span'),mono?n:1,parseLayout(o.params.layout).layout).reduce((s,v)=>s+v,0), sl = R.num('slope') / 100, slope = (Math.atan(sl) * 180) / Math.PI, h = R.num('height') - (cano ? R.num('back') * sl : 0);
     const base = { object: o.id, shape: 'gable' as const, span: S, length: R.spans('bays').reduce((a, b) => a + b, 0), eave: h, ridge: h + (mono ? S : S / 2) * sl, slope, ax, ay };
     if (E.kind === 'closed') { if (mono || n !== 1) return no(); shapes.push({ ...base, ...(E.open ? { open: E.open } : {}) }); if (E.note) notes.push(`${o.name}: ${E.note}`); return; }
     if (!mono && n !== 1) return no('גג פתוח בכמה מפתחים אינו נתמך'); if (slope > 30) return no('גג פתוח בשיפוע מעל 30°: אין מקדמים בתקן'); if (D.open.phi === null) return no('חסר ערך: חסימה מתחת לגג פתוח, φ. קובעים אותו בהגדרות הנדסיות, רוח ושלג');

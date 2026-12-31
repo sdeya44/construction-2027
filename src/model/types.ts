@@ -38,6 +38,7 @@ export interface Elem {
 
 /** מבנה פרמטרי: מחולל + מידות. האלמנטים נגזרים ממנו בכל חישוב. */
 export interface StructObj {
+  placement26?: import("../structures/placement").Binding;
   id: string;
   gen: string;
   name: string;
@@ -338,7 +339,7 @@ export interface MarkRegistry {
 
 export interface RevisionEntry { rev: string; date: string; note: string; status: 'approved' | 'draft' }
 /** אישור הנדסי מרוכז למהדורה. open: מה שהתוכנה לא השלימה ברגע האישור, והמאשר לקח על עצמו לפי האסמכתא. */
-export interface Approval { rev: string; key: string; by: string; license: string; ref: string; at: string; open: { id: string; name: string; state: string }[] }
+export interface Approval { fabricationKey?: string; rev: string; key: string; by: string; license: string; ref: string; at: string; open: { id: string; name: string; state: string }[] }
 /** חישוב של מתכנן מחוץ לתוכנה. group: סוגר קבוצות בדיקה (checks). אחרת: אלמנטים ומחברים (items) */
 export interface ExternalCalc {
   id: string; rev: string; group: boolean; checks: string[]; items: string[];
@@ -357,6 +358,8 @@ export interface Deferral { why: string; by: string; at: string }
 export interface Checks { runs: Partial<Record<CheckId, CheckRun>>; defer: Partial<Record<CheckId, Deferral>> }
 
 export interface Project {
+  modular24?: {version:1|2; cells:number[][];rules?:import("../structures/storeys").FloorRules};
+  reviewDims?: import("../drawing/manual151").ReviewDim[];
   schemaVersion: 2;
   app: 'construction-2027';
   id: string;

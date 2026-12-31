@@ -31,7 +31,7 @@ export interface TitleInfo {
 /** תיבת הלוגו על הנייר (מ"מ, ראשית למטה משמאל) */
 export const logoBox = (s: Sheet) => (isCompact(s) ? { x: 35, y: 10.7, w: 13, h: 7.6 } : { x: 20 + 66, y: 10 + TB_H - 8.4, w: 44, h: 7.8 });
 
-export interface Sheet { size: SheetSize; w: number; h: number; ents: Ent[]; title: TitleInfo; scale: number; /** הדפסה בשחור-לבן (ברירת מחדל) */ mono?: boolean }
+export interface Sheet { plateView?:import("./manual151").PlateView; size: SheetSize; w: number; h: number; ents: Ent[]; title: TitleInfo; scale: number; /** הדפסה בשחור-לבן (ברירת מחדל) */ mono?: boolean }
 
 /** עט לכל שכבה: [r,g,b] 0..1, עובי מ"מ (ISO 128), מקף. מצב שחור-לבן: הבחנה בעובי וסוג קו בלבד. */
 export function penOf(layer: Layer, mono: boolean): [[number, number, number], number, number[]?] {

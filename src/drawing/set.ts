@@ -1,3 +1,6 @@
+import {placeValues} from "./placement";
+import {shownMm} from "./printed-mm";
+import {steelManifest} from '../fab/manifest';
 import { strToU8, zipSync } from 'fflate';
 import { cross, dot, norm, sub, type Vec3 } from '../core/vec';
 import type { Model } from '../connect/engine';
@@ -123,7 +126,7 @@ export function jointSheet(p: Project, d: Model, fab: Fabrication, id: string, n
       const mk = fab.parts.find((x) => x.memberId === m.id)?.mark, xs = pts.map((x) => x.x), ys = pts.map((x) => x.y);
       if (mk && (flat || i === 0) && !dimmed.has(`m${mk}${Math.round(xs[0]! / 30)}${Math.round(ys[0]! / 30)}`)) dimmed.add(`m${mk}${Math.round(xs[0]! / 30)}${Math.round(ys[0]! / 30)}`), labels.push({ p: view.p((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2), s: mk, h: 2.5, layer: 'MARK', bold: true });
       const dk = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)].map(Math.round).join();
-      if (flat && !dimmed.has(dk)) { dimmed.add(dk); view.dim({ x: Math.min(...xs), y: Math.min(...ys) }, { x: Math.max(...xs), y: Math.min(...ys) }, { x: 1, y: 0 }, -7); view.dim({ x: Math.min(...xs), y: Math.min(...ys) }, { x: Math.min(...xs), y: Math.max(...ys) }, { x: 0, y: 1 }, 7); }
+      if (flat && !dimmed.has(dk)) { dimmed.add(dk); view.dim({ x: Math.min(...xs), y: Math.min(...ys) }, { x: Math.max(...xs), y: Math.min(...ys) }, { x: 1, y: 0 }, -7, axisLabel(Math.max(...xs)-Math.min(...xs))); view.dim({ x: Math.min(...xs), y: Math.min(...ys) }, { x: Math.min(...xs), y: Math.max(...ys) }, { x: 0, y: 1 }, 7, axisLabel(Math.max(...ys)-Math.min(...ys))); }
     }
     const vn = cross(q.v.x, q.v.y);
     for (const bo of c.bolts) { const e = pr(bo.p, q.v); if (Math.abs(dot(bo.axis, vn)) > 0.98) { view.circle(e, bo.hole / 2); view.line({ x: e.x - bo.hole, y: e.y }, { x: e.x + bo.hole, y: e.y }, 'AXIS'); view.line({ x: e.x, y: e.y - bo.hole }, { x: e.x, y: e.y + bo.hole }, 'AXIS'); } else { const f = pr({ x: bo.p.x + bo.axis.x * bo.length, y: bo.p.y + bo.axis.y * bo.length, z: bo.p.z + bo.axis.z * bo.length }, q.v); view.line(e, f, 'AXIS'); } }
@@ -177,7 +180,7 @@ export function sheetSet(p: Project, d: Model, fab: Fabrication): SheetRef[] {
   for (const c of d.connections) if (c.bolts.length) { const j = d.joints.get(c.id)!, k = [c.type, j.type?.key, JSON.stringify(j.params), ...c.members.map((x) => d.byId.get(x)!.profile), ...c.parts.map((x) => fab.parts.find((q) => q.memberId === x)?.mark ?? '')].join('|'), h = js.get(k); if (h) h.ids.push(c.id); else js.set(k, { id: c.id, ids: [c.id] }); }
   let jn = 1;
   for (const e of js.values()) { const c = d.connById.get(e.id)!, number = `J-${String(jn++).padStart(2, '0')}`; out.push({ id: number, kind: 'joint', title: `${c.label}`, sub: `${c.members.map((x) => d.byId.get(x)!.profile).join(' / ')}, ${e.ids.length} צמתים`, number, joints: e.ids, make: () => jointSheet(p, d, fab, e.id, number) }); }
-  return out.map((x) => stamp({ ...x, make: () => stamp(x.make(), p, d, fab) }, p, d, fab));
+  return out.map((x) => stamp({ ...x, make: () => stamp(placeValues(x.make()), p, d, fab) }, p, d, fab));
 }
 
 export async function setPdf(r: Release, refs: SheetRef[]): Promise<Uint8Array> {
@@ -231,6 +234,8 @@ export async function productionZip(r: Release, want: PackParts, step: (s: strin
   put('00-external-calculations', docs);
   step('אריזה'); await wait();
   // עריכה בזמן ההפקה: החבילה לא נמסרת
+  if(r.kind==='production')files['00-steel-parts.json']=strToU8(steelManifest(r,want,np,files));
   assertRelease(r);
   return zipSync(files, { level: 6 });
 }
+function axisLabel(v:number){const d=shownMm(v);return Math.abs(d*10-Math.round(d*10))<1e-7?String(d):undefined}

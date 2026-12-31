@@ -1,0 +1,210 @@
+{
+ "schemaVersion": 2,
+ "app": "construction-2027",
+ "id": "prj-mybxywdc85f8lb1",
+ "meta": {
+  "name": "קמפוס • אולם ומשרדים",
+  "number": "",
+  "client": "",
+  "address": "",
+  "designer": "",
+  "drawnBy": ""
+ },
+ "settings": {
+  "steel": "S275",
+  "boltGrade": "8.8",
+  "stockLength": 12000,
+  "stockLengths": [
+   6000,
+   12000
+  ],
+  "kerf": 4,
+  "markTol": 0,
+  "sheetW": 3000,
+  "sheetH": 1500,
+  "nestMargin": 10,
+  "checkedBy": "",
+  "approvedBy": "",
+  "execClass": "EXC2",
+  "finish": "גלוון חם",
+  "paper": "A3",
+  "gutter": {
+   "width": 160,
+   "back": 180,
+   "front": 140,
+   "lip": 15,
+   "t": 1.5,
+   "pieceLength": 3000,
+   "overlap": 50,
+   "downD": 110,
+   "areaPerDown": 120,
+   "hangerStep": 1000
+  },
+  "plant": {
+   "name": "",
+   "details": ""
+  }
+ },
+ "grid": {
+  "x": [],
+  "y": [],
+  "levels": []
+ },
+ "objects": [
+  {
+   "id": "hall",
+   "name": "אולם ייצור",
+   "gen": "shed",
+   "origin": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "rot": 0,
+   "params": {
+    "layout": "",
+    "span": 21500,
+    "nspan": 1,
+    "bays": [
+     6000,
+     6000
+    ],
+    "height": 6500,
+    "roof": "gable",
+    "slope": 10,
+    "column": "IPE550",
+    "rafter": "IPE450",
+    "eave": "HEA140",
+    "purlin": "Z300x80x25x3",
+    "purlinStep": 1500,
+    "girts": true,
+    "girt": "Z260x67x24x3",
+    "girtStep": 1500,
+    "girtTop": true,
+    "gable": true,
+    "post": "HEA200",
+    "postStep": 6000,
+    "over": 150,
+    "braced": "ends",
+    "brace": "L70x7",
+    "braceTop": "below",
+    "strut": "HEA140",
+    "fly": 2,
+    "flyCol": 0,
+    "flyP": "L60x6",
+    "hang": true,
+    "lines": 2,
+    "hangP": "L60x6"
+   }
+  },
+  {
+   "id": "office",
+   "name": "משרדים",
+   "gen": "building",
+   "origin": {
+    "x": 23000,
+    "y": 0,
+    "z": 0
+   },
+   "rot": 0,
+   "params": {
+    "levels": [
+     3600,
+     3200
+    ],
+    "bx": [
+     5000
+    ],
+    "by": [
+     6000,
+     6000
+    ],
+    "column": "HEB200",
+    "beamX": "IPE300",
+    "beamY": "IPE240",
+    "braced": false,
+    "brace": "L80x8",
+    "joist": "IPE180",
+    "joistStep": 2000
+   },
+   "placement26": {
+    "version": 1,
+    "parent": "hall",
+    "from": "SW",
+    "to": "SE",
+    "offset": {
+     "x": 1500,
+     "y": 0,
+     "z": 0
+    },
+    "yaw": 0
+   }
+  },
+  {
+   "id": "fixed",
+   "name": "גלריה עצמאית",
+   "gen": "platform",
+   "origin": {
+    "x": 0,
+    "y": -10000,
+    "z": 0
+   },
+   "rot": 0,
+   "params": {
+    "height": 3800,
+    "bx": [
+     6000,
+     6000
+    ],
+    "by": [
+     5000
+    ],
+    "column": "SHS120x5",
+    "beamX": "IPE200",
+    "beamY": "IPE200",
+    "braced": true,
+    "brace": "L60x6",
+    "joist": "IPE140",
+    "joistStep": 1000,
+    "rail": true,
+    "railH": 1100,
+    "open": 1200
+   }
+  }
+ ],
+ "elements": [],
+ "overrides": {},
+ "autoConnect": false,
+ "rules": {},
+ "joints": {},
+ "loads": {},
+ "forces": null,
+ "basis": {
+  "annex": "",
+  "set": {},
+  "log": []
+ },
+ "fixity": {},
+ "library": [],
+ "surfaces": {},
+ "splices": {},
+ "marks": {
+  "parts": {},
+  "assemblies": {},
+  "counters": {},
+  "lastByPart": {},
+  "history": []
+ },
+ "revision": {
+  "current": "A",
+  "locked": false,
+  "log": []
+ },
+ "dismissed": [],
+ "approval": null,
+ "external": [],
+ "checks": {
+  "runs": {},
+  "defer": {}
+ }
+}

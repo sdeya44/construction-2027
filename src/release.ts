@@ -1,4 +1,5 @@
-import { approvalOf } from './approval';
+import {auditParts} from './fab/one';
+import { approvalOf, fabricationKey } from './approval';
 import { coverage, isDesign } from './checks/coverage';
 import { openChecks } from './external';
 import type { Model } from './connect/engine';
@@ -53,6 +54,7 @@ export function refusals({ kind, p, m, env, current, failed, fab }: ReleaseInput
 export function openRelease(s: ReleaseInput): Release {
   const why = refusals(s); if (why.length) throw new ReleaseError(why);
   const r: Release = Object.freeze({ kind: s.kind, p: s.p, m: s.m, env: s.env, fab: s.fab ?? computeFabrication(s.p, s.m) });
+  verifyOutput(r);
   issued.set(r, s.current); return r;
 }
 
@@ -67,4 +69,14 @@ export function assertRelease(r: Release, ...items: object[]): void {
 export function assertProduction(r: Release, ...items: object[]): void {
   assertRelease(r, ...items);
   if (r.kind !== 'production') throw new ReleaseError([{ code: 'NOT_APPROVED', message: 'קובצי חיתוך נכתבים רק אחרי אישור הנדסי למהדורה' }]);
+}
+
+/** Validate the concrete output again before delivery, including asynchronous exports. */
+export function verifyOutput(r: Release):void{
+ if(r.kind!=='production')return;
+ const problems=auditParts(r.fab,r.m);
+ if(problems.length)throw new ReleaseError([{code:'RELEASE_BLOCKED',message:problems.slice(0,6).join(' • ')}]);
+ const approval=approvalOf(r.p);
+ if(!approval||approval.fabricationKey!==fabricationKey(r.m,r.fab))
+  throw new ReleaseError([{code:'NOT_APPROVED',message:'תוצרי הייצור שונים מהמהדורה שאושרה. יש לבדוק את השינויים ולאשר מחדש.'}]);
 }

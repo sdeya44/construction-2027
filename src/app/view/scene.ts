@@ -1,3 +1,5 @@
+import {caps235} from './caps235'
+import {hardware22,section22,type Slice22} from './detail22'
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -41,6 +43,25 @@ export class Scene3 {
   private readonly fillLight = new THREE.DirectionalLight(0xdfe9f5, 0.7);
   private readonly ambient = new THREE.HemisphereLight(0xffffff, 0xb4bcc4, 1.35);
   private env: THREE.Texture | null = null;
+  private capTimer?:ReturnType<typeof setTimeout>
+  private sectionLayer=new THREE.Group()
+  private activeCut?:Slice22
+  private detailEdge?:THREE.LineBasicMaterial
+  range22(axis:Slice22['axis']){const b=this.bounds();return [Math.floor(b.min[axis]),Math.ceil(b.max[axis])] as const}
+  setSection(cut?:Slice22){
+    clearTimeout(this.capTimer);this.activeCut=cut
+    this.clear(this.sectionLayer)
+    if(this.view.k!=='3d')return
+    this.planes.length=0
+    this.ren.localClippingEnabled=!!cut
+    if(cut)this.planes.push(section22(this.sectionLayer,this.bounds(),cut,this.steel))
+    if(cut)this.capTimer=setTimeout(()=>{
+      const failed=caps235(this.sectionLayer,this.ranges,cut)
+      window.dispatchEvent(new CustomEvent('caps235',{detail:failed}))
+      this.draw()
+    },100)
+    this.draw()
+  }
   private planes: THREE.Plane[] = [];
   private showAxisDims=true;
   private grid: Grid = { x: [], y: [], levels: [] };
@@ -64,12 +85,12 @@ export class Scene3 {
     // הצללים מחושבים רק כשהמודל משתנה ולא בכל תנועה של המצלמה, ולכן הסיבוב נשאר מהיר
     Object.assign(this.ren.shadowMap, { enabled: true, type: THREE.PCFSoftShadowMap, autoUpdate: false });
     this.fillLight.position.set(1, 0.7, 0.4); this.key.castShadow = false; this.key.shadow.mapSize.set(4096, 4096);
-    this.scene.add(this.ambient, this.key, this.key.target, this.fillLight, this.grp, this.temp);
+    this.scene.add(this.sectionLayer,this.ambient, this.key, this.key.target, this.fillLight, this.grp, this.temp);
     this.palette(pal);
   }
   palette(p: Palette) { this.pal = p; const c = document.createElement('canvas'); c.width = 2; c.height = 256; const x = c.getContext('2d')!, g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, p.bg); g.addColorStop(0.55, p.bg); g.addColorStop(1, p.bg2); x.fillStyle = g; x.fillRect(0, 0, 2, 256); this.sky?.dispose(); this.sky = new THREE.CanvasTexture(c); this.sky.colorSpace = THREE.SRGBColorSpace; this.scene.background = this.sky; }
   private sky: THREE.CanvasTexture | null = null;
-  dispose() { cancelAnimationFrame(this.raf); this.ctl.dispose(); this.clear(this.grp); this.clear(this.temp); this.env?.dispose(); this.sky?.dispose(); this.key.shadow.map?.dispose(); this.ren.dispose(); }
+  dispose() { clearTimeout(this.capTimer);cancelAnimationFrame(this.raf); this.ctl.dispose();this.clear(this.sectionLayer); this.clear(this.grp); this.clear(this.temp); this.env?.dispose(); this.sky?.dispose(); this.key.shadow.map?.dispose(); this.ren.dispose(); }
   private lift = 0;
   /** מרים את מרכז התצוגה מעל עורך הפלטה, כדי שהצומת לא יוסתר */
   setLift(px: number) { if (px === this.lift) return; this.lift = px; this.offset(); this.draw(); }
@@ -80,8 +101,8 @@ export class Scene3 {
     const s = (this.ortho.top - this.ortho.bottom) / 2; this.ortho.left = (-s * w) / h; this.ortho.right = (s * w) / h; this.ortho.updateProjectionMatrix(); this.draw();
   }
   draw() { if (!this.raf) this.raf = requestAnimationFrame(() => { this.raf = 0; this.now(); }); }
-  now() { if (this.cam === this.persp) { const d = this.persp.position.distanceTo(this.ctl.target), n = Math.max(10, d / 60), f = Math.max(3e5, d * 6); if (Math.abs(this.persp.near / n - 1) > 0.2) { this.persp.near = n; this.persp.far = f; this.persp.updateProjectionMatrix(); } } this.ren.render(this.scene, this.cam); this.onFrame(); }
-  private clear(g: THREE.Group) { g.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) { m.geometry.dispose(); const x = m.material; (Array.isArray(x) ? x : [x]).forEach((y) => y.dispose()); } }); g.clear(); }
+  now() { if (this.cam === this.persp) { const d = this.persp.position.distanceTo(this.ctl.target), n = Math.max(10, d / 60), f = Math.max(3e5, d * 6); if (Math.abs(this.persp.near / n - 1) > 0.2) { this.persp.near = n; this.persp.far = f; this.persp.updateProjectionMatrix(); } } if(this.detailEdge)this.detailEdge.opacity=this.cam===this.persp?THREE.MathUtils.clamp(5200/this.persp.position.distanceTo(this.ctl.target),.19,.48):.38;this.ren.render(this.scene, this.cam); this.onFrame(); }
+  private clear(g: THREE.Group) { g.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) { if(m instanceof THREE.InstancedMesh)m.dispose(); m.geometry.dispose(); const x = m.material; (Array.isArray(x) ? x : [x]).forEach((y) => y.dispose()); } }); g.clear(); }
 
   // ───────── בניית התצוגה ─────────
   update(p: Project, m: Model, env: Envelope, ui: Ui) {
@@ -90,7 +111,10 @@ export class Scene3 {
     const joint = ui.jointId ? m.joints.get(ui.jointId) : undefined, conn = joint ? m.connById.get(joint.id) : undefined;
     const only = joint ? new Set([joint.site.sec.id, joint.site.main?.id, joint.site.sec2?.id, joint.type?.corner ? joint.site.mate?.id : undefined, ...(conn?.parts ?? [])]) : ui.solo ? new Set(ui.solo) : null;
     const visible = m.members.filter((x) => (!only || only.has(x.id) || (!joint && x.connId && only.has(m.joints.get(x.connId)?.site.sec.id ?? ''))) && this.shown(x, ui.show, !!joint));
+    this.detailEdge=undefined
     this.steelMesh(visible, ui, joint?.id ?? null);
+    hardware22(this.grp,this.planes,m,visible,!!ui.weld22)
+    this.setSection(ui.ws==='model'?ui.slice22:undefined)
     if (ui.show.clad && !joint) this.clad(env, ui, p);
     if (ui.show.grid && !joint) this.gridLines(ui);
     if (!joint && (ui.ws === 'joints' || ui.ws === 'check')) this.markers(m, ui);
@@ -115,29 +139,29 @@ export class Scene3 {
     if (!joint) {
       if (x.kind === 'bolt' || x.kind === 'anchor') return '#666a6d';
       if ((x.kind === 'plate' || x.kind === 'cleat') && !x.role) return '#777b7e';
-      if (x.role && LIGHT.has(x.role)) return '#abb0b2';
-      if (x.role && SECOND.has(x.role)) return '#8a8e91';
-      return '#85898c';
+      if (x.role && LIGHT.has(x.role)) return '#c0c6ce';
+      if (x.role && SECOND.has(x.role)) return '#8398aa';
+      return '#a3acb7';
     }
     const p = this.pal; return x.kind === 'bolt' || x.kind === 'anchor' ? p.bolt : (x.kind === 'plate' || x.kind === 'cleat') && !x.role ? p.plate : x.role && LIGHT.has(x.role) ? p.light : x.role && SECOND.has(x.role) ? p.second : p.steel; }
   private steelMesh(ms: Member[], ui: Ui, joint: string | null) {
-    const ghost = !!joint && ui.xray, order = ghost ? [...ms.filter((x) => !x.role), ...ms.filter((x) => x.role)] : ms, chosen = (x: Member) => !!ui.partId && (x.id === ui.partId || x.id.startsWith(`${ui.partId}.`) && (x.kind === 'bolt' || x.kind === 'anchor'));
+    const ghost = joint ? ui.xray : ui.ws==="model"&&!!ui.transparent22, order = ghost ? [...ms.filter((x) => !x.role), ...ms.filter((x) => x.role)] : ms, chosen = (x: Member) => !!ui.partId && (x.id === ui.partId || x.id.startsWith(`${ui.partId}.`) && (x.kind === 'bolt' || x.kind === 'anchor'));
     const parts = order.map((x) => ({ x, s: memberSolid(x) })), n = parts.reduce((a, q) => a + q.s.tris.length, 0), pos = new Float32Array(n), col = new Uint8Array(n), sel = new Set(ui.sel);
     let o = 0; const lines: number[] = [], selectedLines: number[] = [];
     const selected = (x: Member) => sel.has(x.id) || (!!ui.objId && x.objId === ui.objId);
     for (const { x, s } of parts) {
-      const c = new THREE.Color(this.colorOf(x, !!joint)); if (sel.has(x.id) || chosen(x)) c.set(this.pal.select); else if (selected(x) && (joint || !ui.show.edges)) c.lerp(new THREE.Color(joint ? this.pal.plate : this.pal.select), joint ? 0.2 : 0.20); if (joint && x.role) c.lerp(new THREE.Color(this.pal.bg), 0.18);
+      const c = new THREE.Color(!joint && ui.roles18 && ui.ws==='model' ? (x.role==='column'?'#4075ac':x.role==='rafter'||x.role==='beam'?'#df9a39':x.role==='purlin'||x.role==='girt'?'#299b96':x.role?'#976ab5':'#576472') : this.colorOf(x, !!joint)); if (sel.has(x.id) || chosen(x)) c.set(this.pal.select); else if (selected(x) && (joint || !ui.show.edges)) c.lerp(new THREE.Color(joint ? this.pal.plate : this.pal.select), joint ? 0.2 : 0.20); if (joint && x.role) c.lerp(new THREE.Color(this.pal.bg), 0.18);
       const box = new THREE.Box3(); pos.set(s.tris, o);
       for (let i = 0; i < s.tris.length; i += 3) box.expandByPoint(new THREE.Vector3(s.tris[i], s.tris[i + 1], s.tris[i + 2]));
       this.ranges.push({ m: x, start: o / 3, count: s.tris.length / 3, box, color: c }); this.fill(col, o, s.tris.length, c); o += s.tris.length;
       if (ui.show.edges && (joint || (x.kind !== 'bolt' && x.kind !== 'anchor'))) for (const e of s.edges) (!joint && ui.objId && x.objId === ui.objId ? selectedLines : lines).push(e);
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3, true));
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: joint ? 0.6 : 0.44, metalness: joint ? 0.15 : 0.62, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: joint ? 0.49 : 0.34, metalness: joint ? 0.35 : 0.72, envMapIntensity:joint?1:1.13, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
     mat.clippingPlanes = this.planes;
-    const solid = parts.filter((q) => !q.x.role).reduce((a, q) => a + q.s.tris.length / 3, 0), pale = ghost ? new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, transparent: true, opacity: 0.16, depthWrite: false }) : null; if (pale) { g.addGroup(0, solid, 0); g.addGroup(solid, n / 3 - solid, 1); }
-    this.ghosted = ghost; this.steel = new THREE.Mesh(g, pale ? [mat, pale] : mat); this.steel.frustumCulled = false; this.steel.castShadow = !ghost; this.steel.receiveShadow = true; this.grp.add(this.steel);
-    if (lines.length) { const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3)); const lm = new THREE.LineBasicMaterial({ color: this.pal.edge, transparent: true, opacity: joint ? 0.5 : 0.34 }); lm.clippingPlanes = this.planes; const l = new THREE.LineSegments(lg, lm); l.frustumCulled = false; this.grp.add(l); }
+    const solid = parts.filter((q) => !q.x.role).reduce((a, q) => a + q.s.tris.length / 3, 0), pale = ghost ? new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, transparent: true, opacity: 0.24, depthWrite: false }) : null; if (pale) {pale.clippingPlanes=this.planes; g.addGroup(0, solid, 0); g.addGroup(solid, n / 3 - solid, 1); }
+    this.ghosted = ghost&&!!joint; this.steel = new THREE.Mesh(g, pale ? [mat, pale] : mat); this.steel.frustumCulled = false; this.steel.castShadow = !ghost; this.steel.receiveShadow = true; this.grp.add(this.steel);
+    if (lines.length) { const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3)); const lm = new THREE.LineBasicMaterial({ color: this.pal.edge, transparent: true, opacity: joint ? 0.5 : 0.34 }); if(!joint)this.detailEdge=lm;lm.clippingPlanes = this.planes; const l = new THREE.LineSegments(lg, lm); l.frustumCulled = false; this.grp.add(l); }
     // Object selection keeps the neutral steel finish; highlight the outline instead.
     if (selectedLines.length) {
       const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(selectedLines, 3));
@@ -218,6 +242,60 @@ export class Scene3 {
   }
 
   // ───────── מצלמה ─────────
+  private auxCameras=new WeakMap<HTMLCanvasElement,THREE.OrthographicCamera>();
+  projections(panes:HTMLCanvasElement[]){
+    if(!this.canvas.clientWidth||!this.canvas.clientHeight)return;
+    const box=this.bounds(),center=box.getCenter(new THREE.Vector3()),span=box.getSize(new THREE.Vector3());
+    const ren=this.ren,vp=ren.getViewport(new THREE.Vector4()),sc=ren.getScissor(new THREE.Vector4()),clip=ren.localClippingEnabled,test=ren.getScissorTest(),prev=this.temp.visible;
+    try{
+      this.sectionLayer.visible=false;this.temp.visible=false;ren.localClippingEnabled=false;ren.setScissorTest(true);
+      for(const pane of panes){
+        const w=Math.min(pane.clientWidth,this.canvas.clientWidth),h=Math.min(pane.clientHeight,this.canvas.clientHeight);
+        if(w<2||h<2)continue;
+        const mode=pane.dataset.projection,top=mode==='top',side=mode==='side',ratio=w/h;
+        const half=Math.max(100,(side?span.y:span.x)/ratio,top?span.y:span.z)*.59;
+        const far=Math.max(1e5,span.length()*3),cam=new THREE.OrthographicCamera(-half*ratio,half*ratio,half,-half,1,far*2);
+        cam.position.copy(center).addScaledVector(new THREE.Vector3(side?-1:0,top||side?0:-1,top?1:0),far);
+        cam.up.set(0,top?1:0,top?0:1);cam.lookAt(center)
+        const joint=pane.dataset.joint&&this.model?.joints.get(pane.dataset.joint)
+        if(joint){
+          const c=V(joint.site.p),size=700/Number(pane.dataset.scale||1)
+          cam.left=-size*ratio;cam.right=size*ratio;cam.top=size;cam.bottom=-size
+          cam.near=200;cam.far=4200;cam.position.copy(c).addScaledVector(new THREE.Vector3(.65,-1,.58).normalize(),2200)
+          cam.up.set(0,0,1);cam.lookAt(c);cam.updateProjectionMatrix()
+        }
+        cam.updateMatrixWorld();
+        ren.setViewport(0,0,w,h);ren.setScissor(0,0,w,h);ren.render(this.scene,cam);
+        const d=ren.getPixelRatio();pane.width=Math.floor(w*d);pane.height=Math.floor(h*d);
+        pane.getContext('2d')?.drawImage(this.canvas,0,this.canvas.height-pane.height,pane.width,pane.height,0,0,pane.width,pane.height);
+        this.auxCameras.set(pane,cam);
+      }
+    }finally{
+      ren.setViewport(vp);ren.setScissor(sc);ren.setScissorTest(test);ren.localClippingEnabled=clip;this.sectionLayer.visible=true;this.temp.visible=prev;this.now();
+    }
+  }
+  pickProjection(pane:HTMLCanvasElement,x:number,y:number){
+    const cam=this.auxCameras.get(pane);if(!cam||!this.steel)return null;
+    const ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),hit=new THREE.Vector3();
+    const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3(),pos=this.steel.geometry.getAttribute('position').array;
+    // Hit the exact ray before allowing a two-pixel tolerance for thin profiles.
+    for(const [dx,dy] of [[0,0],[1,0],[-1,0],[0,1],[0,-1],[2,0],[-2,0],[0,2],[0,-2]] as const){
+      ray.setFromCamera(ndc.set((x+dx/pane.clientWidth)*2-1,1-(y+dy/pane.clientHeight)*2),cam);
+      let id:string|null=null,best=Infinity;
+      for(const r of this.ranges){
+        if(!r.m.role||!ray.ray.intersectBox(r.box,hit))continue;
+        for(let i=3*r.start;i<3*(r.start+r.count);i+=9){
+          a.fromArray(pos,i);b.fromArray(pos,i+3);c.fromArray(pos,i+6);
+          if(ray.ray.intersectTriangle(a,b,c,false,hit)){
+            const d=ray.ray.origin.distanceToSquared(hit);
+            if(d<best){best=d;id=r.m.id}
+          }
+        }
+      }
+      if(id)return id;
+    }
+    return null;
+  }
   private bounds(ids?: Set<string>): THREE.Box3 {
     const b = new THREE.Box3(); for (const r of this.ranges) if (!ids || ids.has(r.m.id)) b.union(r.box);
     if (b.isEmpty()) { const g = this.gridBox(); b.set(new THREE.Vector3(g.x0, g.y0, 0), new THREE.Vector3(g.x1, g.y1, g.z1)); } return b;
@@ -228,7 +306,7 @@ export class Scene3 {
     if (v.k === 'plan') { P([0, 0, 1], -(v.z - 900)); P([0, 0, -1], v.z + 700); } else if (v.k === 'x') { P([1, 0, 0], -(v.at - 450)); P([-1, 0, 0], v.at + 450); } else if (v.k === 'y') { P([0, 1, 0], -(v.at - 450)); P([0, -1, 0], v.at + 450); }
     this.cam = v.k === '3d' ? this.persp : this.ortho; this.ctl.object = this.cam; this.ctl.enableRotate = v.k === '3d';
     this.ctl.mouseButtons.LEFT = v.k === '3d' ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN; this.ctl.touches.ONE = v.k === '3d' ? THREE.TOUCH.ROTATE : THREE.TOUCH.PAN;
-    if (fit) this.fit();
+    this.setSection(this.activeCut);if (fit) this.fit();
   }
   fit(ids?: Set<string>, dir?: THREE.Vector3) {
     const b = this.bounds(ids);
@@ -275,7 +353,7 @@ export class Scene3 {
   /** החלק והנקודה שמתחת לסמן, וכיוון המבט */
   hitAt(x: number, y: number): { id: string; p: Vec3; dir: Vec3 } | null {
     if (!this.steel) return null; const rc = this.ray(x, y), pos = this.steel.geometry.getAttribute('position').array, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), h = new THREE.Vector3(); let id = '', D = Infinity, p: Vec3 | null = null;
-    for (const r of this.ranges) { if (!rc.ray.intersectBox(r.box, h)) continue; for (let i = r.start * 3; i < (r.start + r.count) * 3; i += 9) { a.fromArray(pos, i); b.fromArray(pos, i + 3); c.fromArray(pos, i + 6); if (rc.ray.intersectTriangle(a, b, c, false, h)) { const d = h.distanceTo(rc.ray.origin); if (d < D) { D = d; id = r.m.id; p = v3(h.x, h.y, h.z); } } } }
+    for (const r of this.ranges) { if (!rc.ray.intersectBox(r.box, h)) continue; for (let i = r.start * 3; i < (r.start + r.count) * 3; i += 9) { a.fromArray(pos, i); b.fromArray(pos, i + 3); c.fromArray(pos, i + 6); if (rc.ray.intersectTriangle(a, b, c, false, h)) { const d = h.distanceTo(rc.ray.origin); if (d < D && this.visible(h)) { D = d; id = r.m.id; p = v3(h.x, h.y, h.z); } } } }
     const d = rc.ray.direction; return p ? { id, p, dir: v3(d.x, d.y, d.z) } : null;
   }
   /** הנקודה במישור שמתחת לסמן */
@@ -288,6 +366,11 @@ export class Scene3 {
     let best: Snap | null = null, bd = 14; const w = this.view, z = w.k === 'plan' ? w.z : this.level;
     const at = (p: Vec3, name: string, pen = 0) => { if (!this.visible(V(p))) return; const q = this.px(p); if (q.z > 1) return; const d = Math.hypot(q.x - x, q.y - y) + pen; if (d < bd) { bd = d; best = { p, name }; } };
     const el = this.model?.elems ?? [];
+    if(this.model)for(const j of this.model.joints.values())at(j.site.p,'צומת',2)
+    if(from)for(const e of el){
+      const u=norm(sub(e.b,e.a)),s=dot(sub(from,e.a),u)
+      if(s>0&&s<dist(e.a,e.b))at(add(e.a,scale(u,s)),'ניצב',1)
+    }
     for (const e of el) { at(e.a, 'קצה'); at(e.b, 'קצה'); at(scale(add(e.a, e.b), 0.5), 'אמצע', 3); }
     if (w.k === '3d' || w.k === 'plan') for (const gx of this.grid.x) for (const gy of this.grid.y) at(v3(gx.pos, gy.pos, z), 'מפגש צירים', 1);
     else { const l = [0, ...this.grid.levels.map((q) => q.z)]; for (const a of w.k === 'x' ? this.grid.y : this.grid.x) for (const q of l) at(w.k === 'x' ? v3(w.at, a.pos, q) : v3(a.pos, w.at, q), 'ציר ומפלס', 1); }

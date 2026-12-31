@@ -1,3 +1,4 @@
+import {settleEdit} from "../structures/placement"
 import {adoptAutoPolicy} from '../model/auto-connection-policy';
 import {blockedTypes,getCuration} from './catalog-curation';
 import { useSyncExternalStore } from 'react';
@@ -28,6 +29,9 @@ export interface LibView { rel: string; pa: string; pb: string; jointId: string 
 
 /** מצב המסך. אינו נשמר בפרויקט. */
 export interface Ui {
+  pack21?:'profiles'|'plates';
+  request20?:{key:string;side:number;op:string};
+  mode18?:"nodes"|"dims"; roles18?:boolean;
   ws: Workspace;
   sel: string[];
   objId: string | null;
@@ -43,6 +47,11 @@ export interface Ui {
   /** לשונית הבנייה פתוחה: גרירת חלק מזיזה אותו. holes: עורך הקדחים והפינות פתוח */ build: false | 'move' | 'holes';
   /** בניית פרט חדש לספרייה: על איזה צומת, ומה היה בו קודם */ making: { id: string; before: ConnChoice | null } | null;
   /** האלמנטים שקופים, כדי לראות את המחבר */
+  slice22?:import('./view/detail22').Slice22
+  transparent22?:boolean
+  weld22?:boolean
+  inspect23?:'length'|'links'|'transform'
+  return23?:string
   xray: boolean;
   family: Family | null;
   tool: Tool | null;
@@ -98,6 +107,7 @@ function recompute() {
 /** כל שינוי בפרויקט עובר כאן, ולכן כל שינוי ניתן לביטול. key זהה ברצף מהיר נחשב פעולה אחת. */
 export function commit(f: (p: Project) => Project, key = '') {
   let next = f(S.p); if (next === S.p) return;
+  try { next=settleEdit(S.p,next) } catch(e){toast((e as Error).message,true);return}
   const prefs=getCuration();
   // Apply global curation only to future sites; the old site's original policy is preserved.
   if(prefs.autoConfigured&&!S.busy&&!S.failed){
@@ -128,12 +138,12 @@ export function redo() { const p = future.pop(); if (!p) return; past.push(S.p);
 export function load(p: Project, fileName: string | null = null) { past = []; future = []; lastKey = ''; emit({ p, ...calcOpen(p), busy: false, dirty: false, canUndo: false, canRedo: false, fileName, ui: { ...ui0, show: S.ui.show, pins: S.ui.pins, dims: S.ui.dims, strip: S.ui.strip } }); autosave(p); }
 export const saved = (fileName: string) => emit({ dirty: false, fileName });
 
-export function setUi(u: Partial<Ui>) { emit({ ui: { ...S.ui, ...u } }); }
+export function setUi(u: Partial<Ui>) { if((u.sel||u.tool||u.mode18)&&!('inspect23' in u))u={...u,inspect23:undefined};emit({ ui: { ...S.ui, ...u } }); }
 let tt: ReturnType<typeof setTimeout> | undefined;
 export function toast(text: string, bad = false, undoable = false) { clearTimeout(tt); setUi({ toast: { text, bad, undo: undoable } }); tt = setTimeout(() => setUi({ toast: null }), bad ? 8000 : 4500); }
 
-export function goto(ws: Workspace) { const u = S.ui; setUi({ ws, lib: null, connectionEditor:null, tool: null, jointId: null, partId: null, put: null, making: null, surfaceId: null, solo: null, family: null, ...(ws === 'model' ? {} : { sel: [], objId: null }), show: { ...u.show, clad: ws === 'envelope' ? true : ws === u.ws ? u.show.clad : false }, ...(ws === 'envelope' ? { view: { k: '3d' } as ViewKind } : {}) }); }
-export const openJoint = (id: string) => setUi({ ws: 'joints', lib: null, connectionEditor:null, jointId: id, partId: null, dim: null, linking: false, offer: null, put: null, making: null, sel: [], objId: null, tool: null, solo: null, view: { k: '3d' } });
+export function goto(ws: Workspace) { const u = S.ui; setUi({ ws, inspect23:undefined,return23:undefined,mode18:undefined, lib: null, connectionEditor:null, tool: null, jointId: null, partId: null, put: null, making: null, surfaceId: null, solo: null, family: null, ...(ws === 'model' ? {} : { sel: [], objId: null }), show: { ...u.show, clad: ws === 'envelope' ? true : ws === u.ws ? u.show.clad : false }, ...(ws === 'envelope' ? { view: { k: '3d' } as ViewKind } : {}) }); }
+export const openJoint = (id: string) => setUi({ return23:S.ui.ws==='model'&&S.ui.sel.length===1?S.ui.sel[0]:S.ui.return23,inspect23:undefined,ws: 'joints', lib: null, connectionEditor:null, jointId: id, partId: null, dim: null, linking: false, offer: null, put: null, making: null, sel: [], objId: null, tool: null, solo: null, view: { k: '3d' } });
 export function openConnectionEditor(id:string,choice?:ConnChoice,sample?:Project,templateId?:string){
  if(S.busy||S.failed){toast('המתן לסיום חישוב המודל',true);return}
  if(!sample&&!S.m.joints.has(id)){toast('בחר צומת קיים',true);return}
@@ -170,4 +180,4 @@ export const shownIssues = (s: State): ValidationIssue[] => (s.failed ? allIssue
 export const issueKey = (i: ValidationIssue) => `${i.code}|${i.jointId ?? i.elementId ?? i.surfaceId ?? ''}|${i.message}`;
 
 /** גישה לתצוגה מתוך החלוניות */
-export const viewApi: { fit?: () => void; zoom?: () => void; look?: (d: 'iso' | 'front' | 'side' | 'top') => void; shot?: () => string; joint?: (d: 'iso' | 'front' | 'end' | 'top') => void; screen?: (p: Vec3) => { x: number; y: number } } = {};
+export const viewApi: { pointer23?:()=>void; range22?:(axis:"x"|"y"|"z")=>readonly [number,number]; views19?:(p:HTMLCanvasElement[])=>void;hit19?:(p:HTMLCanvasElement,x:number,y:number)=>string|null; snap20?:(x:number,y:number,face:boolean)=>{name:string;p:Vec3}|null;preview20?:()=>void; project18?:()=>void; fit?: () => void; zoom?: () => void; look?: (d: 'iso' | 'front' | 'side' | 'top') => void; shot?: () => string; joint?: (d: 'iso' | 'front' | 'end' | 'top') => void; screen?: (p: Vec3) => { x: number; y: number } } = {};

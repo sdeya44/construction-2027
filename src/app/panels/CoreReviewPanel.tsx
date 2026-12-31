@@ -1,3 +1,6 @@
+import {workshopReview} from '../../fab/workshop-review';
+import {commitNumbering} from '../../fab/marks';
+import {commit,fabrication} from '../store';
 import {useMemo,useState,useId} from 'react';
 import type {Member} from '../../model/types';
 import { openCoreReview,reviewCorePart,type PartReview,type ReviewSection } from '../../fab/core-review';
@@ -55,13 +58,33 @@ export function PreviewPartReview({member}:{member:Member}){
 export function CoreReviewPanel(){
  const p=useStore(shownInput),m=useStore(s=>s.m),busy=useStore(s=>s.busy),failed=useStore(s=>s.failed),[selected,setSelected]=useState(''),[exporting,setExporting]=useState('');
  const result=useMemo(()=>{try{return {r:openCoreReview({p,m,current:()=>get().p,failed})}}catch(e){return {error:(e as Error).message}}},[p,m,failed]);
- const r=result.r,q=r?.parts.find(q=>q.id===selected)??r?.parts[0];
+ const r=result.r;
+ const report=useMemo(()=>{try{return r?{data:workshopReview(r)}:{}}catch(e){return {error:(e as Error).message}}},[r]);
+ const q=r?.parts.find(q=>q.id===selected)??r?.parts[0];
+ const data=report.data,part=data?.parts.find(x=>x.member===q?.id);
+ function fixMarks(){
+  if(!r||get().p!==p||busy||exporting)return;
+  try{const marks=commitNumbering(p,fabrication());commit(x=>({...x,marks}));toast('המספור קובע בפרויקט',false,true)}
+  catch(e){toast((e as Error).message,true)}
+ }
  async function run(kind:'zip'|'pdf'|'dxf'){
   if(!r||!q||busy||exporting)return;setExporting(kind);
   try{await deliverCoreReview(r,q,kind);toast('תיק ביקורת הופק, אינו קובץ ייצור',false,true)}
   catch(e){toast('הפקה חסומה: '+(e as Error).message,true)}finally{setExporting('')}
  }
  return <div className="cr-panel"><div className="cr-panel-intro"><h3>מרכז תיקי חלקים</h3><p>נתוני הליבה מתוך הגוף המעובד בלבד. ההפקה הרגילה נשארת חסומה.</p></div>
- {result.error&&<div className="alert bad">{result.error}</div>}{r&&q&&<><div className="cr-section-tabs">{r.parts.map(v=><button key={v.id} aria-pressed={q.id===v.id} onClick={()=>setSelected(v.id)}>{v.id} · {v.profile}</button>)}</div><PartReviewView key={q.geometryKey} q={q}/><div className="cr-export"><button className="cr-primary" disabled={busy||!!exporting} onClick={()=>void run('zip')}>תיק ביקורת ZIP</button><button disabled={busy||!!exporting} onClick={()=>void run('pdf')}>PDF חתכים</button><button disabled={busy||!!exporting||!q.flat?.ok} onClick={()=>void run('dxf')}>DXF ביקורת בלבד</button>{exporting&&<small>מפיק…</small>}</div><small className="cr-note">DXF רק לפלטה שעברה שחזור נפח. אין שכבת CAM, מסלול כלי או פיצוי קרף.</small></>}
+ {result.error&&<div className="alert bad">{result.error}</div>}{r&&q&&<><div className="cr-section-tabs">{r.parts.map(v=><button key={v.id} aria-pressed={q.id===v.id} onClick={()=>setSelected(v.id)}>{v.id} · {v.profile}</button>)}</div>{report.error&&<div className="alert bad">{report.error}</div>}
+ {part&&data&&<div className="part142">
+ <header><b dir="ltr">{part.mark}　/　{part.assembly}</b><span>{part.provisional?'מספור זמני':'מספור מקובע'}</span>
+ {data.index.some(x=>x.provisional)&&<button disabled={busy||!!exporting} onClick={fixMarks}>קיבוע מספור</button>}</header>
+ <div><span>משקל נטו <b>{n(q.netKg,4)} ק״ג</b></span>
+ {part.area!==undefined&&<><span>פתחים בפריסה <b>{part.openings}</b></span><span>שטח נטו <b>{n(part.area,2)} ממ״ר</b></span><span>לוח <b>{part.sheet??'לא שובץ'}</b></span></>}
+ {part.walls.length>0&&<><span>אזורי הסרה <b>{part.slotCount}</b></span>{part.walls.map(w=><span key={w.key} dir="ltr">{w.key.toUpperCase()} <b>{w.slots.length}</b></span>)}</>}
+ </div>
+ {part.excluded&&<p>לא שובץ בלוח · {part.excluded}</p>}
+ {!!part.auxiliaryHoles&&<p>יש לבדוק בנפרד {part.auxiliaryHoles} קדחים שאינם פעולות ליבה.</p>}
+ <small>בפרויקט {data.index.length} חלקים · {data.bom.assemblies.length} טיפוסי מכלולים · {data.nest.sheets.length} לוחות · {data.excluded.length+data.nest.unplaced.length} סימונים מחוץ לפריסה</small>
+ </div>}
+ <div className="cr-export"><button className="cr-primary" disabled={busy||!!exporting} onClick={()=>void run('zip')}>תיק פרויקט לביקורת ZIP</button><button disabled={busy||!!exporting} onClick={()=>void run('pdf')}>PDF חתכים</button><button disabled={busy||!!exporting||!q.flat?.ok} onClick={()=>void run('dxf')}>DXF ביקורת בלבד</button>{exporting&&<small>מפיק…</small>}</div><small className="cr-note">התיק כולל רשימת חלקים, חיתוך מוטות מוצע, חתכי דפנות ותצוגת פריסה. DXF רק לפלטה שעברה שחזור נפח. אין שכבת CAM, מסלול כלי או פיצוי קרף.</small><PartReviewView key={q.geometryKey} q={q}/></>}
  </div>
 }

@@ -26,7 +26,9 @@ export function MakePanel() {
 }
 const PACK: [keyof PackParts, string, string][] = [['drawings', 'שרטוטים', 'PDF של הרכבה, מכלולים, חלקים ומחברים'], ['plates', 'פלטות ללייזר', 'DXF ביחס 1:1 לכל סימון'], ['profiles', 'פרופילים', 'DXF של כל פאה עם הקדחים והחיתוכים'], ['nest', 'סידור על לוחות', 'DXF לכל לוח גלם'], ['gutters', 'מזחלות', 'פריסה וקווי כיפוף'], ['lists', 'רשימות באקסל', 'חומר, ברגים, ריתוך וחיתוך מוטות'], ['ifc', 'מודל IFC', 'להעברה לתוכנות אחרות']];
 function Pack() {
-  const p = useStore(shownInput), m = useStore((s) => s.m), env = useStore((s) => s.env), busy = useStore((s) => s.busy), [want, setWant] = useState<PackParts>({ drawings: true, plates: true, profiles: true, nest: true, gutters: true, lists: true, ifc: false }), [step, setStep] = useState(''), why = useWhy('production'), soft = useWhy('draft');
+ const pick21=get().ui.pack21
+ useEffect(()=>{if(pick21)setUi({pack21:undefined})},[])
+  const p = useStore(shownInput), m = useStore((s) => s.m), env = useStore((s) => s.env), busy = useStore((s) => s.busy), [want, setWant] = useState<PackParts>(pick21?{drawings:false,plates:pick21==='plates',profiles:pick21==='profiles',nest:false,gutters:false,lists:false,ifc:false}:{ drawings: true, plates: true, profiles: true, nest: true, gutters: true, lists: true, ifc: false }), [step, setStep] = useState(''), why = useWhy('production'), soft = useWhy('draft');
   const fab = useMemo(fabrication, [m, p]), refs = useMemo(() => sheetSet(p, m, fab), [m, p]), count = (k: SheetKind) => refs.filter((r) => r.kind === k).length, prov = fab.parts.some((x) => x.provisional);
   const run = async (kind: 'draft' | 'production') => { setStep('מתחיל'); try { await deliver(kind, (r) => `${r.p.meta.name} - ${kind === 'draft' ? '' : 'ייצור '}מהדורה ${r.p.revision.current}.zip`, 'application/zip', (r) => productionZip(r, kind === 'draft' ? { ...want, drawings: true, lists: true, ifc: true } : want, setStep)); toast(kind === 'draft' ? 'הטיוטה ירדה' : 'חבילת הייצור ירדה'); } catch (e) { toast(`ההפקה נכשלה: ${(e as Error).message}`, true); } setStep(''); };
   return <>
@@ -52,6 +54,7 @@ function ApprovalBox() {
   const [by, setBy] = useState(p.approval?.by ?? p.settings.approvedBy), [license, setLicense] = useState(p.approval?.license ?? ''), [ref, setRef] = useState('');
   if (a) return <Section title={`אישור מהדורה ${a.rev}`}><p><b>{a.by}</b>{a.license && `, רישיון ${a.license}`}</p><p className="note">{a.ref}. {new Date(a.at).toLocaleDateString('he-IL')}. כל שינוי במודל או בנתונים מבטל את האישור.</p><Btn small kind="ghost" onClick={revokeApproval}>ביטול האישור</Btn></Section>;
   return <Section title={`אישור מהדורה ${p.revision.current}`}>
+    {p.approval&&!a&&<p role="alert" className="alert bad">האישור הקודם אינו תקף לגרסת הייצור הנוכחית. לפני אישור מחדש יש להשוות את רשימות החיתוך, סימוני המכלולים ומיקום התפרים.</p>}
     {hard ? <p className="note">אפשר לרשום אישור אחרי שאין בעיות חוסמות, ואחרי שלכל בדיקה פתוחה צורף חישוב.</p> : <>
       <p>התוכנה לא השלימה את הבדיקות האלה. הן נסגרו בחישובים שצורפו:</p><ul className="dots">{open.map((c) => <li key={c.id}>{c.name}: {STATE_NAME[c.state]}</li>)}</ul>
       <Text label="שם המתכנן" value={by} onChange={setBy} /><Text label="מספר רישיון" value={license} onChange={setLicense} /><Text label="אסמכתא" value={ref} placeholder="מסמך החישובים ותאריך" onChange={setRef} />

@@ -1,3 +1,5 @@
+import {plateView} from "./manual151";
+import {shownMm} from '../drawing/printed-mm';
 import { dot, sub, type Vec3 } from '../core/vec';
 import { approxMeasure, boxIsFree, type Box } from './layoutAudit';
 import { slotSpecs, slotText } from '../fab/slots';
@@ -72,19 +74,21 @@ export function partSheet(sh: Sheet, fab: Fabrication, d: DerivedModel, mark: st
     sh.scale = sc;
     const cx = (R.x0 + R.x1) / 2, top = R.y1 - 18;
     const PF = (x: number, y: number): P => ({ x: cx + (x - (g.x0 + g.x1) / 2) / sc, y: top - (g.y1 - y) / sc });
-    text({ x: R.x0, y: R.y1 - 4 }, `מבט על פני הפלטה 1:${sc}`, 2.6, 'left', 'TEXT', true);
+    if(!m.machining?.length&&!part.slots.length&&!part.holes.some(h=>h.slot))sh.plateView=plateView(part.id,part.mark,g,PF);
+    text({ x: R.x0, y: R.y1 - 4 }, `מבט פנים 1:${sc}`, 2.6, 'left', 'TEXT', true);
     for (const [a, b] of g.face) line(PF(a.x, a.y), PF(b.x, b.y));
     for (const h of g.holes) holeCircle(PF(h.x, h.y), h.d, sc);
     const yTop = PF(0, g.y1).y + 6;
-    const xs = chain([g.x0, ...g.holes.map((h) => h.x), g.x1]);
-    for (let k = 1; k < xs.length; k++) dimH(PF(xs[k - 1], 0).x, PF(xs[k], 0).x, yTop, String(Math.round(xs[k] - xs[k - 1])));
-    dimH(PF(g.x0, 0).x, PF(g.x1, 0).x, PF(0, g.y0).y - 8, `${Math.round(Lp)}`);
+    const faceChain=(values:number[])=>[...new Set(values.map(shownMm))].sort((a,b)=>a-b);
+    const xs = faceChain([g.x0, ...g.holes.map((h) => h.x), g.x1]);
+    for (let k = 1; k < xs.length; k++) dimH(PF(xs[k - 1], 0).x, PF(xs[k], 0).x, yTop, String(shownMm(xs[k] - xs[k - 1])));
+    dimH(PF(g.x0, 0).x, PF(g.x1, 0).x, PF(0, g.y0).y - 8, `${shownMm(Lp)}`);
     { const xb = g.face.flatMap(([a, b]) => [a, b]).filter((q) => Math.abs(q.y - g.y0) < 0.5).map((q) => q.x);
       if (xb.length && (Math.min(...xb) > g.x0 + 0.5 || Math.max(...xb) < g.x1 - 0.5)) dimH(PF(Math.min(...xb), 0).x, PF(Math.max(...xb), 0).x, PF(0, g.y0).y - 14, `${Math.round(Math.max(...xb) - Math.min(...xb))} (שפה תחתונה)`); }
     const xR = PF(g.x1, 0).x + 7;
-    const ys = chain([g.y0, ...g.holes.map((h) => h.y), g.y1]);
-    for (let k = 1; k < ys.length; k++) dimV(xR, PF(0, ys[k - 1]).y, PF(0, ys[k]).y, String(Math.round(ys[k] - ys[k - 1])));
-    dimV(xR + 7, PF(0, g.y0).y, PF(0, g.y1).y, `${Math.round(W)}`);
+    const ys = faceChain([g.y0, ...g.holes.map((h) => h.y), g.y1]);
+    for (let k = 1; k < ys.length; k++) dimV(xR, PF(0, ys[k - 1]).y, PF(0, ys[k]).y, String(shownMm(ys[k] - ys[k - 1])));
+    dimV(xR + 7, PF(0, g.y0).y, PF(0, g.y1).y, `${shownMm(W)}`);
     if (g.holes.length) {
       const c0 = PF(g.holes[0].x, g.holes[0].y);
       const lp = { x: PF(g.x0, 0).x - 6, y: PF(0, g.y0).y - 3 };
@@ -94,9 +98,9 @@ export function partSheet(sh: Sheet, fab: Fabrication, d: DerivedModel, mark: st
     const yE = PF(0, g.y0).y - 22;
     const PE = (x: number, z: number): P => ({ x: cx + (x - (g.x0 + g.x1) / 2) / sc, y: yE - z / sc });
     for (const [a, b] of g.edge) line(PE(a.x, a.y), PE(b.x, b.y));
-    dimV(PE(g.x1, 0).x + 7, PE(0, 0).y, PE(0, T).y, `${Math.round(T)}`);
+    dimV(PE(g.x1, 0).x + 7, PE(0, 0).y, PE(0, T).y, `${shownMm(T)}`);
     text({ x: R.x0, y: yE + 4 }, 'מבט קצה (עובי)', 2.5, 'left');
-    rows.push(`פלטה ${Math.round(T)}×${Math.round(W)}×${Math.round(Lp)} מ"מ`);
+    rows.push(`פלטה ${shownMm(T)}×${shownMm(W)}×${shownMm(Lp)} מ"מ`);
   } else {
     // ---- פרופיל: מבט חזית (t, v) ומבט עליון (t, u) — מבט "שבור": קצוות, חורים וחריצים בקנ"מ אמיתי (ללא עיוות),
     // קטעים אחידים ביניהם מקוצרים עם סימן שבירה; כל המידות אמיתיות
@@ -269,6 +273,22 @@ export function partSheet(sh: Sheet, fab: Fabrication, d: DerivedModel, mark: st
         text({ x: xm, y: yl }, lab, MIN_TEXT_H, 'center', 'DIM');
       }
     };
+    // Keep close transverse hole pitches in order, with individual leaders.
+    const chainV = (ts:number[],x:number,Y:(t:number)=>number) => {
+      const ys=ts.map(Y),mid=(ys[0]+ys[ys.length-1])/2
+      const tight=ys.length<=7&&ys.slice(1).some((y,i)=>Math.abs(y-ys[i])<4.8)
+      if(tight){
+        line({x,y:ys[0]},{x,y:ys[ys.length-1]},'DIM')
+        for(const y of ys)line({x:x-.85,y},{x:x+.45,y},'DIM')
+      }
+      for(let i=1;i<ys.length;i++){
+        const lab=String(shownMm(ts[i]-ts[i-1]))
+        if(!tight){dimV(x,ys[i-1],ys[i],lab);continue}
+        const y=mid+(i-ys.length/2)*5*Math.sign(ys[ys.length-1]-ys[0])
+        line({x,y:(ys[i]+ys[i-1])/2},{x:x+5,y},'THIN')
+        text({x:x+6,y:y-1},lab,MIN_TEXT_H,'left','DIM')
+      }
+    }
     const holeLabel = (hs: Hole[], P: (h: Hole) => P, yRef: number) => {
       if (!hs.length) return;
       const h0 = hs[0], c = P(h0);
@@ -280,13 +300,13 @@ export function partSheet(sh: Sheet, fab: Fabrication, d: DerivedModel, mark: st
     if (webH.length) {
       chainH(chain([0, ...webH.map((h) => h.t), L]), PF(0, vmin).y - (sloped ? 21 : 8), (t) => PF(t, 0).x);
       const vs = chain([vmin, ...webH.map((h) => h.c), vmax]);
-      for (let i = 1; i < vs.length; i++) dimV(PF(L, 0).x + 7, PF(0, vs[i - 1]).y, PF(0, vs[i]).y, String(Math.round(vs[i] - vs[i - 1])));
+      chainV(vs,PF(L,0).x+7,t=>PF(0,t).y);
       holeLabel(webH, (h) => PF(h.t, h.c), PF(0, vmax).y + 3);
     }
     if (flH.length) {
       chainH(chain([0, ...flH.map((h) => h.t), L]), PT(0, umin).y - 8, (t) => PT(t, 0).x);
       const us = chain([umin, ...flH.map((h) => h.c), umax]);
-      for (let i = 1; i < us.length; i++) dimV(PT(L, 0).x + 7, PT(0, us[i - 1]).y, PT(0, us[i]).y, String(Math.round(us[i] - us[i - 1])));
+      chainV(us,PT(L,0).x+7,t=>PT(0,t).y);
       holeLabel(flH, (h) => PT(h.t, h.c), PT(0, umax).y + 3);
     }
     if (!flH.length && !webH.length) dimH(PT(0, 0).x, PT(L, 0).x, PT(0, umin).y - 8, `${Math.round(L)}`);
@@ -359,7 +379,7 @@ export function plateGeom(part: MarkedPart, d: DerivedModel) {
     if (Math.hypot(a.x - b.x, a.z - b.z) > 0.05) edge.push([{ x: a.x, y: a.z }, { x: b.x, y: b.z }]);
   }
   const bolts = new Map<string, { p: Vec3 }>([...d.connections.flatMap((c) => c.bolts).map((b) => [b.id, b] as const), ...d.connections.flatMap((c) => c.holes ?? []).map((h) => [h.id, h] as const)]);
-  const holes = part.holes.map((h) => { const b = bolts.get(h.boltId); if (!b) return null; const q = P2(b.p); return { x: q.x, y: q.y, d: h.d }; }).filter((h): h is { x: number; y: number; d: number } => !!h);
+  const holes = part.holes.map((h) => { const b = bolts.get(h.boltId); if (!b) return null; const q = P2(b.p); return { id:h.boltId, x: q.x, y: q.y, d: h.d }; }).filter((h): h is { id:string; x: number; y: number; d: number } => !!h);
   // מוטות עיגון מרותכים לפלטה (פלטה מבוטנת) — עכשיו עוברים בחור (מסומן כחור); סימון ריתוך רק למוט שאין לו חור
   const holeAt = new Set(holes.map((h) => `${Math.round(h.x)}|${Math.round(h.y)}`));
   const studs = d.members.filter((a) => a.kind === 'anchor' && a.connId && a.connId === m.connId).filter((a) => { const q = P2(a.start); return !holeAt.has(`${Math.round(q.x)}|${Math.round(q.y)}`); }).map((a) => { const q = P2(a.start); return { x: q.x, y: q.y, d: Number(a.profile.replace(/\D/g, '')) || 16 }; });
@@ -396,16 +416,16 @@ export function plateFaceInBox(sh: Sheet, part: MarkedPart, d: DerivedModel, box
   const ch = (v: number[]) => [...new Set(v.map((x) => Math.round(x * 10) / 10))].sort((a, b) => a - b);
   const xs = ch([g.x0, ...g.holes.map((h) => h.x), g.x1]);
   for (let i = 1; i < xs.length; i++) dimH(xs[i - 1], xs[i], P(0, g.y1).y + 3.5, String(Math.round(xs[i] - xs[i - 1])));
-  if (xs.length > 2) dimH(g.x0, g.x1, P(0, g.y1).y + 7.5, String(Math.round(Lp)));
+  if (xs.length > 2) dimH(g.x0, g.x1, P(0, g.y1).y + 7.5, String(shownMm(Lp)));
   // שפה תחתונה קצרה מהעליונה (פלטה עם חיתוך בזווית) — מידה נוספת מתחת
   { const xb = g.face.flatMap(([a, b]) => [a, b]).filter((q) => Math.abs(q.y - g.y0) < 0.5).map((q) => q.x);
     if (xb.length && (Math.min(...xb) > g.x0 + 0.5 || Math.max(...xb) < g.x1 - 0.5)) dimH(Math.min(...xb), Math.max(...xb), P(0, g.y0).y - 3.5, String(Math.round(Math.max(...xb) - Math.min(...xb)))); }
   const ys = ch([g.y0, ...g.holes.map((h) => h.y), g.y1]);
   for (let i = 1; i < ys.length; i++) dimV(ys[i - 1], ys[i], P(g.x1, 0).x + 3.5, String(Math.round(ys[i] - ys[i - 1])));
-  if (ys.length > 2) dimV(g.y0, g.y1, P(g.x1, 0).x + 7.5, String(Math.round(W)));
+  if (ys.length > 2) dimV(g.y0, g.y1, P(g.x1, 0).x + 7.5, String(shownMm(W)));
   holeCallouts(E, g.holes.map((h) => ({ c: P(h.x, h.y), r: Math.max(h.d / 2 / sc, 0.5), d: h.d })), MIN_TEXT_H, { x0: box.x0, x1: box.x1, y0: box.y0, y1: box.y1 - 5 });
   const gd = new Map<number, number>(); for (const h of g.holes) gd.set(h.d, (gd.get(h.d) ?? 0) + 1);
-  E.push({ k: 'text', p: { x: (box.x0 + box.x1) / 2, y: box.y1 - 2 }, s: `${part.mark} · PL${Math.round(g.T)}×${Math.round(W)}×${Math.round(Lp)}${gd.size ? ` · ${[...gd].map(([dd, q]) => `${q}×Ø${dd}`).join(', ')}` : ''} · 1:${sc}`, h: MIN_TEXT_H, align: 'center', layer: 'TEXT', bold: true });
+  E.push({ k: 'text', p: { x: (box.x0 + box.x1) / 2, y: box.y1 - 2 }, s: `${part.mark} · PL${Math.round(g.T)}×${shownMm(W)}×${shownMm(Lp)}${gd.size ? ` · ${[...gd].map(([dd, q]) => `${q}×Ø${dd}`).join(', ')}` : ''} · 1:${sc}`, h: MIN_TEXT_H, align: 'center', layer: 'TEXT', bold: true });
 }
 
 /**
@@ -453,21 +473,21 @@ export function plateCell(sh: Sheet, part: MarkedPart, qty: number, d: DerivedMo
   const xs = ch([g.x0, ...pts.map((h) => h.x), g.x1]);
   const yTop = P(0, g.y1).y;
   for (let i = 1; i < xs.length; i++) dimH(xs[i - 1], xs[i], yTop + 4, String(Math.round(xs[i] - xs[i - 1])));
-  if (xs.length > 2) dimH(g.x0, g.x1, yTop + 9, String(Math.round(Lp)));
-  else dimH(g.x0, g.x1, yTop + 4, String(Math.round(Lp)));
+  if (xs.length > 2) dimH(g.x0, g.x1, yTop + 9, String(shownMm(Lp)));
+  else dimH(g.x0, g.x1, yTop + 4, String(shownMm(Lp)));
   { const xb = g.face.flatMap(([a, b]) => [a, b]).filter((q) => Math.abs(q.y - g.y0) < 0.5).map((q) => q.x);
     if (xb.length && Math.max(...xb) - Math.min(...xb) > 5 && (Math.min(...xb) > g.x0 + 0.5 || Math.max(...xb) < g.x1 - 0.5)) dimH(Math.min(...xb), Math.max(...xb), P(0, g.y0).y - 4, String(Math.round(Math.max(...xb) - Math.min(...xb)))); }
   const ys = ch([g.y0, ...pts.map((h) => h.y), g.y1]);
   const xR = P(g.x1, 0).x;
   for (let i = 1; i < ys.length; i++) dimV(ys[i - 1], ys[i], xR + 4, String(Math.round(ys[i] - ys[i - 1])));
-  if (ys.length > 2) dimV(g.y0, g.y1, xR + 9, String(Math.round(W)));
-  else dimV(g.y0, g.y1, xR + 4, String(Math.round(W)));
+  if (ys.length > 2) dimV(g.y0, g.y1, xR + 9, String(shownMm(W)));
+  else dimV(g.y0, g.y1, xR + 4, String(shownMm(W)));
   holeCallouts(E, g.holes.map((h) => ({ c: P(h.x, h.y), r: Math.max(h.d / 2 / sc, 0.6), d: h.d })), 2.5, { x0: box.x0 + 1, x1: box.x1 - 1, y0: box.y0 + 8, y1: box.y1 - 12 });
   // כותרת התא: בועת סימון + נתונים
   const bx = box.x1 - 7, by = box.y1 - 6;
   E.push({ k: 'circle', c: { x: bx, y: by }, r: 4.2, layer: 'MARK' });
   E.push({ k: 'text', p: { x: bx, y: by - 1.1 }, s: part.mark, h: part.mark.length > 3 ? 2.5 : 3, align: 'center', layer: 'MARK', bold: true });
-  E.push({ k: 'text', p: { x: bx - 6, y: by + 0.4 }, s: `PL${Math.round(g.T)}×${Math.round(W)}×${Math.round(Lp)}   כמות ${qty}`, h: 2.8, align: 'right', layer: 'TEXT', bold: true });
+  E.push({ k: 'text', p: { x: bx - 6, y: by + 0.4 }, s: `PL${Math.round(g.T)}×${shownMm(W)}×${shownMm(Lp)}   כמות ${qty}`, h: 2.8, align: 'right', layer: 'TEXT', bold: true });
   const gd = new Map<number, number>(); for (const h of g.holes) gd.set(h.d, (gd.get(h.d) ?? 0) + 1);
   E.push({ k: 'text', p: { x: bx - 6, y: by - 4.4 }, s: `${part.material} · ${part.weight.toFixed(2)} ק"ג/יח'${gd.size ? ` · חורים ${[...gd].map(([dd, q]) => `${q}×Ø${dd}`).join(', ')}` : ''}`, h: 2.5, align: 'right', layer: 'TEXT' });
   if (g.studs.length) E.push({ k: 'text', p: { x: (box.x0 + box.x1) / 2, y: box.y0 + 6.5 }, s: `${g.studs.length} מוטות עיגון Ø${g.studs[0].d} מרותכים מתחת לפלטה`, h: 2.5, align: 'center', layer: 'TEXT' });

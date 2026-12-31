@@ -8,6 +8,7 @@
  * הגבלות (מוצהרות גם בדוח): אינו מאומת מול מכונה; חורים נחתכים אך אינם משמשים לאריזה פנימית;
  * קצה פלטה חתוך בזווית (cutStart/cutEnd) מטופל כמלבן תוחם; אין חיתוך משותף, כניסות לקו או סדר חיתוך.
  */
+import {reviewCorePart} from './core-review';
 import { zipSync, strToU8 } from 'fflate';
 import { dot, sub } from '../core/vec';
 import { localFrame } from '../geometry/frame';
@@ -24,7 +25,7 @@ import { assertProduction, type Release } from '../release';
 
 export interface Pt { x: number; y: number }
 export interface NestHole { x: number; y: number; d: number }
-export interface NestPart { mark: string; desc: string; qty: number; material: string; t: number; poly: Pt[]; holes: NestHole[]; area: number }
+export interface NestPart { mark: string; desc: string; qty: number; material: string; t: number; openings?: Pt[][]; poly: Pt[]; holes: NestHole[]; area: number }
 export interface NestOptions {
   /** גודל לוח (מ"מ) */ sheetW: number; sheetH: number;
   /** מרווח בין חלקים (קרף) */ kerf: number;
@@ -34,14 +35,14 @@ export interface NestOptions {
 }
 export const DEFAULT_NEST: NestOptions = { sheetW: 3000, sheetH: 1500, kerf: 0, margin: 10, rotate: true, cell: 5 };
 
-export interface NestItem { mark: string; copy: number; x: number; y: number; rot: 0 | 90 | 180 | 270; poly: Pt[]; holes: NestHole[]; area: number }
+export interface NestItem { mark: string; copy: number; x: number; y: number; rot: 0 | 90 | 180 | 270; openings?: Pt[][]; poly: Pt[]; holes: NestHole[]; area: number }
 export interface NestSheet { id: number; material: string; t: number; w: number; h: number; items: NestItem[]; usedArea: number; util: number }
 export interface NestResult { sheets: NestSheet[]; unplaced: { mark: string; qty: number; reason: string }[]; opts: NestOptions }
 
 const area = (poly: Pt[]) => { let a = 0; for (let i = 0; i < poly.length; i++) { const p = poly[i]!, q = poly[(i + 1) % poly.length]!; a += p.x * q.y - q.x * p.y; } return Math.abs(a) / 2; };
 
 /** קונטורים + חורים לכל סימון פלטה (קבוצה לפי סימון; כמות = מספר החלקים בסימון) */
-export function nestParts(d: DerivedModel, fab: Fabrication): NestPart[] {
+export function nestParts(d: DerivedModel, fab: Fabrication,excluded?:Map<string,string>): NestPart[] {
   const byMark = new Map<string, typeof fab.parts>();
   for (const p of fab.parts) byMark.set(p.mark, [...(byMark.get(p.mark) ?? []), p]);
   const bolts = new Map<string, { p: { x: number; y: number; z: number } }>([...d.connections.flatMap((c) => c.bolts), ...d.connections.flatMap((c) => c.holes ?? [])].map((b) => [b.id, b] as const));
@@ -52,6 +53,22 @@ export function nestParts(d: DerivedModel, fab: Fabrication): NestPart[] {
     if (prof.family !== 'PL') continue;
     const m = d.byId.get(part.memberId);
     if (!m) continue;
+    if(m.machining?.length){
+      try{
+      const flat=reviewCorePart(m).flat;
+      if(!flat?.ok||part.holes.length||part.slots.length||Math.abs(flat.thickness-(prof.dims.t??0))>.001)
+       throw Error(mark+' • אין פריסה בטוחה לעיבוד משולב או לעובי משתנה');
+      const rings=flat.loops.map(loop=>loop.map(([x,y])=>({x,y})));
+      const signed=(loop:Pt[])=>loop.reduce((a,p,i)=>{const q=loop[(i+1)%loop.length]!;return a+p.x*q.y-p.y*q.x},0)/2;
+      const outside=rings.filter(q=>signed(q)>0),inside=rings.filter(q=>signed(q)<0);
+      if(outside.length!==1||inside.length+1!==rings.length||Math.abs(rings.reduce((a,q)=>a+signed(q),0)-flat.area)>.001)
+       throw Error(mark+' • מתאר מפוצל או שטח לא תואם');
+      const outline=outside[0]!,x0=Math.min(...outline.map(q=>q.x)),y0=Math.min(...outline.map(q=>q.y));
+      const local=(loop:Pt[])=>loop.map(q=>({x:q.x-x0,y:q.y-y0}));
+      out.push({mark,desc:part.desc,qty:ps.length,material:part.material,t:flat.thickness,poly:local(outline),openings:inside.map(local),holes:[],area:flat.area});
+      }catch(e){if(!excluded)throw e;excluded.set(mark,(e as Error).message)}
+      continue;
+    }
     const f = localFrame(m);
     const loc = (q: { x: number; y: number; z: number }): Pt => { const r = sub(q, m.start); return { x: dot(r, f.ex), y: dot(r, f.u) }; };
     let poly: Pt[];
@@ -80,11 +97,11 @@ export function nestParts(d: DerivedModel, fab: Fabrication): NestPart[] {
 
 const rotPt = (p: Pt, rot: number): Pt => (rot === 0 ? p : rot === 90 ? { x: -p.y, y: p.x } : rot === 180 ? { x: -p.x, y: -p.y } : { x: p.y, y: -p.x });
 /** סיבוב + נרמול לפינה (0,0) */
-function rotated(part: NestPart, rot: 0 | 90 | 180 | 270): { poly: Pt[]; holes: NestHole[]; w: number; h: number } {
+function rotated(part: NestPart, rot: 0 | 90 | 180 | 270): { openings?: Pt[][]; poly: Pt[]; holes: NestHole[]; w: number; h: number } {
   const poly = part.poly.map((q) => rotPt(q, rot));
   const holes = part.holes.map((q) => ({ ...rotPt(q, rot), d: q.d }));
   const mnx = Math.min(...poly.map((q) => q.x)), mny = Math.min(...poly.map((q) => q.y));
-  return { poly: poly.map((q) => ({ x: q.x - mnx, y: q.y - mny })), holes: holes.map((q) => ({ x: q.x - mnx, y: q.y - mny, d: q.d })), w: Math.max(...poly.map((q) => q.x)) - mnx, h: Math.max(...poly.map((q) => q.y)) - mny };
+  return { openings:part.openings?.map(loop=>loop.map(p=>{const q=rotPt(p,rot);return {x:q.x-mnx,y:q.y-mny}})), poly: poly.map((q) => ({ x: q.x - mnx, y: q.y - mny })), holes: holes.map((q) => ({ x: q.x - mnx, y: q.y - mny, d: q.d })), w: Math.max(...poly.map((q) => q.x)) - mnx, h: Math.max(...poly.map((q) => q.y)) - mny };
 }
 
 interface Mask { w: number; h: number; r: number; shifted: Uint32Array[][]; nw: number; cells: number }
@@ -177,7 +194,7 @@ export function nestPlates(parts: NestPart[], o: NestOptions): NestResult {
               if (!fits(s.occ, v.mask, gx, gy)) continue;
               put(s.occ, v.mask, gx, gy);
               const ox = (gx + v.mask.r) * c, oy = (gy + v.mask.r) * c;
-              s.sheet.items.push({ mark: p.mark, copy, x: ox, y: oy, rot: v.rot, poly: v.rp.poly.map((q) => ({ x: q.x + ox, y: q.y + oy })), holes: v.rp.holes.map((q) => ({ x: q.x + ox, y: q.y + oy, d: q.d })), area: p.area });
+              s.sheet.items.push({ mark: p.mark, copy, x: ox, y: oy, rot: v.rot, openings:v.rp.openings?.map(loop=>loop.map(q=>({x:q.x+ox,y:q.y+oy}))), poly: v.rp.poly.map((q) => ({ x: q.x + ox, y: q.y + oy })), holes: v.rp.holes.map((q) => ({ x: q.x + ox, y: q.y + oy, d: q.d })), area: p.area });
               s.sheet.usedArea += p.area;
               return true;
             }
@@ -209,6 +226,7 @@ export function nestSheetDxf(r: Release, s: NestSheet, margin: number): string {
   if (margin > 0) ents.push({ k: 'poly', pts: [{ x: margin, y: margin }, { x: s.w - margin, y: margin }, { x: s.w - margin, y: s.h - margin }, { x: margin, y: s.h - margin }], closed: true, layer: 'THIN' });
   for (const it of s.items) {
     ents.push({ k: 'poly', pts: it.poly, closed: true, layer: 'CUT' });
+    for(const pts of it.openings??[])ents.push({k:'poly',pts,closed:true,layer:'HOLE'});
     for (const h of it.holes) ents.push({ k: 'circle', c: { x: h.x, y: h.y }, r: h.d / 2, layer: 'HOLE' });
     const cx = it.poly.reduce((a, q) => a + q.x, 0) / it.poly.length, cy = it.poly.reduce((a, q) => a + q.y, 0) / it.poly.length;
     ents.push({ k: 'text', p: { x: cx, y: cy }, s: it.mark.replace(/[^\x20-\x7E]/g, '?'), h: 12, align: 'center', layer: 'MARK' });

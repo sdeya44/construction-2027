@@ -91,7 +91,7 @@ export function reviewCorePart(m:Member):PartReview{
  * Release. Only machined parts of a current, unblocked project are exported. */
 export interface CoreReview{projectName:string;revision:string;parts:PartReview[];status:typeof REVIEW_STATUS}
 interface ReviewInput{p:Project;m:Model;current:()=>Project;failed?:string|null}
-const issued=new WeakMap<CoreReview,{p:Project;current:()=>Project}>();
+const issued=new WeakMap<CoreReview,ReviewInput>();
 export function assertCoreReview(r:CoreReview){const s=issued.get(r);if(!s||s.current()!==s.p)throw Error('תיק גאומטריה לא תקף או לא עדכני');}
 export function openCoreReview({p,m,current,failed}:ReviewInput):CoreReview{
  if(failed||current()!==p||sourceOf(m)!==p)throw Error('מודל לא עדכני או חישוב חסום');
@@ -106,5 +106,7 @@ export function openCoreReview({p,m,current,failed}:ReviewInput):CoreReview{
  if(errors.length)throw Error('קיימות בעיות במודל: '+errors.slice(0,3).map(q=>q.message).join(' · '));
  const parts=members.map(reviewCorePart);
  const r:CoreReview={projectName:p.meta.name,revision:p.revision.current,parts,status:REVIEW_STATUS};
- issued.set(r,{p,current});return immutable(r);
+ issued.set(r,{p,m,current});return immutable(r);
 }
+
+export function reviewContext(r:CoreReview){assertCoreReview(r);return issued.get(r)!}

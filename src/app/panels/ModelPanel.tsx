@@ -1,3 +1,5 @@
+import {dimensions18,parameter18} from '../control18'
+import {Section17} from '../Desk17'
 import { sec } from '../../profiles/sec';
 import { Fragment, useMemo, useRef, useState } from 'react';
 import { jointName, ROLE_NAME } from '../../connect/engine';
@@ -33,7 +35,7 @@ function Overview() {
     <div className="row2"><Btn kind="main" onClick={() => setUi({ dialog: 'gallery' })}>הוספת מבנה</Btn><Btn onClick={() => startDraw('beam')}>ציור חופשי</Btn></div>
     {p.objects.length > 0 && <Section title="מבנים בפרויקט"><ul className="list">{p.objects.map((o) => <li key={o.id}><button type="button" onClick={() => { select([], o.id); viewApi.zoom?.(); }}><b>{o.name}</b><small>{generatorOf(o.gen).name}</small></button></li>)}</ul></Section>}
     {p.elements.length > 0 && <Section title={`אלמנטים חופשיים (${p.elements.length})`} open={p.elements.length < 12}><ul className="list">{p.elements.slice(0, 60).map((e) => <li key={e.id}><button type="button" onClick={() => { select([e.id]); viewApi.zoom?.(); }}><b dir="ltr">{e.profile}</b><small>{ROLE_NAME[e.role]}, {mtr(dist(e.a, e.b))} מ'</small></button></li>)}</ul>{p.elements.length > 60 && <p className="note">מוצגים 60 הראשונים.</p>}</Section>}
-    <GridSection />
+    {!p.modular24&&<GridSection />}
   </>;
 }
 function GridSection() {
@@ -66,12 +68,14 @@ function ObjPanel({ o }: { o: StructObj }) {
   return <>
     <header className="ph back"><button type="button" onClick={() => select([])}>המודל</button><h2>{o.name}</h2><p>{g.desc}</p></header>
     {o.gen==='shed'&&<ShedLayoutPanel o={o}/>}
-    {groups.map((k, i) => { const ds = g.params.filter((d) => d.group === k && (!d.when || d.when(P))); return ds.length ? <Section key={k} title={k} open={i < 2}>{ds.map((d) => { const v = P[d.key]!, ch = JSON.stringify(v) !== JSON.stringify(d.def); const f = <ParamField key={d.key} d={d} v={v} changed={ch} onReset={() => A.setParam(o.id, d.key, d.def)} onChange={(x) => A.setParam(o.id, d.key, x)} />; return ['bays', 'bx', 'by'].includes(d.key) ? <Fragment key={d.key}>{f}<div className="chips"><Btn small title="המסגרות הקיימות נשארות במקומן, עם ההגדרות שלהן" onClick={() => A.editFirst(o.id, d.key, true)}>הוספה בהתחלה</Btn><Btn small disabled={(v as number[]).length < 2} onClick={() => A.editFirst(o.id, d.key, false)}>הסרת הראשון</Btn></div></Fragment> : f; })}</Section> : null; })}
+    {groups.map((k, i) => { const ds = g.params.filter((d) => d.group === k && (!d.when || d.when(P))); return ds.length ? <Section key={k} title={k} open={i < 2}>{ds.map((d) => { const v = P[d.key]!, ch = JSON.stringify(v) !== JSON.stringify(d.def); if(o.gen==='shed'&&d.key==='span'&&Number(P.nspan)>1)return <Fragment key="span">{dimensions18(o,true).filter(h=>h.key==='span'||h.key.startsWith('width')).map(h=><ParamField key={h.key} d={{...d,label:h.title}} v={h.value} onChange={x=>{const n=Number(x);if(!Number.isFinite(n)||n<h.min||n>h.max)return;const pair=parameter18(o,h,n);if(h.key==='span'){const next=dimensions18(o,true).find(v=>v.key==='width1')!;const [,layout]=parameter18(o,next,next.value);A.applyObject20(o,A.withParam({...o,params:{...o.params,layout}},'span',n,p.settings.stockLength))}else A.setParam(o.id,...pair)}}/>)}</Fragment>
+ const f = <ParamField key={d.key} d={d} v={v} changed={ch} onReset={() => A.setParam(o.id, d.key, d.def)} onChange={(x) => A.setParam(o.id, d.key, x)} />; return ['bays', 'bx', 'by'].includes(d.key) ? <Fragment key={d.key}>{f}<div className="chips"><Btn small title="המסגרות הקיימות נשארות במקומן, עם ההגדרות שלהן" onClick={() => A.editFirst(o.id, d.key, true)}>הוספה בהתחלה</Btn><Btn small disabled={(v as number[]).length < 2} onClick={() => A.editFirst(o.id, d.key, false)}>הסרת הראשון</Btn></div></Fragment> : f; })}</Section> : null; })}
     <Section title="שם ומיקום" open={false}>
       <Text label="שם המבנה" value={o.name} onChange={(name) => A.patchObj(o.id, { name: name || g.name })} />
+      {o.placement26?<p className="note">מיקום האגף נקבע לפי אגף מארח. לשינוי ההיסט או לניתוק פתחו ״אזורים״.</p>:<>
       {(['x', 'y', 'z'] as const).map((k) => <Num key={k} label={`ראשית ${k.toUpperCase()}`} unit="מ׳" scale={1000} step={0.5} value={o.origin[k]} onChange={(v) => v !== undefined && A.patchObj(o.id, { origin: { ...o.origin, [k]: v } }, `org-${o.id}-${k}`)} />)}
       <Num label="סיבוב" unit="°" step={15} min={-360} max={360} value={o.rot} onChange={(v) => v !== undefined && A.patchObj(o.id, { rot: v }, `rot-${o.id}`)} />
-      <Btn onClick={() => setUi({ tool: { k: 'move', copy: false } })}>הזזה בשתי נקודות</Btn>
+      <Btn onClick={() => setUi({ tool: { k: 'move', copy: false } })}>הזזה בשתי נקודות</Btn></>}
     </Section>
     <Section title="פעולות" open={false}>
       <div className="row2"><Btn onClick={() => A.duplicateObj(o.id)}>שכפול</Btn><Btn onClick={() => A.explodeObj(o.id)} title="המבנה הופך לאלמנטים שאפשר לערוך אחד אחד">פירוק לאלמנטים</Btn></div>
@@ -109,7 +113,8 @@ function ElemPanel({ ids }: { ids: string[] }) {
   const like = (f: (e: typeof es[number]) => string) => { const k = new Set(es.map(f)); select(m.elems.filter((e) => k.has(f(e))).map((e) => e.id)); };
   const js = one ? [...m.joints.values()].filter((j) => j.site.sec.id === one.id || j.site.main?.id === one.id || j.site.sec2?.id === one.id) : [];
   return <>
-    <header className="ph back"><button type="button" onClick={() => select([])}>המודל</button><h2>{one ? `${ROLE_NAME[one.role]} ${one.profile}` : `${es.length} אלמנטים`}</h2><p>{one ? `${mtr(L)} מ', ${he(kg, 1)} ק"ג` : `סה"כ ${mtr(L)} מ', ${he(kg)} ק"ג`}{obj && <>, חלק מ<button type="button" className="lnk" onClick={() => select([], obj.id)}>{obj.name}</button></>}</p></header>
+    <header className="ph back"><button type="button" onClick={() => select([])}>המודל</button><h2>{one ? `${ROLE_NAME[one.role]} ${one.profile}` : `${es.length} אלמנטים`}</h2><p>{one ? `אורך ציר ${(L/1000).toFixed(3)} מ', ${he(kg, 1)} ק"ג` : `סה"כ ${(L/1000).toFixed(3)} מ', ${he(kg)} ק"ג`}{obj && <>, חלק מ<button type="button" className="lnk" onClick={() => select([], obj.id)}>{obj.name}</button></>}</p></header>
+    {pr&&<Section17 name={pr}/>}
     <ElemCard ids={ids} es={es} profile={pr} />
     <Section title="חתך וחומר">
       <ProfilePick label="פרופיל" value={pr ?? ''} onChange={(v) => A.editElements(ids, { profile: v })} />

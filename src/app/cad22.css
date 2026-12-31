@@ -1,0 +1,30 @@
+.cad17 .cube22{position:absolute;left:15px;top:11px;width:86px;text-align:center;filter:drop-shadow(0 3px 4px #1237541a);z-index:3}
+.cube22 svg{width:100%;display:block}
+.cube22 g{cursor:pointer;fill:#f4fafc;stroke:#66899f;stroke-width:1.2}
+.cube22 g:nth-child(2){fill:#dce7ef}
+.cube22 g:nth-child(3){fill:#bad1df}
+.cube22 g:hover,.cube22 g:focus{fill:#63ddcd}
+.cube22 text{font:bold 13px Arial;stroke:none;fill:#15334a}
+.cube22 button{border:1px solid #6b8da6;background:#203d52;color:white;border-radius:4px;padding:3px 15px;font:bold 11px monospace;letter-spacing:1px}
+.cad17 .quad19{left:112px;top:17px}
+.cad17 .quick18{flex-wrap:wrap;max-width:calc(100% - 32px);border-inline-start:4px solid var(--accent)}
+.cad17 .quick18>button:hover,.slice22 button:hover{background:var(--tint);color:var(--accent)}
+.slice22{display:flex;align-items:center;gap:5px;flex-wrap:wrap;position:absolute;z-index:4;top:17px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 260px);background:var(--panel);color:var(--ink);box-shadow:0 6px 18px #15324922;border:1px solid var(--line2);border-radius:8px;padding:7px 11px;font-size:13px}
+.slice22 button{padding:7px 10px;font-weight:bold;background:var(--soft);border-radius:4px}
+.slice22 button[aria-pressed=true]{background:#08796f;color:white}
+.slice22 input[type=range]{width:clamp(110px,14vw,270px);accent-color:#078577}
+.slice22 input[type=number]{width:82px;padding:4px;font:14px monospace}
+.cad17 .cmd22 input{border:1px solid #47657a;background:#10293e;color:white;font:14px monospace;width:clamp(160px,24vw,480px);padding:4px 10px;border-radius:4px}
+.cmd22 input::placeholder{color:#afcbd8}
+.cad17 .cmd22>div{position:fixed;bottom:36px;left:12px;width:clamp(320px,26vw,490px);background:#10293e;border:1px solid #45647b;box-shadow:0 10px 24px #13263735;padding:6px;border-radius:6px;z-index:80;display:grid;gap:2px}
+.cad17 .cmd22 button{display:flex;align-items:center;padding:9px 12px;color:white;font-size:14px}
+.cad17 .cmd22 button[aria-pressed=true]{background:#096b67}
+@media(max-width:1470px){.cad17 .strip17 button{min-width:45px;padding-inline:4px;font-size:12px}.cad17 .strip17>div{padding-inline:4px;gap:1px}}
+@media(max-width:1150px){.cad17 .cube22{width:64px}.cad17 .quad19{left:85px}.slice22{top:76px;max-width:calc(100% - 170px)}}
+.cad17 .stage .quick18>select{width:auto;min-width:84px}
+.cad17 .stage .edit20 header button{flex:0 0 32px;width:32px}
+.cad17 .stage:has(.edit20) .cube22{display:none}
+.cad17 .stage:has(.slice22) .axis17{display:none}
+body .app.cad17 .strip17{justify-content:space-between}
+body .app.cad17 .strip17 .mode18,body .app.cad17 .strip17 .layer17{margin-inline-start:0}
+.cad17 .strip17 [data-icon=weld][aria-pressed=true]{color:#a6550a;background:#ffe5c7}
