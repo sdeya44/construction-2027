@@ -1,4 +1,4 @@
-.app .stage .oneLaunch,.tryDetail .shed15{background:#096b68;color:white;border-color:#096b68}
+.tryDetail .shed15{background:#096b68;color:white;border-color:#096b68}
 .sheets.s15{grid-template-columns:clamp(270px,22vw,355px) minmax(0,1fr);min-height:0}
 .s15 .sheet-p{background-color:#d9e2ea;background-image:radial-gradient(#768da440 1px,transparent 1px);background-size:16px 16px}
 .s15 .sheet-p svg{filter:drop-shadow(0 4px 8px #16334d26)}

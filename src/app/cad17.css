@@ -28,7 +28,6 @@
 .sec17 div{display:grid;gap:1px}
 .sec17 strong{font-size:19px}
 .sec17 small,.sec17 span{color:var(--mut);font-size:12px}
-.cad17 .stage .oneLaunch{bottom:46px;left:16px;background:#123950;border-radius:6px;border-inline-end:4px solid #f7a147;font-size:14px}
 .cad17 .stage .vp-info{font-size:12px}
 .cad17 .stage .banner{top:80px}
 .status161{font-size:12px;gap:14px}

@@ -21,8 +21,7 @@
 .cad17 .nav161 .nrow{border-bottom:0;border-radius:5px}
 .cad17 .nav161 .nrow[data-active=true],.cad17 .nav161 .nitem[aria-pressed=true]{background:var(--tint);color:var(--accent);border-color:var(--accent)}
 .cad17 .nav161 .nitem{font-weight:600}
-.cad17 .nbottom>div+div button:last-child,.cad17 .stage .oneLaunch,.cad17 .notice18 button,.cad17 .edit18 button[type=submit]{background:var(--accent);color:var(--accent-ink);border:0}
-.cad17 .stage .oneLaunch{padding:8px 14px;font-weight:600}
+.cad17 .nbottom>div+div button:last-child,.cad17 .notice18 button,.cad17 .edit18 button[type=submit]{background:var(--accent);color:var(--accent-ink);border:0}
 .cad17 .nlinks button{background:var(--panel);font-size:13px}.cad17 .nlinks button:hover{background:var(--tint)}
 .cad17 .nlinks button b,.cad17 .marks18.nodes button{background:var(--panel);color:var(--accent);border-color:var(--accent)}
 .cad17 .marks18 path{stroke:var(--v-dim)}
@@ -39,7 +38,6 @@
 .profile19{display:block;width:48%;position:relative;min-width:108px;background:transparent;border:0;padding:0}
 .profile19 svg{width:100%;display:block;height:114px}
 .profile19 span{position:absolute;left:0;bottom:0;background:var(--panel);font-size:10px;color:var(--mut);padding:2px 5px;border-radius:4px}
-.cad17 .stage .quick18{border-color:var(--line2)}
 @container(max-width:485px){.quad19{top:77px;left:12px}.cad17 .key18{top:122px}.cad17 .orient17 button{min-width:32px}}
 .cad17 .edit18{max-width:330px;width:90%}
 .cad17 .edit18 select{background:var(--soft);color:var(--ink);border:1px solid var(--line);padding:7px}

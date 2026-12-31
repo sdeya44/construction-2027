@@ -1,3 +1,4 @@
+import {InPanel} from './shell/InPanel'
 import {useLayoutEffect,useRef,useState} from 'react'
 import {get,setUi,useStore,viewApi} from './store'
 import {moveElements,turn235,moveEnd} from './actions'
@@ -82,7 +83,7 @@ export function Tools235({rows}:{rows:Elem[]}){
  }
  return <><div className="handles235" ref={root}><svg><path ref={line}/></svg>
  {!rotate&&!end&&(rows.length>1||pivot==='mid')&&grip('mid')}{rows.length===1&&!rotate&&grip('a')}{rows.length===1&&!rotate&&grip('b')}</div>
- <aside className="inspect23 tool235" onKeyDown={e=>{e.stopPropagation();if(e.key==='Escape')close()}}>
+ <InPanel><aside className="inspect23 tool235" onKeyDown={e=>{e.stopPropagation();if(e.key==='Escape')close()}}>
  <header><strong>עריכה מדויקת · {rows.length} בבחירה</strong><button onClick={close}>×</button></header>
  <section><div className="modes235">{modes.map((name,i)=>i!==3||rows.length===1?<button key={name} aria-pressed={mode===i} onClick={()=>change(i)}>{name}</button>:null)}</div>
  <form onSubmit={e=>{e.preventDefault();apply()}}>
@@ -95,5 +96,5 @@ export function Tools235({rows}:{rows:Elem[]}){
  {note&&<b>{note}</b>}</>}
  {split?<p>יש לבחור אלמנטים שלמים ללא חלוקת ייצור.</p>:detached?<label className="warn235"><input type="checkbox" checked={allow} onChange={e=>L(e.target.checked)}/>אישור ניתוק הבחירה ממחולל המבנה והפיכתה לאלמנטים חופשיים</label>:<small>{duplicate?'עותקים חופשיים ללא העתקת הגדרות מחבר ועומסים.':'האלמנטים הסמוכים נשארים במקומם.'}</small>}
  <button disabled={!valid||busy||!!failed||detached&&!allow} type="submit">אישור {modes[mode]}　↵</button>
- </form></section></aside></>
+ </form></section></aside></InPanel></>
 }

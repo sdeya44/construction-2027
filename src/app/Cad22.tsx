@@ -53,9 +53,9 @@ export function Context22({id}:{id:string}){
  const h=dimensions18(o,true),thin=column20(o,id),base=[...m.joints.values()].find(j=>j.family==='base'&&(j.site.sec.id===id||j.site.main?.id===id))
  function edit(key:string,side=0,op='edit'){setUi({objId:o!.id,mode18:'dims',request20:{key,side,op},tool:null,solo:null,view:{k:'3d'},slice22:undefined})}
  const gap=e.role==='purlin'?h.filter(v=>v.gap).sort((a,b)=>Math.min(Math.abs(a.p.x-e.a.x),Math.abs(a.end.x-e.a.x))-Math.min(Math.abs(b.p.x-e.a.x),Math.abs(b.end.x-e.a.x)))[0]:undefined
- const dim=(key:string,label:string)=>h.some(a=>a.key===key)&&<button onClick={()=>edit(key)}>{label}</button>
- return <>{e.role==='column'?<>{dim('height','גובה ציר')}{dim('high','גובה עליון')}{base&&<button onClick={()=>openJoint(base.id)}>בסיס</button>}{thin&&Number(o.params.nspan??1)===1&&h.length>0&&<button onClick={()=>edit(thin.key,thin.side,'beam')}>דילול</button>}</>:e.role==='rafter'?<>{dim('slope','שיפוע')}{dim('left','קונזולה שמאל')}{dim('right','קונזולה ימין')}<button onClick={()=>T('truss')}>מסבך</button></>:e.role==='purlin'?<>{gap&&dim(gap.key,gap.title)}<button onClick={()=>T('purlins')}>חלוקת פטות</button></>:null}
- <button onClick={()=>T('braces')}>חיזוקים לפי ציר</button>
- <button onClick={()=>T('geometry')}>סככה</button>
+ const dim=(key:string,label:string)=>h.some(a=>a.key===key)&&<button type="button" className="btn small" onClick={()=>edit(key)}>{label}</button>
+ return <>{e.role==='column'?<>{dim('height','גובה ציר')}{dim('high','גובה עליון')}{base&&<button type="button" className="btn small" onClick={()=>openJoint(base.id)}>בסיס</button>}{thin&&Number(o.params.nspan??1)===1&&h.length>0&&<button type="button" className="btn small" onClick={()=>edit(thin.key,thin.side,'beam')}>דילול</button>}</>:e.role==='rafter'?<>{dim('slope','שיפוע')}{dim('left','קונזולה שמאל')}{dim('right','קונזולה ימין')}<button type="button" className="btn small" onClick={()=>T('truss')}>מסבך</button></>:e.role==='purlin'?<>{gap&&dim(gap.key,gap.title)}<button type="button" className="btn small" onClick={()=>T('purlins')}>חלוקת פטות</button></>:null}
+ <button type="button" className="btn small" onClick={()=>T('braces')}>חיזוקים לפי ציר</button>
+ <button type="button" className="btn small" onClick={()=>T('geometry')}>סככה</button>
  {tab&&<Editor o={o} initialTab={tab} close={()=>T(undefined)}/>}</>
 }

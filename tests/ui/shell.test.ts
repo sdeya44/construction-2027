@@ -23,8 +23,8 @@ describe('קיצורי מקלדת', () => {
 });
 describe('פריסה', () => {
   beforeEach(() => setLayout({ tree: null, ctx: true, width: 300, focus: false }));
-  it('העץ פתוח מ-1440 ומעלה, אלא אם נבחר אחרת', () => { expect(treeOpen(layout(), 1440)).toBe(true); expect(treeOpen(layout(), 1439)).toBe(false); toggleTree(1200); expect(treeOpen(layout(), 1200)).toBe(true); });
-  it('מצב ממוקד סוגר הכול וחוזר למה שהיה', () => { toggleFocus(); expect([treeOpen(layout(), 1920), ctxOpen(layout())]).toEqual([false, false]); toggleFocus(); expect([treeOpen(layout(), 1920), ctxOpen(layout())]).toEqual([true, true]); });
+  it('העץ מצומצם כדי שהמודל יהיה גדול, פתוח בשרטוטים ובמסך רחב, אלא אם נבחר אחרת', () => { expect(treeOpen(layout(), 1920)).toBe(false); expect(treeOpen(layout(), 2200)).toBe(true); expect(treeOpen(layout(), 1280, true)).toBe(true); toggleTree(false); expect(treeOpen(layout(), 1200)).toBe(true); toggleTree(true); expect(treeOpen(layout(), 2560, true)).toBe(false); });
+  it('מצב ממוקד סוגר הכול וחוזר למה שהיה', () => { toggleFocus(); expect([treeOpen(layout(), 2560), ctxOpen(layout())]).toEqual([false, false]); toggleFocus(); expect([treeOpen(layout(), 2560), ctxOpen(layout())]).toEqual([true, true]); });
   it('פתיחת חלונית יוצאת מהמצב הממוקד', () => { toggleFocus(); toggleCtx(); expect(layout().focus).toBe(false); expect(ctxOpen(layout())).toBe(true); });
   it('רוחב מוגבל', () => { setLayout({ width: 9999 }); expect(layout().width).toBe(480); setLayout({ width: NaN }); expect(layout().width).toBe(300); });
 });

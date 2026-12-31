@@ -54,5 +54,3 @@ body .app.cad17 .strip17 .layerMenu17{position:fixed;top:151px;left:40px}
 .cad17 .menu .menu-p button[aria-pressed=true],.cad17 .menu button:hover{background:var(--tint);color:var(--accent)}
 .cad17 .menu>button .art21{width:30px;border-radius:4px;background-color:white}
 .cad17 .menu>button small{margin-inline-start:auto;color:var(--mut)}
-.cad17 .quick18 button.pp-b{min-width:95px;width:auto;padding:6px 12px;color:var(--accent);font-weight:bold;background:var(--tint)}
-.cad17 .quick18 button.pp-b:after{content:' ▾'}

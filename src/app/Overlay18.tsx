@@ -1,17 +1,13 @@
-import {Floating235} from './More235'
 import {Tools235} from './Tools235'
-import {Identity23,Select23} from './Select23'
-import {Context22} from './Cad22'
+import {Select23} from './Select23'
 import {Grip20,anchor} from './Grip20'
 import {Preview20} from './Preview20'
 import {useState,useRef,useMemo,useLayoutEffect} from 'react'
-import {openJoint,setUi,useStore,viewApi} from './store'
+import {goto,openJoint,setUi,useStore,viewApi} from './store'
+import {showCtx} from './shell/layout'
 import {jointName} from '../connect/engine'
 import {FAMILY_NAME} from '../connect/registry'
 import {livePlan,gridPlan,dimensions18} from './control18'
-import {editElements} from './actions'
-import {launch21} from './Menu21'
-import type {Steel} from '../model/types'
 import type {Vec3} from '../core/vec'
 import {buildDims,gridBubbles,gridDims,placeDims,type Dim} from './view/dims3d'
 import {effectiveGrid} from '../model/grid'
@@ -38,7 +34,7 @@ const forElement=(e:{role:string},d:Dim)=>e.role==='purlin'?!!d.handle?.gap:e.ro
  !d.handle||d.handle.bay!==undefined||d.key==='span'||d.key.startsWith('width')
 export function Overlay18(){
  const {ui,m,p,busy,failed}=useStore(s=>s)
- const sel=m.elems.filter(e=>ui.sel.includes(e.id))
+ const sel=ui.ws==='model'?m.elems.filter(e=>ui.sel.includes(e.id)):[]
  const owner=ui.objId||sel[0]?.objId,obj=p.objects.find(o=>o.id===owner)||(p.objects.length===1?p.objects[0]:undefined)
  const live=livePlan(p,ui),compact=!ui.inspect23&&!ui.mode18&&(live||gridPlan(p,ui)),edit=ui.mode18==='dims',dims=edit||compact
  const lines=useMemo<Dim[]>(()=>{
@@ -47,7 +43,7 @@ export function Overlay18(){
   const all=obj?buildDims(obj,!edit):[]
   // בתצוגה הרגילה: בלי בחירה מוצגות מידות המבנה, ועם בחירה מה ששייך אליה
   return edit?all:all.filter(d=>sel.length?sel.some(e=>forElement(e,d)):!['left','right','slope'].includes(d.key))
- },[dims,edit,live,obj,p,m,ui.sel])
+ },[dims,edit,live,obj,p,m,ui.sel,ui.ws])
  /** סימוני הצירים, כדי שמידה לא תכסה אותם */
  const bubbles=useMemo(()=>dims?gridBubbles(effectiveGrid(p)):[],[dims,p])
  const marks:Label[]=dims?[]:[...m.joints.values()].filter(j=>!sel.length||[j.site.sec,j.site.main,j.site.sec2,j.site.mate].some(x=>x&&ui.sel.includes(x.id))).map((j,i)=>({key:j.id,title:String(i+1).padStart(2,'0'),p:j.site.p,node:jointName(j)||FAMILY_NAME[j.family]}))
@@ -58,6 +54,7 @@ export function Overlay18(){
   if(obj&&ui.mode18==='dims'){I(undefined);P(ui.request20);A(obj.id+'/'+ui.request20.key)}
   setUi({request20:undefined})
  },[ui.request20,obj,ui.mode18])
+ useLayoutEffect(()=>{if(ui.inspect23)showCtx()},[ui.inspect23])
  const picked=lines.find(x=>obj?.id+'/'+x.key===active)?.handle
  useLayoutEffect(()=>{
   const root=box.current;if(!root||(!ui.mode18&&!compact))return
@@ -66,7 +63,7 @@ export function Overlay18(){
 
    if(!viewApi.screen)return
    const w=root.clientWidth,h=root.clientHeight
-   const bottom=h-(root.parentElement?.querySelector<HTMLElement>('.dock23')?.offsetHeight??0)
+   const bottom=h
    if(dims){
     placeDims(lines,viewApi.screen,w,bottom,edit,bubbles).forEach((q,i)=>{
      const el=root.children[i] as HTMLElement|undefined;if(!el)return
@@ -98,9 +95,11 @@ export function Overlay18(){
   }
   viewApi.project18=place
   place();return ()=>{if(viewApi.project18===place)viewApi.project18=undefined}
- },[m,ui.mode18,ui.sel,ui.objId,obj,ui.view,ui.tool,compact,busy,failed,lines,bubbles])
+ },[m,ui.mode18,ui.sel,ui.ws,ui.objId,obj,ui.view,ui.tool,compact,busy,failed,lines,bubbles])
  if(ui.tool||ui.view.k!=='3d')return null
  const open=(d:Dim)=>{
+  // בסביבה אחרת המידות זהות, והעריכה שלהן נפתחת במודל
+  if(ui.ws!=='model')goto('model')
   // מידה מקובצת: כל המרווחים בצד נערכים יחד; חלק מהם נפתח לעריכה פרטנית
   if(d.run&&!d.run.whole){setUi({mode18:'dims',tool:null});return}
   I(undefined);P(d.run?{key:d.key,side:0,op:'all'}:undefined);A(obj?.id+'/'+d.key)
@@ -110,16 +109,6 @@ export function Overlay18(){
  :marks.map(t=><div key={t.key}><svg><path/><circle r="3"/></svg><button disabled={busy||!!failed} data-key={t.key} data-hint={t.node} title={t.node+' · '+t.key} onClick={()=>{setUi({mode18:undefined});openJoint(t.key)}}>{t.title}</button></div>)}</div>
  {picked&&obj&&<Preview20 preset={preset} initial={initial} key={picked.key+obj.id+initial+preset?.op+preset?.side} obj={obj} h={picked} close={()=>A('')}/>}
  {!compact&&<div className="notice18">{dims?(lines.length?'גרירת ידית או לחיצה על מידה · Shift דיוק · Alt פאה':'בחרו סככה'):(sel.length?'צמתים בבחירה · מספור זמני':'צמתים במודל · מספור זמני')+' · '+(dims?lines.length:marks.length)}<button onClick={()=>setUi({mode18:undefined})}>סיום ×</button></div>}</>:null
- if(ui.mode18||!sel.length)return overlay
- const prof=sel.every(e=>e.profile===sel[0]!.profile)?sel[0]!.profile:''
- const steel=sel.every(e=>(e.material??p.settings.steel)===(sel[0]!.material??p.settings.steel))?sel[0]!.material??p.settings.steel:''
- return <>{overlay}{!ui.inspect23&&!ui.solo&&!ui.slice22&&!picked&&sel.length===1&&<Floating235 e={sel[0]!}/>}{ui.inspect23==='transform'?<Tools235 key={sel.map(e=>e.id).join(',')} rows={sel}/>:sel.length===1&&ui.inspect23&&<Select23 key={sel[0]!.id+JSON.stringify([sel[0]!.a,sel[0]!.b])} e={sel[0]!}/>}<div className={'quick18 '+(sel.length===1?'dock23':'')}>
- {sel.length===1&&<Identity23 e={sel[0]!}/>}
- <button className="open235" onClick={()=>setUi({inspect23:'transform',slice22:undefined})}>✥ עריכה מדויקת</button>
- <b>{sel.length===1?'חתך':sel.length+' נבחרו'}</b>
- <button type="button" dir="ltr" aria-label="חתך הבחירה" className="pp-b" disabled={busy||!!failed} onClick={()=>launch21('profile')}>{prof||'בחירת פרופיל'}</button>
- <select aria-label="פלדת הבחירה" dir="ltr" value={steel} disabled={busy||!!failed} onChange={e=>editElements(ui.sel,{material:e.target.value as Steel})}>{!steel&&<option disabled value="">מעורב</option>}{['S235','S275','S355'].map(x=><option key={x}>{x}</option>)}</select>
- {sel.length===1&&<Context22 key={sel[0]!.id} id={sel[0]!.id}/>}
- <button onClick={()=>setUi({sel:[],solo:null})} aria-label="ניקוי בחירה">×</button>
- </div></>
+
+ return <>{overlay}{ui.mode18||!sel.length?null:ui.inspect23==='transform'?<Tools235 key={sel.map(e=>e.id).join(',')} rows={sel}/>:sel.length===1&&ui.inspect23&&<Select23 key={sel[0]!.id+JSON.stringify([sel[0]!.a,sel[0]!.b])} e={sel[0]!}/>}</>
 }

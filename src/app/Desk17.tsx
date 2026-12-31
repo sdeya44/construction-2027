@@ -4,8 +4,6 @@ import {Mode18} from './Overlay18'
 export {Cut19 as Section17} from './Atelier'
 import {setUi, useStore, viewApi} from './store'
 import {Visual22} from './Cad22'
-import {like} from './commands'
-import {useState} from 'react'
 
 const icons={
  gallery:'M2 21V8L12 3l10 5v13M2 8l8 4 12-4M10 12v9M5 16h4M7 14v4',
@@ -23,8 +21,7 @@ const icons={
 }
 /** כלי המידול בתוך סרגל הפעולה. מצב ממוקד נמצא בסוף הסרגל, משותף לכל הסביבות */
 export function Ribbon17({showPanel}:{showPanel:()=>void}){
- const ui=useStore(s=>s.ui), t=ui.tool, selected=!!ui.sel.length
- const [layers,toggle]=useState(false)
+ const ui=useStore(s=>s.ui), t=ui.tool
  function cmd(icon:keyof typeof icons,label:string,go:()=>void,on=false,disabled=false,hint=''){
  return <button key={icon} type="button" title={label+(hint?' · '+hint:'')} data-icon={icon} disabled={disabled} aria-pressed={on} onClick={go}>{['column','beam','purlin','brace'].includes(icon)?<Art21 name={icon==='beam'?'IPE':icon}/>:icon==='gallery'?<SteelIcon part={icon}/>:<svg viewBox="0 0 24 24"><path d={icons[icon]}/></svg>}{label}</button>
  }
@@ -34,14 +31,8 @@ export function Ribbon17({showPanel}:{showPanel:()=>void}){
  {cmd('pointer','בחירה',()=>setUi({tool:null,mode18:undefined}),!t&&!ui.mode18,false,'Esc')}
  </div>
  <div>{cmd('ruler','מדידה',()=>setUi({tool:{k:'measure'}}),t?.k==='measure',false,'M')}
- {cmd('same','זהים',()=>{setUi({solo:null});like('same')},false,!selected,'תפקיד, פרופיל ואורך')}
- {cmd('solo',ui.solo?'הצג הכל':'בידוד',()=>{if(ui.solo){setUi({solo:null});viewApi.fit?.()}else{setUi({solo:ui.sel});viewApi.zoom?.()}},!!ui.solo,!selected&&!ui.solo)}
- {cmd('zoom','תקריב',()=>viewApi.zoom?.(),false,!selected)}
- {cmd('fit','התאמה',()=>viewApi.fit?.(),false,false,'F')}</div>
- <Mode18/><Visual22/><div className="layer17">{cmd('layers','שכבות',()=>toggle(!layers),layers)}
-
- </div>
- {layers&&<div className="layerMenu17"><b>תצוגת שכבות</b>{(['clad','plates','bolts','grid','axisDims','edges'] as const).map((k,i)=><label key={k}><input type="checkbox" checked={ui.show[k]} onChange={()=>setUi({show:{...ui.show,[k]:!ui.show[k]}})}/>{['חיפוי','פלטות','ברגים','צירים','מידות צירים','קווי מתאר'][i]}</label>)}<button onClick={()=>toggle(false)}>סגירה</button></div>}
+</div>
+ <Mode18/><Visual22/>
  </div>
 }
 export function Orient17(){

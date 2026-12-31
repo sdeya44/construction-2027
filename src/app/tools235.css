@@ -11,13 +11,8 @@
 .tool235 .warn235{background:#fef0de;color:#854417;padding:9px;border-radius:6px;line-height:1.45;font-size:13px}
 .tool235 button[type=submit]{margin-top:12px;justify-content:center;width:100%}
 .tool235 button:disabled{opacity:.45}
-.stage .quick18 .open235{color:white;background:#076e71}
 .stage .lens235{display:block;width:100%;height:144px;margin:10px 0;border-radius:6px;background:var(--soft)}
-.stage:has(.tool235) .quick18,.stage:has(.tool235) .oneLaunch{display:none}
 .stage .inspect23 .joints23{max-height:230px;overflow:auto}
-.floating235{position:absolute;left:0;top:0;z-index:4;background:#122e43;border:1px solid #496679;color:#f2f8fc;border-radius:7px;padding:3px;box-shadow:0 5px 14px #082e4935;white-space:nowrap}
-.floating235 button{padding:7px 11px;font-weight:600;font-size:13px;border-radius:4px;color:inherit;background:none;border:none}
-.floating235 button:hover{background:#176862;color:white}
 .cad17 .edit20 .compare235{display:block;width:100%;font-size:13px;color:var(--ink);background:var(--tint);text-align:right;line-height:1.7;padding:8px}
 .cad17 .edit20 button.compare235{background:#0a6969;color:white;text-align:center}
 .cad17 .stage .tool235 .modes235 button{white-space:nowrap}

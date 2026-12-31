@@ -3,7 +3,7 @@ import {adoptAutoPolicy} from '../model/auto-connection-policy';
 import {blockedTypes,getCuration} from './catalog-curation';
 import { useSyncExternalStore } from 'react';
 import { derive, type Model } from '../connect/engine';
-import { current, visible, type RunId } from '../checks/centre';
+import { current, ownerOf, RUNS, visible, type RunId } from '../checks/centre';
 import { sourceOf, stamp } from '../core/source';
 import type { Vec3 } from '../core/vec';
 import { buildEnvelope, type Envelope } from '../envelope';
@@ -177,6 +177,10 @@ export function activeChecks(s: State): Set<RunId> {
 const NONE = new Set<RunId>();
 /** מה שמוצג למשתמש. בזמן מידול: רק מה שמונע בנייה. */
 export const shownIssues = (s: State): ValidationIssue[] => (s.failed ? allIssues(s) : visible(allIssues(s), activeChecks(s)));
+/** בדיקות שלא הופעלו ויש בהן שגיאות. הפקה חסומה בגללן, אבל המספר מוצג רק אחרי שהן רצות */
+export const pendingChecks = (s: State): RunId[] => { if (s.failed) return []; const seen = new Set(shownIssues(s)); return [...new Set(allIssues(s).filter((i) => i.severity === 'error' && !seen.has(i)).map(ownerOf))].filter((o): o is RunId => (RUNS as string[]).includes(o)); };
+/** מספר הבעיות. המונה היחיד בתוכנה: בכותרת, בעץ ובמסך הבדיקה */
+export const problemCount = (s: State): number => shownIssues(s).filter((i) => i.severity === 'error').length;
 export const issueKey = (i: ValidationIssue) => `${i.code}|${i.jointId ?? i.elementId ?? i.surfaceId ?? ''}|${i.message}`;
 
 /** גישה לתצוגה מתוך החלוניות */

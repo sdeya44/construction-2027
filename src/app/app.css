@@ -933,8 +933,6 @@ dialog:has(.sl-workspace){width:min(1390px,96vw);max-width:96vw}
 /* KAYAN Steel One */
 .oneBadge{color:#74e0ce;letter-spacing:1px}.oneWord{color:var(--accent);letter-spacing:3px;font-size:13px}
 .start .gens button{border-radius:14px;box-shadow:0 6px 16px #132f4510;transition:border-color .15s,background .15s}
-.oneLaunch{position:absolute;bottom:40px;left:18px;z-index:5;border:1px solid #ffffff44;border-radius:10px;background:#075e61;color:white;box-shadow:0 5px 18px #122a4033;padding:11px 20px;font-weight:700}
-.oneLaunch:hover{background:#087e7b}.oneLaunch:disabled{opacity:.55}
 .one{padding:0;margin:auto;width:97vw;height:95vh;max-width:none;max-height:none;border:0;border-radius:15px;background:#f0f5f8;color:#17364a;box-shadow:0 18px 70px #112c4650;color-scheme:light;overflow:hidden}
 .one::backdrop{background:#091e35aa}.oneTop,.oneTools,.oneTabs,.oneFoot,.oneTitle{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .oneTop{background:#102b42;color:#fff;height:60px;padding:0 20px;gap:22px;flex-wrap:nowrap}.oneTop strong{letter-spacing:2px;white-space:nowrap}.oneTop em{color:#57dac0;font-style:normal}.oneTop span{color:#b4cbd7}.oneTop>b{max-width:28%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

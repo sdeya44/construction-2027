@@ -14,6 +14,7 @@ try {
   await pg.goto(url); await pg.waitForSelector('.start'); await open('examples/structure-restore-demo.k27');
   ok((await pg.locator('.top nav button').allInnerTexts()).map((t) => t.trim()).join() === 'מודל,מחברים,הנדסה,שרטוטים,ייצור', 'חמש סביבות לפי הסדר');
   ok(await pg.getByLabel('שם הפרויקט').inputValue() !== '' && /מהדורה\s+A/.test(await pg.locator('.rev').innerText()) && await pg.locator('.brand .stag').innerText() === 'נשמר', 'פרויקט, מהדורה ומצב שמירה');
+  ok((await box('.treebar')).w === 48, 'העץ מצומצם כברירת מחדל, כדי שהמודל יהיה גדול'); await pg.getByRole('button', { name: 'הצגת העץ' }).click(); await idle();
   const bar = await box('.actbar'), tree = await box('.treebar'), side = await box('.side'), stage = await box('.stage');
   ok(bar.h === 52 && tree.w === 240 && side.w === 300, `סרגל ${bar.h}, עץ ${tree.w}, חלונית ${side.w}`); ok(tree.r === 1500 && side.x === 0 && stage.x >= side.r, 'העץ מימין, החלונית משמאל והמודל ביניהן');
 
@@ -26,7 +27,7 @@ try {
 
   // הכלים של 26.0 בתוך המעטפת
   await pg.locator('[data-icon=cut]').click(); ok(await pg.locator('.slice22').isVisible(), 'חתך נע'); await env('שרטוטים'); await env('מודל'); ok(await pg.locator('.slice22').isVisible(), 'החתך הנע נשמר במעבר סביבה'); await pg.keyboard.press('F9'); await idle(); ok(await pg.locator('.views19 canvas').count() === 3 && await pg.locator('.slice22').count() === 0, 'ארבעה מבטים, במקום החתך'); await shot('shell-quad'); await pg.keyboard.press('F9'); ok(await pg.locator('.views19').count() === 0, 'חזרה למבט יחיד');
-  await pg.getByRole('button', { name: 'סייר המבנה' }).click(); const rows = pg.locator('.treebar .ngroup'); ok(await rows.count() > 1, 'העץ לפי חתך'); await rows.first().click(); await idle(); ok(Number(await rows.first().locator('b').innerText()) === Number(/(\d+) נבחרו/.exec(await pg.locator('.status161').innerText())?.[1]), 'בחירה של כל החתך, והכמות בשורת המצב'); await shot('shell-sections'); await pg.locator('.nav-seg').getByText('מבנה', { exact: true }).click();
+  await pg.locator('.nav-seg').getByText('לפי חתך', { exact: true }).click(); const rows = pg.locator('.treebar .ngroup'); ok(await rows.count() > 1, 'העץ לפי חתך'); await rows.first().click(); await idle(); ok(Number(await rows.first().locator('b').innerText()) === Number(/(\d+) נבחרו/.exec(await pg.locator('.status161').innerText())?.[1]), 'בחירה של כל החתך, והכמות בשורת המצב'); await shot('shell-sections'); await pg.locator('.nav-seg').getByText('מבנה', { exact: true }).click();
   await pg.locator('.m21trigger[data-menu=profile]').click(); ok(await pg.locator('.fly21').isVisible(), 'בורר הפרופילים'); await pg.keyboard.press('Escape'); await pg.keyboard.press('/'); ok(await pg.getByLabel('שורת פקודה').evaluate((e) => e === document.activeElement), 'שורת פקודה'); await pg.keyboard.press('Escape');
   await pg.locator('.entry24').first().click(); ok(await pg.locator('dialog.mod24[open]').count() === 1, 'אזורים'); await pg.keyboard.press('Escape'); ok(await pg.locator('dialog.mod24[open]').count() === 0, 'סגירת אזורים');
   await env('ייצור'); await pg.getByRole('button', { name: 'פקודה: סטודיו מכלולים ופירוט' }).click(); ok(await pg.locator('dialog.one[open]').count() === 1, 'סטודיו מכלולים מסביבת הייצור'); await pg.keyboard.press('Escape'); ok(await pg.locator('dialog.one').count() === 0, 'סגירת הסטודיו');

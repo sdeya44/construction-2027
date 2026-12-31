@@ -1,29 +1,8 @@
-import {useLayoutEffect,useRef,useState} from 'react'
+import {useState} from 'react'
 import {derive} from '../connect/engine'
 import {computeFabrication} from '../fab/marks'
-import type {Elem,StructObj} from '../model/types'
-import {get,viewApi,setUi,useStore,fabrication} from './store'
-import {add,scale} from '../core/vec'
-export function Floating235({e}:{e:Elem}){
- const ref=useRef<HTMLDivElement>(null)
- useLayoutEffect(()=>{
-  function place(){
-   const t=ref.current,p=viewApi.screen
-   if(!p||!t||!t.parentElement)return
-   const q=p(scale(add(e.a,e.b),.5)),w=t.parentElement.clientWidth,h=t.parentElement.clientHeight
-   const y=q.y<135?q.y+50:q.y-80
-   t.hidden=q.x<0||q.x>w||y<5||y>h-200
-   t.style.transform='translate('+Math.round(Math.min(w-t.offsetWidth-8,Math.max(8,q.x-t.offsetWidth/2)))+'px,'+Math.round(y)+'px)'
-  }
-  viewApi.pointer23=place;place()
-  return()=>{if(viewApi.pointer23===place)delete viewApi.pointer23}
- },[e])
- return <div ref={ref} className="floating235">
- <button onClick={()=>setUi({inspect23:'transform'})}>✥ הזזה וסיבוב</button>
- <button onClick={()=>setUi({inspect23:'links'})}>מחברים</button>
- <button onClick={()=>{setUi({solo:[e.id],objId:null});viewApi.zoom?.()}}>בידוד</button>
- </div>
-}
+import type {StructObj} from '../model/types'
+import {get,useStore,fabrication} from './store'
 export function Compare235({o,next}:{o:StructObj;next:StructObj}){
  const {p,busy,failed}=useStore(s=>s)
  const [result,R]=useState<string[]>([])

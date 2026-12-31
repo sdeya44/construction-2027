@@ -1,3 +1,4 @@
+import { Blocked } from './Blocked';
 import { useEffect, useMemo, useState } from 'react';
 import { allTables, KIND_NAME, nesting, productionZip, sheetSet, type PackParts, type SheetKind } from '../../drawing/set';
 import { commitNumbering } from '../../fab/marks';
@@ -7,11 +8,10 @@ import { cutPlans } from '../../fab/bom';
 import { nestSheetDxf } from '../../fab/nesting';
 import { approvalOf } from '../../approval';
 import { statuses } from '../../checks/centre';
-import { runChecks } from '../checks';
 import { STATE_NAME } from '../../checks/coverage';
 import { approve, revokeApproval } from '../actions';
 import { deliver } from '../deliver';
-import { commit, fabrication, get, goto, releaseRefusals, setUi, shownInput, toast, useStore, useWhy } from '../store';
+import { commit, fabrication, get, releaseRefusals, setUi, shownInput, toast, useStore, useWhy } from '../store';
 import { Btn, Check, Section, Seg, Text } from '../ui/kit';
 import { he } from '../ui/text';
 import {CoreReviewPanel} from './CoreReviewPanel';
@@ -34,13 +34,13 @@ function Pack() {
   return <>
     <Section title="שרטוטים"><div className="tiles">{(Object.keys(KIND_NAME) as SheetKind[]).map((k) => { const n = count(k); return <button type="button" key={k} disabled={!n} onClick={() => setUi({ dialog: 'sheets', sheetId: refs.find((r) => r.kind === k)?.id ?? null })}><b>{n}</b>{KIND_NAME[k]}</button>; })}</div></Section>
     <Section title="טיוטה למתכנן">
-      {soft ? <p className="bad-t">{soft}</p> : <p className="note">שרטוטים, רשימות ומודל IFC, מסומנים כטיוטה. בלי קובצי חיתוך.</p>}
+      {soft ? <Blocked why={soft} lead="" /> : <p className="note">שרטוטים, רשימות ומודל IFC, מסומנים כטיוטה. בלי קובצי חיתוך.</p>}
       <Btn kind={why ? 'main' : undefined} disabled={!!soft || busy || !!step} busy={!!step} onClick={() => run('draft')}>הורדת טיוטה</Btn>
     </Section>
     <ExternalBox />
     <ApprovalBox />
     <Section title="חבילת ייצור">
-      {why && <div className="alert bad"><b>{why}</b><Btn small onClick={() => { goto('check'); void runChecks(['geometry', ...(m.forces.state === 'none' && !Object.keys(p.loads).length ? [] : ['connections' as const])]); }}>הצגת הבעיות</Btn></div>}
+      {why && <div className="alert bad"><Blocked why={why} lead="" /></div>}
       {PACK.filter(([k]) => k !== 'gutters' || env.gutters.length).map(([k, l, h]) => <Check key={k} label={l} hint={h} value={want[k]} onChange={(v) => setWant({ ...want, [k]: v })} />)}
       <Btn kind="main" disabled={!!why || busy || !!step || !Object.values(want).some(Boolean)} busy={!!step} onClick={() => run('production')}>{step ? `${step}…` : 'הורדת חבילת ZIP'}</Btn>
       <p className="note">בודקים קובץ DXF ראשון בתוכנת המכונה לפני חיתוך סדרה.</p>
@@ -64,14 +64,14 @@ function ApprovalBox() {
 }
 function Lists() {
   const p = useStore(shownInput), busy = useStore((s) => s.busy), why = useWhy('draft'), draft = useWhy('production'), m = useStore((s) => s.m), env = useStore((s) => s.env), ts = useMemo(() => allTables(p, m, fabrication(), env).filter((t) => t.rows.length), [p, m, env]);
-  return <><Btn kind="main" disabled={!!why || busy} onClick={() => deliver('best', (r) => `${r.p.meta.name} - רשימות.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', (r) => toXlsx(r, ts, r.p.meta.name)).catch(refused)}>הורדה לאקסל</Btn>{why ? <p className="shut">צפייה בלבד. {why}</p> : draft && <p className="shut">הקובץ יורד כטיוטה. {draft}</p>}{ts.map((t, i) => <Section key={t.name} title={`${t.name} (${t.rows.length})`} open={i === 0}><TableView t={t} /></Section>)}</>;
+  return <><Btn kind="main" disabled={!!why || busy} onClick={() => deliver('best', (r) => `${r.p.meta.name} - רשימות.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', (r) => toXlsx(r, ts, r.p.meta.name)).catch(refused)}>הורדה לאקסל</Btn>{why ? <Blocked why={why} /> : draft && <p className="shut">הקובץ יורד כטיוטה. {draft}</p>}{ts.map((t, i) => <Section key={t.name} title={`${t.name} (${t.rows.length})`} open={i === 0}><TableView t={t} /></Section>)}</>;
 }
 const TableView = ({ t }: { t: Table }) => <div className="scroll"><table><thead><tr>{t.headers.map((h) => <th key={h}>{h}</th>)}</tr></thead><tbody>{t.rows.slice(0, 200).map((r, i) => <tr key={i}>{r.map((c, k) => <td key={k}><bdi>{typeof c === 'number' ? he(c, 2) : c}</bdi></td>)}</tr>)}</tbody></table>{t.rows.length > 200 && <p className="note">מוצגות 200 שורות. הקובץ כולל את כולן.</p>}</div>;
 function Nest() {
   const p = useStore(shownInput), busy = useStore((s) => s.busy), why = useWhy('production'), m = useStore((s) => s.m), [r, setR] = useState<{ m: unknown; p: unknown; n: ReturnType<typeof nesting> } | null>(null), [run, setRun] = useState(false), bars = useMemo(() => cutPlans(fabrication(), p), [p, m]), fresh = r && r.m === m && r.p === p ? r.n : null;
   const go = () => { setRun(true); setTimeout(() => { const n = nesting(p, m, fabrication()); setR({ m, p, n }); setRun(false); }, 30); };
   return <>
-    <Section title="פלטות על לוחות">{!fresh ? <Btn kind="main" busy={run} onClick={go}>{run ? 'מסדר…' : `סידור על לוחות ${p.settings.sheetW}×${p.settings.sheetH}`}</Btn> : <><p className="note">{fresh.sheets.length} לוחות, ניצול ממוצע {Math.round((fresh.sheets.reduce((a, s) => a + s.util, 0) / (fresh.sheets.length || 1)) * 100)}%.{fresh.unplaced.length ? ` ${fresh.unplaced.length} סימונים לא הונחו: ${fresh.unplaced.map((u) => `${u.mark} (${u.reason})`).join(', ')}` : ''}</p>{fresh.sheets.map((s) => <NestSvg key={s.id} s={s} margin={fresh.opts.margin} name={p.meta.name} shut={!!why || busy} />)}{why && <p className="shut">צפייה בלבד. {why}</p>}</>}</Section>
+    <Section title="פלטות על לוחות">{!fresh ? <Btn kind="main" busy={run} onClick={go}>{run ? 'מסדר…' : `סידור על לוחות ${p.settings.sheetW}×${p.settings.sheetH}`}</Btn> : <><p className="note">{fresh.sheets.length} לוחות, ניצול ממוצע {Math.round((fresh.sheets.reduce((a, s) => a + s.util, 0) / (fresh.sheets.length || 1)) * 100)}%.{fresh.unplaced.length ? ` ${fresh.unplaced.length} סימונים לא הונחו: ${fresh.unplaced.map((u) => `${u.mark} (${u.reason})`).join(', ')}` : ''}</p>{fresh.sheets.map((s) => <NestSvg key={s.id} s={s} margin={fresh.opts.margin} name={p.meta.name} shut={!!why || busy} />)}{why && <Blocked why={why} />}</>}</Section>
     <Section title="חיתוך מוטות">{bars.map((b) => <div className="bars" key={b.profile + b.material}><h4><bdi>{b.profile}</bdi><small>{b.bars.length} מוטות, ניצול {Math.round(b.utilization * (b.utilization <= 1 ? 100 : 1))}%</small></h4>{b.tooLong.length > 0 && <p className="bad-t">{b.tooLong.map((t) => t.mark).join(', ')} ארוכים ממוט הגלם</p>}{b.bars.slice(0, 12).map((q, i) => <div className="barr" key={i} dir="ltr" title={`${q.stock} מ"מ, שארית ${Math.round(q.waste)}`}>{q.cuts.map((c, k) => <i key={k} style={{ width: `${(c.length / q.stock) * 100}%` }}><span>{c.mark}</span></i>)}</div>)}{b.bars.length > 12 && <p className="note">ועוד {b.bars.length - 12} מוטות. הפירוט המלא באקסל.</p>}</div>)}</Section>
   </>;
 }

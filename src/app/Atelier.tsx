@@ -1,5 +1,5 @@
 import {useState,useEffect,useRef} from 'react'
-import {get,setUi,viewApi,useStore} from './store'
+import {get,goto,setUi,viewApi,useStore} from './store'
 import {tryProfile} from '../profiles/library'
 export function Views19(){
  const box=useRef<HTMLDivElement>(null),{m,ui}=useStore(s=>s)
@@ -15,7 +15,7 @@ export function Views19(){
  <canvas data-projection={key} aria-label={['חזית','תכנית גג','צד'][i]} title="לחיצה לבחירה · Ctrl להוספה או הסרה" onClick={e=>{
  const c=e.currentTarget,r=c.getBoundingClientRect(),id=viewApi.hit19?.(c,(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height)
  if(!id||!get().m.elems.some(x=>x.id===id))return
- const s=ui.sel;setUi({sel:e.ctrlKey||e.metaKey?s.includes(id)?s.filter(x=>x!==id):[...s,id]:[id],objId:null,tool:null,mode18:undefined})
+ const s=ui.sel;if(ui.ws!=='model')goto('model');setUi({sel:e.ctrlKey||e.metaKey?s.includes(id)?s.filter(x=>x!==id):[...s,id]:[id],objId:null,tool:null,mode18:undefined})
  }}/></div>)}</div>
 }
 export function Split19(){

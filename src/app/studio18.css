@@ -18,13 +18,10 @@
 .marks18.nodes button{width:41px;padding:0;border-radius:16px;font:600 11px monospace}
 .marks18.nodes path{stroke-width:1.1}
 .marks18 button:hover,.marks18 button:focus-visible{background:#ffc569;color:#152b3d;z-index:2}
-.notice18,.quick18,.edit18,.key18{position:absolute;display:flex;align-items:center;gap:8px;border-radius:8px;box-shadow:0 5px 20px #13283b24;z-index:4;padding:6px 10px;background:var(--panel);color:var(--ink);border:1px solid var(--line);font-size:13px}
+.notice18,.edit18,.key18{position:absolute;display:flex;align-items:center;gap:8px;border-radius:8px;box-shadow:0 5px 20px #13283b24;z-index:4;padding:6px 10px;background:var(--panel);color:var(--ink);border:1px solid var(--line);font-size:13px}
 .notice18{bottom:12px;left:50%;transform:translateX(-50%);white-space:nowrap}
 .cad17 .stage:has(.notice18) .vp-info{display:none}
-.quick18{bottom:46px;right:16px}
-.quick18 .pp{width:145px}
-.quick18 select{min-width:82px}
-.notice18 button,.edit18 button,.quick18>button{border:0;background:var(--soft);border-radius:5px;font-weight:600;padding:6px 10px;color:var(--ink)}
+.notice18 button,.edit18 button{border:0;background:var(--soft);border-radius:5px;font-weight:600;padding:6px 10px;color:var(--ink)}
 .notice18 button,.edit18 button[type=submit]{background:#096e70;color:white}
 .edit18{left:50%;top:50%;transform:translate(-50%,-50%);display:grid;gap:10px;padding:17px;min-width:255px;border-top:3px solid #f4b14b;z-index:9;box-shadow:0 12px 50px #0d203c48}
 .edit18 strong{font-size:17px}
@@ -36,7 +33,7 @@
 .key18 span:nth-child(2):before{background:#df9a39}
 .key18 span:nth-child(3):before{background:#299b96}
 .key18 span:nth-child(4):before{background:#976ab5}
-@container(max-width:560px){.quick18{bottom:90px;right:8px}.quick18 .pp{width:110px}.quick18 b{display:none}.key18{top:70px}}
+@container(max-width:560px){.key18{top:70px}}
 @media(max-width:960px){.cad17 .strip17 .layerMenu17{position:fixed;top:154px;left:12px}}
 .nodes button:is(:hover,:focus-visible):after{content:attr(data-hint);position:absolute;bottom:34px;left:50%;transform:translateX(-50%);background:#0e2b44;border-radius:5px;font:600 13px 'IBM Plex Sans Hebrew',Arial;color:#fff;padding:5px 9px;pointer-events:none}
 .cad17 .nlinks button b{background:#143950;color:white;font-size:11px;padding:2px 5px;border-radius:9px}

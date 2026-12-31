@@ -1,7 +1,7 @@
 import {dimensions18,parameter18} from '../control18'
 import {Section17} from '../Desk17'
 import { sec } from '../../profiles/sec';
-import { Fragment, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { jointName, ROLE_NAME } from '../../connect/engine';
 import { dist } from '../../core/vec';
 import type { Elem, Role, Steel, StructObj } from '../../model/types';
@@ -13,7 +13,9 @@ import { jointDot, ownerOf } from '../../checks/centre';
 import { activeChecks, commit, focusIssue, get, issueKey, openJoint, select, setUi, toast, useStore, viewApi, type Tool } from '../store';
 import { ShedLayoutPanel } from './ShedLayoutPanel';
 import { Deflection } from './Deflection';
-import { ElemCard } from './ElemCard';
+import { ElemCard, NearProfiles } from './ElemCard';
+import { Context22 } from '../Cad22';
+import { setEditSlot } from '../shell/slot';
 import { Btn, Check, Field, Num, ProfilePick, Section, Seg, Select, Status, Text } from '../ui/kit';
 import { fmt, he, mtr, parseSpans, pct, showSpans } from '../ui/text';
 
@@ -104,6 +106,12 @@ function Strength({ e }: { e: Elem }) {
 }
 
 // ───────── אלמנטים נבחרים ─────────
+/** כל כלי העריכה של הבחירה, במקום אחד. הכלי נפתח מתחת לכפתורים, והידיות שלו על המודל */
+function EditTools({ one, joints }: { one: Elem | null; joints: number }) {
+  const on = useStore((s) => s.ui.inspect23), busy = useStore((s) => s.busy || !!s.failed), box = useRef<HTMLDivElement>(null), T = (k: 'transform' | 'length' | 'links', l: string) => <Btn small on={on === k} onClick={() => setUi({ inspect23: on === k ? undefined : k, slice22: undefined, ...(get().ui.view.k === '3d' ? {} : { view: { k: '3d' as const } }) })}>{l}</Btn>;
+  useEffect(() => { if (on) box.current?.scrollIntoView({ block: 'nearest' }); }, [on]);
+  return <div className="etools"><div className="chips">{T('transform', 'הזזה, העתקה וסיבוב')}{one && T('length', 'אורך')}{joints > 0 && T('links', `צמתים (${joints})`)}<Btn small disabled={busy} onClick={() => setUi({ dialog: 'one' })}>פירוט לייצור</Btn></div><div ref={box}><div ref={setEditSlot} /></div></div>;
+}
 const same = <T,>(a: T[]): T | undefined => (a.every((x) => x === a[0]) ? a[0] : undefined);
 function ElemPanel({ ids }: { ids: string[] }) {
   const on = useStore(activeChecks), m = useStore((s) => s.m), p = useStore((s) => s.p), es = m.elems.filter((e) => ids.includes(e.id)), one = es.length === 1 ? es[0]! : null, [d, setD] = useState({ x: 0, y: 0, z: 0 }), [n, setN] = useState(1), [at, setAt] = useState<number | undefined>();
@@ -115,17 +123,20 @@ function ElemPanel({ ids }: { ids: string[] }) {
   return <>
     <header className="ph back"><button type="button" onClick={() => select([])}>המודל</button><h2>{one ? `${ROLE_NAME[one.role]} ${one.profile}` : `${es.length} אלמנטים`}</h2><p>{one ? `אורך ציר ${(L/1000).toFixed(3)} מ', ${he(kg, 1)} ק"ג` : `סה"כ ${(L/1000).toFixed(3)} מ', ${he(kg)} ק"ג`}{obj && <>, חלק מ<button type="button" className="lnk" onClick={() => select([], obj.id)}>{obj.name}</button></>}</p></header>
     {pr&&<Section17 name={pr}/>}
-    <ElemCard ids={ids} es={es} profile={pr} />
+    <ElemCard ids={ids} es={es} />
+    <EditTools one={one} joints={js.length} />
     <Section title="חתך וחומר">
       <ProfilePick label="פרופיל" value={pr ?? ''} onChange={(v) => A.editElements(ids, { profile: v })} />
+      {pr && <NearProfiles ids={ids} profile={pr} />}
       <Select<Steel | ''> label="פלדה" value={mat ?? ''} options={[...(mat ? [] : [{ v: '' as const, label: 'שונים' }]), { v: 'S235', label: 'S235' }, { v: 'S275', label: 'S275' }, { v: 'S355', label: 'S355' }]} onChange={(v) => v && A.editElements(ids, { material: v })} />
-      <Field label="סיבוב החתך"><div className="row-s">{[0, 90, 180, 270].map((r) => { const cur = one ? (one.objId ? p.overrides[one.id]?.roll ?? 0 : one.roll ?? 0) : null; return <Btn small key={r} on={cur === r} onClick={() => A.editElements(ids, { roll: r })}>{r}°</Btn>; })}</div></Field>
+      {(() => { const roll = same(es.map((e) => (e.objId ? p.overrides[e.id]?.roll ?? 0 : e.roll ?? 0))), l = [...new Set([0, 90, 180, 270, ...(roll === undefined ? [] : [roll])])]; return <Select label="סיבוב החתך" value={roll === undefined ? '' : String(roll)} options={[...(roll === undefined ? [{ v: '', label: 'שונים' }] : []), ...l.map((r) => ({ v: String(r), label: `${r}°` }))]} onChange={(v) => v !== '' && A.editElements(ids, { roll: Number(v) })} />; })()}
       {over && <Btn kind="ghost" onClick={() => A.resetElements(ids)}>חזרה להגדרת המבנה</Btn>}
     </Section>
-    {js.length > 0 && <Section title={`מחברים (${js.length})`} open={js.length < 9}><ul className="list">{js.map((j) => <li key={j.id}><button type="button" onClick={() => openJoint(j.id)}><Status s={jointDot(j, on)} /><b>{jointName(j) || 'ללא מחבר'}</b><small dir="ltr">{j.site.main?.id === one?.id ? j.site.sec.profile : j.site.main?.profile ?? ''}</small></button></li>)}</ul></Section>}
+    {one && obj?.gen === 'shed' && dimensions18(obj, true).length > 0 && <Section title="מידות המבנה באלמנט הזה"><div className="chips"><Context22 key={one.id} id={one.id} /></div></Section>}
+    {js.length > 0 && <Section title={`מחברים (${js.length})`} open={js.length < 5}><ul className="list">{js.map((j) => <li key={j.id}><button type="button" onClick={() => openJoint(j.id)}><Status s={jointDot(j, on)} /><b>{jointName(j) || 'ללא מחבר'}</b><small dir="ltr">{j.site.main?.id === one?.id ? j.site.sec.profile : j.site.main?.profile ?? ''}</small></button></li>)}</ul></Section>}
     {one && <Strength e={one} />}
     {one && <Deflection id={one.id} />}
-    <Section title="בחירת דומים"><div className="chips"><Btn small onClick={() => like((e) => e.profile)}>אותו פרופיל</Btn><Btn small onClick={() => like((e) => e.role)}>אותו תפקיד</Btn><Btn small onClick={() => viewApi.zoom?.()}>התמקדות</Btn></div></Section>
+    <Section title="בחירת דומים" open={false}><div className="chips"><Btn small onClick={() => like((e) => e.profile)}>אותו פרופיל</Btn><Btn small onClick={() => like((e) => e.role)}>אותו תפקיד</Btn></div></Section>
     <Section title="הזזה והעתקה" open={false}>
       <div className="row2"><Btn onClick={() => setUi({ tool: { k: 'move', copy: false } })}>הזזה בין נקודות</Btn><Btn onClick={() => setUi({ tool: { k: 'move', copy: true } })}>העתקה בין נקודות</Btn></div>
       <div className="xyz">{(['x', 'y', 'z'] as const).map((k) => <Num key={k} label={k.toUpperCase()} unit="מ׳" scale={1000} step={0.5} value={d[k]} onChange={(v) => setD({ ...d, [k]: v ?? 0 })} />)}</div>

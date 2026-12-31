@@ -55,7 +55,7 @@ export function Viewport({ readOnly }: { readOnly: boolean }) {
   useEffect(()=>{const S=sc.current;if(S){viewApi.range22=a=>S.range22(a);S.setSection(ui.ws==='model'?ui.slice22:undefined)}},[ui.slice22,ui.ws])
   // אחרון: תנוחה ששמורה לסביבה גוברת על מבט ברירת המחדל
   useEffect(() => { const q = viewApi.hold; if (q) { viewApi.hold = null; sc.current?.setPose(q); } });
-  useEffect(() => { sc.current?.setLift(document.querySelector<HTMLElement>('.dock23, .ped, .strip')?.offsetHeight ?? 0); }, [ui.partId, ui.jointId, ui.strip, m,ui.sel,ui.mode18,ui.ws,ui.tool]);
+  useEffect(() => { sc.current?.setLift(document.querySelector<HTMLElement>('.ped, .strip')?.offsetHeight ?? 0); }, [ui.partId, ui.jointId, ui.strip, m,ui.sel,ui.mode18,ui.ws,ui.tool]);
   useEffect(() => { sc.current?.draw(); }, [ui.pins, ui.partId]);
   useEffect(() => { pts.current = []; type(''); setSnap(null); snapR.current = null; sc.current?.ghost([]); }, [ui.tool]);
 

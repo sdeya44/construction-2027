@@ -1,25 +1,17 @@
+import {InPanel} from './shell/InPanel'
 import {useLayoutEffect,useState,useRef} from 'react'
 import {get,openJoint,setUi,useStore,viewApi} from './store'
 import {moveEnd} from './actions'
 import {add,sub,scale,norm,dot,dist,type Vec3} from '../core/vec'
 import type {Elem} from '../model/types'
-import {ROLE_NAME,jointName} from '../connect/engine'
+import {jointName} from '../connect/engine'
 import {FAMILY_NAME} from '../connect/registry'
-import {Cut19} from './Atelier'
 import {dimensions18} from './control18'
 import './select23.css'
 const mm=(n:number)=>Number(n.toFixed(2))
 function links(e:Elem){
  const u=norm(sub(e.b,e.a))
  return [...get().m.joints.values()].filter(j=>[j.site.sec,j.site.main,j.site.mate,j.site.sec2].some(v=>v?.id===e.id)).map(j=>({j,x:dot(sub(j.site.p,e.a),u)})).sort((a,b)=>a.x-b.x)
-}
-export function Identity23({e}:{e:Elem}){
- const mode=useStore(s=>s.ui.inspect23),count=links(e).length
- return <div className="identity23">
- <Cut19 mini name={e.profile}/><strong>{ROLE_NAME[e.role]}<small dir="ltr">{e.id}</small></strong>
- <button data-action="length" aria-pressed={mode==='length'} onClick={()=>setUi({inspect23:mode==='length'?undefined:'length'})}>אורך ציר　<b dir="ltr">{mm(dist(e.a,e.b))} mm</b>　✎</button>
- <button data-action="links" aria-pressed={mode==='links'} onClick={()=>setUi({inspect23:mode==='links'?undefined:'links'})}>צמתים ומחברים　<b>{count}</b></button>
- </div>
 }
 function Guide23({a,b,tag}:{a:Vec3;b:Vec3;tag:string}){
  const g=useRef<SVGGElement>(null)
@@ -51,7 +43,7 @@ export function Select23({e}:{e:Elem}){
  const params=o?dimensions18(o,true).filter(x=>!x.gap&&(x.key.startsWith('width')||(['column','post'].includes(e.role)?['height','high'].includes(x.key):e.role==='rafter'?['left','right','slope','span'].includes(x.key):['height','span'].includes(x.key)||x.bay!==undefined))):[]
  const list=ui.inspect23==='links'
  return <>{!ui.slice22&&(list&&active?<Guide23 a={active.j.site.p} b={active.j.site.p} tag={'J'+(nodes.indexOf(active)+1)}/>:canMove&&valid?<Guide23 a={e[fixed]} b={next} tag={end.toUpperCase()}/>:null)}
- <aside className="inspect23" onKeyDown={ev=>{ev.stopPropagation();if(ev.key==='Escape')close()}}>
+ <InPanel><aside className="inspect23" onKeyDown={ev=>{ev.stopPropagation();if(ev.key==='Escape')close()}}>
  <header><b>{list?'מחברים לאורך האלמנט':'עריכת אורך ציר'}</b><button onClick={close} aria-label="סגירת עריכת אלמנט">×</button></header>
  <section><div className="caption23"><b dir="ltr">{e.profile}</b><span dir="ltr">{mm(length)} mm</span></div>
  <svg className="line23" viewBox="0 0 300 56" direction="ltr">
@@ -67,5 +59,5 @@ export function Select23({e}:{e:Elem}){
  <button disabled={!valid||busy||!!failed} type="submit">אישור שינוי</button></form>:
  <><small>{params.length?'האורך נגזר מהסככה. בחירת מידה תשנה את הגאומטריה המשותפת.':'האורך נגזר מהמבנה או מחלוקת הפרופיל. עריכה דרך הגדרות המקור.'}</small>
  {params.map(h=><button key={h.key} className="param23" onClick={()=>setUi({objId:o!.id,request20:{key:h.key,side:0,op:'edit'},mode18:'dims',slice22:undefined,solo:null,tool:null})}>{h.title}<b dir="ltr">{h.value}{h.key==='slope'?'%':' mm'}</b></button>)}</>}
- </section></aside></>
+ </section></aside></InPanel></>
 }

@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
 import {get,goto,openJoint,setUi,useStore,viewApi} from './store'
-import {addStructure,editElements} from './actions'
+import {addStructure} from './actions'
 import {startDraw} from './panels/ModelPanel'
 import {familyOf,profileGroups,scopedNames,sectionSizes} from './ui/profile-selection'
 import {Cut19} from './Atelier'
@@ -21,7 +21,7 @@ export function Art21({name}:{name:string}){
  const [i=0,x=0,y=0,w=1,h=1]=tiles[name]??[]
  return <i aria-hidden className={'art21 pic'+src[i]} style={{aspectRatio:w+'/'+h,backgroundSize:167200/w+'% '+94100/h+'%',backgroundPosition:100*x/(1672-w)+'% '+100*y/(941-h)+'%'}}/>
 }
-const labels={add:'הוספת אלמנט',profile:'בחירת פרופיל',joint:'בחירת חיבור',out:'הפקת קבצים'}
+const labels={add:'הוספת אלמנט',profile:'ציור לפי פרופיל',joint:'בחירת חיבור',out:'הפקת קבצים'}
 type Menu=keyof typeof labels
 export function launch21(menu:Menu){window.dispatchEvent(new CustomEvent('kayanmenu',{detail:menu}))}
 export function Menu21({show}:{show:()=>void}){
@@ -50,16 +50,16 @@ export function Menu21({show}:{show:()=>void}){
  </section>,document.body)}</>
 }
 function Profiles({close,show}:{close:()=>void;show:()=>void}){
- const {ui,m}=useStore(s=>s),sel=m.elems.filter(e=>ui.sel.includes(e.id)),value=sel[0]?.profile??(ui.tool?.k==='draw'?ui.tool.profile:'IPE300')
+ const {ui,m}=useStore(s=>s),value=m.elems.find(e=>ui.sel.includes(e.id))?.profile??(ui.tool?.k==='draw'?ui.tool.profile:'IPE300')
  const [fam,F]=useState<Family>(familyOf(value)??'IPE'),[q,Q]=useState(''),[size,S]=useState(''),[name,N]=useState(value)
  const gs=profileGroups(value).filter(g=>g.names.length).sort((a,b)=>rank(a.family)-rank(b.family))
  function rank(f:string){const k=['IPE','HEA','UPN','RHS','L','Z'].indexOf(f);return k<0?8:k}
  const g=gs.find(a=>a.family===fam),sizes=sectionSizes(g),names=scopedNames(g,q,size)
  const valid=names.includes(name)&&!!tryProfile(name)
  return <><div className="family21" dir="ltr">{gs.map(x=><button key={x.family} aria-pressed={x.family===fam} onClick={()=>{F(x.family);Q('');S('');N(x.family===familyOf(value)?value:'')}}>{tiles[x.family]?<Art21 name={x.family}/>:<Cut19 name={x.names[0]!} mini/>}{x.family}</button>)}</div>
- <div className="size21"><b>מידות {fam}</b><input placeholder="חיפוש מידה" value={q} onChange={e=>Q(e.target.value)}/>{sizes.length>1&&<select dir="ltr" value={size} onChange={e=>S(e.target.value)}><option value="">כל המידות</option>{sizes.map(x=><option key={x}>{x}</option>)}</select>}<span>{sel.length?sel.length+' נבחרו':'ציור חופשי'}</span></div>
+ <div className="size21"><b>מידות {fam}</b><input placeholder="חיפוש מידה" value={q} onChange={e=>Q(e.target.value)}/>{sizes.length>1&&<select dir="ltr" value={size} onChange={e=>S(e.target.value)}><option value="">כל המידות</option>{sizes.map(x=><option key={x}>{x}</option>)}</select>}<span>ציור חופשי</span></div>
  <div className="names21" dir="ltr">{names.map(n=><button key={n} aria-pressed={n===name} ref={el=>{if(el&&n===name)el.scrollIntoView({block:'nearest',inline:'nearest'})}} onClick={()=>N(n)}>{n}</button>)}</div>
- <footer><b dir="ltr">{valid?name:'בחרו מידה'}</b><button className="go21" disabled={!valid} onClick={()=>{close();if(sel.length)editElements(ui.sel,{profile:name});else{show();if(ui.tool?.k!=='draw')startDraw('beam');const t=get().ui.tool;if(t?.k==='draw')setUi({tool:{...t,profile:name},mode18:undefined})}}}>{sel.length?'החל על הבחירה':'ציור בפרופיל זה'}</button></footer></>
+ <footer><b dir="ltr">{valid?name:'בחרו מידה'}</b><button className="go21" disabled={!valid} onClick={()=>{close();{show();if(ui.tool?.k!=='draw')startDraw('beam');const t=get().ui.tool;if(t?.k==='draw')setUi({tool:{...t,profile:name},mode18:undefined})}}}>ציור בפרופיל זה</button></footer></>
 }
 function Joints({run}:{run:(fn:()=>void)=>void}){
  const {m,ui}=useStore(s=>s),all=[...m.joints.values()]
