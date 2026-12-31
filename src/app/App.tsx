@@ -1,10 +1,20 @@
+import { Cube22, SliceBar22 } from './Cad22';
+import { Overlay18 } from './Overlay18';
+import shed15 from '../../examples/5x10.k27?raw';
+import { Split19, Views19 } from './Atelier';
+import { StatusBar } from './shell/StatusBar';
+import { Welcome } from './Navigator';
+import { OneStudio } from './panels/OneStudio';
+import plateExample from '../../examples/geometry-core-plate.k27?raw';
+import slotExample from '../../examples/geometry-core-slot.k27?raw';
+import blindExample from '../../examples/fabrication-core-blind.k27?raw';
 import { steps } from './steps';
-import { useEffect, useState, useMemo, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, useMemo, type CSSProperties } from 'react';
 import { commands } from './commands';
 import { ProjectTree } from './shell/ProjectTree';
 import { ActionBar, Header, Mark } from './shell/Shell';
-import { actionFor, comboOf } from './shell/keys';
-import { CTX_MAX, CTX_MIN, ctxOpen, setLayout, toggleCtx, treeOpen, useLayout } from './shell/layout';
+import { actionFor, comboOf, keyFor } from './shell/keys';
+import { CTX_MAX, CTX_MIN, ctxOpen, setLayout, showCtx, toggleCtx, toggleQuad, treeOpen, useLayout } from './shell/layout';
 import { SheetsPanel, SheetsStage } from './panels/Sheets';
 import { CadIcon, Resizer } from './ui';
 import * as A from './actions';
@@ -25,7 +35,7 @@ import { ModelPanel, startDraw } from './panels/ModelPanel';
 import { newProject } from '../model/defaults';
 import { effectiveGrid } from '../model/grid';
 import { ownerOf } from '../checks/centre';
-import { activeChecks, get, load, redo, saved, setUi, shownIssues, toast, undo, useStore, viewApi, type ViewKind } from './store';
+import { activeChecks, get, goto, load, redo, saved, setUi, shownIssues, toast, undo, useStore, viewApi, type ViewKind } from './store';
 import { Btn } from './ui/kit';
 import { mtr } from './ui/text';
 import { Viewport } from './view/Viewport';
@@ -39,6 +49,11 @@ async function linked() {
   try { const r = await openLinked(id); load(r.p, r.name); toast(`נפתח: ${r.name}`); } catch (e) { toast((e as Error).message, true); }
 }
 const open = async () => { if (!guard()) return; try { const r = await openProject(); if (r) { load(r.p, r.name); toast(wasConverted(r.p) ? `נפתח והומר לגרסה הנוכחית: ${r.name}. השמירה תבקש שם, כדי שהמקור יישאר` : `נפתח: ${r.name}`); } } catch (e) { toast((e as Error).message, true); } };
+function tryDetail(data:string){
+ if(!guard())return;
+ try{const p=parseProject(data);forgetFile();load(p);goto(data===shed15?'model':'make')}
+ catch(e){toast((e as Error).message,true)}
+}
 const fresh = () => { if (guard()) { forgetFile(); load({ ...newProject(), settings: { ...newProject().settings, plant: get().p.settings.plant } }); } };
 
 const file = { save: (as?: boolean) => void save(as), open: () => void open(), fresh };
@@ -51,10 +66,11 @@ export function App() {
     void restore().then(({ p: r, broken }) => { if (r && (r.objects.length || r.elements.length)) { load(r); toast('הפרויקט האחרון שוחזר'); } else if (broken) toast('לא ניתן לקרוא את העותק האחרון. הוא נשמר ברשימת העותקים הקודמים.', true); return linked(); }).finally(() => setReady(true));
     const mq = matchMedia('(max-width: 760px)'), f = () => setPhone(mq.matches); mq.addEventListener('change', f); return () => mq.removeEventListener('change', f);
   }, []);
-  useEffect(() => { document.title = `${p.meta.name} | KAYAN Development Studio 13.0.0`; }, [p.meta.name]);
+  useEffect(() => { document.title = `${p.meta.name} | KAYAN STEEL ONE 26.0`; }, [p.meta.name]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if(get().ui.connectionEditor)return;
+      if(get().ui.connectionEditor||document.querySelector('dialog[open]:not(.dlg)'))return;
+      if (e.key === 'Escape' && !phone && get().ui.mode18 && !get().ui.dialog && !(e.target as HTMLElement).closest('input,select,textarea')) { setUi({ mode18: undefined }); return; }
       const el = e.target as HTMLElement, typing = !!el.closest('input,select,textarea'), u = get().ui, combo = comboOf(e), id = combo && actionFor(combo); if (!id) return;
       const run = (f: () => void) => { e.preventDefault(); f(); }, chord = e.ctrlKey || e.metaKey || e.altKey;
       // קובץ וחיפוש פועלים גם מתוך שדה ומתוך חלון
@@ -72,22 +88,41 @@ export function App() {
   }, [phone]);
   const empty = ready && !m.elems.length && !s.busy && !ui.tool && !p.objects.length && !p.elements.length, errs = shownIssues(s).filter((i) => i.severity === 'error' && ownerOf(i) !== 'build' && activeChecks(s).size > 0).length;
   const flow = useMemo(() => steps(s), [s.p, s.m, s.env, s.busy, s.failed, ui.ws]);
+  // כלי המידול פועלים כשיש מודל על המסך. בלי מודל מוצגים כלי הציור הבסיסיים
+  const canBrowse = ui.ws === 'model' && !!m.elems.length && !ui.lib, views = lay.quad && canBrowse && !lay.focus, was = useRef(views);
+  useEffect(() => { if (was.current === views) return; was.current = views; const f = setTimeout(() => { if (!get().ui.jointId) viewApi.fit?.(); }, 90); return () => clearTimeout(f); }, [views]);
+  useEffect(() => { if (ui.tool && ui.tool.k !== 'measure') showCtx(); }, [ui.tool]);
+  useEffect(() => { if (ui.mode18 && (ui.tool || ui.ws !== 'model' || ui.view.k !== '3d' || ui.solo)) setUi({ mode18: undefined }); }, [ui.mode18, ui.tool, ui.ws, ui.view, ui.solo]);
+  // חתך נע ו-4 מבטים אינם פועלים יחד. החתך נשמר במעבר בין סביבות
+  useEffect(() => { if (ui.slice22 && (!m.elems.length || ui.tool || ui.mode18 || ui.view.k !== '3d')) setUi({ slice22: undefined }); }, [ui.slice22, m, ui.tool, ui.mode18, ui.view]);
+  useEffect(() => { if (ui.slice22 && lay.quad) setLayout({ quad: false }); }, [!!ui.slice22]);
+  useEffect(() => { if (views && get().ui.slice22) setUi({ slice22: undefined }); }, [views]);
   if (phone) return <Phone empty={empty} errs={errs} />;
-  return <div className="app">
+  return <div className={canBrowse ? 'app cad17' : 'app'}>
     <Header errs={errs} flow={flow.state} /><ActionBar file={file} flow={flow.state} errs={errs} />
     <main className={`${tree ? 'has-tree' : ''} ${ctx ? 'has-ctx' : ''}`} style={{ '--w': `${lay.width}px` } as CSSProperties}>
       <ProjectTree open={tree} width={width} />
-      <div className="stage"><Viewport readOnly={false} /><button type="button" className="fold" onClick={toggleCtx} aria-expanded={ctx} aria-label={ctx ? 'הסתרת החלונית' : 'הצגת החלונית'} title={ctx ? 'הסתרת החלונית' : 'הצגת החלונית'}><i className={ctx ? 'chev' : 'chev r'} /></button>
-        <ViewBar /><Tools />{ui.build !== 'move' && <PlateEditor />}{ui.jointId && !ui.partId && !ui.lib && !ui.build && <AltStrip id={ui.jointId} />}
+      <div className="board19" data-quad={views}><div className="stage"><Viewport readOnly={false} /><button type="button" className="fold" onClick={toggleCtx} aria-expanded={ctx} aria-label={ctx ? 'הסתרת החלונית' : 'הצגת החלונית'} title={ctx ? 'הסתרת החלונית' : 'הצגת החלונית'}><i className={ctx ? 'chev' : 'chev r'} /></button>
+        {ui.ws === 'joints' && ui.return23 && m.elems.some((e) => e.id === ui.return23) && <button type="button" className="back23" onClick={() => { const id = ui.return23!; goto('model'); setUi({ sel: [id], objId: null, inspect23: 'links' }); }}>חזרה לאלמנט ↩</button>}
+        <ViewBar />
+        {canBrowse && <button type="button" className="quad19" aria-pressed={views} title={keyFor('quad')} onClick={toggleQuad}><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden><rect x="2" y="2" width="16" height="16" rx="2" /><path d="M2 12h16M7 12v6m6-6v6" /></svg>{views ? 'מבט יחיד' : '4 מבטים'}</button>}
+        {canBrowse && ui.roles18 && !ui.mode18 && !ui.tool && <div className="key18"><span>עמודים</span><span>קורות</span><span>פטות</span><span>אחר</span></div>}
+        {canBrowse && <Overlay18 key={ui.mode18 || 'default'} />}{canBrowse ? <><Cube22 /><SliceBar22 /></> : <Tools />}
+        {canBrowse && !!m.parts.length && !!ui.sel.length && !ui.mode18 && !ui.tool && <button type="button" className="oneLaunch" disabled={s.busy || !!s.failed} onClick={() => setUi({ dialog: 'one' })}>פירוט הבחירה　↖</button>}
+        {ui.build !== 'move' && <PlateEditor />}{ui.jointId && !ui.partId && !ui.lib && !ui.build && <AltStrip id={ui.jointId} />}
         <Stale />
         {ui.solo && <div className="banner">מוצגים רק {ui.solo.length} אלמנטים<Btn small onClick={() => setUi({ solo: null })}>הצגת הכול</Btn></div>}
-        {empty && <div className="start"><div><h1>מה בונים?</h1><p>בוחרים מבנה ומשנים מידות, או מציירים חופשי. המחברים, השרטוטים וקובצי החיתוך נוצרים מהמודל.</p><GenGrid /><p className="alt"><button type="button" className="lnk" onClick={open}>פתיחת פרויקט קיים</button></p><Backups /></div></div>}
+        {empty && <div className="start"><div><Welcome open={() => void open()} /><GenGrid /><div className="tryDetail"><span>פתיחת דוגמה</span><button type="button" className="shed15" onClick={() => tryDetail(shed15)}>סככה 5×10</button><button type="button" onClick={() => tryDetail(plateExample)}>פלטה עם פתחים</button><button type="button" onClick={() => tryDetail(slotExample)}>חריץ בפרופיל</button><button type="button" onClick={() => tryDetail(blindExample)}>כיס עיוור</button></div><Backups /></div></div>}
         {ui.ws === 'sheets' && !empty && <SheetsStage />}
+      </div>
+      {views && <div className="sub19"><Split19 /><Views19 /></div>}
       </div>
       {ctx && <div className="side"><Resizer label="רוחב החלונית" value={lay.width} min={CTX_MIN} max={CTX_MAX} onChange={(w) => setLayout({ width: w })} onReset={() => setLayout({ width: CTX_MIN })} />{(ui.ws === 'analysis' || ui.ws === 'check') && <p className="pre"><CadIcon name="review" size={15} />טרום-תכן – לאשר מול מהנדס</p>}<aside className="panel" aria-label="הגדרות">{ui.ws === 'model' ? <ModelPanel /> : ui.ws === 'joints' ? <JointPanel /> : ui.ws === 'analysis' ? <AnalysisPanel /> : ui.ws === 'envelope' ? <EnvelopePanel /> : ui.ws === 'check' ? <CheckPanel /> : ui.ws === 'sheets' ? <SheetsPanel /> : <MakePanel />}</aside>{!empty && flow.next && <div className="next" role="status"><small>הצעד הבא</small><p>{flow.next.text}</p>{flow.next.label && <Btn small kind="main" onClick={flow.next.go}>{flow.next.label}</Btn>}</div>}</div>}
       {ui.ws === 'joints' && ui.lib && <LibraryView v={ui.lib} />}
     </main>
+    <StatusBar file={file} canBrowse={canBrowse} />
     {ui.dialog === 'gallery' && <Gallery />}{ui.dialog === 'settings' && <SettingsDialog />}{ui.dialog === 'basis' && <BasisDialog />}{ui.dialog === 'sheets' && <SheetsDialog />}{ui.dialog === 'help' && <HelpDialog />}{ui.dialog === 'actions' && <ActionsDialog file={file} />}
+    {ui.dialog === 'one' && !s.busy && !s.failed && <OneStudio close={() => setUi({ dialog: null })} />}
     <ConnectionEditorHost />
     <Toast />
   </div>;
@@ -108,7 +143,7 @@ function ViewBar() {
   const ui = useStore((s) => s.ui), p = useStore((s) => s.p), g = effectiveGrid(p), v = ui.view, key = v.k === '3d' ? '3d' : v.k === 'plan' ? `p${v.z}` : `${v.k}${v.at}`, set = (k: string) => { const n = Number(k.slice(1)), w: ViewKind = k === '3d' ? { k: '3d' } : k[0] === 'p' ? { k: 'plan', z: n } : { k: k[0] as 'x' | 'y', at: n }; setUi({ view: w, ...(w.k === 'plan' ? { level: w.z } : {}) }); };
   if (ui.jointId) return <div className="bar view"><button type="button" onClick={() => viewApi.joint?.('iso')}>איזומטרי</button><button type="button" onClick={() => viewApi.joint?.('front')}>חזית</button><button type="button" onClick={() => viewApi.joint?.('end')}>לאורך האלמנט</button><button type="button" onClick={() => viewApi.joint?.('top')}>מלמעלה</button><i /><button type="button" aria-pressed={ui.dims} onClick={() => setUi({ dims: !ui.dims, pins: false, dim: null, linking: false, offer: null })}>מידות</button><button type="button" aria-pressed={ui.pins} onClick={() => setUi({ pins: !ui.pins, dims: false, dim: null, linking: false, offer: null })}>מספרי חלקים</button><button type="button" aria-pressed={ui.xray} onClick={() => setUi({ xray: !ui.xray })}>אלמנטים שקופים</button></div>; const show = (k: keyof typeof ui.show, l: string) => <button type="button" aria-pressed={ui.show[k]} onClick={() => setUi({ show: { ...ui.show, [k]: !ui.show[k] } })}>{l}</button>;
   return <div className="bar view"><select aria-label="מבט" value={key} onChange={(e) => set(e.target.value)}><option value="3d">תלת-ממד</option><optgroup label="תוכניות">{[0, ...g.levels.map((l) => l.z).filter((z) => z > 0)].map((z) => <option key={z} value={`p${z}`}>מפלס {mtr(z)}</option>)}</optgroup><optgroup label="חתכים בצירים">{g.y.map((a) => <option key={`y${a.label}`} value={`y${a.pos}`}>ציר {a.label}</option>)}{g.x.map((a) => <option key={`x${a.label}`} value={`x${a.pos}`}>ציר {a.label}</option>)}</optgroup></select>
-    {v.k === '3d' && <><button type="button" onClick={() => viewApi.look?.('iso')}>איזומטרי</button><button type="button" onClick={() => viewApi.look?.('front')}>חזית</button><button type="button" onClick={() => viewApi.look?.('side')}>צד</button><button type="button" onClick={() => viewApi.look?.('top')}>על</button></>}<button type="button" onClick={() => viewApi.fit?.()} title="F">התאמה למסך</button><i />{show('clad', 'חיפוי')}{show('plates', 'פלטות')}{show('bolts', 'ברגים')}{show('grid', 'צירים')}{show('axisDims','מידות צירים')}</div>;
+    {!(ui.ws==='model'&&get().m.elems.length)&&<>{v.k === '3d' && <><button type="button" onClick={() => viewApi.look?.('iso')}>איזומטרי</button><button type="button" onClick={() => viewApi.look?.('front')}>חזית</button><button type="button" onClick={() => viewApi.look?.('side')}>צד</button><button type="button" onClick={() => viewApi.look?.('top')}>על</button></>}<button type="button" onClick={() => viewApi.fit?.()} title="F">התאמה למסך</button><i />{show('clad', 'חיפוי')}{show('plates', 'פלטות')}{show('bolts', 'ברגים')}{show('grid', 'צירים')}{show('axisDims','מידות צירים')}</>}</div>;
 }
 function Tools() {
   const ui = useStore((s) => s.ui); if (ui.ws !== 'model') return null; const t = ui.tool, role = t?.k === 'draw' ? t.role : '';

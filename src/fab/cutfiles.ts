@@ -1,3 +1,5 @@
+import {reviewCorePart} from './core-review';
+import {removedSection} from '../geometry/kernel';
 import { strToU8 } from 'fflate';
 import { add, dot, scale, sub } from '../core/vec';
 import { flatWidth } from '../envelope';
@@ -25,17 +27,27 @@ function dxf(r: Release, ents: Ent[]): string {
   return dxfOf(r, { w: Math.max(...pts.map((q) => q.x)), h: Math.max(...pts.map((q) => q.y)), scale: 1, ents });
 }
 /** פלטה בודדת: מתאר וקדחים בלבד, מוכן לחיתוך לייזר */
-export const plateDxf = (r: Release, n: NestPart): string => { assertProduction(r, n); return dxf(r, [poly(n.poly, 'CUT'), ...n.holes.map((h): Ent => ({ k: 'circle', c: { x: h.x, y: h.y }, r: h.d / 2, layer: 'HOLE' }))]); };
+export const plateDxf = (r: Release, n: NestPart): string => { assertProduction(r, n); return dxf(r, [poly(n.poly, 'CUT'), ...(n.openings??[]).map(ring=>poly(ring,'HOLE')), ...n.holes.map((h): Ent => ({ k: 'circle', c: { x: h.x, y: h.y }, r: h.d / 2, layer: 'HOLE' }))]); };
 export const plateFile = (n: NestPart) => `${n.mark}_${n.material}_t${n.t}_x${n.qty}.dxf`;
 
 // ───────── פרופילים ─────────
-export interface FaceView { name: string; key: string; h: number; outline: P[]; holes: { x: number; y: number; d: number; slot?: number }[]; lines: [P, P][]; slots: P[][] }
+export interface FaceView { sectionOnly?:boolean; rings?:P[][]; name: string; key: string; h: number; outline: P[]; holes: { x: number; y: number; d: number; slot?: number }[]; lines: [P, P][]; slots: P[][] }
 /**
  * מבטי ייצור של פרופיל: כל פאה פרוסה לאורך האלמנט עם קווי הקצה, הקיטומים, הקדחים והחריצים.
  * x מתחילת החלק, y מתחתית הפאה.
  */
 export function faceViews(part: MarkedPart, d: DerivedModel): FaceView[] {
   const m = d.byId.get(part.memberId)!, s = secOf(m.profile), t0 = part.t0;
+  if(m.machining?.length){
+    const walls=reviewCorePart(m).sections.filter(q=>q.kind==='wall-section');
+    const positive=(loop:[number,number][])=>loop.reduce((sum,[x,y],i)=>{const p=loop[(i+1)%loop.length]!;return sum+x*p[1]-y*p[0]},0)>0;
+    return walls.map(w=>{
+      const points=(loop:[number,number][])=>loop.map(([x,y])=>({x:x-t0,y}));
+      const rings=w.loops.map(points),ys=rings.flat().map(p=>p.y);
+      const slots=removedSection(m,w.axes,w.plane).filter(positive).map(points);
+      return {sectionOnly:true,key:w.id,name:w.label,h:Math.max(...ys)-Math.min(...ys),outline:points(w.loops.find(positive)??[]),rings,holes:[],lines:[],slots};
+    });
+  }
   const f = localFrame(m), at = (u: number, v: number, end: 's' | 'e'): number => {
     const o = add(m.start, add(scale(f.u, u), scale(f.v, v))), sd = end === 's' ? m.saddle?.start : m.saddle?.end, pl = end === 's' ? m.startCut : m.endCut;
     if (sd) { const t = saddleT(o, f.ex, sd, end === 's' ? 1 : -1); if (t !== null) return t - t0; }
@@ -105,6 +117,7 @@ export function wrapCurve(m: Member, end: 's' | 'e', n = 72): P[] | null {
 export function profileDxf(rel: Release, part: MarkedPart): string | null {
   assertProduction(rel, part);
   const d = rel.m, m = d.byId.get(part.memberId)!, s = secOf(m.profile), ents: Ent[] = [];
+  if(m.machining?.length) throw Error('חתכי דופן לביקורת בלבד');
   const head = `${part.mark}  ${part.profile}  L=${part.length.toFixed(1)}`;
   if (s.round) {
     const ex = axialExtent(m), C = Math.PI * s.h;

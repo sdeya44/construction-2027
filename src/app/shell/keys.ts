@@ -6,11 +6,11 @@ import { useSyncExternalStore } from 'react';
  */
 export const DEFAULT_KEYS: Record<string, string> = {
   save: 'Ctrl+S', saveas: 'Ctrl+Shift+S', open: 'Ctrl+O', find: 'Ctrl+K', undo: 'Ctrl+Z', redo: 'Ctrl+Y', all: 'Ctrl+A', delete: 'Delete', help: '?',
-  'draw-column': 'C', 'draw-beam': 'B', 'draw-brace': 'D', measure: 'M', fit: 'F', focus: 'Shift+F',
+  'draw-column': 'C', 'draw-beam': 'B', 'draw-brace': 'D', measure: 'M', fit: 'F', focus: 'Shift+F', quad: 'F9',
   'env-model': 'Alt+1', 'env-joints': 'Alt+2', 'env-eng': 'Alt+3', 'env-sheets': 'Alt+4', 'env-make': 'Alt+5',
 };
 /** קיצור נוסף וקבוע, כמו בכל תוכנה */
-const ALSO: Record<string, string> = { 'Ctrl+Shift+Z': 'redo' };
+const ALSO: Record<string, string> = { 'Ctrl+Shift+Z': 'redo', F8: 'focus' };
 /** מקשים שיש להם תפקיד קבוע בציור, בטפסים או בדפדפן */
 const TAKEN = new Set(['Escape', 'Enter', 'Tab', 'Space', 'Backspace', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Ctrl+W', 'Ctrl+T', 'Ctrl+N', 'Ctrl+R', 'Ctrl+C', 'Ctrl+V', 'Ctrl+X', 'F5', 'F11', 'F12']);
 const KEY = 'k27-keys', NAME: Record<string, string> = { ' ': 'Space', Del: 'Delete', Esc: 'Escape' };

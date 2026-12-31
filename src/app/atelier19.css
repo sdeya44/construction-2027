@@ -1,0 +1,46 @@
+.board19{min-width:0;min-height:0;display:grid;grid-template-rows:minmax(0,1fr)}
+.board19[data-quad=true]{grid-template-rows:minmax(0,1fr) clamp(115px,var(--height19,22vh),42%)}
+.sub19{position:relative;min-height:0;min-width:0}
+.views19{display:grid;background:var(--line2);gap:1px;height:100%;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line2);direction:ltr}
+.views19>div{min-height:0;display:grid;grid-template-rows:27px minmax(0,1fr);background:var(--panel);direction:rtl}
+.views19 button{font:600 13px 'IBM Plex Sans Hebrew';border:none;background:none;color:var(--ink);text-align:right;padding:1px 12px;display:flex;gap:10px;align-items:center}
+.views19 button:hover{color:var(--accent);background:var(--soft)}
+.views19 span{margin-inline-start:auto;font-size:17px}.views19 b{color:var(--mut);font-size:11px}
+.views19 canvas{width:100%;height:100%;min-height:0;cursor:crosshair}
+.split19{position:absolute;z-index:12;cursor:col-resize;top:0;bottom:0;width:5px;touch-action:none}
+.split19:hover,.split19:active{background:var(--accent);opacity:.75}.split19.height{width:auto;left:0;right:0;bottom:auto;height:6px;top:-2px;cursor:row-resize}
+@media(min-width:1300px){
+.cad17 .nav161{position:relative}
+}
+.app:not(.phone) .status161{border-top:1px solid var(--line);color:var(--mut);background:var(--top)}
+.app:not(.phone) .status161 :is(small,b,strong){color:var(--mut)}
+.app:not(.phone) .status161 button{background:var(--soft);color:var(--ink)}.app:not(.phone) .status161 button[aria-pressed=true]{color:var(--accent);background:var(--tint)}
+.app.cad17 .navtitle b:before{background:var(--accent)}.app.cad17 .navtitle button{color:var(--mut)}
+.cad17 .nav161 input{background:var(--bg)}
+.cad17 .nav161 .ngroup svg,.cad17 .nav161 .nrow[data-active=true] .ngroup svg{width:36px;height:36px;background:none;padding:0}
+.cad17 .nav161 .nrow{border-bottom:0;border-radius:5px}
+.cad17 .nav161 .nrow[data-active=true],.cad17 .nav161 .nitem[aria-pressed=true]{background:var(--tint);color:var(--accent);border-color:var(--accent)}
+.cad17 .nav161 .nitem{font-weight:600}
+.cad17 .nbottom>div+div button:last-child,.cad17 .stage .oneLaunch,.cad17 .notice18 button,.cad17 .edit18 button[type=submit]{background:var(--accent);color:var(--accent-ink);border:0}
+.cad17 .stage .oneLaunch{padding:8px 14px;font-weight:600}
+.cad17 .nlinks button{background:var(--panel);font-size:13px}.cad17 .nlinks button:hover{background:var(--tint)}
+.cad17 .nlinks button b,.cad17 .marks18 button{background:var(--panel);color:var(--accent);border-color:var(--accent)}
+.cad17 .marks18 path{stroke:var(--v-dim)}
+.cad17 .marks18 button:hover{background:var(--accent);color:var(--accent-ink)}
+.cad17 .axis17 path{stroke:var(--accent)}.cad17 .axis17 rect{fill:var(--panel);stroke:var(--accent)}.cad17 .axis17 text{fill:var(--accent)}
+.cad17 .orient17 path.lit{fill:var(--accent);stroke:var(--line2)}
+.cad17 .orient17 path:not(.lit){fill:var(--soft);stroke:var(--mut)}
+.cad17 .orient17{top:13px;left:13px}.cad17 .stage .bar.view{top:13px}
+.quad19{position:absolute;left:196px;top:13px;display:flex;align-items:center;gap:7px;padding:10px 12px;border:1px solid var(--line);border-radius:7px;box-shadow:0 3px 10px #0001;background:var(--panel);font:600 13px 'IBM Plex Sans Hebrew';color:var(--ink)}
+.quad19:hover,.quad19[aria-pressed=true]{color:var(--accent);background:var(--tint)}
+.cut19{display:flex;align-items:center;gap:13px;min-height:122px;background:radial-gradient(ellipse at 75% 50%,var(--soft),var(--bg));border:1px solid var(--line);border-radius:8px;margin:10px 0;padding:7px}
+.cut19>div{display:grid;gap:5px;min-width:0;overflow-wrap:anywhere}.cut19 strong{font-size:19px}.cut19 small{font-size:12px;color:var(--mut)}
+.cut19 b{font-size:16px;color:var(--accent)}
+.profile19{display:block;width:48%;position:relative;min-width:108px;background:transparent;border:0;padding:0}
+.profile19 svg{width:100%;display:block;height:114px}
+.profile19 span{position:absolute;left:0;bottom:0;background:var(--panel);font-size:10px;color:var(--mut);padding:2px 5px;border-radius:4px}
+.cad17 .stage .quick18{border-color:var(--line2)}
+@container(max-width:485px){.quad19{top:77px;left:12px}.cad17 .key18{top:122px}.cad17 .orient17 button{min-width:32px}}
+.cad17 .marks18.dimensions button[data-key^="gap"]{width:56px;font:600 12px Arial;direction:ltr;height:24px;border-inline-start:1px solid var(--accent);border-bottom:2px solid var(--accent);padding:0}
+.cad17 .edit18{max-width:330px;width:90%}
+.cad17 .edit18 select{background:var(--soft);color:var(--ink);border:1px solid var(--line);padding:7px}

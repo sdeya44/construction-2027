@@ -1,0 +1,7 @@
+// Small oblique steel sections in the modeling ribbon.
+export function SteelIcon({part}:{part:string}){
+ const a='#30516a',b='#5a92b2',c='#cce8f5',d='#ffb94f'
+ return <svg className="steel18" viewBox="0 0 40 36" aria-hidden>
+ {part==='column'?<><path fill={b} d="M10 5 20 2 30 5V30L20 34 10 30Z"/><path fill={a} d="M20 8 30 5V30L20 34Z"/><path fill={c} fillRule="evenodd" d="M10 5 20 1 30 5 20 9ZM14 5 20 3 26 5 20 7Z"/><path fill={d} d="M10 26 20 30 30 26V29L20 33 10 29Z"/></>:part==='gallery'?<g strokeWidth="2" fill="none">{[0,7,14].map(i=><path key={i} transform={'translate('+i+','+(-i*.42)+')'} stroke={i?b:a} d="M3 31V17L12 10 23 16V32M3 17 23 16"/>)}<path stroke="#d99032" d="M3 17 17 11M12 10 26 4M23 16 37 10"/></g>:part==='brace'?<><path stroke={a} strokeWidth="3" fill="none" d="M5 31V6H35V31"/><path stroke={b} strokeWidth="3" d="M5 30 35 7M35 30 5 7"/>{[5,35].map(i=><g key={i} fill={d}><circle cx={i} cy="7" r="3"/><circle cx={i} cy="30" r="3"/></g>)}</>:part==='purlin'?<><path fill={b} d="M14 14 35 5V21L14 30Z"/><path fill={c} d="M4 11 25 2 35 5 14 14Z"/><path fill={d} d="M14 30 35 21 39 24 19 33Z"/><path stroke={a} strokeWidth="2" fill="none" d="M4 15V11L14 14V30L19 33V29"/></>:<><path fill={b} d="M9 17 29 7V23L9 33Z"/><path fill={c} d="M3 26 23 16 36 21 16 31Z"/><path fill={a} d="M10 15 30 5V19L10 29Z"/><path fill={c} d="M3 12 23 2 36 7 16 17Z"/><path fill={d} d="M3 12 16 17V20L11 18V29L16 31V34L3 29V26L8 28V17L3 15Z"/></>}
+ </svg>
+}

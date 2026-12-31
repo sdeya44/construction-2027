@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 2,
+  "app": "construction-2027",
+  "id": "multi235",
+  "meta": {
+    "name": "KAYAN | 6 + 8 + 5",
+    "number": "",
+    "client": "",
+    "address": "",
+    "designer": "",
+    "drawnBy": ""
+  },
+  "settings": {
+    "steel": "S275",
+    "boltGrade": "8.8",
+    "stockLength": 12000,
+    "stockLengths": [
+      6000,
+      12000
+    ],
+    "kerf": 4,
+    "markTol": 0,
+    "sheetW": 3000,
+    "sheetH": 1500,
+    "nestMargin": 10,
+    "checkedBy": "",
+    "approvedBy": "",
+    "execClass": "EXC2",
+    "finish": "גלוון חם",
+    "paper": "A3",
+    "gutter": {
+      "width": 160,
+      "back": 180,
+      "front": 140,
+      "lip": 15,
+      "t": 1.5,
+      "pieceLength": 3000,
+      "overlap": 50,
+      "downD": 110,
+      "areaPerDown": 120,
+      "hangerStep": 1000
+    },
+    "plant": {
+      "name": "",
+      "details": ""
+    }
+  },
+  "grid": {
+    "x": [],
+    "y": [],
+    "levels": []
+  },
+  "objects": [
+    {
+      "id": "S",
+      "gen": "shed",
+      "name": "סככה 5×10",
+      "origin": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "rot": 0,
+      "params": {
+        "layout": "{\"version\": 1, \"widths\": [8000, 5000]}",
+        "span": 6000,
+        "nspan": 3,
+        "bays": [
+          5000
+        ],
+        "height": 4500,
+        "roof": "mono",
+        "slope": 5,
+        "column": "RHS200x200x8",
+        "rafter": "IPE300",
+        "eave": "HEA140",
+        "purlin": "Z160x60x20x2",
+        "purlinStep": 1500,
+        "girts": false,
+        "girt": "Z260x67x24x3",
+        "girtStep": 1500,
+        "girtTop": true,
+        "gable": false,
+        "post": "HEA200",
+        "postStep": 6000,
+        "over": 150,
+        "braced": "none",
+        "brace": "L70x7",
+        "braceTop": "below",
+        "strut": "HEA140",
+        "fly": 0,
+        "flyCol": 0,
+        "flyP": "L60x6",
+        "hang": false,
+        "lines": 0,
+        "hangP": "L60x6"
+      }
+    }
+  ],
+  "elements": [],
+  "overrides": {},
+  "autoConnect": true,
+  "rules": {},
+  "joints": {},
+  "loads": {},
+  "forces": null,
+  "basis": {
+    "annex": "",
+    "set": {},
+    "log": []
+  },
+  "fixity": {},
+  "library": [],
+  "surfaces": {},
+  "splices": {},
+  "marks": {
+    "parts": {},
+    "assemblies": {},
+    "counters": {},
+    "lastByPart": {},
+    "history": []
+  },
+  "revision": {
+    "current": "A",
+    "locked": false,
+    "log": []
+  },
+  "dismissed": [],
+  "approval": null,
+  "external": [],
+  "checks": {
+    "runs": {},
+    "defer": {}
+  }
+}

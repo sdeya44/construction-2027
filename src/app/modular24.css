@@ -1,0 +1,38 @@
+dialog.mod24{padding:0;border:0;border-radius:12px;width:min(1180px,96vw);max-height:95vh;margin:auto;background:#edf3f7;color:#18344d;font:15px/1.45 "IBM Plex Sans Hebrew",Arial;box-shadow:0 22px 70px #04182770}
+.mod24::backdrop{background:#12294191}
+.mod24 header,.mod24 footer,.mod24 .row24{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.mod24 header,.mod24 footer{background:#15314b;color:white;padding:10px 18px}
+.mod24 button,.mod24 select,.mod24 input[type=number]{background:#edf4f8;border:1px solid #cddce7;padding:7px 10px;color:#18344d;border-radius:6px;font:inherit;cursor:pointer}
+.mod24 button:disabled{opacity:.45;cursor:default}
+.mod24 button[aria-pressed=true],.mod24 button:not(:disabled):hover,.mod24 footer button{background:#087872;color:white;border-color:#087872}
+.mod24 .body24{display:grid;grid-template-columns:270px minmax(0,1fr)}
+.mod24 aside,.mod24 article{padding:16px;min-width:0}
+.mod24 aside{display:flex;flex-direction:column;gap:12px;background:white}
+.mod24 aside input,.mod24 aside select{display:block;width:100%;margin-top:3px;direction:ltr}
+.mod24 article .row24{justify-content:start}
+.mod24 article button{background:white;font-size:14px}
+.mod24 svg{width:100%;max-height:50vh;background:white;border:1px solid #d6e1e8;border-radius:10px;margin-bottom:8px}
+.mod24 svg text{text-anchor:middle;fill:#116b73;font:bold 16px Arial;cursor:pointer}
+.mod24 svg text:hover{fill:#ee7319}
+.mod24 svg rect,.mod24 svg line{cursor:pointer}
+.mod24 svg rect:hover,.mod24 svg line:hover{stroke:#ee7319;stroke-width:6}
+.mod24 [role=alert]{color:#9e331b}
+.mod24 *{box-sizing:border-box}
+.mod24 p{margin:10px 0}
+.mod24 .body24 article{display:block;overflow:auto}
+.mod24 .body24 button[aria-pressed=true],.mod24 .body24 button:hover{background:#087872;color:white}
+.mod24 aside label{display:block}
+.mod24 .row24 span{flex:1}
+.mod24 .row24 label{flex:1}
+.mod24 footer button{font-weight:700}
+.mod24 .opening25{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.mod24 .review25{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:start;background:#fff1de;color:#813d13;padding:10px;margin-bottom:8px;border-radius:8px}
+.mod24 .review25 details{max-height:130px;overflow:auto}
+.review25 summary{cursor:pointer;font-weight:bold}
+.mod24 aside{gap:7px;max-height:72vh;overflow-y:auto}
+.mod24 aside button,.mod24 aside select,.mod24 aside input[type=number]{padding:4px 8px}
+.mod24 [role=alert]{padding:6px}
+.mod24 .map26{margin:12px 0;background:#fafcfe}
+.mod24 .map26 g[data-zone]:hover polygon{stroke:#e37d24}
+.mod24 .delta26{display:flex;gap:6px;flex-wrap:wrap;max-height:105px;overflow:auto;margin-bottom:10px}
+.mod24 .delta26 button{font-size:13px}

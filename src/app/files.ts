@@ -1,3 +1,5 @@
+import {resolvePlacement} from "../structures/placement"
+import {validDims} from "../drawing/manual151";
 import {parseAutoPolicy} from '../model/auto-connection-policy';
 import { parseExternal } from '../external';
 import { parseChecks } from '../checks/centre';
@@ -61,13 +63,13 @@ export function parseProject(text: string): Project {
   const s = rec(o.settings as object) as Partial<Project['settings']>;
   const { fck: _f, code: _c, ...own } = s as typeof s & { fck?: unknown; code?: unknown }, { actions, ...rest } = o as typeof o & { actions?: unknown };
   const out: Project = {
-    ...d, ...rest, schemaVersion: SCHEMA, app: 'construction-2027', meta: { ...d.meta, ...rec(o.meta) },
+    ...d, ...rest, reviewDims: o.reviewDims===undefined?undefined:validDims(o.reviewDims), schemaVersion: SCHEMA, app: 'construction-2027', meta: { ...d.meta, ...rec(o.meta) },
     settings: { ...d.settings, ...own, gutter: { ...d.settings.gutter, ...rec(s.gutter) }, plant: { ...d.settings.plant, ...rec(s.plant) } },
     grid: { x: arr(o.grid?.x), y: arr(o.grid?.y), levels: arr(o.grid?.levels) }, objects: arr(o.objects), elements: arr(o.elements), library: arr(o.library), dismissed: arr(o.dismissed), external: parseExternal(o.external), approval: o.approval && typeof o.approval === 'object' && [o.approval.rev, o.approval.key, o.approval.by, o.approval.ref].every((x) => typeof x === 'string' && x) ? { ...o.approval, license: String(o.approval.license ?? ''), at: String(o.approval.at ?? ''), open: arr(o.approval.open) } : null,
     autoConnectionPolicy:parseAutoPolicy(o.autoConnectionPolicy), overrides: rec(o.overrides), rules: rec(o.rules), joints: rec(o.joints), loads: rec(o.loads), forces: o.forces && typeof o.forces === 'object' && typeof o.forces.modelKey === 'string' && o.forces.joints ? o.forces : null, fixity: rec(o.fixity), ...(o.details && typeof o.details === 'object' ? { details: readDetails(o.details) } : {}), checks: parseChecks(o.checks), basis: o.basis ? parseBasis(o.basis) : fromLegacy(actions, s), surfaces: rec(o.surfaces), splices: rec(o.splices), marks: { ...emptyMarks(), ...rec(o.marks) }, revision: { ...d.revision, ...rec(o.revision) },
   };
-  if (v < SCHEMA) converted.add(out);
-  return out;
+  const settled=resolvePlacement(out); if (v < SCHEMA) converted.add(settled);
+  return settled;
 }
 
 const safe = (s: string) => s.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'project';

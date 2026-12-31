@@ -46,8 +46,12 @@ function lostSettings(p: Project, old: StructObj, now: StructObj): number {
   return [p.overrides, p.splices, p.joints, p.loads, p.fixity].reduce((n, r) => n + Object.keys(r).filter((k) => k.split(/[~@*:]/).some((x) => gone.has(x))).length, 0);
 }
 export function setParam(id: string, k: string, v: number | string | boolean | number[]) {
-  const p = get().p, o = p.objects.find((x) => x.id === id); if (!o) return; const n = withParam(o, k, v, p.settings.stockLength), lost = lostSettings(p, o, n);
-  commit((q) => ({ ...q, objects: q.objects.map((x) => (x === o ? n : x)) }), `prm-${id}-${k}`);
+  const p = get().p, o = p.objects.find((x) => x.id === id); if (!o) return; const n = withParam(o, k, v, p.settings.stockLength);
+  applyObject20(o,n,`prm-${id}-${k}`)
+}
+export function applyObject20(o:StructObj,n:StructObj,key=''){
+  const p=get().p,lost=lostSettings(p,o,n)
+  commit((q) => ({ ...q, objects: q.objects.map((x) => (x === o ? n : x)) }), key);
   if (lost) toast(lost === 1 ? 'הגדרה אחת הייתה על אלמנט שהוסר בשינוי, ואינה בשימוש' : `${lost} הגדרות היו על אלמנטים שהוסרו בשינוי, ואינן בשימוש`, false, true);
 }
 /** מרווח חדש לפני הציר הראשון, או הסרת הראשון. שאר המבנה נשאר במקומו ושומר על זהותו. */
@@ -61,16 +65,18 @@ export function shiftFirst(o: StructObj, k: string, add: boolean, stock?: number
 export const setStock = (lengths: number[]) => commit((p) => { const stockLength = Math.max(...lengths); return { ...p, settings: { ...p.settings, stockLengths: lengths, stockLength }, objects: p.objects.map((o) => keepIds(o, o, p.settings.stockLength, stockLength)) }; });
 export const editFirst = (id: string, k: string, add: boolean) => commit((p) => ({ ...p, objects: p.objects.map((o) => (o.id === id ? shiftFirst(o, k, add, p.settings.stockLength) : o)) }));
 export function duplicateObj(id: string) {
-  const p = get().p, o = p.objects.find((x) => x.id === id); if (!o) return; const el = buildStructure(o, p.settings.stockLength).elems.flatMap((e) => [e.a.x, e.b.x]), w = Math.max(...el) - Math.min(...el), n: StructObj = { ...o, id: uid('s'), name: `${o.name} (עותק)`, origin: { ...o.origin, x: Math.ceil((o.origin.x + w + 3000) / 500) * 500 } };
+  const p = get().p, o = p.objects.find((x) => x.id === id); if (!o) return; const el = buildStructure(o, p.settings.stockLength).elems.flatMap((e) => [e.a.x, e.b.x]), w = Math.max(...el) - Math.min(...el), n: StructObj = { ...o, placement26:undefined, id: uid('s'), name: `${o.name} (עותק)`, origin: { ...o.origin, x: Math.ceil((o.origin.x + w + 3000) / 500) * 500 } };
   commit((q) => ({ ...q, objects: [...q.objects, n] })); select([], n.id);
 }
 const dropKeys = <T,>(r: Record<string, T>, bad: (k: string) => boolean): Record<string, T> => Object.fromEntries(Object.entries(r).filter(([k]) => !bad(k)));
 export function deleteObj(id: string) {
+  if(get().p.objects.some(o=>o.placement26?.parent===id)){toast('יש לנתק אגפים תלויים לפני מחיקה',true);return}
   const p = get().p, o = p.objects.find((x) => x.id === id); if (!o) return; const ids = new Set(buildStructure(o, p.settings.stockLength).elems.map((e) => e.id));
   commit((q) => ({ ...q, objects: q.objects.filter((x) => x.id !== id), overrides: dropKeys(q.overrides, (k) => ids.has(k)), splices: dropKeys(q.splices, (k) => ids.has(k)) })); select([]); toast(`${o.name} נמחק`, false, true);
 }
 /** פירוק מבנה לאלמנטים חופשיים. המזהים נשמרים, ולכן גם המחברים שנבחרו. */
 export function explodeObj(id: string) {
+  if(get().p.objects.some(o=>o.placement26?.parent===id||o.id===id&&o.placement26)){toast('יש לנתק קשרי אגפים לפני פירוק',true);return}
   const p = get().p, o = p.objects.find((x) => x.id === id); if (!o) return;
   const el = buildStructure(o, p.settings.stockLength).elems.filter((e) => !p.overrides[e.id]?.hidden).map((e): Elem => { const v = p.overrides[e.id], { objId: _, ...r } = e; return { ...r, ...(v?.profile ? { profile: v.profile } : {}), ...(v?.material ? { material: v.material } : {}), ...(v?.roll !== undefined ? { roll: (e.roll ?? 0) + v.roll } : {}), ...(v?.buckling ? { buckling: v.buckling } : {}) }; }), ids = new Set(el.map((e) => e.id));
   commit((q) => ({ ...q, objects: q.objects.filter((x) => x.id !== id), elements: [...q.elements, ...el], overrides: dropKeys(q.overrides, (k) => ids.has(k)) })); select([]); toast('המבנה פורק לאלמנטים חופשיים. משטחי החיפוי שלו הוסרו.', false, true);
@@ -244,4 +250,21 @@ export function applyFix(f: IssueFix) {
   if (f.type === 'auto') { setJoint(f.jointIds, null); return; }
   if (f.type) { setJoint(f.jointIds, { type: f.type, ...(f.params ? { params: f.params } : {}) }); return; }
   const id = f.jointIds[0]; if (id) { openJoint(id); autoStrengthen(id); }
+}
+
+import {transform235} from './transform235'
+export function turn235(ids:string[],base:Vec3,angle:number,copy:boolean){
+ if(!ids.length||!Number.isFinite(angle)||angle%360===0)return
+ const src=get().m.elems.filter(e=>ids.includes(e.id))
+ let selected:string[]=[]
+ commit(p=>{
+  if(copy){
+   const rows=src.map(e=>{const {objId,...x}=transform235(e,base,{x:0,y:0,z:0},angle);return {...x,id:uid('e')}})
+   selected=rows.map(r=>r.id)
+   return {...p,elements:[...p.elements,...rows]}
+  }
+  const result=own(p,ids);selected=result.ids
+  return {...result.p,elements:result.p.elements.map(e=>selected.includes(e.id)?transform235(e,base,{x:0,y:0,z:0},angle):e)}
+ })
+ select(selected)
 }

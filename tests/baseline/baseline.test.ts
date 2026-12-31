@@ -3,16 +3,16 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { captureLibrary, captureProject, NOW } from './capture';
 
 /*
- * שער שלב 0: פרויקטי הדוגמה נפתחים עם אותן תוצאות בדיוק כמו ב-KAYAN 2027 PRO 13.0.0.
- * הקובץ baseline-13.0.0.json נוצר מהקוד המקורי של 13.0.0, לפני כל שינוי.
+ * שער שלב 0: פרויקטי הדוגמה נפתחים עם אותן תוצאות בדיוק כמו ב-KAYAN STEEL ONE 26.0.
+ * הקובץ baseline-26.0.0.json נוצר מהקוד המקורי של 26.0 כפי שנמסר, לפני המיזוג עם שלב 0.
  * רק שינוי מכוון ומאושר בתוצאות מצדיק עדכון: BASELINE_WRITE=1 npx vitest run tests/baseline
  */
-const FILE = 'tests/baseline/baseline-13.0.0.json', write = process.env.BASELINE_WRITE === '1';
+const FILE = 'tests/baseline/baseline-26.0.0.json', write = process.env.BASELINE_WRITE === '1';
 const dir = (d: string, ext: string) => readdirSync(d).filter((f) => f.endsWith(ext)).sort().map((f) => `${d}/${f}`);
 const projects = [...dir('examples', '.k27'), 'tests/fixtures/shed5.json'], libraries = dir('examples', '.k27lib');
 const base: Record<string, unknown> = existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8')) : {}, got: Record<string, unknown> = {};
 
-describe('תוצאות פרויקטי הדוגמה זהות ל-13.0.0', () => {
+describe('תוצאות פרויקטי הדוגמה זהות ל-26.0', () => {
   beforeEach(() => { vi.useFakeTimers({ now: NOW, toFake: ['Date'] }); }); afterEach(() => { vi.useRealTimers(); });
   if (!write) it('כל קובצי הדוגמה מכוסים', () => { expect(Object.keys(base).sort()).toEqual([...projects, ...libraries].sort()); });
   for (const f of projects) it(f, () => { got[f] = JSON.parse(JSON.stringify(captureProject(readFileSync(f, 'utf8')))); if (!write) expect(got[f]).toEqual(base[f]); }, 120000);

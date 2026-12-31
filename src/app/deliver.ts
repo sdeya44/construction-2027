@@ -1,4 +1,4 @@
-import { assertRelease, openRelease, type Release, type ReleaseKind } from '../release';
+import { verifyOutput, assertRelease, openRelease, type Release, type ReleaseKind } from '../release';
 import { assertCoreReview, type CoreReview, type PartReview } from '../fab/core-review';
 import { coreReviewZip, coreReviewPdf, reviewFlatDxf } from '../fab/core-review-output';
 import { download } from './files';
@@ -12,7 +12,7 @@ export function currentRelease(kind: ReleaseKind): Release {
 /** מסלול ההורדה היחיד: אישור, כתיבה, בדיקה חוזרת ומסירה. best: לייצור כשיש אישור הנדסי תקף, ואחרת טיוטה ששמה אומר זאת. */
 export async function deliver(kind: ReleaseKind | 'best', name: (r: Release) => string, type: string, write: (r: Release) => Uint8Array | string | Promise<Uint8Array | string>): Promise<void> {
   const r = currentRelease(kind === 'best' ? (releaseRefusals(get(), 'production').length ? 'draft' : 'production') : kind), data = await write(r);
-  assertRelease(r); download(r.kind === 'draft' ? `טיוטה - ${name(r)}` : name(r), data, type);
+  assertRelease(r); verifyOutput(r); download(r.kind === 'draft' ? `טיוטה - ${name(r)}` : name(r), data, type);
 }
 
 /** Review-only exports are deliberately separate from production release, but

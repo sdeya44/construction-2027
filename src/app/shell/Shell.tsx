@@ -4,10 +4,12 @@ import { commands, type Command } from '../commands';
 import { exportName } from '../name';
 import type { StepState } from '../steps';
 import { commit, redo, setUi, toast, undo, useStore, type Workspace } from '../store';
+import { Ribbon17 } from '../Desk17';
+import { Modular24 } from '../Modular24';
 import { CadIcon, IconBtn, StatusTag, type CadGlyph } from '../ui';
 import { enter, ENVS, envOf, type EnvId } from './environments';
 import { keyFor, useKeys } from './keys';
-import { toggleFocus, useLayout } from './layout';
+import { showCtx, toggleFocus, useLayout } from './layout';
 
 export type FileActions = Parameters<typeof commands>[0];
 export const Mark = () => <svg className="mark" viewBox="0 0 32 32" aria-hidden><path d="M4 5H28V10H19V22H28V27H4V22H13V10H4Z" /></svg>;
@@ -35,7 +37,7 @@ const RIBBON: Record<Workspace, [string, CadGlyph, string][][]> = {
   analysis: [[['basis-wind', 'wind', 'רוח'], ['basis-actions', 'basis', 'עומסים'], ['basis-combos', 'variable', 'צירופים']], [['run', 'play', 'אנליזה'], ['size', 'angle', 'פרופילים'], ['import', 'open', 'קליטה']]],
   check: [[['checks', 'check', 'כל הבדיקות'], ['strong', 'stiff', 'חיזוק']], [['basis-service', 'ruler', 'שקיעה'], ['basis-resistance', 'basis', 'חומרים']]],
   sheets: [[['sheets-erection', 'drawing', 'הרכבה'], ['sheets-assembly', 'assembly', 'מכלולים'], ['sheets-joint', 'bolts', 'מחברים'], ['sheets-part', 'plate', 'חלקים']]],
-  make: [[['pack', 'package', 'חבילה'], ['lists', 'list', 'רשימות'], ['nest', 'cut', 'חיתוך']]],
+  make: [[['detail', 'assembly', 'פירוט'], ['pack', 'package', 'חבילה'], ['lists', 'list', 'רשימות'], ['nest', 'cut', 'חיתוך']]],
 };
 export const RIBBON_IDS = [...new Set(Object.values(RIBBON).flat(2).map(([id]) => id))];
 
@@ -46,7 +48,8 @@ export function ActionBar({ file, flow, errs }: { file: FileActions; flow: Flow;
   return <div className="actbar">
     <div className="acts" role="group" aria-label="קובץ"><IconBtn icon="new" name="חדש" onClick={file.fresh} /><IconBtn icon="open" name="פתיחה" keys={keyFor('open')} onClick={file.open} /><IconBtn icon="save" name="שמירה" keys={keyFor('save')} onClick={() => file.save()} /><IconBtn icon="undo" name="ביטול" keys={keyFor('undo')} onClick={undo} disabled={!s.canUndo} /><IconBtn icon="redo" name="חזרה" keys={keyFor('redo')} onClick={redo} disabled={!s.canRedo} /></div>
     {env.tabs.length > 1 && <nav className="subnav" aria-label={`מסכי ${env.name}`}>{env.tabs.map((t) => <button type="button" key={t.ws} aria-current={t.ws === ws ? 'page' : undefined} onClick={() => enter(env.id, t.ws)}>{t.name}{t.ws === 'check' && errs > 0 ? <b className="badge">{errs}</b> : <Dot s={flow[t.ws]} />}</button>)}</nav>}
-    <div className="ribbon" role="toolbar" aria-label={`פקודות: ${env.name}`}>{RIBBON[ws].map((g, i) => <div key={i} className="rgroup">{g.map(([id, icon, short]) => { const c = all.get(id); if (!c) return null; const why = c.off?.(), k = keyFor(id); return <button type="button" key={id} className="rcmd" aria-disabled={!!why} aria-label={`פקודה: ${c.name}`} title={why ? `${c.name}. ${why}` : k ? `${c.name} (${k})` : c.name} onClick={() => run(c)}><CadIcon name={icon} size={19} /><span>{short}</span></button>; })}</div>)}</div>
+    {ws === 'model' && <div className="zones"><Modular24 /></div>}
+    {ws === 'model' && s.m.elems.length > 0 && !s.ui.lib ? <Ribbon17 showPanel={showCtx} /> : <div className="ribbon" role="toolbar" aria-label={`פקודות: ${env.name}`}>{RIBBON[ws].map((g, i) => <div key={i} className="rgroup">{g.map(([id, icon, short]) => { const c = all.get(id); if (!c) return null; const why = c.off?.(), k = keyFor(id); return <button type="button" key={id} className="rcmd" aria-disabled={!!why} aria-label={`פקודה: ${c.name}`} title={why ? `${c.name}. ${why}` : k ? `${c.name} (${k})` : c.name} onClick={() => run(c)}><CadIcon name={icon} size={19} /><span>{short}</span></button>; })}</div>)}</div>}
     <div className="acts" role="group" aria-label="תצוגה והגדרות"><IconBtn icon="focus" name="מצב ממוקד" keys={keyFor('focus')} pressed={lay.focus} onClick={toggleFocus} /><button type="button" className="ibtn said" title="תקנים, עומסים, מקדמים וגבולות" onClick={() => setUi({ dialog: 'basis' })}><CadIcon name="basis" /><span>הגדרות הנדסיות</span></button><IconBtn icon="settings" name="הגדרות" onClick={() => setUi({ dialog: 'settings' })} /><button type="button" className="ibtn" title="קיצורים ועזרה" onClick={() => setUi({ dialog: 'help' })}>?</button></div>
   </div>;
 }

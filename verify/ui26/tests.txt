@@ -1,0 +1,10 @@
+
+ RUN  v4.1.12 /workspace/scratch/bf10f9789567/v19
+
+
+ Test Files  8 passed (8)
+      Tests  60 passed (60)
+   Start at  21:12:38
+   Duration  47.06s (transform 8.78s, setup 3.95s, import 16.74s, tests 64.11s, environment 1ms)
+
+0

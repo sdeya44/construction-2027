@@ -3,7 +3,7 @@ import { add, cross, norm, scale, sub, v3, type Vec3 } from '../core/vec';
 import { localFrame } from '../geometry/frame';
 import { freeSide, sec, type Sec } from '../profiles/sec';
 import { between, cum, divide, mids, type Generator } from './kit';
-import { parseLayout, layoutActive, bayKey, cellKey, colKey, kneeKey, oldBraced, purlinDistances, trussLine } from './shed-layout';
+import { transverse,parseLayout, layoutActive, bayKey, cellKey, colKey, kneeKey, oldBraced, purlinDistances, trussLine } from './shed-layout';
 
 const I = ['IPE', 'HEA', 'HEB', 'HEM', 'INP'] as const, H = ['RHS', 'SHS', 'CHS'] as const;
 
@@ -47,8 +47,8 @@ export const shed: Generator = {
   build(b, p) {
     const span = p.num('span'), n = p.num('nspan'), ys = cum(p.spans('bays')), fk = p.keys('bays'), Hh = p.num('height'), sl = p.num('slope') / 100;
     const mono = p.str('roof') === 'mono', col = p.str('column'), raf = p.str('rafter');
-    const sc = sec(col), sr = sec(raf), cos = 1 / Math.hypot(1, sl), xs = Array.from({ length: n + 1 }, (_, i) => i * span);
-    const W = n*span, L = ys.length-1, parsed=parseLayout(p.str('layout')), cfg=parsed.layout;
+    const sc = sec(col), sr = sec(raf), cos = 1 / Math.hypot(1, sl), parsed=parseLayout(p.str('layout')), cfg=parsed.layout,widths=transverse(span,n,cfg),xs=cum(widths);
+    const W = xs[n]!, L = ys.length-1;
     if(parsed.error)b.problem('SHED_LAYOUT',parsed.error);
     if(layoutActive(cfg))b.problem('SHED_REVIEW','תצורה מורחבת: גאומטריה בלבד; יש לאמת מסלול עומסים, סמכים, חיבורי מסבך ועמוד, סבולות והפקה לפני ביצוע','warning');
     const oldB=oldBraced(p.str('braced'),L);
@@ -67,34 +67,33 @@ export const shed: Generator = {
     const top = (x: number): number => {
       if (mono) return Hh + x * sl;
       if(x<0)return Hh+x*sl;if(x>W)return Hh-(x-W)*sl;
-      const u = ((x % span) + span) % span;
-      return Hh + (x >= n * span - 1e-6 ? 0 : Math.min(u, span - u) * sl);
+      return Hh+Math.min(...xs.map(v=>Math.abs(x-v)))*sl;
     };
     const drop = sr.h / 2 / cos;
     // המקום שתופסת הברך: פלטת הקצה שלה מול הפטה הראשונה, והמקשח בתחתיתה מול אלכסון הקיר. אחרת הברך נדחית בגלל התנגשות
-    const first = Math.max(100, sr.h >= 420 ? sec(p.str('purlin')).b / 2 + 40 : 0), /** בצד הגבוה של גג חד-שיפועי הקורה נמוכה יותר בפני העמוד מאשר בצירו */ knee = (x: number) => Math.max(350, Math.ceil((sr.h * 0.9) / 5) * 5 + 35 + (mono && x > 0 ? (sc.h / 2) * sl : 0));
+    /** בצד הגבוה של גג חד-שיפועי הקורה נמוכה יותר בפני העמוד מאשר בצירו */ const knee = (x: number) => Math.max(350, Math.ceil((sr.h * 0.9) / 5) * 5 + 35 + (mono && x > 0 ? (sc.h / 2) * sl : 0));
     const planes: { key: string; name: string; a: number; b: number }[] = mono
-      ? [{ key: 'S', name: 'שיפוע', a: 0, b: n * span }]
-      : xs.slice(0, -1).flatMap((x, i) => [{ key: `L${i}`, name: n > 1 ? `שיפוע שמאל ${i + 1}` : 'שיפוע שמאל', a: x, b: x + span / 2 }, { key: `R${i}`, name: n > 1 ? `שיפוע ימין ${i + 1}` : 'שיפוע ימין', a: x + span, b: x + span / 2 }]);
+      ? [{ key: 'S', name: 'שיפוע', a: 0, b: W }]
+      : xs.slice(0, -1).flatMap((x, i) => [{ key: `L${i}`, name: n > 1 ? `שיפוע שמאל ${i + 1}` : 'שיפוע שמאל', a: x, b: x + widths[i]! / 2 }, { key: `R${i}`, name: n > 1 ? `שיפוע ימין ${i + 1}` : 'שיפוע ימין', a: xs[i+1]!, b: x + widths[i]! / 2 }]);
 
     const extension=(q:{a:number;b:number})=>({a:q.a===0?q.a-cfg.left:q.a===W?q.a+cfg.right:q.a,b:mono&&q.b===W?q.b+cfg.right:q.b});
     ys.forEach((y, f) => {
       xs.forEach((x, i) => {if(!gone(i,f))b.el(`F${fk[f]!}.C${i}`, 'column', col, v3(x, y, 0), v3(x, y, top(x) - drop));});
-      if (mono) xs.slice(0, -1).forEach((x, i) => {const a=i===0?x-cfg.left:x,c=i===n-1?x+span+cfg.right:x+span;b.el(`F${fk[f]!}.R${i}`, 'rafter', raf, v3(a,y,top(a)-drop),v3(c,y,top(c)-drop));});
+      if (mono) xs.slice(0, -1).forEach((x, i) => {const a=i===0?x-cfg.left:x,c=xs[i+1]!+(i===n-1?cfg.right:0);b.el(`F${fk[f]!}.R${i}`, 'rafter', raf, v3(a,y,top(a)-drop),v3(c,y,top(c)-drop));});
       else planes.forEach((q) => {const X=extension(q);b.el(`F${fk[f]!}.R${q.key}`, 'rafter', raf, v3(X.a,y,top(X.a)-drop),v3(X.b,y,top(X.b)-drop));});
       const spec=cfg.roofTrusses[fk[f]!];
       if(spec&&xs.some((_,i)=>[-1,1].some(d=>cfg.knees[kneeKey(i,fk[f]!,d)])))b.problem('SHED_LAYOUT','מסבך גג מבטל אפשרות אלכסון עמוד–קורה באותה מסגרת; הסר את האלכסונים או בטל את המסבך');
       if(spec&&!mono&&spec.panels%2)b.problem('SHED_LAYOUT','מסבך גג דו-שיפועי דורש מספר תאים זוגי כדי לשמור צומת ברכס');
       if(spec&&(mono||spec.panels%2===0))xs.slice(0,-1).forEach((x,i)=>{
         if(gone(i,f)||gone(i+1,f))return;
-        const z=(t:number)=>top(x+t*span)-drop,lo=Math.min(z(0),z(1))-spec.depth;
+        const span=widths[i]!,z=(t:number)=>top(x+t*span)-drop,lo=Math.min(z(0),z(1))-spec.depth;
         const bottom=(t:number)=>spec.shape==='level'?lo:spec.shape==='scissor'?lo+Math.min(t,1-t)*span*sl*.5:z(t)-spec.depth;
         trussLine(b,{key:`RT${fk[f]!}.${i}`,a:v3(x,y,0),b:v3(x+span,y,0),top:z,bottom,topProfile:raf,spec,existingTop:true,...(!mono?{breaks:[.5]}:{})});
       });
       if(!spec)xs.forEach((x,i)=>{if(gone(i,f))return;for(const dir of [-1,1]){
         if((i===0&&dir<0)||(i===n&&dir>0)||!cfg.knees[kneeKey(i,fk[f]!,dir)])continue;
         const z=top(x)-drop,run=cfg.kneeRun,down=cfg.kneeDrop;
-        if(run>span*(mono?1:.5)-sc.h/2||z-down<500){b.problem('SHED_LAYOUT','אלכסון עמוד–קורה מחוץ למפתח או לעמוד: מסגרת '+(f+1));continue;}
+        if(run>widths[dir<0?i-1:i]!*(mono?1:.5)-sc.h/2||z-down<500){b.problem('SHED_LAYOUT','אלכסון עמוד–קורה מחוץ למפתח או לעמוד: מסגרת '+(f+1));continue;}
         b.el(`KB${fk[f]!}.${i}.${dir<0?'L':'R'}`,'brace',cfg.kneeProfile,v3(x,y,z-down),v3(x+dir*run,y,top(x+dir*run)-drop));
       }});
     });
@@ -160,17 +159,15 @@ export const shed: Generator = {
       // אמצע המרווח מתחת לרכס: פלטות הרכס תופסות את המקום, ולכן המוט זז הצידה
       if (NL < 2) line(ridge ? l / 2 - 500 : l / 2, '', [0, 1]); else { line(l / 3, '.1', [0]); line((2 * l) / 3, '.2', [1]); }
     };
-    const posts = p.bool('gable') ? xs.slice(0, -1).flatMap((x) => divide(x, x + span, p.num('postStep')).slice(1, -1)) : [];
+    const posts = p.bool('gable') ? xs.slice(0, -1).flatMap((x,i) => divide(x, xs[i+1]!, p.num('postStep')).slice(1, -1)) : [];
     // פטות גג
     const pur = p.str('purlin'), sp = sec(pur), over = p.num('over');
     for (const q of planes) {
       const dir = Math.sign(q.b - q.a), nrm = norm(v3(-dir * sl, 0, 1));
       // הפטה הראשונה על קורת הגג עצמה, אחרי פלטת הקצה שבפני העמוד
-      const X=extension(q), extA=Math.abs(X.a-q.a),extB=Math.abs(X.b-q.b);
-      const x0 = X.a + dir * (extA?Math.max(80,sp.b/2+20):sc.h / 2 + first), x1 = X.b - dir * (extB?Math.max(80,sp.b/2+20):mono ? sc.h / 2 + first : posts.some((x) => Math.abs(x - q.b) < 1) ? Math.max(160, (sec(p.str('post')).b + sp.b) / 2 + 10) : 160);
-      const ps=cfg.purlins[q.key.startsWith('R')?'R':'L'], custom=ps.mode!=='legacy',st=custom?purlinDistances(ps,Math.abs(X.b-X.a)/cos,cos,sp.b):null;
-      if(st?.error){b.problem('SHED_LAYOUT',q.name+': '+st.error);continue;}
-      const px = custom?st!.stations.map(t=>X.a+dir*t*cos):divide(x0, x1, p.num('purlinStep') * cos), pk = b.ids(`P${q.key}`, px.map((x) => Math.abs(x - X.a)), 'both');
+      const X=extension(q),{px,error}=roofRows(p,cfg,q,X,posts)
+      if(error){b.problem('SHED_LAYOUT',q.name+': '+error);continue}
+      const pk = b.ids(`P${q.key}`, px.map((x) => Math.abs(x - X.a)), 'both');
       px.forEach((x, k) => {
         const c = add(v3(x, 0, top(x)), scale(nrm, sp.h / 2));
         b.line(`P${q.key}.${pk[k]!}`, 'purlin', pur, ys.map((y) => v3(c.x, y, c.z)), nrm, over, fk, cfg.front!==null||cfg.back!==null||cfg.stock!==null?{start:overA,end:overB,stock:cfg.stock??b.stock}:undefined);
@@ -195,7 +192,7 @@ export const shed: Generator = {
     }
     // פטות קיר
     if (p.bool('girts')) {
-      const nf = p.num('flyCol'), step = p.num('girtStep'), g = p.str('girt'), zMax = Math.max(...xs.map(top), mono ? 0 : Hh + (span / 2) * sl);
+      const nf = p.num('flyCol'), step = p.num('girtStep'), g = p.str('girt'), zMax = Math.max(...xs.map(top), mono ? 0 : Hh + Math.max(...widths)*sl/2);
             const levels = (lim: number) => { const l: number[] = []; for (let z = Math.min(step, 1200); z < lim; z += step) l.push(z); return l; };
       for (const [e, x, out] of [[0, 0, -1], [1, W, 1]] as const) {
         const xf = x + out * (sc.h / 2 + sg.h / 2);
@@ -285,10 +282,22 @@ export const shed: Generator = {
     const x0 = -wx, x1 = W + wx, y0 = -wy, y1 = ys[last]! + wy;
     b.surface('wall.L', 'wall', 'קיר שמאל', [v3(x0, y1, 0), v3(x0, y0, 0), v3(x0, y0, zt(0) - wx * sl), v3(x0, y1, zt(0) - wx * sl)], v3(-1, 0, 0));
     b.surface('wall.R', 'wall', 'קיר ימין', [v3(x1, y0, 0), v3(x1, y1, 0), v3(x1, y1, zt(W) + (mono ? wx : -wx) * sl), v3(x1, y0, zt(W) + (mono ? wx : -wx) * sl)], v3(1, 0, 0));
-    const roofContour = mono ? [0, W] : xs.flatMap((x, i) => (i < n ? [x, x + span / 2] : [x]));
-    const ridge = [...roofContour].reverse().map((x) => ({ x, z: mono ? zt(x) : Hh + (Math.round((x % span) / (span / 2)) % 2 ? (span / 2) * sl : 0) + ph / cos }));
+    const roofContour = mono ? [0, W] : xs.flatMap((x, i) => (i < n ? [x, x + widths[i]! / 2] : [x]));
+    const ridge = [...roofContour].reverse().map(x=>({x,z:zt(x)}));
     b.surface('wall.F', 'wall', 'חזית קדמית', [v3(0, y0, 0), v3(W, y0, 0), ...ridge.map((q) => v3(q.x, y0, q.z))], v3(0, -1, 0));
     b.surface('wall.B', 'wall', 'חזית אחורית', [v3(W, y1, 0), v3(0, y1, 0), ...[...ridge].reverse().map((q) => v3(q.x, y1, q.z))], v3(0, 1, 0));
     b.axes(xs, ys, [0, Hh]);
   },
 };
+
+export function roofRows(p:import('./kit').Reader,cfg:import('./shed-layout').ShedLayout,q:{a:number;b:number;key:string},X:{a:number;b:number},posts:number[]){
+ const sc=sec(p.str('column')),sr=sec(p.str('rafter')),sp=sec(p.str('purlin')),mono=p.str('roof')==='mono'
+ const dir=Math.sign(q.b-q.a),cos=1/Math.hypot(1,p.num('slope')/100)
+ const first=Math.max(100,sr.h>=420?sp.b/2+40:0)
+       const extA=Math.abs(X.a-q.a),extB=Math.abs(X.b-q.b);
+      const x0 = X.a + dir * (extA?Math.max(80,sp.b/2+20):sc.h / 2 + first), x1 = X.b - dir * (extB?Math.max(80,sp.b/2+20):mono ? sc.h / 2 + first : posts.some((x) => Math.abs(x - q.b) < 1) ? Math.max(160, (sec(p.str('post')).b + sp.b) / 2 + 10) : 160);
+      const ps=cfg.purlins[q.key.startsWith('R')?'R':'L'], custom=ps.mode!=='legacy',st=custom?purlinDistances(ps,Math.abs(X.b-X.a)/cos,cos,sp.b):null;
+      
+      const px = custom?st!.stations.map(t=>X.a+dir*t*cos):divide(x0, x1, p.num('purlinStep') * cos)
+ return {px,error:st?.error}
+}

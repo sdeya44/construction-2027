@@ -7,7 +7,7 @@ export type WallMode = 'none'|'X'|'B'|'truss';
 export type Pattern = 'pratt'|'howe'|'warren';
 export type TrussSpec = {depth:number;panels:number;pattern:Pattern;bottom:string;diag:string;vert:string;shape:'parallel'|'level'|'scissor'};
 export type PurlinSpec = {mode:'legacy'|'even'|'fixed'|'manual';measure:'slope'|'horizontal';start:'eave'|'ridge';first:number;last:number;step:number;stations:string};
-export type ShedLayout = {version:1;customBracing:boolean; walls:Record<string,WallMode>; roofs:Record<string,boolean>;knees:Record<string,boolean>;roofTrusses:Record<string,TrussSpec>;omit:Record<string,'beam'|'truss'>;left:number;right:number;front:number|null;back:number|null;stock:number|null; purlins:{L:PurlinSpec;R:PurlinSpec}; kneeDrop:number;kneeRun:number;kneeProfile:string;bDrop:number;bGap:number;bAngle:number;bBeam:string;bBrace:string;wallTruss:TrussSpec;transferBeam:string;transferTruss:TrussSpec};
+export type ShedLayout = {version:1;widths?:number[];customBracing:boolean; walls:Record<string,WallMode>; roofs:Record<string,boolean>;knees:Record<string,boolean>;roofTrusses:Record<string,TrussSpec>;omit:Record<string,'beam'|'truss'>;left:number;right:number;front:number|null;back:number|null;stock:number|null; purlins:{L:PurlinSpec;R:PurlinSpec}; kneeDrop:number;kneeRun:number;kneeProfile:string;bDrop:number;bGap:number;bAngle:number;bBeam:string;bBrace:string;wallTruss:TrussSpec;transferBeam:string;transferTruss:TrussSpec};
 export const trussDefault=():TrussSpec=>({depth:1200,panels:6,pattern:'warren',bottom:'RHS120x80x5',diag:'SHS80x5',vert:'SHS80x5',shape:'parallel'});
 export const purlinDefault=():PurlinSpec=>({mode:'legacy',measure:'slope',start:'eave',first:120,last:120,step:1500,stations:''});
 export const defaultLayout=():ShedLayout=>({version:1,customBracing:false,walls:{},roofs:{},knees:{},roofTrusses:{},omit:{},left:0,right:0,front:null,back:null,stock:null,purlins:{L:purlinDefault(),R:purlinDefault()},kneeDrop:1000,kneeRun:1500,kneeProfile:'RHS80x80x4',bDrop:1000,bGap:150,bAngle:45,bBeam:'RHS120x80x5',bBrace:'RHS80x80x4',wallTruss:trussDefault(),transferBeam:'IPE450',transferTruss:trussDefault()});
@@ -23,6 +23,7 @@ export function parseLayout(s:unknown):{layout:ShedLayout;error?:string}{
  if(typeof d.customBracing!=='boolean'||!dict(d.walls,v=>['none','X','B','truss'].includes(String(v)))||!dict(d.roofs,v=>typeof v==='boolean')||!dict(d.knees,v=>typeof v==='boolean')||!dict(d.roofTrusses,trussValid)||!dict(d.omit,v=>v==='beam'||v==='truss'))throw Error();
  if(![d.left,d.right].every(v=>finite(v,0,6000))||![d.front,d.back].every(v=>v===null||finite(v,0,3000))||!(d.stock===null||finite(d.stock,2000,18000))||!obj(d.purlins)||!purValid(d.purlins.L)||!purValid(d.purlins.R))throw Error();
  if(!finite(d.kneeDrop,200,4000)||!finite(d.kneeRun,200,6000)||!finite(d.bDrop,200,4000)||!finite(d.bGap,0,1500)||!finite(d.bAngle,20,70)||![d.kneeProfile,d.bBeam,d.bBrace,d.transferBeam].every(profile)||!trussValid(d.wallTruss)||!trussValid(d.transferTruss))throw Error();
+ if(d.widths!==undefined&&(!Array.isArray(d.widths)||d.widths.length>5||!d.widths.every(w=>finite(w,3000,60000))))throw Error()
  return {layout:d};
  }catch{return {layout:defaultLayout(),error:'הגדרת סככה מורחבת אינה תקינה. לא הופעלה הגדרה פגומה; יש לתקן או לאפס אותה.'}}
 }
@@ -30,7 +31,7 @@ export const bayKey=(a:string,b:string)=>a+':'+b;
 export const cellKey=(axis:number,a:string,b:string)=>axis+':'+bayKey(a,b);
 export const colKey=(axis:number,f:string)=>axis+':'+f;
 export const kneeKey=(axis:number,f:string,side:number)=>axis+':'+f+':'+(side<0?'L':'R');
-export const layoutActive=(l:ShedLayout)=>l.customBracing||l.left>0||l.right>0||l.front!==null||l.back!==null||l.stock!==null||l.purlins.L.mode!=='legacy'||l.purlins.R.mode!=='legacy'||Object.values(l.knees).some(Boolean)||Object.keys(l.roofTrusses).length>0||Object.keys(l.omit).length>0;
+export const layoutActive=(l:ShedLayout)=>!!l.widths?.length||l.customBracing||l.left>0||l.right>0||l.front!==null||l.back!==null||l.stock!==null||l.purlins.L.mode!=='legacy'||l.purlins.R.mode!=='legacy'||Object.values(l.knees).some(Boolean)||Object.keys(l.roofTrusses).length>0||Object.keys(l.omit).length>0;
 export function oldBraced(mode:string,n:number):number[]{return mode==='none'?[]:mode==='first'?[0]:[...new Set([0,n-1])]}
 export function purlinDistances(spec:PurlinSpec,length:number,cos:number,minGap:number):{stations:number[];error?:string}{
  const L=spec.measure==='horizontal'?length*cos:length;
@@ -69,3 +70,5 @@ export function trussLine(b:Builder,q:TrussLine){
  for(let i=1;i<panels;i++)if(S.pattern!=='warren')b.el(q.key+'.V'+i,'web',S.vert,at(t[i]!,q.bottom(t[i]!)),at(t[i]!,q.top(t[i]!)),up);
  for(let i=0;i<panels;i++){let a=t[i]!,c=t[i+1]!;const e=Math.min(.22/panels,Math.max(100,sec(S.diag).h)/L);if(!i)a+=e;if(i===panels-1)c-=e;const dn=S.pattern==='warren'?i%2===0:S.pattern==='pratt'?i<panels/2:i>=panels/2;b.el(q.key+'.D'+i,'web',S.diag,at(a,dn?q.top(a):q.bottom(a)),at(c,dn?q.bottom(c):q.top(c)),up);}
 }
+
+export const transverse=(span:number,n:number,l:ShedLayout)=>Array.from({length:n},(_,i)=>i===0?span:l.widths?.[i-1]??span)

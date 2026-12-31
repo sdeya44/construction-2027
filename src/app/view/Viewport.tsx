@@ -1,3 +1,4 @@
+import {projectAxis} from './axis17'
 import { useEffect, useRef, useState } from 'react';
 import { jointName, type JointState } from '../../connect/engine';
 import { partRows } from '../../connect/parts';
@@ -19,7 +20,10 @@ import { Scene3, type Palette, type Snap } from './scene';
 const palette = (): Palette => { const s = getComputedStyle(document.documentElement), c = (k: string) => s.getPropertyValue(`--v-${k}`).trim(); return { bg: c('bg'), bg2: c('bg2'), grid: c('grid'), edge: c('edge'), steel: c('steel'), light: c('light'), second: c('second'), plate: c('plate'), bolt: c('bolt'), select: c('select'), ok: c('ok'), warn: c('warn'), bad: c('bad'), none: c('none') }; };
 
 /** חלון התצוגה: בחירה, ציור, הזזה ומדידה */
+import {livePlan} from '../control18'
+function displayUi(p:ReturnType<typeof get>['p'],u:ReturnType<typeof get>['ui'],ro:boolean){return !ro&&livePlan(p,u)?{...u,show:{...u.show,axisDims:false}}:u}
 export function Viewport({ readOnly }: { readOnly: boolean }) {
+  const axis17=useRef<SVGSVGElement>(null)
   const cv = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null), tags = useRef<HTMLDivElement>(null), pins = useRef<HTMLDivElement>(null), sc = useRef<Scene3 | null>(null);
   const s = useStore((x) => x), { ui, m, env, p } = s, [fail, setFail] = useState(false);
   const pts = useRef<Vec3[]>([]), [snap, setSnap] = useState<(Snap & { x: number; y: number }) | null>(null), [typed, setTyped] = useState(''), typedR = useRef(''), snapR = useRef<Snap | null>(null), [rect, setRect] = useState<number[] | null>(null), [hover, setHover] = useState(''), lastFit = useRef('');
@@ -31,21 +35,27 @@ export function Viewport({ readOnly }: { readOnly: boolean }) {
   useEffect(() => {
     let S: Scene3; try { S = new Scene3(cv.current!, palette()); } catch { setFail(true); return; } sc.current = S;
     const ro = new ResizeObserver(() => S.resize(box.current!.clientWidth, box.current!.clientHeight)); ro.observe(box.current!); S.resize(box.current!.clientWidth, box.current!.clientHeight);
-    S.onFrame = () => { const el = tags.current; if (!el) return; const t = get().ui.show.grid && !get().ui.jointId ? S.tags() : []; while (el.children.length < t.length) el.append(document.createElement('span')); [...el.children].forEach((c, i) => { const h = c as HTMLElement, q = t[i]; if (!q) { h.style.display = 'none'; return; } const k = S.px(q.p); h.style.display = k.z > 1 ? 'none' : ''; if (h.textContent !== q.t) h.textContent = q.t; h.className = q.dim?'axis-dim':q.lvl?'lvl':''; h.style.transform = `translate(${k.x.toFixed(1)}px,${k.y.toFixed(1)}px) translate(-50%,-50%)`; }); mark(S, pins.current); dimFrame(S); };
+    S.onFrame = () => { viewApi.pointer23?.();viewApi.project18?.();viewApi.preview20?.(); if(axis17.current){const st=get();projectAxis(axis17.current,S,st.m.elems.find(e=>e.id===st.ui.sel[0]))} const el = tags.current; if (!el) return; const t = get().ui.show.grid && !get().ui.jointId ? S.tags() : []; while (el.children.length < t.length) el.append(document.createElement('span')); [...el.children].forEach((c, i) => { const h = c as HTMLElement, q = t[i]; if (!q) { h.style.display = 'none'; return; } const k = S.px(q.p); h.style.display = k.z > 1 ? 'none' : ''; if (h.textContent !== q.t) h.textContent = q.t; h.className = q.dim?'axis-dim':q.lvl?'lvl':''; h.style.transform = `translate(${k.x.toFixed(1)}px,${k.y.toFixed(1)}px) translate(-50%,-50%)`; }); mark(S, pins.current); dimFrame(S); };
+    viewApi.snap20=(x,y,face)=>{
+     if(face){const hit=S.hitAt(x,y);return hit?{p:hit.p,name:'פאה'}:null}
+     const hit=S.snap(x,y);return hit&&!hit.name.startsWith('חופשי')?hit:null
+    }
+    viewApi.views19=panes=>S.projections(panes);viewApi.hit19=(c,x,y)=>S.pickProjection(c,x,y);
     viewApi.pose = () => S.pose(); viewApi.fit = () => S.fit(); viewApi.look = (d) => { setUi({ view: { k: '3d' } }); S.look(d); }; viewApi.zoom = () => setTimeout(() => { const u = get().ui; S.fit(new Set(u.objId ? get().m.members.filter((x) => x.objId === u.objId).map((x) => x.id) : u.sel)); }, 40); viewApi.shot = () => { S.now(); return cv.current!.toDataURL('image/png'); }; viewApi.screen = (q) => S.px(q); viewApi.joint = (d) => { const id = get().ui.jointId; if (id) S.focusJoint(id, d); };
-    const mq = matchMedia('(prefers-color-scheme: dark)'), th = () => { S.palette(palette()); const x = get(); S.update(x.p, x.m, x.env, x.ui); }; mq.addEventListener('change', th); window.addEventListener('themechange', th);
-    return () => { ro.disconnect(); mq.removeEventListener('change', th); window.removeEventListener('themechange', th); S.dispose(); sc.current = null; };
+    const mq = matchMedia('(prefers-color-scheme: dark)'), th = () => { S.palette(palette()); const x = get(); S.update(x.p, x.m, x.env, displayUi(x.p,x.ui,readOnly)); }; mq.addEventListener('change', th); window.addEventListener('themechange', th);
+    return () => { ro.disconnect(); delete viewApi.range22;delete viewApi.snap20;delete viewApi.views19;delete viewApi.hit19; mq.removeEventListener('change', th); window.removeEventListener('themechange', th); S.dispose(); sc.current = null; };
   }, []);
   useEffect(() => {
-    const S = sc.current; if (!S) return; S.update(p, m, env, ui);
+    const S = sc.current; if (!S) return; S.update(p, m, env, displayUi(p,ui,readOnly));
     // התאמה למסך כשנכנס מבנה ראשון, או כשהמבט משתנה
     const k = `${p.id}|${m.members.length ? 1 : 0}|${JSON.stringify(ui.view)}`; if (k !== lastFit.current) { const was = lastFit.current.split('|')[2]; lastFit.current = k; S.setView(ui.view, !ui.jointId || was !== JSON.stringify(ui.view)); if (ui.view.k === '3d' && !ui.jointId && was !== JSON.stringify(ui.view)) S.look('iso'); }
-  }, [m, env, p.checks, ui.ws, ui.sel, ui.objId, ui.surfaceId, ui.jointId, ui.partId, ui.xray, ui.family, ui.show, ui.solo, ui.view, ui.level, !!ui.tool]);
+  }, [m, env, p.checks, ui.ws, ui.sel, ui.objId, ui.surfaceId, ui.jointId, ui.partId, ui.xray, !!ui.slice22, ui.transparent22,ui.weld22,ui.family, ui.show, ui.mode18, ui.lib, ui.roles18, ui.solo, ui.view, ui.level, !!ui.tool]);
   const wasJoint = useRef<string | null>(null);
   useEffect(() => { const S = sc.current; if (!S) return; if (ui.jointId) S.focusJoint(ui.jointId); else if (wasJoint.current && !viewApi.hold) S.look('iso'); wasJoint.current = ui.jointId; }, [ui.jointId]);
+  useEffect(()=>{const S=sc.current;if(S){viewApi.range22=a=>S.range22(a);S.setSection(ui.ws==='model'?ui.slice22:undefined)}},[ui.slice22,ui.ws])
   // אחרון: תנוחה ששמורה לסביבה גוברת על מבט ברירת המחדל
   useEffect(() => { const q = viewApi.hold; if (q) { viewApi.hold = null; sc.current?.setPose(q); } });
-  useEffect(() => { sc.current?.setLift(document.querySelector<HTMLElement>('.ped, .strip')?.offsetHeight ?? 0); }, [ui.partId, ui.jointId, ui.strip, m]);
+  useEffect(() => { sc.current?.setLift(document.querySelector<HTMLElement>('.dock23, .ped, .strip')?.offsetHeight ?? 0); }, [ui.partId, ui.jointId, ui.strip, m,ui.sel,ui.mode18,ui.ws,ui.tool]);
   useEffect(() => { sc.current?.draw(); }, [ui.pins, ui.partId]);
   useEffect(() => { pts.current = []; type(''); setSnap(null); snapR.current = null; sc.current?.ghost([]); }, [ui.tool]);
 
@@ -118,6 +128,7 @@ export function Viewport({ readOnly }: { readOnly: boolean }) {
   const a = pts.current[0], b = pts.current[1] ?? target(), delta = a && b ? sub(b, a) : null;
   return <div className={`vp ${ui.tool ? 'tooling' : ''}`} ref={box}>
     <canvas ref={cv} aria-label="תצוגת המודל" onPointerDown={(e) => { if (e.button === 2) right.current = { x: e.clientX, y: e.clientY }; const q = xy(e), bx = e.shiftKey && e.button === 0 && !ui.tool && ui.ws === 'model' && !readOnly; down.current = { ...q, box: bx }; if (bx) sc.current!.ctl.enabled = false; else if (e.button === 0 && !readOnly && sc.current && grab(sc.current, q.x, q.y)) e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={move} onPointerUp={(e) => { if (e.button === 2) context(e); up(e); }} onPointerLeave={() => { sc.current?.hover(null); setHover(''); }} onDoubleClick={dbl} onContextMenu={(e) => { e.preventDefault(); if (ui.tool && !pts.current.length) setUi({ tool: null }); else { pts.current = []; draw(); } }} />
+    {!readOnly&&!ui.mode18&&ui.ws==='model'&&!ui.tool&&ui.view.k==='3d'&&ui.sel.length===1&&ui.show.axisDims&&<svg className="axis17" ref={axis17}><path fill="none" stroke="#007773" strokeWidth="1.6"/><g role="button" tabIndex={0} aria-label="עריכת אורך ציר" style={{pointerEvents:'auto',cursor:'pointer'}} onClick={()=>setUi({inspect23:'length'})} onKeyDown={e=>{if(e.key==='Enter')setUi({inspect23:'length'})}}><rect x="-79"  y="-14" width="158" height="28" rx="6" fill="#113850" stroke="#7fd4d0"/><text textAnchor="middle" direction="rtl" y="5" fill="white" fontWeight="600" fontSize="14"/></g></svg>}
     <div className="tags" ref={tags} aria-hidden dir="ltr" /><div className="pins" ref={pins} aria-hidden dir="ltr" />{ui.jointId && ui.dims && !ui.partId && !ui.lib && !ui.put && <DimLayer id={ui.jointId} readOnly={readOnly} redraw={() => sc.current?.draw()} />}
     {menu && <ElementMenu key={`${menu.id}${menu.x}`} {...menu} onClose={() => setMenu(null)} />}
     {rect && <div className="lasso" style={{ left: rect[0], top: rect[1], width: rect[2], height: rect[3] }} />}

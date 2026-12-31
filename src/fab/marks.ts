@@ -1,3 +1,6 @@
+import {shownMm} from '../drawing/printed-mm';
+import {bindModel} from './coverage';
+import type {WeldInfo} from '../model/types';
 import { add, dot, scale, sub, type Vec3 } from '../core/vec';
 import { coreMarkKey } from './core-review';
 import { machiningMeasures } from '../geometry/kernel';
@@ -75,7 +78,7 @@ function cutAngle(m: Member, end: 'start' | 'end'): number {
 }
 
 const boltIndex = new WeakMap<DerivedModel, Map<string, import('../model/types').BoltInfo[]>>();
-function boltsThrough(d: DerivedModel, id: string) {
+export function boltsThrough(d: DerivedModel, id: string) {
   let idx = boltIndex.get(d);
   if (!idx) {
     idx = new Map();
@@ -94,33 +97,26 @@ const HOLLOW = new Set(['RHS', 'SHS', 'CHS']);
 /** חתכים שבהם אגף עליון ותחתון נבדלים (F5-07) */
 const FLANGED = new Set(['IPE', 'HEA', 'HEB', 'HEM', 'INP', 'UPN', 'UPE', 'C', 'Z']);
 
-/**
- * F5-06: חתימת מכלול = סימוני החלקים + מיקום כל חלק יחסית לחלק הראשי (במערכת הצירים שלו, מ"מ שלמים),
- * כיוונו (ex ו-u, 0.01) ורשימת ריתוכי המסגריה בין חלקי המכלול (סימוני הצדדים, גודל, אורך).
- */
-function assemblySignature(d: DerivedModel, main: MarkedPart, ps: MarkedPart[], welds: { a: string; b: string; sig: string }[], find: (id: string) => string, all: MarkedPart[]): string {
-  const mm = d.byId.get(main.memberId);
-  const rk = (n: number) => String(Math.round(n * 100) / 100 || 0);
-  const ri = (n: number) => String(Math.round(n) || 0);
-  const fm = mm ? localFrame(mm) : null;
-  // נקודת ייחוס = מרכז מוצק האלמנט (לא נקודת ההתחלה: עוגן top/center מזיז את ההתחלה בחצי עובי ללא שינוי פיזי)
-  const at = (m: Member, x: MarkedPart) => add(solidCenter(m), scale(localFrame(m).ex, x.t0));
-  // ארבעת הסיבובים של 180° סביב צירי החלק הראשי (זהות, ex, u, v): מכלול שמתקבל מסיבוב פיזי של אחר הוא אותו מכלול. שיקוף — הבדל אמיתי (ימני/שמאלי).
-  const ROT: [number, number, number][] = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]];
-  const variants = ROT.map(([se, su, sv]) => ps.filter((x) => x !== main).map((x) => {
-    const mx = d.byId.get(x.memberId);
-    if (!mm || !fm || !mx) return x.mark;
-    const rel = sub(at(mx, x), at(mm, main)), fx = localFrame(mx);
-    const pe = dot(rel, fm.ex);
-    const pos = [se === -1 ? main.length - pe : pe, su * dot(rel, fm.u), sv * dot(rel, fm.v)].map(ri).join(',');
-    // כיוון = ציר ולא וקטור מכוון (פלטה סימטרית מקבלת סימן שרירותי בין מסלולי יצירה); ימני/שמאלי נשאר במיקום
-    const ori = [dot(fx.ex, fm.ex), dot(fx.ex, fm.u), dot(fx.ex, fm.v), dot(fx.u, fm.ex), dot(fx.u, fm.u), dot(fx.u, fm.v)].map((n) => rk(Math.abs(n))).join(',');
-    return `${x.mark}@${pos}~${ori}`;
-  }).sort().join('+'));
-  const items = [variants.sort()[0]!].filter((x) => x !== '');
-  const root = find(main.id), markOf = new Map(all.map((x) => [x.id, x.mark]));
-  const ws = welds.filter((w) => find(w.a) === root && find(w.b) === root).map((w) => `${[markOf.get(w.a), markOf.get(w.b)].sort().join('-')}:${w.sig}`).sort();
-  return [main.mark, ...items, ...(ws.length ? [`W[${ws.join(';')}]`] : [])].join('+');
+type ShopWeld={a:string;b:string;w:WeldInfo};
+/** Only relative coordinates identify a shop assembly. Match welds to physical
+ * participants, not just marks. Preserve signed directions and seam order. */
+function assemblySignature(d:DerivedModel,main:MarkedPart,ps:MarkedPart[],welds:ShopWeld[]):string{
+ const root=d.byId.get(main.memberId)!;
+ const frame=localFrame(root);
+ const round=(n:number)=>Math.round(n*1e5)/1e5;
+ const vector=(v:Vec3)=>[frame.ex,frame.u,frame.v].map(axis=>round(dot(v,axis)));
+ const point=(v:Vec3)=>vector(sub(v,root.start));
+ const occurrence=new Map<string,string>();
+ for(const p of ps){
+  const m=d.byId.get(p.memberId)!,f=localFrame(m);
+  occurrence.set(p.id,JSON.stringify([p.mark,point(m.start),point(m.end),point(solidCenter(m)),
+   vector(f.u),vector(f.v),m.mirror,p.t0,p.t1].map(x=>typeof x==='number'?round(x):x)));
+ }
+ const paths=welds.filter(x=>occurrence.has(x.a)&&occurrence.has(x.b)).map(({a,b,w})=>
+  JSON.stringify([occurrence.get(a),occurrence.get(b),w.type,w.a,round(w.length),point(w.from),point(w.to),
+   (w.seam??[]).map(s=>[point(s.a),point(s.b),round(s.gap)])])).sort();
+ if(ps.length===1&&!paths.length)return main.mark;
+ return 'W2|'+JSON.stringify([main.mark,[...occurrence.values()].sort(),paths]);
 }
 /** קוטר חור אוורור/ניקוז לגלוון לפי המידה הגדולה של החתך (הנחיה מקובלת, ISO 14713-2 — לאישור המגלוון) */
 export function ventDia(D: number): number { return D <= 40 ? 10 : D <= 80 ? 12 : D <= 120 ? 16 : D <= 200 ? 20 : 25; }
@@ -253,7 +249,7 @@ export function computeFabrication(project: Project, d: DerivedModel): Fabricati
   const reg = project.marks;
   const counters = { ...reg.counters };
   const parts: MarkedPart[] = [];
-  const shapes = new Map<string, { key: string; length: number; ts: number[] }>();
+
   const legacySig = new Map<string, string>();
   for (const p of d.parts) {
     const m = d.byId.get(p.memberId);
@@ -293,52 +289,18 @@ export function computeFabrication(project: Project, d: DerivedModel): Fabricati
     };
     const cur = build(r2, true), old = build(r1, false);
     legacySig.set(p.id, old.sig);
-    const { isRev, hShape, ss, cont } = cur;
-    const core=m.machining?.length?{signature:'CORE|'+coreMarkKey(m),weight:machiningMeasures(m).at(-1)!.after*getMaterial(p.material).density/1e9}:undefined;
+    const core=m.machining?.length?{signature:m.kind+'|CORE|'+coreMarkKey(m),weight:machiningMeasures(m).at(-1)!.after*getMaterial(p.material).density/1e9}:undefined;
     const sig=core?.signature??cur.sig;
     if(core)legacySig.set(p.id,sig);
-    // לסבולת מספור: צורה ללא אורך ומיקומי חורים לאורך, ומיקומי החורים בכיוון הקנוני
-    const tCanon = holes.filter((h) => h.face !== 'section').map((h) => (isRev ? p.length - h.t : h.t)).sort((a, b) => a - b);
-    shapes.set(p.id, { key: core?core.signature:[m.kind, p.profile, p.material, isRev ? cutEnd : cutStart, isRev ? cutStart : cutEnd, [...hShape].sort().join(';'), cont, ...(slots.length ? [`S${ss(isRev)}`] : [])].join('|'), length: p.length, ts: tCanon });
     parts.push({
       ...p, mark: '', provisional: false, kind: m.kind, desc: plateDesc(m, m.partDesc ?? `${m.profile}`),
       weight: core?.weight??((m.contour ? (contourArea(m.contour) * pr.dims.t * getMaterial(p.material).density) / 1e9 : (massPerMeter(pr, getMaterial(p.material).density) * p.length) / 1000) - copeLoss(m, pr, first, last, getMaterial(p.material).density)),
       holes, slots, cutStart, cutEnd, assembly: '', signature: sig, legacySignature: core?undefined:old.sig,
     });
   }
-  // סבולת מספור (settings.markTol): חלקים באותה צורה שאורכם ומיקומי חוריהם שונים עד הסבולת — חתימה אחת
-  // (של החלק הנפוץ בקבוצה); ההפרש נבלע במרווח/בחור. ברירת מחדל 0 = כבוי.
+  // Legacy markTol is retained in project files only. Similarity proposals must
+  // never substitute a different part's machining, weight or identity.
   const unified: UnifiedMark[] = [];
-  const tol = project.settings.markTol ?? 0;
-  if (tol > 0) {
-    const groups = new Map<string, MarkedPart[]>();
-    for (const x of parts) { const k = shapes.get(x.id)!.key; groups.set(k, [...(groups.get(k) ?? []), x]); }
-    for (const g of groups.values()) {
-      const bySig = new Map<string, MarkedPart[]>();
-      for (const x of g) bySig.set(x.signature, [...(bySig.get(x.signature) ?? []), x]);
-      if (bySig.size < 2) continue;
-      const reps = [...bySig.entries()].sort((a, b) => b[1].length - a[1].length || shapes.get(b[1][0].id)!.length - shapes.get(a[1][0].id)!.length);
-      const done = new Set<string>();
-      for (const [sg, xs] of reps) {
-        if (done.has(sg)) continue;
-        done.add(sg);
-        const R = shapes.get(xs[0].id)!;
-        const merged: number[] = [];
-        let dev = 0;
-        for (const [sg2, ys] of reps) {
-          if (done.has(sg2)) continue;
-          const Q = shapes.get(ys[0].id)!;
-          if (Math.abs(Q.length - R.length) > tol || Q.ts.length !== R.ts.length || Q.ts.some((t, i) => Math.abs(t - R.ts[i]) > tol)) continue;
-          done.add(sg2);
-          // מיוצר כמו הנציג: אורך, חורים, חיתוכים ומשקל זהים בכל הפלטים (שרטוט, כתב כמויות, DSTV, חיתוך)
-          for (const y of ys) { y.signature = sg; y.length = xs[0].length; y.holes = xs[0].holes; y.slots = xs[0].slots; y.cutStart = xs[0].cutStart; y.cutEnd = xs[0].cutEnd; y.weight = xs[0].weight; }
-          merged.push(Math.round(Q.length));
-          dev = Math.max(dev, Math.abs(Q.length - R.length), ...Q.ts.map((t, i) => Math.abs(t - R.ts[i]!)));
-        }
-        if (merged.length) unified.push({ signature: sg, length: Math.round(R.length), from: merged, profile: xs[0].profile, maxDelta: Math.round(dev * 100) / 100 });
-      }
-    }
-  }
   // סימונים: קיימים מהרישום, חדשים לפי סדר דטרמיניסטי
   // מיגרציית רישום (F5-05/07): חתימה חדשה שאינה ברישום יורשת את הסימון של החתימה הישנה — רק אם כל החלקים שחלקו את החתימה הישנה נשארו באותה חתימה חדשה (אין פיצול)
   const newOfLegacy = new Map<string, Set<string>>();
@@ -381,33 +343,30 @@ export function computeFabrication(project: Project, d: DerivedModel): Fabricati
     const dist = (x: MarkedPart) => (t < x.t0 ? x.t0 - t : t > x.t1 ? t - x.t1 : 0);
     return [...ps].sort((a, b) => dist(a) - dist(b))[0].id;
   };
-  const shopWelds: { a: string; b: string; sig: string }[] = [];
+  const shopWelds: ShopWeld[] = [];
   for (const c of d.connections) for (const w of c.welds) {
     if (w.location !== 'shop') continue;
     const a = partAt(w.between[0], w.from), b = partAt(w.between[1], w.from);
-    if (a && b) { union(a, b); shopWelds.push({ a, b, sig: `${w.type === 'butt' ? 'b' : ''}${w.a}/${Math.round(w.length)}` }); }
+    if (a && b) { union(a, b); shopWelds.push({ a, b, w }); }
   }
   const groups = new Map<string, MarkedPart[]>();
   for (const x of parts) { const r = find(x.id); groups.set(r, [...(groups.get(r) ?? []), x]); }
   const assemblies: Assembly[] = [];
   const aNew: { a: Assembly; sig: string }[] = [];
-  const legacyOfAsm = new Map<string, string>();
+
   for (const [, ps] of groups) {
     const main = [...ps].sort((a, b) => b.weight - a.weight || a.id.localeCompare(b.id))[0];
     // חתימה ישנה (סימוני חלקים בלבד) — למיגרציית רישום; חתימה חדשה (F5-06) כוללת מיקום יחסי, כיוון וריתוכים
     const legacy = [main.mark, ...ps.filter((x) => x !== main).map((x) => x.mark).sort()].join('+');
-    const sig = assemblySignature(d, main, ps, shopWelds, find, parts);
-    legacyOfAsm.set(sig, legacy);
+    const sig = assemblySignature(d, main, ps, shopWelds);
+
     const a: Assembly = { legacySignature: legacy, id: `AS.${main.id}`, mark: '', provisional: true, main: main.id, parts: ps.map((x) => x.id), weight: ps.reduce((s, x) => s + x.weight, 0), signature: sig, kind: main.kind };
     for (const x of ps) x.assembly = a.id;
     assemblies.push(a);
   }
-  // רישום: חתימה חדשה, ואם אין — הישנה, רק כשלא התפצלה (כל המכלולים שחלקו חתימה ישנה נשארו חתימה חדשה אחת)
-  const newOfLegacyAsm = new Map<string, Set<string>>();
-  for (const [ns, lg] of legacyOfAsm) { if (!newOfLegacyAsm.has(lg)) newOfLegacyAsm.set(lg, new Set()); newOfLegacyAsm.get(lg)!.add(ns); }
+  // Legacy welded marks lack the weld path and may not be reused automatically.
   for (const a of assemblies) {
-    const lg = legacyOfAsm.get(a.signature)!;
-    const mk = reg.assemblies[a.signature] ?? (newOfLegacyAsm.get(lg)!.size === 1 ? reg.assemblies[lg] : undefined);
+    const mk = reg.assemblies[a.signature];
     if (mk) { a.mark = mk; a.provisional = !reg.assemblies[a.signature]; } else aNew.push({ a, sig: a.signature });
   }
   const aSigs = [...new Set(aNew.map((x) => x.sig))].sort();
@@ -423,7 +382,7 @@ export function computeFabrication(project: Project, d: DerivedModel): Fabricati
   const changed = parts.filter((x) => reg.lastByPart[x.id] && reg.lastByPart[x.id] !== x.mark).map((x) => ({ id: x.id, from: reg.lastByPart[x.id], to: x.mark }));
   for (const u of unified) u.mark = parts.find((x) => x.signature === u.signature)?.mark;
   for (const x of parts) stamp(x, project, d);
-  return stamp({ parts, assemblies, byPart, changed, unified }, project, d);
+  return bindModel(stamp({ parts, assemblies, byPart, changed, unified }, project, d),d);
 }
 
 /** כתיבת הסימונים הזמניים לרישום (פקודת "מספור"), כולל היסטוריית שינויים. */
@@ -456,6 +415,6 @@ export function plateDesc(m: Member, desc: string): string {
   if (m.kind !== 'plate' || !/PL\d/.test(desc)) return desc;
   const f = localFrame(m), s = memberSolid(m, []), pts = [...s.startRing, ...s.endRing];
   const ext = [f.ex, f.u, f.v].map((a) => { const w = pts.map((q) => dot(q, a)); return Math.max(...w) - Math.min(...w); }).sort((a, b) => a - b);
-  const [T, W, L] = ext.map((x) => Math.round(x));
+  const [T, W, L] = ext.map((x) => shownMm(x));
   return desc.replace(/PL\d+(?:\.\d+)?[×x]\d+(?:\.\d+)?[×x]\d+(?:\.\d+)?/, `PL${T}×${W}×${L}`);
 }

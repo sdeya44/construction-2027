@@ -1,3 +1,4 @@
+import {workshopReview,sheetPreview} from './workshop-review';
 import { PDFDocument,StandardFonts,rgb,type PDFPage,type PDFFont } from 'pdf-lib';
 import { strToU8,zipSync } from 'fflate';
 import { assertCoreReview,REVIEW_STATUS,type CoreReview,type PartReview,type ReviewSection } from './core-review';
@@ -25,7 +26,7 @@ export function sectionDetail(q:PartReview,s:ReviewSection):Bounds|undefined{
  return {x0:lo,x1:hi,y0:b.y0,y1:b.y1};
 }
 const guard=(r:CoreReview,q:PartReview)=>{assertCoreReview(r);if(!r.parts.includes(q))throw Error('חלק אינו שייך לתיק המאומת')};
-function safeLabel(r:CoreReview,q:PartReview){return ascii(q.id+' | '+q.profile+' | '+q.material+' | Rev '+r.revision)}
+function safeLabel(r:CoreReview,q:PartReview){const item=workshopReview(r).parts.find(t=>t.member===q.id)!;return ascii(item.mark+' / '+item.assembly+(item.provisional?' (temp)':'')+' | '+q.id+' | '+q.profile+' | '+q.material+' | Rev '+r.revision)}
 /** Data-only review: all mesh points and loops retain mm and their frame.
  * No implicitly converted center coordinate, kerf or circular approximation. */
 export function reviewJson(r:CoreReview):string{
@@ -47,7 +48,7 @@ export function reviewFlatDxf(r:CoreReview,q:PartReview):string{
  g(0,'SECTION');g(2,'ENTITIES');
  for(const p of loops){const l=loopArea(p)>0?'REVIEW_OUTLINE':'REVIEW_OPENING';g(0,'POLYLINE');g(8,l);g(66,1);g(10,0);g(20,0);g(30,0);g(70,1);for(const a of p){g(0,'VERTEX');g(8,l);g(10,a[0]);g(20,a[1]);g(30,0)}g(0,'SEQEND');g(8,l)}
  for(const [i,s] of [REVIEW_STATUS,safeLabel(r,q),'LOCAL MM | NO KERF OR TOOLPATH | T='+num(f.thickness)].entries()){g(0,'TEXT');g(8,'REVIEW_WARNING');g(10,b.x0);g(20,b.y1+10+i*8);g(30,0);g(40,4);g(1,s)}
- g(0,'ENDSEC');g(0,'EOF');return out.join('\r\n')+'\r\n';
+ g(0,'ENDSEC');g(0,'EOF');const data=out.join('\r\n')+'\r\n';checkReviewDxf(data,q);return data;
 }
 const csvCell=(v:unknown)=>'"'+(typeof v==='string'&&/^[=+@-]/.test(v)?"'"+v:String(v)).replaceAll('"','""')+'"';
 function rowsCsv(a:unknown[][]):string{return a.map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n'}
@@ -119,10 +120,49 @@ export async function coreReviewPdf(r:CoreReview):Promise<Uint8Array>{
 }
 export async function coreReviewZip(r:CoreReview):Promise<Uint8Array>{
  assertCoreReview(r);const entries:Record<string,Uint8Array>={'README-REVIEW-ONLY.txt':strToU8(REVIEW_STATUS+'\nAll geometry in mm; mass from retained mesh and declared material density.\nDXF provided only for verified constant-thickness plate, annotated review layers; no CAM/toolpath, tolerances or engineering approval.\nProfile walls are measured plane sections only, not developed surfaces. JSON includes reference frames.\n'), 'geometry-review.json':strToU8(reviewJson(r)),'net-material.csv':strToU8(reviewCsv(r)),'geometry-review.pdf':await coreReviewPdf(r)};
+ const data=workshopReview(r);
+ entries['workshop-review.json']=strToU8(JSON.stringify(data,null,2));
+ const csv=(key:string,rows:unknown[][])=>{entries[key+'-REVIEW.csv']=strToU8('\uFEFF'+rowsCsv(rows))};
+ csv('parts',[['review only','member','mark','assembly','temporary','profile','material','length mm','kg'],...data.index.map(t=>[t.id,t.member,t.mark,t.assembly,t.provisional,t.profile,t.material,t.length,t.kg])]);
+ csv('stock',[['profile','material','bar','stock mm','mark','length mm','waste per bar mm','status'],...data.cuts.flatMap(c=>[
+  ...c.bars.flatMap((b,i)=>b.cuts.map(x=>[c.profile,c.material,i+1,b.stock,x.mark,x.length,b.waste,'REVIEW'])),
+  ...c.tooLong.map(x=>[c.profile,c.material,'','',x.mark,x.length,'','TOO LONG'])
+ ])]);
+ csv('walls',[['mark','member','wall','removed region','vertex','X from part origin mm','transverse local mm'],...data.parts.flatMap(t=>t.walls.flatMap(w=>w.slots.flatMap((loop,i)=>loop.map((pt,j)=>[t.mark,t.member,w.key,i+1,j+1,pt.x,pt.y]))))]);
+ csv('plates',[['sheet','mark','copy','thickness','material','rotation','area mm2','openings','status'],...data.nest.sheets.flatMap(s=>s.items.map(x=>[s.id,x.mark,x.copy,s.t,s.material,x.rot,x.area,x.holes.length+(x.openings?.length??0),'REVIEW'])),
+ ...data.excluded.map(([mark,why])=>['',mark,'','','','','','',why]),...data.nest.unplaced.map(x=>['',x.mark,x.qty,'','','','', '',x.reason])]);
+ for(const sheet of data.nest.sheets)entries['review-sheets/'+sheet.id+'.svg']=strToU8(sheetPreview(sheet));
  for(const [i,q] of r.parts.entries()){
   const stem=String(i+1).padStart(2,'0')+'-'+clean(q.id);
   entries[stem+'-review.obj']=strToU8(reviewObj(r,q));entries[stem+'-coordinates.csv']=strToU8(reviewCoordinates(r,q));
   if(q.flat?.ok)entries[stem+'-FLAT-REVIEW-NOT-FOR-CAM.dxf']=strToU8(reviewFlatDxf(r,q));
  }
  assertCoreReview(r);return zipSync(entries,{level:6});
+}
+
+/** Round-trip only our own review DXF dialect, including layer, closure and every local vertex. */
+export function checkReviewDxf(data:string,q:PartReview){
+ if(!q.flat?.ok)throw Error('אין מישור מאומת');
+ const lines=data.replaceAll('\r','').split('\n');
+ const paths:{layer:string;points:number[][]}[]=[];
+ const fail=()=>{throw Error('אי התאמה בקריאה חוזרת של DXF · '+q.id)};
+ let active=false;
+ for(let i=0;i<lines.length;i+=2){
+  if(lines[i]!=='0')continue;
+  const type=lines[i+1];
+  if(type==='POLYLINE'){
+   if(active||lines[i+2]!=='8'||lines[i+12]!=='70'||lines[i+13]!=='1')fail();
+   paths.push({layer:lines[i+3]!,points:[]});active=true;
+  }else if(type==='VERTEX'){
+   const path=paths.at(-1);
+   if(!active||!path||lines[i+3]!==path.layer||lines[i+4]!=='10'||lines[i+6]!=='20')fail();
+   path!.points.push([Number(lines[i+5]),Number(lines[i+7])]);
+  }else if(type==='SEQEND'){if(!active)fail();active=false}
+ }
+ if(active||paths.length!==q.flat.loops.length)fail();
+ q.flat.loops.forEach((loop,i)=>{
+  const path=paths[i]!;
+  if(path.layer!==(loopArea(loop)>0?'REVIEW_OUTLINE':'REVIEW_OPENING')||loop.length!==path.points.length||
+   loop.some(([x,y],j)=>!(Math.hypot(path.points[j]![0]!-x,path.points[j]![1]!-y)<1e-6)))fail();
+ });
 }

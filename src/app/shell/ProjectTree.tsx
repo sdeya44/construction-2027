@@ -2,13 +2,13 @@ import { useMemo } from 'react';
 import { jointDot } from '../../checks/centre';
 import { jointName, ROLE_NAME } from '../../connect/engine';
 import { FAMILY_NAME } from '../../connect/registry';
-import { KIND_NAME, type SheetKind } from '../../drawing/set';
 import type { Elem } from '../../model/types';
-import { sheetName, useSheets } from '../panels/Sheets';
 import { activeChecks, openJoint, setUi, shownIssues, useStore, viewApi } from '../store';
 import { CadIcon, IconBtn, Tree, type CadGlyph, type Tone, type TreeNode } from '../ui';
 import { enter } from './environments';
-import { setLayout, toggleTree } from './layout';
+import { setLayout, showCtx, toggleTree, useLayout } from './layout';
+import { setNavSlot } from './slot';
+import { Navigator } from '../Navigator';
 
 const TONE = { ok: 'ok', warn: 'review', bad: 'block', none: 'none' } as const, SAY: Record<Tone, string> = { ok: 'עומד במה שנבדק', review: 'בלי מסקנה', block: 'עם בעיה', info: '', none: '' };
 const group = <T, K extends string>(a: T[], k: (x: T) => K) => { const g = new Map<K, T[]>(); for (const x of a) { const q = g.get(k(x)); if (q) q.push(x); else g.set(k(x), [x]); } return g; };
@@ -31,15 +31,10 @@ function useModelNodes(): TreeNode[] {
 }
 const enterEnvelope = () => enter('model', 'envelope');
 const ModelTree = () => <Tree label="עץ הפרויקט" nodes={useModelNodes()} />;
-function SheetTree() {
-  const { refs, r } = useSheets(), nodes = useMemo(() => (Object.keys(KIND_NAME) as SheetKind[]).flatMap((k): TreeNode[] => { const l = refs.filter((x) => x.kind === k); return l.length ? [{ id: k, label: KIND_NAME[k], icon: 'drawing', count: l.length, open: k === 'erection' || r?.kind === k, children: l.map((x) => ({ id: x.id, label: x.kind === 'erection' || x.kind === 'joint' ? sheetName(x) : '', ...(x.kind === 'erection' || x.kind === 'joint' ? {} : { code: x.number }), current: x === r, onSelect: () => setUi({ sheetId: x.id }) })) }] : []; }), [refs, r]);
-  return <Tree label="עץ השרטוטים" nodes={nodes} />;
-}
-
 const RAIL: [CadGlyph, string, () => void][] = [['model', 'למודל', () => enter('model', 'model')], ['envelope', 'למעטפת', enterEnvelope], ['bolts', 'למחברים', () => enter('joints')], ['review', 'לבעיות', () => enter('eng', 'check')], ['drawing', 'לשרטוטים', () => enter('sheets')]];
 /** העץ מימין: 240 פתוח, 48 מצומצם */
 export function ProjectTree({ open, width }: { open: boolean; width: number }) {
-  const ws = useStore((s) => s.ui.ws);
+  const ws = useStore((s) => s.ui.ws), id = useStore((s) => s.p.id), some = useStore((s) => s.m.elems.length > 0), { nav } = useLayout(), seek = ws === 'model' && some;
   if (!open) return <aside className="treebar rail" aria-label="עץ הפרויקט, מצומצם"><IconBtn icon="tree" name="הצגת העץ" expanded={false} onClick={() => toggleTree(width)} /><hr />{RAIL.map(([i, n, f]) => <IconBtn key={n} icon={i} name={n} onClick={f} />)}</aside>;
-  return <aside className="treebar" aria-label="עץ הפרויקט"><header><CadIcon name="tree" size={16} /><h2>{ws === 'sheets' ? 'שרטוטים' : 'פרויקט'}</h2><IconBtn icon="panel" name="צמצום העץ" expanded onClick={() => setLayout({ tree: false })} /></header>{ws === 'sheets' ? <SheetTree /> : <ModelTree />}</aside>;
+  return <aside className="treebar" aria-label="עץ הפרויקט"><header><CadIcon name="tree" size={16} /><h2>{ws === 'sheets' ? 'שרטוטים' : 'פרויקט'}</h2><IconBtn icon="panel" name="צמצום העץ" expanded onClick={() => setLayout({ tree: false })} /></header>{ws === 'sheets' ? <div className="nav-slot" ref={setNavSlot} /> : <>{seek && <div className="seg nav-seg" role="group" aria-label="תצוגת העץ"><button type="button" aria-pressed={nav === 'project'} onClick={() => setLayout({ nav: 'project' })}>מבנה</button><button type="button" aria-pressed={nav === 'sections'} onClick={() => setLayout({ nav: 'sections' })}>לפי חתך</button></div>}{seek && nav === 'sections' ? <Navigator key={id} properties={showCtx} /> : <ModelTree />}</>}</aside>;
 }

@@ -94,7 +94,7 @@ def hold(s, proc, opened, quiet=180):
 def main(argv):
     path = next((a for a in argv if not a.startswith('--')), None)
     port = int(os.environ.get('K27_PORT') or PORT)
-    app = next((p for p in (os.path.join(HERE, '..', 'index.html'), os.path.join(HERE, '..', 'dist-single', 'index.html')) if os.path.isfile(p)), None)
+    app = next((p for p in (os.path.join(HERE, '..', 'dist-single', 'index.html'), os.path.join(HERE, '..', 'index.html')) if os.path.isfile(p)), None)
     if not app:
         message('קובץ התוכנה חסר. יש להתקין אותה מחדש.')
         return 1

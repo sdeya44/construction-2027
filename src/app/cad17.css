@@ -1,0 +1,35 @@
+.orient17 button{font:inherit;font-size:13px;font-weight:600;display:grid;gap:3px;place-items:center;color:var(--ink);border:1px solid transparent;background:none;border-radius:5px;min-width:clamp(51px,4.05vw,78px);padding:4px 5px;line-height:1.25;white-space:nowrap}
+.orient17 button:hover{background:var(--soft);border-color:var(--line2)}
+.layerKey:before{content:'';display:block;width:8px;height:8px;border:1px solid var(--line2);border-radius:2px}
+.layerKey[aria-pressed=true]:before{background:#0f9b90;border-color:#0f9b90}
+.layerKey[aria-pressed=true]{background:#17a79310}
+.strip17 .layerMenu17{position:absolute;top:100%;left:14px;padding:14px;display:grid;gap:8px;background:var(--panel);color:var(--ink);box-shadow:var(--sh);border:1px solid var(--line);border-radius:8px;min-width:190px}
+.strip17 .layerMenu17 label{display:flex;gap:8px}
+.orient17{position:absolute;left:16px;top:14px;display:flex;gap:1px;border-radius:8px;background:color-mix(in srgb,var(--panel) 94%,transparent);box-shadow:0 2px 8px #0a345219;border:1px solid var(--line);padding:3px}
+.orient17 button{min-width:39px;font-size:11px;padding:2px 4px}
+.orient17 svg{width:22px;height:22px;fill:#e8f2f7;stroke:#48738f;stroke-width:1.25}
+.orient17 path.lit{fill:#40bdb1;stroke:#235c6c}
+.orient17 path:nth-child(3){filter:brightness(.85)}
+.app.cad17 .bar.view{padding:3px;top:14px;border-radius:7px;inset-inline-start:36px}
+.app.cad17 .bar.view select{background:var(--panel);font-size:13px}
+.cad17 .navtitle button{color:#adc9dc}
+.cad17 .navtitle b{font-size:15px}
+.cad17 .ncount{padding-top:12px}
+.cad17 .nrow{margin:0 6px;border-bottom:1px solid var(--line);border-radius:3px}
+.cad17 .ngroup{gap:12px}
+.cad17 .ngroup svg{color:#397398;width:32px;height:32px;padding:4px;border-radius:5px;background:var(--soft)}
+.cad17 .ngroup strong{font-weight:600;font-size:13px}
+.cad17 .ngroup b{border:0;padding:3px 8px}
+.cad17 .nrow[data-active=true]{border-inline-start-color:#ee8c26;background:#efa42922}
+.cad17 .nlinks button{display:flex;justify-content:space-between;align-items:center;text-align:start;gap:6px}
+.cad17 .nlinks small{font-size:11px;color:var(--mut)}
+.sec17{display:flex;align-items:center;gap:16px;background:var(--soft);border:1px solid var(--line);padding:8px;border-radius:7px;margin:12px 0}
+.sec17 svg{width:38%;height:78px;padding:3px;color:#3484a0;background-image:radial-gradient(#739eba59 0.8px,transparent .9px);background-size:9px 9px}
+.sec17 div{display:grid;gap:1px}
+.sec17 strong{font-size:19px}
+.sec17 small,.sec17 span{color:var(--mut);font-size:12px}
+.cad17 .stage .oneLaunch{bottom:46px;left:16px;background:#123950;border-radius:6px;border-inline-end:4px solid #f7a147;font-size:14px}
+.cad17 .stage .vp-info{font-size:12px}
+.cad17 .stage .banner{top:80px}
+.status161{font-size:12px;gap:14px}
+.axis17{position:absolute;inset:0;height:100%;width:100%;pointer-events:none;display:none}

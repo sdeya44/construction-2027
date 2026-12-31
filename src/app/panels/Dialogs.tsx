@@ -43,5 +43,5 @@ export const savedTheme = (): string => { try { const t = localStorage.getItem(T
 export function applyTheme(v: string) { if (v === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v; try { localStorage.setItem(THEME, v); } catch { /* אין אחסון */ } window.dispatchEvent(new Event('themechange')); }
 
 // ───────── שרטוטים ─────────
-export const SheetsDialog = () => <Modal wide title="שרטוטים" onClose={close}><SheetsBody /></Modal>;
+export const SheetsDialog = () => <Modal wide title={`מרכז שרטוטים / ${useStore((s) => s.p.meta.name)}`} onClose={close}><SheetsBody /></Modal>;
 export const HelpDialog = () => <Modal title="קיצורים ועזרה" onClose={close}><table className="keys"><tbody>{[['לחיצה', 'בחירת אלמנט, מחבר או משטח'], ['לחיצה כפולה', 'בחירת כל המבנה'], ['Shift + לחיצה', 'הוספה לבחירה'], ['Shift + גרירה', 'בחירת אזור'], ['גרירה שמאלית', 'סיבוב המבט'], ['גרירה ימנית', 'הזזת המבט'], ['גלגלת', 'קירוב אל הסמן'], ['Esc', 'יציאה צעד אחד אחורה']].map(([k, v]) => <tr key={k}><td><kbd>{k}</kbd></td><td>{v}</td></tr>)}</tbody></table><ShortcutEditor /><p className="note">בכל שדה מספר אפשר לכתוב חישוב, למשל 3*6+0.2. חץ מעלה ומטה משנה בצעד, עם Shift פי עשרה.</p><p className="note">החישובים הם טרום-תכן לפי EN 1993-1-8 בערכים המומלצים, ויש לאשר אותם מול מהנדס. הנספח הלאומי של ת"י 1225 לא היה זמין.</p></Modal>;

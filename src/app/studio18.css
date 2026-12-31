@@ -1,0 +1,38 @@
+.cad17 .strip17 .layerMenu17{z-index:10}
+.cad17 .navtitle b{display:flex;align-items:center;gap:8px}
+.cad17 .navtitle b:before{content:'';width:4px;height:15px;background:#ffbf58;border-radius:2px}
+.cad17 .nrow[data-active=true] .ngroup svg{background:#fff7df;color:#9a5a15}
+.cad17 .nitem[aria-pressed=true]{font-weight:600}
+.cad17 .stage{container-type:inline-size;overflow:hidden}
+.marks18,.marks18 svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.marks18>div[hidden]{display:none}
+.marks18 path{stroke:#026d8d;stroke-width:1.5;fill:none}
+.marks18 circle{fill:#f7b343;stroke:#153a51;stroke-width:1}
+.marks18 button{position:absolute;top:0;left:0;height:29px;pointer-events:auto;color:white;background:#103952;border:1px solid #f8ffff;box-shadow:0 2px 6px #16395235;border-radius:5px;font:600 13px 'IBM Plex Sans Hebrew',Arial,sans-serif;white-space:nowrap;cursor:pointer;padding-inline:10px}
+.marks18.dimensions button{width:134px;padding-inline:4px;background:#11435c;border-inline-start:4px solid #f6ae41}
+.marks18.nodes button{width:41px;padding:0;border-radius:16px;font:600 11px monospace}
+.marks18.nodes path{stroke-width:1.1}
+.marks18 button:hover,.marks18 button:focus-visible{background:#ffc569;color:#152b3d;z-index:2}
+.notice18,.quick18,.edit18,.key18{position:absolute;display:flex;align-items:center;gap:8px;border-radius:8px;box-shadow:0 5px 20px #13283b24;z-index:4;padding:6px 10px;background:var(--panel);color:var(--ink);border:1px solid var(--line);font-size:13px}
+.notice18{bottom:12px;left:50%;transform:translateX(-50%);white-space:nowrap}
+.cad17 .stage:has(.notice18) .vp-info{display:none}
+.quick18{bottom:46px;right:16px}
+.quick18 .pp{width:145px}
+.quick18 select{min-width:82px}
+.notice18 button,.edit18 button,.quick18>button{border:0;background:var(--soft);border-radius:5px;font-weight:600;padding:6px 10px;color:var(--ink)}
+.notice18 button,.edit18 button[type=submit]{background:#096e70;color:white}
+.edit18{left:50%;top:50%;transform:translate(-50%,-50%);display:grid;gap:10px;padding:17px;min-width:255px;border-top:3px solid #f4b14b;z-index:9;box-shadow:0 12px 50px #0d203c48}
+.edit18 strong{font-size:17px}
+.edit18 span,.edit18 small{font-size:13px;color:var(--mut)}
+.edit18 input{width:100%;border-radius:6px;border:1px solid var(--line);font-size:19px;padding:7px;direction:ltr;background:var(--soft);color:var(--ink)}
+.edit18 div{display:flex;gap:6px}.edit18 button{flex:1}
+.key18{left:16px;top:79px;font-size:12px;gap:9px;padding:5px 8px;pointer-events:none}
+.key18 span:before{content:'';display:inline-block;background:#4075ac;width:9px;height:9px;margin-left:4px;border-radius:2px}
+.key18 span:nth-child(2):before{background:#df9a39}
+.key18 span:nth-child(3):before{background:#299b96}
+.key18 span:nth-child(4):before{background:#976ab5}
+@container(max-width:560px){.quick18{bottom:90px;right:8px}.quick18 .pp{width:110px}.quick18 b{display:none}.key18{top:70px}}
+@media(max-width:960px){.cad17 .strip17 .layerMenu17{position:fixed;top:154px;left:12px}}
+.nodes button:is(:hover,:focus-visible):after{content:attr(data-hint);position:absolute;bottom:34px;left:50%;transform:translateX(-50%);background:#0e2b44;border-radius:5px;font:600 13px 'IBM Plex Sans Hebrew',Arial;color:#fff;padding:5px 9px;pointer-events:none}
+.cad17 .nlinks button b{background:#143950;color:white;font-size:11px;padding:2px 5px;border-radius:9px}
+.cad17 .nlinks button small{margin-inline-start:auto}

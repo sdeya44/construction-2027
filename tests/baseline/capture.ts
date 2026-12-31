@@ -25,6 +25,8 @@ function canon(x: unknown, seen: unknown[] = []): unknown {
   return Object.fromEntries(Object.keys(x).sort().map((k) => [k, c((x as Record<string, unknown>)[k])]));
 }
 const sha = (x: unknown) => createHash('sha256').update(typeof x === 'string' ? x : JSON.stringify(canon(x))).digest('hex').slice(0, 32);
+/** סירוב מפורש של התוכנה הוא תוצאה לכל דבר, ונשמר בנוסח שלו */
+const attempt = (f: () => unknown) => { try { return f(); } catch (e) { return { '#refused': (e as Error).message }; } };
 const tally = (l: string[]) => Object.fromEntries([...l.reduce((m, k) => m.set(k, (m.get(k) ?? 0) + 1), new Map<string, number>())].sort(([a], [b]) => (a < b ? -1 : 1)));
 
 /**
@@ -39,7 +41,7 @@ export function captureProject(text: string) {
     weight: bom.totalWeight, parts: fab.parts.length, marks: new Set(fab.parts.map((x) => x.mark)).size, assemblies: new Set(fab.assemblies.map((x) => x.mark)).size, sheets: tally(sheets.map((x) => x.kind)),
     hash: {
       project: sha(p), elems: sha(m.elems), members: sha(m.members), joints: sha(m.joints), issues: sha([m.issues, env.issues]), model: sha(m), envelope: sha(env), analysis: sha(analysisInput(p, m)),
-      fabrication: sha(fab), bom: sha([bom, cutPlans(fab, p)]), nesting: sha(nesting(p, m, fab)), tables: sha(allTables(p, m, fab, env)), sheets: sha(sheets.map((x) => [x.id, x.title, x.sub, x.number, sheetToSvg(x.make())])),
+      fabrication: sha(fab), bom: sha([bom, cutPlans(fab, p)]), nesting: sha(attempt(() => nesting(p, m, fab))), tables: sha(attempt(() => allTables(p, m, fab, env))), sheets: sha(sheets.map((x) => [x.id, x.title, x.sub, x.number, attempt(() => sheetToSvg(x.make()))])),
     },
   };
 }

@@ -16,7 +16,7 @@ import { startDraw } from './panels/ModelPanel';
 import { look } from './sizing';
 import { enter, ENVS } from './shell/environments';
 import { keyFor } from './shell/keys';
-import { toggleFocus } from './shell/layout';
+import { toggleFocus, toggleQuad } from './shell/layout';
 import { commit, get, goto, redo, select, setUi, toast, undo, viewApi, type Workspace } from './store';
 
 /*
@@ -63,8 +63,10 @@ export function commands(file: { save: (as?: boolean) => void; open: () => void;
 
   for (const k of Object.keys(KIND_NAME) as SheetKind[]) add('שרטוטים וייצור', `sheets-${k}`, `שרטוטי ${KIND_NAME[k]}`, () => { if (get().ui.ws !== 'sheets') enter('sheets'); setUi({ sheetId: null, focus: `sheets:${k}` }); }, { top: k === 'erection' || k === 'joint', off: empty, words: 'PDF DXF גיליון' });
   add('שרטוטים וייצור', 'lists', 'רשימת חומר, ברגים וריתוך', () => { goto('make'); setUi({ focus: 'make:lists' }); }, { top: true, off: empty, words: 'כמויות אקסל BOM משקל' }); add('שרטוטים וייצור', 'nest', 'חיתוך מוטות ופלטות', () => { goto('make'); setUi({ focus: 'make:nest' }); }, { top: true, off: empty, words: 'ניסטינג לייזר לוח פחת' });
+  add('שרטוטים וייצור', 'detail', 'סטודיו מכלולים ופירוט', () => setUi({ dialog: 'one' }), { top: true, off: () => { const s = get(); return s.busy || s.failed ? 'המודל עדיין לא עודכן' : s.m.parts.length ? null : 'אין חלקים במודל'; }, words: 'פירוט מכלול חלק פעולות ייצור DSTV בקרה' });
   add('שרטוטים וייצור', 'pack', 'טיוטה למתכנן וחבילת ייצור', () => { goto('make'); setUi({ focus: 'make:pack' }); }, { top: true, off: empty, words: 'ZIP IFC DXF אישור הורדה' });
 
+  add('תצוגה', 'quad', 'ארבעה מבטים', toggleQuad, { words: 'חזית תכנית צד פיצול מסך' });
   add('תצוגה', 'fit', 'התאמה למסך', () => viewApi.fit?.(), { top: true }); for (const [k, n] of [['iso', 'מבט איזומטרי'], ['front', 'מבט חזית'], ['side', 'מבט צד'], ['top', 'מבט על']] as const) add('תצוגה', `look-${k}`, n, () => viewApi.look?.(k), { top: k === 'iso' || k === 'front' });
   for (const [k, n] of [['clad', 'חיפוי'], ['plates', 'פלטות'], ['bolts', 'ברגים'], ['grid', 'צירים']] as const) add('תצוגה', `show-${k}`, `הצגה או הסתרה: ${n}`, () => setUi({ show: { ...get().ui.show, [k]: !get().ui.show[k] } }));
   add('תצוגה', 'solo', 'הצגת הנבחר לבד', () => setUi({ solo: get().ui.sel }), { off: none, words: 'בידוד' }); add('תצוגה', 'unsolo', 'הצגת הכול', () => setUi({ solo: null }), { off: () => (get().ui.solo ? null : 'הכול כבר מוצג') });

@@ -1,12 +1,12 @@
 import { useSyncExternalStore } from 'react';
 
 /** פריסת המעטפת במחשב הזה: העץ, חלונית ההקשר והמצב הממוקד. אינה חלק מהפרויקט. */
-export interface Layout { /** null: לפי רוחב המסך */ tree: boolean | null; ctx: boolean; width: number; focus: boolean }
+export interface Layout { /** null: לפי רוחב המסך */ tree: boolean | null; ctx: boolean; width: number; focus: boolean; /** העץ הימני: הפרויקט או אלמנטים לפי חתך */ nav: 'project' | 'sections'; /** ארבעה מבטים */ quad: boolean }
 export const CTX_MIN = 300, CTX_MAX = 480, WIDE = 1440;
-const KEY = 'k27-shell', first: Layout = { tree: null, ctx: true, width: CTX_MIN, focus: false };
+const KEY = 'k27-shell', first: Layout = { tree: null, ctx: true, width: CTX_MIN, focus: false, nav: 'project', quad: false };
 export const clampWidth = (n: number) => (Number.isFinite(n) ? Math.min(CTX_MAX, Math.max(CTX_MIN, Math.round(n))) : CTX_MIN);
 function read(): Layout {
-  try { const o = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Layout>; return { tree: typeof o.tree === 'boolean' ? o.tree : null, ctx: o.ctx !== false, width: clampWidth(Number(o.width ?? CTX_MIN)), focus: o.focus === true }; } catch { return first; }
+  try { const o = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Layout>; return { tree: typeof o.tree === 'boolean' ? o.tree : null, ctx: o.ctx !== false, width: clampWidth(Number(o.width ?? CTX_MIN)), focus: o.focus === true, nav: o.nav === 'sections' ? 'sections' : 'project', quad: o.quad === true }; } catch { return first; }
 }
 let L = read(); const subs = new Set<() => void>();
 export const layout = () => L;
@@ -20,3 +20,6 @@ export const ctxOpen = (l: Layout) => !l.focus && l.ctx;
 /** מצב ממוקד מוצא קודם את שתי החלוניות מהמצב הסגור, ואז משנה רק את מה שביקשו */
 export const toggleTree = (width: number) => setLayout(L.focus ? { focus: false, tree: true } : { tree: !treeOpen(L, width) });
 export const toggleCtx = () => setLayout(L.focus ? { focus: false, ctx: true } : { ctx: !L.ctx });
+/** פעולה שההמשך שלה בחלונית ההקשר פותחת אותה */
+export const showCtx = () => { if (!ctxOpen(L)) setLayout({ focus: false, ctx: true }); };
+export const toggleQuad = () => setLayout(L.quad && !L.focus ? { quad: false } : { quad: true, focus: false });

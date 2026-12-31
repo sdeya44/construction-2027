@@ -33,7 +33,7 @@ export function enter(id: EnvId, ws?: Workspace) {
   const clad = next === 'envelope' ? true : u.ws === 'envelope' && cladBefore !== null ? cladBefore : u.show.clad;
   viewApi.hold = hold;
   setUi({
-    ws: next, lib: null, connectionEditor: null, tool: null, put: null, making: null, dim: null, linking: false, offer: null,
+    ws: next, lib: null, connectionEditor: null, tool: null, mode18: undefined, inspect23: undefined, return23: undefined, put: null, making: null, dim: null, linking: false, offer: null,
     jointId, partId: jointId ? back!.partId : null, family: back?.family ?? null, surfaceId: next === 'envelope' ? back?.surfaceId ?? null : null,
     show: { ...u.show, clad }, ...(hold ? { view: hold.view } : jointId ? { view: { k: '3d' as const } } : {}),
   });

@@ -2,7 +2,7 @@ import {useMemo,useState} from 'react';
 import type {StructObj} from '../../model/types';
 import {buildStructure,generatorOf} from '../../structures';
 import {Reader,cum} from '../../structures/kit';
-import {bayKey,cellKey,colKey,kneeKey,defaultLayout,parseLayout,oldBraced,trussDefault,type ShedLayout,type TrussSpec,type PurlinSpec,type WallMode} from '../../structures/shed-layout';
+import {transverse,bayKey,cellKey,colKey,kneeKey,defaultLayout,parseLayout,oldBraced,trussDefault,type ShedLayout,type TrussSpec,type PurlinSpec,type WallMode} from '../../structures/shed-layout';
 import {Btn,Modal,Num,Check,Select,ProfilePick,Text,Seg} from '../ui/kit';
 import {get,toast} from '../store';
 import {setParam} from '../actions';
@@ -17,9 +17,9 @@ export function ShedLayoutPanel({o}:{o:StructObj}){
  const count=Object.values(l.knees).filter(Boolean).length+Object.keys(l.roofTrusses).length+Object.keys(l.omit).length+Object.values(l.walls).filter(v=>v!=='none').length;
  return <><div className="sl-entry"><div><b>ניהול סככה לפי צירים</b><small>קונזולות · קשירות · מסבכים · דילול · פטות</small></div><Btn kind="main" onClick={()=>setOpen(true)}>עריכת הסככה</Btn>{(count>0||p.error)&&<small>{p.error??count+' הגדרות ממוקדות'}</small>}</div>{open&&<Editor key={o.id} o={o} close={()=>setOpen(false)}/>}</>;
 }
-function Editor({o,close}:{o:StructObj;close:()=>void}){
- const rd=new Reader(o,generatorOf('shed').params),spans=rd.spans('bays'),ys=cum(spans),fk=rd.keys('bays'),n=rd.num('nspan'),xs=Array.from({length:n+1},(_,i)=>i*rd.num('span')),N=fk.length-1,mono=rd.str('roof')==='mono';
- const parsed=parseLayout(o.params.layout),[draft,setDraft]=useState<ShedLayout>(parsed.layout),[tab,setTab]=useState<Tab>('geometry'),[frame,setFrame]=useState(fk[0]!),[side,setSide]=useState(0),[fix,setFix]=useState(false);
+export function Editor({o,close,initialTab='geometry'}:{o:StructObj;close:()=>void;initialTab?:Tab}){
+ const rd=new Reader(o,generatorOf('shed').params),spans=rd.spans('bays'),ys=cum(spans),fk=rd.keys('bays'),n=rd.num('nspan'),xs=cum(transverse(rd.num('span'),n,parseLayout(o.params.layout).layout)),N=fk.length-1,mono=rd.str('roof')==='mono';
+ const parsed=parseLayout(o.params.layout),[draft,setDraft]=useState<ShedLayout>(parsed.layout),[tab,setTab]=useState<Tab>(initialTab),[frame,setFrame]=useState(fk[0]!),[side,setSide]=useState(0),[fix,setFix]=useState(false);
  const patch=(d:Partial<ShedLayout>)=>setDraft(a=>({...a,...d}));
  const old=oldBraced(rd.str('braced'),N);
  const enableCustom=()=>{if(draft.customBracing)return;patch({customBracing:true,walls:Object.fromEntries([0,n].flatMap(i=>Array.from({length:N},(_,f)=>[cellKey(i,fk[f]!,fk[f+1]!),old.includes(f)?'X':'none']))),roofs:Object.fromEntries(Array.from({length:N},(_,f)=>[bayKey(fk[f]!,fk[f+1]!),old.includes(f)]))});};

@@ -181,3 +181,23 @@ export function proveFlatPlate(m:Member,frame:LocalAxes):{loops:SectionLoop[];ar
   }finally{sec.delete();extruded?.delete();rebuilt?.delete();minus?.delete();plus?.delete()}
  }finally{a.delete()}
 }
+
+/** Actual stock minus retained body, sampled on the same local wall plane. */
+export function removedSection(m:Member,axes:LocalAxes,height:number):SectionLoop[]{
+ const stock=localBody({...m,machining:undefined},axes);
+ try{
+  const result=localBody(m,axes);
+  try{
+   const delta=stock.subtract(result);
+   try{
+    if(delta.status()!=='NoError')throw Error('שגיאת הפרש גופים בדופן');
+    const slice=delta.slice(height);
+    try{return slice.toPolygons().map(loop=>loop.map(([x,y])=>[x,y] as [number,number]))}
+    finally{slice.delete()}
+   }finally{delta.delete()}
+  }finally{result.delete()}
+ }finally{stock.delete()}
+}
+
+/** Volume of the current member with its registered machining, before shop drilling. */
+export function shopVolume(q:Member){return body(q).m.volume()}
