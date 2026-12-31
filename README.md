@@ -1,4 +1,10 @@
-# KAYAN 2027 PRO 13.0.0 | Unified Development Studio
+# KAYAN STEEL
+
+בסיס הקוד היחיד, על בסיס KAYAN 2027 PRO 13.0.0. STEEL PRO מוקפא ומשמש [מקור לתכונות בלבד](docs/stage-0/STEEL-PRO-FREEZE.md).
+
+**שלב 0:** [מה נבנה, מה נבדק ומה ידוע](docs/stage-0/README.md) · [ספריית הרכיבים והמעטפת](docs/design/COMPONENTS.md)
+
+## KAYAN 2027 PRO 13.0.0 | Unified Development Studio
 
 **12.0:** שפה הנדסית, פירוט מקורות וערכים, חיבור פעולות ותנאי אם/אחרת, הסבר מובנה והצגת נוסחה מקורית במצב מתקדם. [מדריך 12.0](docs/semantic-editor/README.md).
 
