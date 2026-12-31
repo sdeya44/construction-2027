@@ -32,6 +32,7 @@ with tempfile.TemporaryDirectory() as td,sync_playwright() as pw:
  def card(region,key):return region.locator('[data-catalog-key="'+key+'"]')
  def real_img(locator):
   expect(locator).to_be_visible(timeout=90000)
+  locator.evaluate('(i)=>Promise.race([i.decode().catch(()=>{}),new Promise(r=>setTimeout(r,5000))])')
   assert locator.evaluate('(i)=>i.complete && i.naturalWidth > 50 && i.naturalHeight > 50')
  search(d,'base4','builtin')
  base=card(d,'type:base4')
