@@ -14,7 +14,7 @@ import { autosave } from './files';
 import type { DimGroup } from '../connect/dims';
 import type { PutKind } from '../connect/place';
 
-export type Workspace = 'model' | 'joints' | 'analysis' | 'envelope' | 'check' | 'make';
+export type Workspace = 'model' | 'joints' | 'analysis' | 'envelope' | 'check' | 'sheets' | 'make';
 export type ViewKind = { k: '3d' } | { k: 'plan'; z: number } | { k: 'x'; at: number } | { k: 'y'; at: number };
 export type Tool =
   | { k: 'draw'; role: Role; profile: string; vertical: boolean; height: number }
@@ -170,4 +170,7 @@ export const shownIssues = (s: State): ValidationIssue[] => (s.failed ? allIssue
 export const issueKey = (i: ValidationIssue) => `${i.code}|${i.jointId ?? i.elementId ?? i.surfaceId ?? ''}|${i.message}`;
 
 /** גישה לתצוגה מתוך החלוניות */
-export const viewApi: { fit?: () => void; zoom?: () => void; look?: (d: 'iso' | 'front' | 'side' | 'top') => void; shot?: () => string; joint?: (d: 'iso' | 'front' | 'end' | 'top') => void; screen?: (p: Vec3) => { x: number; y: number } } = {};
+/** תנוחת המצלמה, כדי שמעבר בין סביבות יחזיר אותה בדיוק */
+export interface Pose { view: ViewKind; pos: number[]; target: number[]; up: number[]; zoom: number; box: number[] }
+/** hold: תנוחה שתוחזר אחרי הרינדור הבא במקום ברירת המחדל */
+export const viewApi: { pose?: () => Pose; hold?: Pose | null;  fit?: () => void; zoom?: () => void; look?: (d: 'iso' | 'front' | 'side' | 'top') => void; shot?: () => string; joint?: (d: 'iso' | 'front' | 'end' | 'top') => void; screen?: (p: Vec3) => { x: number; y: number } } = {};

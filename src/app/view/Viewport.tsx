@@ -32,7 +32,7 @@ export function Viewport({ readOnly }: { readOnly: boolean }) {
     let S: Scene3; try { S = new Scene3(cv.current!, palette()); } catch { setFail(true); return; } sc.current = S;
     const ro = new ResizeObserver(() => S.resize(box.current!.clientWidth, box.current!.clientHeight)); ro.observe(box.current!); S.resize(box.current!.clientWidth, box.current!.clientHeight);
     S.onFrame = () => { const el = tags.current; if (!el) return; const t = get().ui.show.grid && !get().ui.jointId ? S.tags() : []; while (el.children.length < t.length) el.append(document.createElement('span')); [...el.children].forEach((c, i) => { const h = c as HTMLElement, q = t[i]; if (!q) { h.style.display = 'none'; return; } const k = S.px(q.p); h.style.display = k.z > 1 ? 'none' : ''; if (h.textContent !== q.t) h.textContent = q.t; h.className = q.dim?'axis-dim':q.lvl?'lvl':''; h.style.transform = `translate(${k.x.toFixed(1)}px,${k.y.toFixed(1)}px) translate(-50%,-50%)`; }); mark(S, pins.current); dimFrame(S); };
-    viewApi.fit = () => S.fit(); viewApi.look = (d) => { setUi({ view: { k: '3d' } }); S.look(d); }; viewApi.zoom = () => setTimeout(() => { const u = get().ui; S.fit(new Set(u.objId ? get().m.members.filter((x) => x.objId === u.objId).map((x) => x.id) : u.sel)); }, 40); viewApi.shot = () => { S.now(); return cv.current!.toDataURL('image/png'); }; viewApi.screen = (q) => S.px(q); viewApi.joint = (d) => { const id = get().ui.jointId; if (id) S.focusJoint(id, d); };
+    viewApi.pose = () => S.pose(); viewApi.fit = () => S.fit(); viewApi.look = (d) => { setUi({ view: { k: '3d' } }); S.look(d); }; viewApi.zoom = () => setTimeout(() => { const u = get().ui; S.fit(new Set(u.objId ? get().m.members.filter((x) => x.objId === u.objId).map((x) => x.id) : u.sel)); }, 40); viewApi.shot = () => { S.now(); return cv.current!.toDataURL('image/png'); }; viewApi.screen = (q) => S.px(q); viewApi.joint = (d) => { const id = get().ui.jointId; if (id) S.focusJoint(id, d); };
     const mq = matchMedia('(prefers-color-scheme: dark)'), th = () => { S.palette(palette()); const x = get(); S.update(x.p, x.m, x.env, x.ui); }; mq.addEventListener('change', th); window.addEventListener('themechange', th);
     return () => { ro.disconnect(); mq.removeEventListener('change', th); window.removeEventListener('themechange', th); S.dispose(); sc.current = null; };
   }, []);
@@ -42,7 +42,9 @@ export function Viewport({ readOnly }: { readOnly: boolean }) {
     const k = `${p.id}|${m.members.length ? 1 : 0}|${JSON.stringify(ui.view)}`; if (k !== lastFit.current) { const was = lastFit.current.split('|')[2]; lastFit.current = k; S.setView(ui.view, !ui.jointId || was !== JSON.stringify(ui.view)); if (ui.view.k === '3d' && !ui.jointId && was !== JSON.stringify(ui.view)) S.look('iso'); }
   }, [m, env, p.checks, ui.ws, ui.sel, ui.objId, ui.surfaceId, ui.jointId, ui.partId, ui.xray, ui.family, ui.show, ui.solo, ui.view, ui.level, !!ui.tool]);
   const wasJoint = useRef<string | null>(null);
-  useEffect(() => { const S = sc.current; if (!S) return; if (ui.jointId) S.focusJoint(ui.jointId); else if (wasJoint.current) S.look('iso'); wasJoint.current = ui.jointId; }, [ui.jointId]);
+  useEffect(() => { const S = sc.current; if (!S) return; if (ui.jointId) S.focusJoint(ui.jointId); else if (wasJoint.current && !viewApi.hold) S.look('iso'); wasJoint.current = ui.jointId; }, [ui.jointId]);
+  // אחרון: תנוחה ששמורה לסביבה גוברת על מבט ברירת המחדל
+  useEffect(() => { const q = viewApi.hold; if (q) { viewApi.hold = null; sc.current?.setPose(q); } });
   useEffect(() => { sc.current?.setLift(document.querySelector<HTMLElement>('.ped, .strip')?.offsetHeight ?? 0); }, [ui.partId, ui.jointId, ui.strip, m]);
   useEffect(() => { sc.current?.draw(); }, [ui.pins, ui.partId]);
   useEffect(() => { pts.current = []; type(''); setSnap(null); snapR.current = null; sc.current?.ghost([]); }, [ui.tool]);

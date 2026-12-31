@@ -11,7 +11,7 @@ import { jointDir, pictureDir, type JointView } from './angle';
 import { jointDot } from '../../checks/centre';
 import { activeChecks, get } from '../store';
 import { axisDimensions } from './axis-dimensions';
-import type { Show, Ui, ViewKind } from '../store';
+import type { Pose, Show, Ui, ViewKind } from '../store';
 
 /** צבעי התצוגה, לפי ערכת הנושא */
 export interface Palette { bg: string; bg2: string; grid: string; edge: string; steel: string; light: string; second: string; plate: string; bolt: string; select: string; ok: string; warn: string; bad: string; none: string }
@@ -229,6 +229,13 @@ export class Scene3 {
     this.cam = v.k === '3d' ? this.persp : this.ortho; this.ctl.object = this.cam; this.ctl.enableRotate = v.k === '3d';
     this.ctl.mouseButtons.LEFT = v.k === '3d' ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN; this.ctl.touches.ONE = v.k === '3d' ? THREE.TOUCH.ROTATE : THREE.TOUCH.PAN;
     if (fit) this.fit();
+  }
+  pose(): Pose { const o = this.ortho; return { view: this.view, pos: this.cam.position.toArray(), target: this.ctl.target.toArray(), up: this.cam.up.toArray(), zoom: this.cam.zoom, box: [o.top, o.bottom, o.left, o.right] }; }
+  /** מחזיר מבט ומצלמה בדיוק כפי שהיו */
+  setPose(q: Pose) {
+    this.setView(q.view, false); this.ctl.target.fromArray(q.target); this.cam.position.fromArray(q.pos); this.cam.up.fromArray(q.up); this.cam.zoom = q.zoom;
+    if (this.cam === this.ortho) { const r = this.persp.aspect || 1.6, [top, bottom] = q.box as [number, number]; Object.assign(this.ortho, { top, bottom, left: -top * r, right: top * r, near: 0, far: 4e5 }); }
+    this.cam.lookAt(this.ctl.target); this.cam.updateProjectionMatrix(); this.ctl.update(); this.draw();
   }
   fit(ids?: Set<string>, dir?: THREE.Vector3) {
     const b = this.bounds(ids);

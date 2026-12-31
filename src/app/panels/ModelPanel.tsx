@@ -40,7 +40,7 @@ function GridSection() {
   const p = useStore((s) => s.p), cum = (a: number[]) => a.reduce<number[]>((o, x) => [...o, o[o.length - 1]! + x], [0]), spans = (l: { pos: number }[]) => l.slice(1).map((a, i) => a.pos - l[i]!.pos);
   const set = (k: 'x' | 'y', a: number[] | null) => commit((q) => ({ ...q, grid: { ...q.grid, [k]: a ? cum(a).map((pos) => ({ label: '', pos })) : [] } }));
   return <Section title="צירים ומפלסים לציור חופשי" open={!p.objects.length}>
-    <Spans label="מרווחי צירים A, B, C" value={spans(p.grid.x)} onChange={(a) => set('x', a)} optional /><Spans label="מרווחי צירים 1, 2, 3" value={spans(p.grid.y)} onChange={(a) => set('y', a)} optional />
+    <Spans label="מרווחי צירים A,&nbsp;B,&nbsp;C" value={spans(p.grid.x)} onChange={(a) => set('x', a)} optional /><Spans label="מרווחי צירים 1,&nbsp;2,&nbsp;3" value={spans(p.grid.y)} onChange={(a) => set('y', a)} optional />
     <Spans label="גובה מפלסים" value={p.grid.levels.map((l) => l.z)} onChange={(a) => commit((q) => ({ ...q, grid: { ...q.grid, levels: (a ?? []).map((z) => ({ label: '', z })) } }))} optional abs />
     <p className="note">במטרים, עם רווח ביניהם. 3x6 פירושו שלושה מרווחים של 6 מ'. הצירים של המבנים נוספים לבד.</p>
   </Section>;

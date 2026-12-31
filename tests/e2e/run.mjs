@@ -2,6 +2,7 @@
  * בדיקת דפדפן מקצה לקצה על הקובץ היחיד (npm run build:single).
  * דורש playwright מותקן. SHOTS=<תיקייה> שומר צילומי מסך. ב-Linux נדרש LC_ALL=C.UTF-8, אחרת שמות קבצים בעברית הופכים ל-download.
  */
+import { tab as goTab } from './shell.mjs';
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
@@ -19,7 +20,7 @@ const pg = await ctx.newPage(); pg.setDefaultTimeout(9000);
 await pg.addInitScript(() => { delete window.showSaveFilePicker; delete window.showOpenFilePicker; });
 pg.on('pageerror', (e) => errors.push(e.message)); pg.on('console', (m) => m.type() === 'error' && errors.push(m.text())); pg.on('dialog', (d) => d.accept());
 const ok = (c, t) => { if (!c) throw new Error(`נכשל: ${t}`); }, shot = async (n) => { if (process.env.SHOTS) await pg.screenshot({ path: join(process.env.SHOTS, `${n}.png`) }); };
-const idle = async () => { await pg.waitForTimeout(150); await pg.waitForFunction(() => !document.querySelector('.busy')); }, btn = (n, exact = true) => pg.getByRole('button', { name: n, exact }).first(), tab = (n) => pg.locator('.top nav button', { hasText: n }).click();
+const idle = async () => { await pg.waitForTimeout(150); await pg.waitForFunction(() => !document.querySelector('.busy')); }, btn = (n, exact = true) => pg.getByRole('button', { name: n, exact }).first(), tab = (n) => goTab(pg, n);
 const count = async () => Number((await pg.locator('.ph p').first().innerText()).replace(/,/g, '').match(/^(\d+) אלמנטים/)?.[1] ?? 0);
 const grab = async (f) => { const [d] = await Promise.all([pg.waitForEvent('download', { timeout: 90000 }), f()]); const p = join(tmp, d.suggestedFilename());  await d.saveAs(p); return { name: d.suggestedFilename(), data: readFileSync(p) }; };
 const part = async (n) => { await pg.locator('.panel .seg').first().getByText(n, { exact: true }).click(); await pg.waitForTimeout(60); };
@@ -63,7 +64,7 @@ await step('תפריט לחיצה ימנית, פרופיל סמוך וחיפוש
   const near = menu.locator('.menu-p button[aria-pressed=false]'); ok(await near.count() >= 2, 'פרופילים סמוכים'); const to = await near.last().locator('b').innerText(); await near.last().click(); await idle(); ok((await pg.locator('.ph h2').innerText()).includes(to), 'הפרופיל הוחלף בלחיצה'); ok(await menu.count() === 0, 'התפריט נסגר'); await btn('ביטול').click(); await idle();
   await pg.mouse.move(...at); await pg.mouse.down({ button: 'right' }); await pg.mouse.move(at[0] + 60, at[1] + 30, { steps: 5 }); await pg.mouse.up({ button: 'right' }); await pg.waitForTimeout(150); ok(await menu.count() === 0, 'גרירה ימנית מזיזה את המבט ואינה פותחת תפריט');
   await pg.keyboard.press('Control+k'); const q = pg.getByLabel('חיפוש פעולה'); await q.waitFor(); ok(await q.evaluate((e) => e === document.activeElement), 'אפשר להקליד מיד'); await shot('actions'); await q.fill('רוח'); await pg.keyboard.press('Enter'); ok(await pg.getByRole('dialog', { name: 'הגדרות הנדסיות' }).count() === 1 && await pg.getByText('מקדם כיוון').count() === 1, 'נפתח ישר ברוח ושלג'); await pg.keyboard.press('Escape');
-  await pg.locator('.ask').click(); await q.fill('חיתוך'); await pg.keyboard.press('Enter'); await idle(); ok(await pg.locator('.top nav [aria-current]').innerText() === 'ייצור' && await pg.locator('.seg [aria-pressed=true], .seg [aria-selected=true]').allInnerTexts().then((l) => l.some((t) => /ניסטינג|חיתוך/.test(t))), 'נפתח ישר בחיתוך'); await pg.locator('.ask').click(); await q.fill('שרטוטי מחבר'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(300); ok(await pg.locator('.sheets').count() === 1, 'השרטוטים נפתחו'); await pg.keyboard.press('Escape');
+  await pg.locator('.ask').click(); await q.fill('חיתוך'); await pg.keyboard.press('Enter'); await idle(); ok(await pg.locator('.top nav [aria-current]').innerText() === 'ייצור' && await pg.locator('.seg [aria-pressed=true], .seg [aria-selected=true]').allInnerTexts().then((l) => l.some((t) => /ניסטינג|חיתוך/.test(t))), 'נפתח ישר בחיתוך'); await pg.locator('.ask').click(); await q.fill('שרטוטי מחבר'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(300); ok(await pg.locator('.sheets-env').count() === 1 && await pg.locator('.top nav [aria-current]').innerText() === 'שרטוטים', 'השרטוטים נפתחו');
   for (const w of [1100, 1280, 1500]) { const v = pg.viewportSize(); await pg.setViewportSize({ width: w, height: v.height }); await pg.waitForTimeout(150); ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `אין גלילה לצד ברוחב ${w}`); await pg.setViewportSize(v); } await tab('מודל');
 });
 await step('סטודיו: החלפת סוג, כוחות, חיזוק והחלה', async () => {

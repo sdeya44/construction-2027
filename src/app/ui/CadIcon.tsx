@@ -1,6 +1,7 @@
 import type {ReactNode} from 'react';
 
-export type CadGlyph='model'|'library'|'spark'|'check'|'drawing'|'assembly'|'graph'|'plate'|'bolts'|'angle'|'stiff'|'split'|'four'|'zoom'|'plus'|'list'|'variable'|'constraint'|'undo'|'redo'|'refresh';
+export type CadGlyph='model'|'library'|'spark'|'check'|'drawing'|'assembly'|'graph'|'plate'|'bolts'|'angle'|'stiff'|'split'|'four'|'zoom'|'plus'|'list'|'variable'|'constraint'|'undo'|'redo'|'refresh'
+ |'ok'|'review'|'block'|'info'|'pending'|'save'|'open'|'new'|'search'|'tree'|'panel'|'focus'|'settings'|'help'|'grid'|'envelope'|'column'|'move'|'copy'|'trash'|'eye'|'ruler'|'play'|'wind'|'cut'|'package'|'keyboard'|'basis';
 const paths:Record<CadGlyph,ReactNode>={
  model:<><path d="m12 3 9 5v8l-9 5-9-5V8zM3 8l9 5 9-5M12 13v8"/></>,
  library:<><path d="M4 4h4v16H4zM10 4h4v16h-4zM16 5l3-1 4 15-3 1zM5 8h2m4 0h2"/></>,
@@ -22,6 +23,35 @@ const paths:Record<CadGlyph,ReactNode>={
  constraint:<><path d="m9 15 6-6M8 16l-2 2a3.5 3.5 0 0 1-5-5l4-4a3.5 3.5 0 0 1 5 0m4-1 2-2a3.5 3.5 0 0 1 5 5l-4 4a3.5 3.5 0 0 1-5 0"/></>,
  undo:<path d="M9 5 3 11l6 6m-6-6h12a6 6 0 0 1 6 6"/>,
  redo:<path d="m15 5 6 6-6 6m6-6H9a6 6 0 0 0-6 6"/>,
- refresh:<path d="M20 8a8 8 0 1 0 0 8M20 3v5h-5"/>
+ refresh:<path d="M20 8a8 8 0 1 0 0 8M20 3v5h-5"/>,
+ ok:<><circle cx="12" cy="12" r="9"/><path d="m7.500 12.500 3 3 6-7"/></>,
+ review:<><path d="M12 3.500 21.500 20h-19zM12 10v4.500M12 17.300v.1"/></>,
+ block:<><path d="M8 3h8l5 5v8l-5 5H8l-5-5V8zM8.500 8.500l7 7M15.500 8.500l-7 7"/></>,
+ info:<><circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.500v.1"/></>,
+ pending:<circle cx="12" cy="12" r="8.500" strokeDasharray="3.500 3.200"/>,
+ save:<path d="M4 4h13l3 3v13H4zM8 4v5h7V4M7 20v-7h10v7"/>,
+ open:<path d="M3 19V5h6l2 3h9v3M3 19l3.500-8H22l-3.500 8z"/>,
+ new:<path d="M6 3h8l4 4v14H6zM14 3v4h4M12 11v6M9 14h6"/>,
+ search:<path d="M10.500 4a6.500 6.500 0 1 0 .1 0M15.500 15.500 21 21"/>,
+ tree:<path d="M4 4h6v4H4zM14 10h6v4h-6zM14 17h6v4h-6zM7 8v11h7M7 12h7"/>,
+ panel:<><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M9 4v16M5.500 8h1M5.500 11h1"/></>,
+ focus:<><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><rect x="9" y="9" width="6" height="6"/></>,
+ settings:<path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 4.500v5M8 14.500v5M4 12h16" />,
+ help:<><circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.400-1 .8-1 1.700M12 16.800v.1"/></>,
+ grid:<path d="M8 3v18M16 3v18M3 8h18M3 16h18"/>,
+ envelope:<path d="M3 11 12 5l9 6M5 10v10h14V10M9 20v-6h6v6"/>,
+ column:<path d="M7 3h10M7 21h10M12 3v18"/>,
+ move:<path d="M12 3v18M3 12h18m-12-6 3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>,
+ copy:<path d="M9 9h11v11H9zM15 9V4H4v11h5"/>,
+ trash:<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>,
+ eye:<><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/></>,
+ ruler:<path d="M3 15 15 3l6 6L9 21zM7 11l2.500 2.500M11 7l2.500 2.500"/>,
+ play:<path d="M7 4.500v15l12-7.500z"/>,
+ wind:<path d="M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h7a2 2 0 1 1-2 2"/>,
+ cut:<><circle cx="6" cy="7" r="2.500"/><circle cx="6" cy="17" r="2.500"/><path d="M8 8.500 20 17M8 15.500 20 7"/></>,
+ package:<path d="m3.500 7.500 8.500-4 8.500 4v9l-8.500 4-8.500-4zM3.500 7.500l8.500 4 8.500-4M12 11.500v9M8 5.500l8.500 4"/>,
+ keyboard:<><rect x="2.500" y="6" width="19" height="12" rx="1.500"/><path d="M6 10h.1M10 10h.1M14 10h.1M18 10h.1M7 14h10"/></>,
+ basis:<path d="M5 3h11l3 3v15H5zM9 9h6M9 13h6M9 17h4"/>
 };
+export const GLYPHS=Object.keys(paths) as CadGlyph[];
 export function CadIcon({name,size=18}:{name:CadGlyph;size?:number}){return <svg className="cad-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{paths[name]}</svg>}

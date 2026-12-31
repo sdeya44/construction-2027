@@ -4,20 +4,24 @@ import { jointDot } from '../../checks/centre';
 import { massPerMeter, tryProfile } from '../../profiles/library';
 import * as A from '../actions';
 import { commands, like, search, sizeNow, topicOf, TOPICS, type Command, type Topic } from '../commands';
+import { find, type Hit } from '../shell/find';
 import { activeChecks, get, openJoint, select, setUi, toast, useStore, viewApi } from '../store';
 import { Modal, Status } from '../ui/kit';
 import { neighbours } from './ElemCard';
 
 type File = Parameters<typeof commands>[0];
 const go = (c: Command) => { const why = c.off?.(); if (why) { toast(why, true); return; } setUi({ dialog: null }); c.run(); };
-/** כל הפעולות: חיפוש אחד, ונושאים בצד. בלי חיפוש מוצגות קודם הפעולות הנפוצות של הנושא */
+type Row = { c: Command; h?: undefined } | { h: Hit; c?: undefined };
+/** החיפוש המרכזי: פעולות, ומה שיש בפרויקט: חלק, ציר, פרופיל, קוד מחבר ושרטוט. בלי חיפוש מוצגות קודם הפעולות הנפוצות של הנושא */
 export function ActionsDialog({ file }: { file: File }) {
-  const ws = useStore((s) => s.ui.ws), all = useMemo(() => commands(file), []), [q, setQ] = useState(''), [topic, setTopic] = useState<Topic>(topicOf[ws]), [at, setAt] = useState(0), list = q.trim() ? search(all, q) : [...all.filter((c) => c.topic === topic && c.top), ...all.filter((c) => c.topic === topic && !c.top)], box = useRef<HTMLUListElement>(null), more = q.trim() ? -1 : list.findIndex((c) => !c.top);
+  const s = useStore((x) => x), all = useMemo(() => commands(file), []), [q, setQ] = useState(''), [topic, setTopic] = useState<Topic>(topicOf[s.ui.ws]), [at, setAt] = useState(0), box = useRef<HTMLUListElement>(null), typed = !!q.trim();
+  const hits = useMemo(() => find(s, q), [s.m, s.busy, s.failed, q]), rows: Row[] = typed ? [...hits.filter((h) => h.exact).map((h) => ({ h })), ...search(all, q).map((c) => ({ c })), ...hits.filter((h) => !h.exact).map((h) => ({ h }))] : [...all.filter((c) => c.topic === topic && c.top), ...all.filter((c) => c.topic === topic && !c.top)].map((c) => ({ c })), more = typed ? -1 : rows.findIndex((r) => !r.c?.top);
+  const run = (r: Row) => { if (r.c) go(r.c); else { setUi({ dialog: null }); r.h.run(); } };
   useEffect(() => setAt(0), [q, topic]); useEffect(() => { box.current?.querySelector('[data-on=true]')?.scrollIntoView({ block: 'nearest' }); }, [at]);
-  return <Modal title="כל הפעולות" wide onClose={() => setUi({ dialog: null })}><div className="cmds" onKeyDown={(e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setAt((x) => Math.max(0, Math.min(list.length - 1, x + (e.key === 'ArrowDown' ? 1 : -1)))); } else if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT' && list[at]) { e.preventDefault(); go(list[at]!); } }}>
-    <input className="txt" data-first aria-label="חיפוש פעולה" placeholder="מה לעשות? למשל: רוח, חיתוך, פטה" value={q} onChange={(e) => setQ(e.target.value)} />
-    <nav aria-label="נושאים">{TOPICS.map((t) => <button type="button" key={t} aria-current={!q.trim() && t === topic} onClick={() => { setQ(''); setTopic(t); }}>{t}</button>)}</nav>
-    <ul ref={box}>{list.map((c, i) => { const why = c.off?.(); return <li key={c.id} className={i === more ? 'more' : ''}><button type="button" data-on={i === at} className={why ? 'off' : ''} title={why ?? ''} onPointerMove={() => at !== i && setAt(i)} onClick={() => go(c)}><span>{c.name}</span><small>{why ?? (q.trim() ? c.topic : c.keys ? <kbd dir="ltr">{c.keys}</kbd> : '')}</small></button></li>; })}{!list.length && <li className="note">לא נמצאה פעולה. אפשר לנסות מילה אחרת, או לבחור נושא.</li>}</ul>
+  return <Modal title="חיפוש ופעולות" wide onClose={() => setUi({ dialog: null })}><div className="cmds" onKeyDown={(e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setAt((x) => Math.max(0, Math.min(rows.length - 1, x + (e.key === 'ArrowDown' ? 1 : -1)))); } else if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT' && rows[at]) { e.preventDefault(); run(rows[at]!); } }}>
+    <input className="txt" data-first aria-label="חיפוש פעולה" placeholder="מספר חלק, ציר, פרופיל, קוד מחבר או פעולה. למשל: IPE300, ציר A, J-01, רוח" value={q} onChange={(e) => setQ(e.target.value)} />
+    <nav aria-label="נושאים">{TOPICS.map((t) => <button type="button" key={t} aria-current={!typed && t === topic} onClick={() => { setQ(''); setTopic(t); }}>{t}</button>)}</nav>
+    <ul ref={box}>{rows.map((r, i) => { const why = r.c?.off?.(); return <li key={r.c?.id ?? r.h!.id} className={i === more ? 'more' : ''}><button type="button" data-on={i === at} className={why ? 'off' : ''} title={why ?? ''} onPointerMove={() => at !== i && setAt(i)} onClick={() => run(r)}>{r.c ? <><span>{r.c.name}</span><small>{why ?? (typed ? r.c.topic : r.c.keys ? <kbd dir="ltr">{r.c.keys}</kbd> : '')}</small></> : <><span><bdi>{r.h!.name}</bdi> <small>{r.h!.sub}</small></span><small>{r.h!.group}</small></>}</button></li>; })}{!rows.length && <li className="note">{s.busy ? 'המודל מחושב. החיפוש בפרויקט יחזור בעוד רגע.' : 'לא נמצא. אפשר לנסות מילה אחרת, או לבחור נושא.'}</li>}</ul>
   </div></Modal>;
 }
 

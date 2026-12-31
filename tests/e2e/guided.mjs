@@ -2,6 +2,7 @@
  * סדר העבודה המודרך עם שירות האנליזה: פתיחת סככה עם פרופילים לא מתאימים, הצעד הבא, הצעת פרופילים והחלה.
  * דורש את סביבת engine ו-dist-single. PY=<python>, SHOTS=<תיקייה>.
  */
+import { tab as goTab } from './shell.mjs';
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
@@ -12,11 +13,11 @@ const at = await new Promise((res, rej) => { let t = ''; srv.stdout.on('data', (
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] }), pg = await browser.newPage({ viewport: { width: 1500, height: 900 } }); pg.setDefaultTimeout(20000);
 pg.on('pageerror', (e) => errors.push(e.message)); await pg.addInitScript(() => { delete window.showSaveFilePicker; delete window.showOpenFilePicker; });
 const ok = (c, t) => { if (!c) throw new Error(`נכשל: ${t}`); console.log(`✓ ${t}`); }, idle = async () => { await pg.waitForTimeout(300); await pg.waitForFunction(() => !document.querySelector('.busy'), null, { timeout: 60000 }); };
-const next = async () => (await pg.locator('.next').innerText()).replace(/\n/g, ' '), tab = async (t) => { await pg.locator('.top nav button', { hasText: t }).click(); await idle(); }, shot = async (n) => { if (process.env.SHOTS) await pg.screenshot({ path: join(process.env.SHOTS, `${n}.png`) }); };
+const next = async () => (await pg.locator('.next').innerText()).replace(/\n/g, ' '), tab = async (t) => { await goTab(pg, t); await idle(); }, shot = async (n) => { if (process.env.SHOTS) await pg.screenshot({ path: join(process.env.SHOTS, `${n}.png`) }); };
 try {
   await pg.goto(at); await pg.waitForSelector('.start'); const [c] = await Promise.all([pg.waitForEvent('filechooser'), pg.getByRole('button', { name: 'פתיחה', exact: true }).first().click()]); await c.setFiles('tests/fixtures/shed5.json'); await idle();
   ok(/הצעד הבא/.test(await next()), `נאמר מה הצעד הבא: ${await next()}`);
-  await tab('אנליזה'); await pg.getByRole('button', { name: 'הרצת אנליזה' }).click(); await pg.getByText(/\d+ צירופים הושלמו/).waitFor({ timeout: 120000 }); await idle(); ok(true, 'האנליזה רצה');
+  await tab('אנליזה'); await pg.getByRole('button', { name: 'הרצת אנליזה', exact: true }).click(); await pg.getByText(/\d+ צירופים הושלמו/).waitFor({ timeout: 120000 }); await idle(); ok(true, 'האנליזה רצה');
   // הקובץ כבר מכיל תוצאות, ולכן ההצעה וההחלה באות בזמן שההרצה עוד פעילה
 
   await pg.getByRole('button', { name: 'הצעת פרופילים', exact: true }).click(); await pg.waitForSelector('.sz', { timeout: 200000 }); await shot('guided-sizes'); const before = (await pg.locator('.sz').innerText()).replace(/\n/g, ' '); ok(/HEA|IPE/.test(before), `הצעה: ${before.slice(0, 260)}`);

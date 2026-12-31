@@ -11,7 +11,10 @@
     "build": "tsc --noEmit && vite build",
     "build:single": "SINGLE=1 vite build",
     "preview": "vite preview --port 4173 --strictPort",
-    "test:e2e": "npm run build:single && node tests/e2e/run.mjs"
+    "gallery": "vite --open /gallery.html",
+    "test:baseline": "vitest run tests/baseline",
+    "test:e2e": "npm run build:single && node tests/e2e/run.mjs",
+    "test:e2e:all": "npm run build:single && python tests/e2e/all.py"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans-hebrew": "^6.0.0",

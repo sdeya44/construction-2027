@@ -2,6 +2,7 @@
  * מחולל המחברים מתוך התוכנה, בדפדפן: בחירה, חישוב, שינוי, עריכה בחלון המחולל וחזרה, התאמה לכוחות, שמירה ופתיחה בלי המחולל.
  * דורש engine/connector, את סביבת engine ו-dist-single. PY=<python>, SHOTS=<תיקייה>.
  */
+import { tab as goTab } from './shell.mjs';
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -17,7 +18,7 @@ const watch = (p, n) => { p.on('pageerror', (e) => errors.push(`${n}: ${e.messag
 const ok = (c, t) => { if (!c) throw new Error(`נכשל: ${t}`); }, shot = async (n, p = pg) => { if (process.env.SHOTS) await p.screenshot({ path: join(process.env.SHOTS, `${n}.png`) }); };
 const idle = async () => { await pg.waitForTimeout(200); await pg.waitForFunction(() => !document.querySelector('.busy')); }, btn = (n, exact = true) => pg.getByRole('button', { name: n, exact }).first(), quiet = async () => { await pg.waitForTimeout(250); await pg.waitForFunction(() => !/המחולל מחשב את הפרט/.test(document.body.innerText), null, { timeout: 120000 }); await idle(); };
 const part = async (n) => { await pg.locator('.panel .seg').first().getByText(n, { exact: true }).click(); await pg.waitForTimeout(80); };
-const joints = async () => { const t = pg.getByRole('tab', { name: 'מחברים' }); await ((await t.count()) ? t.first() : btn('מחברים')).click(); };
+const joints = () => goTab(pg, 'מחברים');
 const pick = async () => { for (const g of ['קורה לעמוד', 'ראש עמוד']) { const b = pg.getByRole('button', { name: new RegExp(`^${g}`) }).first(); if (await b.count() && await b.getAttribute('aria-expanded') !== 'true') await b.click(); } await pg.waitForTimeout(200); await shot('list'); await pg.locator('.list button', { hasText: 'IPE330' }).first().click(); };
 const save = async () => { const [d] = await Promise.all([pg.waitForEvent('download'), btn('שמירה').click()]), f = join(tmp, 'p.k27'); await d.saveAs(f); return JSON.parse(readFileSync(f, 'utf8')); };
 const open = async (o) => { const f = join(tmp, 'in.k27'); writeFileSync(f, JSON.stringify(o)); const [c] = await Promise.all([pg.waitForEvent('filechooser'), btn('פתיחה').click()]); await c.setFiles(f); await idle(); };
@@ -78,7 +79,7 @@ await step('סככה עם כלל לתושבות מהמחולל: אנליזה, ח
   await pg.goto(at); await pg.waitForTimeout(600); const seat = { type: 's.purlin', studio: { family: 'purlin', params: {}, options: {} } };
   await open({ schemaVersion: 1, app: 'construction-2027', id: 'prj-shed', meta: { name: 'סככה' }, objects: [{ id: 'S1', gen: 'shed', name: 'סככה', origin: { x: 0, y: 0, z: 0 }, rot: 0, params: { bays: [6000, 6000] } }], rules: { seat } });
   await joints(); await idle(); await pg.getByRole('button', { name: 'חישוב כולם במחולל' }).click(); await pg.getByRole('button', { name: 'חישוב כולם במחולל' }).waitFor({ state: 'detached', timeout: 120000 }); await idle(); let p = await save(); const n0 = Object.keys(p.details).length; ok(n0 > 0, 'הגאומטריה חושבה'); await shot('d1');
-  await pg.getByRole('button', { name: 'בדיקה', exact: true }).or(pg.getByRole('tab', { name: 'בדיקה' })).first().click(); await idle(); await pg.getByRole('button', { name: /^הפעלת / }).click(); for (let i = 0; i < 40; i++) { await pg.waitForTimeout(6000); await shot('d2'); const t = await pg.locator('.panel').innerText(); if (/בעיות חוסמות ייצור|אין בעיות חוסמות/.test(t)) break; }
+  await goTab(pg, 'בדיקה'); await idle(); await pg.getByRole('button', { name: /^הפעלת / }).click(); for (let i = 0; i < 40; i++) { await pg.waitForTimeout(6000); await shot('d2'); const t = await pg.locator('.panel').innerText(); if (/בעיות חוסמות ייצור|אין בעיות חוסמות/.test(t)) break; }
   p = await save(); const cases = Object.values(p.details).reduce((a, d) => a + Object.keys(d.strength.cases).length, 0); ok(cases > 10, `החוזק חושב אחרי האנליזה, ${cases}`); console.log('  פרטים', Object.keys(p.details).length, 'מצבי עומס', cases);
   const fix = pg.getByRole('button', { name: /^חיזוק אוטומטי של/ }); if (await fix.count()) { await fix.click(); await pg.getByText(/מחברים חוזקו|לא נמצא חיזוק/).first().waitFor({ timeout: 1500000 }); await pg.waitForTimeout(1500); await idle(); } p = await save(); const s = Object.values(p.joints).filter((j) => j.type === 's.purlin' && j.studio.options?.nb === 4).length; console.log('  תושבות שהוגדלו:', s); ok(s > 0, 'המחולל הגדיל תושבות'); await shot('d3');
 });

@@ -1,6 +1,12 @@
 import { steps } from './steps';
-import { useEffect, useState, useMemo } from 'react';
-import { exportName } from './name';
+import { useEffect, useState, useMemo, type CSSProperties } from 'react';
+import { commands } from './commands';
+import { ProjectTree } from './shell/ProjectTree';
+import { ActionBar, Header, Mark } from './shell/Shell';
+import { actionFor, comboOf } from './shell/keys';
+import { CTX_MAX, CTX_MIN, ctxOpen, setLayout, toggleCtx, treeOpen, useLayout } from './shell/layout';
+import { SheetsPanel, SheetsStage } from './panels/Sheets';
+import { CadIcon, Resizer } from './ui';
 import * as A from './actions';
 import { backups, download, forgetFile, openLinked, openProject, wasConverted, parseProject, restore, saveProject, EXT, type Backup } from './files';
 import { AnalysisPanel } from './panels/AnalysisPanel';
@@ -19,12 +25,11 @@ import { ModelPanel, startDraw } from './panels/ModelPanel';
 import { newProject } from '../model/defaults';
 import { effectiveGrid } from '../model/grid';
 import { ownerOf } from '../checks/centre';
-import { activeChecks, commit, get, goto, load, redo, saved, setUi, shownIssues, toast, undo, useStore, viewApi, type ViewKind, type Workspace } from './store';
+import { activeChecks, get, load, redo, saved, setUi, shownIssues, toast, undo, useStore, viewApi, type ViewKind } from './store';
 import { Btn } from './ui/kit';
 import { mtr } from './ui/text';
 import { Viewport } from './view/Viewport';
 
-const TABS: [Workspace, string][] = [['model', 'מודל'], ['envelope', 'מעטפת'], ['analysis', 'אנליזה'], ['joints', 'מחברים'], ['check', 'בדיקה'], ['make', 'ייצור']];
 const save = async (as = false) => { (document.activeElement as HTMLElement | null)?.blur(); try { const n = await saveProject(get().p, as); if (n) { saved(n); toast(`נשמר: ${n}`); } } catch (e) { toast(`השמירה נכשלה: ${(e as Error).message}`, true); } };
 const guard = () => !get().dirty || !get().m.elems.length || window.confirm('יש שינויים שלא נשמרו לקובץ. להמשיך בלי לשמור?');
 /** הפרויקט שהתוכנה הופעלה איתו. הכתובת מתנקה, כדי שרענון לא יחזיר גרסה ישנה על עבודה חדשה */
@@ -36,8 +41,11 @@ async function linked() {
 const open = async () => { if (!guard()) return; try { const r = await openProject(); if (r) { load(r.p, r.name); toast(wasConverted(r.p) ? `נפתח והומר לגרסה הנוכחית: ${r.name}. השמירה תבקש שם, כדי שהמקור יישאר` : `נפתח: ${r.name}`); } } catch (e) { toast((e as Error).message, true); } };
 const fresh = () => { if (guard()) { forgetFile(); load({ ...newProject(), settings: { ...newProject().settings, plant: get().p.settings.plant } }); } };
 
+const file = { save: (as?: boolean) => void save(as), open: () => void open(), fresh };
+
 export function App() {
-  const s = useStore((x) => x), { ui, p, m } = s, [ready, setReady] = useState(false), [phone, setPhone] = useState(matchMedia('(max-width: 760px)').matches), [panel, setPanel] = useState(true);
+  const s = useStore((x) => x), { ui, p, m } = s, [ready, setReady] = useState(false), [phone, setPhone] = useState(matchMedia('(max-width: 760px)').matches), lay = useLayout(), [width, setWidth] = useState(innerWidth), tree = treeOpen(lay, width), ctx = ctxOpen(lay);
+  useEffect(() => { const f = () => setWidth(innerWidth); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
   useEffect(() => {
     applyTheme(savedTheme());
     void restore().then(({ p: r, broken }) => { if (r && (r.objects.length || r.elements.length)) { load(r); toast('הפרויקט האחרון שוחזר'); } else if (broken) toast('לא ניתן לקרוא את העותק האחרון. הוא נשמר ברשימת העותקים הקודמים.', true); return linked(); }).finally(() => setReady(true));
@@ -47,14 +55,15 @@ export function App() {
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if(get().ui.connectionEditor)return;
-      const el = e.target as HTMLElement, typing = !!el.closest('input,select,textarea'), c = e.ctrlKey || e.metaKey, u = get().ui;
-      if (c && e.code === 'KeyS') { e.preventDefault(); void save(e.shiftKey); return; } if (c && e.code === 'KeyK' && !phone) { e.preventDefault(); setUi({ dialog: get().ui.dialog === 'actions' ? null : 'actions' }); return; } if (c && e.code === 'KeyO') { e.preventDefault(); void open(); return; }
-      if (phone) return;
-      if (c && e.code === 'KeyZ' && !typing) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; } if (c && e.code === 'KeyY' && !typing) { e.preventDefault(); redo(); return; }
-      if (c && e.code === 'KeyA' && !typing && u.ws === 'model' && !u.dialog) { e.preventDefault(); setUi({ sel: get().m.elems.map((x) => x.id), objId: null }); return; }
-      if (typing || u.dialog || c || e.altKey) return;
-      if (e.key === 'Delete' && u.ws === 'model') { if (u.sel.length) A.deleteElements(u.sel); else if (u.objId) A.deleteObj(u.objId); } else if (e.key === '?') setUi({ dialog: 'help' });
-      else if (!u.tool || u.tool.k !== 'draw') { if (e.code === 'KeyC') startDraw('column'); else if (e.code === 'KeyB') startDraw('beam'); else if (e.code === 'KeyD') startDraw('brace'); else if (e.code === 'KeyM') setUi({ tool: { k: 'measure' } }); else if (e.code === 'KeyF') viewApi.fit?.(); }
+      const el = e.target as HTMLElement, typing = !!el.closest('input,select,textarea'), u = get().ui, combo = comboOf(e), id = combo && actionFor(combo); if (!id) return;
+      const run = (f: () => void) => { e.preventDefault(); f(); }, chord = e.ctrlKey || e.metaKey || e.altKey;
+      // קובץ וחיפוש פועלים גם מתוך שדה ומתוך חלון
+      if (id === 'save' && chord) return run(() => void save()); if (id === 'saveas' && chord) return run(() => void save(true)); if (id === 'open' && chord) return run(() => void open()); if (id === 'find' && chord && !phone) return run(() => setUi({ dialog: u.dialog === 'actions' ? null : 'actions' }));
+      if (phone || typing) return; if (id === 'undo') return run(undo); if (id === 'redo') return run(redo); if (u.dialog) return;
+      if (id === 'all') { if (u.ws === 'model') run(() => setUi({ sel: get().m.elems.map((x) => x.id), objId: null })); return; }
+      if (id === 'delete') { if (u.ws === 'model') { if (u.sel.length) A.deleteElements(u.sel); else if (u.objId) A.deleteObj(u.objId); } return; }
+      if (id === 'help') return setUi({ dialog: 'help' }); if (u.tool?.k === 'draw' && !chord) return;
+      const c = commands(file).find((x) => x.id === id), why = c?.off?.(); if (!c) return; run(() => (why ? toast(why, true) : c.run()));
     };
     const leave = (e: BeforeUnloadEvent) => { if (get().dirty) e.preventDefault(); };
     const drop = async (e: DragEvent) => { e.preventDefault(); const f = e.dataTransfer?.files[0]; if (!f || !guard()) return; try { const r = parseProject(await f.text()); forgetFile(); load(r, f.name); } catch (x) { toast((x as Error).message, true); } }, over = (e: DragEvent) => e.preventDefault();
@@ -65,22 +74,20 @@ export function App() {
   const flow = useMemo(() => steps(s), [s.p, s.m, s.env, s.busy, s.failed, ui.ws]);
   if (phone) return <Phone empty={empty} errs={errs} />;
   return <div className="app">
-    <header className="top">
-      <div className="brand"><Mark /><input aria-label="שם הפרויקט" key={p.id + p.meta.name} defaultValue={p.meta.name} onBlur={(e) => { const name = exportName(e.target.value); if (name !== p.meta.name) commit((q) => ({ ...q, meta: { ...q.meta, name } })); }} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} /><small title={s.fileName ?? ''}>{s.dirty ? 'לא נשמר לקובץ' : s.fileName ? 'נשמר' : ''}</small></div>
-      <nav aria-label="שלבי עבודה">{TABS.map(([k, l]) => <button type="button" key={k} aria-current={ui.ws === k ? 'page' : undefined} onClick={() => goto(k)}>{l}{k === 'check' && errs > 0 ? <b className="badge">{errs}</b> : flow.state[k] === 'done' ? <i className="st done" role="img" aria-label="הושלם" /> : flow.state[k] === 'bad' ? <i className="st bad" role="img" aria-label="דורש טיפול" /> : null}</button>)}</nav>
-      <div className="acts"><button type="button" className="ask" onClick={() => setUi({ dialog: 'actions' })}><svg viewBox="0 0 20 20" aria-hidden><path d="M9 3.500a5.500 5.500 0 1 0 .1 0M13 13L17.500 17.500" /></svg><span>כל הפעולות</span><kbd dir="ltr">Ctrl+K</kbd></button><Btn kind="ghost" onClick={undo} disabled={!s.canUndo} title="ביטול (Ctrl+Z)"><svg className="ic" viewBox="0 0 20 20" aria-hidden><path d="M7 4L3.500 7.500L7 11M3.500 7.500H11.500a4.500 4.500 0 0 1 0 9H8" /></svg><span className="vh">ביטול</span></Btn><Btn kind="ghost" onClick={redo} disabled={!s.canRedo} title="חזרה (Ctrl+Y)"><svg className="ic" viewBox="0 0 20 20" aria-hidden><path d="M13 4L16.500 7.500L13 11M16.500 7.500H8.500a4.500 4.500 0 0 0 0 9H12" /></svg><span className="vh">חזרה</span></Btn><i /><Btn kind="ghost" onClick={fresh}>חדש</Btn><Btn kind="ghost" onClick={open} title="Ctrl+O">פתיחה</Btn><Btn onClick={() => save()} title="Ctrl+S">שמירה</Btn><i /><Btn kind="ghost" onClick={() => setUi({ dialog: 'basis' })} title="תקנים, עומסים, מקדמים וגבולות">הגדרות הנדסיות</Btn><Btn kind="ghost" onClick={() => setUi({ dialog: 'settings' })}>הגדרות</Btn><Btn kind="ghost" onClick={() => setUi({ dialog: 'help' })} title="קיצורים ועזרה">?</Btn></div>
-    </header>
-    <main className={panel ? '' : 'wide'}>
-      {panel && <div className="side"><aside className="panel" aria-label="הגדרות">{ui.ws === 'model' ? <ModelPanel /> : ui.ws === 'joints' ? <JointPanel /> : ui.ws === 'analysis' ? <AnalysisPanel /> : ui.ws === 'envelope' ? <EnvelopePanel /> : ui.ws === 'check' ? <CheckPanel /> : <MakePanel />}</aside>{!empty && flow.next && <div className="next" role="status"><small>הצעד הבא</small><p>{flow.next.text}</p>{flow.next.label && <Btn small kind="main" onClick={flow.next.go}>{flow.next.label}</Btn>}</div>}</div>}
-      <div className="stage"><Viewport readOnly={false} /><button type="button" className="fold" onClick={() => setPanel(!panel)} aria-label={panel ? 'הסתרת החלונית' : 'הצגת החלונית'} title={panel ? 'הסתרת החלונית' : 'הצגת החלונית'}><i className={panel ? 'chev r' : 'chev'} /></button>
+    <Header errs={errs} flow={flow.state} /><ActionBar file={file} flow={flow.state} errs={errs} />
+    <main className={`${tree ? 'has-tree' : ''} ${ctx ? 'has-ctx' : ''}`} style={{ '--w': `${lay.width}px` } as CSSProperties}>
+      <ProjectTree open={tree} width={width} />
+      <div className="stage"><Viewport readOnly={false} /><button type="button" className="fold" onClick={toggleCtx} aria-expanded={ctx} aria-label={ctx ? 'הסתרת החלונית' : 'הצגת החלונית'} title={ctx ? 'הסתרת החלונית' : 'הצגת החלונית'}><i className={ctx ? 'chev' : 'chev r'} /></button>
         <ViewBar /><Tools />{ui.build !== 'move' && <PlateEditor />}{ui.jointId && !ui.partId && !ui.lib && !ui.build && <AltStrip id={ui.jointId} />}
         <Stale />
         {ui.solo && <div className="banner">מוצגים רק {ui.solo.length} אלמנטים<Btn small onClick={() => setUi({ solo: null })}>הצגת הכול</Btn></div>}
         {empty && <div className="start"><div><h1>מה בונים?</h1><p>בוחרים מבנה ומשנים מידות, או מציירים חופשי. המחברים, השרטוטים וקובצי החיתוך נוצרים מהמודל.</p><GenGrid /><p className="alt"><button type="button" className="lnk" onClick={open}>פתיחת פרויקט קיים</button></p><Backups /></div></div>}
+        {ui.ws === 'sheets' && !empty && <SheetsStage />}
       </div>
+      {ctx && <div className="side"><Resizer label="רוחב החלונית" value={lay.width} min={CTX_MIN} max={CTX_MAX} onChange={(w) => setLayout({ width: w })} onReset={() => setLayout({ width: CTX_MIN })} />{(ui.ws === 'analysis' || ui.ws === 'check') && <p className="pre"><CadIcon name="review" size={15} />טרום-תכן – לאשר מול מהנדס</p>}<aside className="panel" aria-label="הגדרות">{ui.ws === 'model' ? <ModelPanel /> : ui.ws === 'joints' ? <JointPanel /> : ui.ws === 'analysis' ? <AnalysisPanel /> : ui.ws === 'envelope' ? <EnvelopePanel /> : ui.ws === 'check' ? <CheckPanel /> : ui.ws === 'sheets' ? <SheetsPanel /> : <MakePanel />}</aside>{!empty && flow.next && <div className="next" role="status"><small>הצעד הבא</small><p>{flow.next.text}</p>{flow.next.label && <Btn small kind="main" onClick={flow.next.go}>{flow.next.label}</Btn>}</div>}</div>}
       {ui.ws === 'joints' && ui.lib && <LibraryView v={ui.lib} />}
     </main>
-    {ui.dialog === 'gallery' && <Gallery />}{ui.dialog === 'settings' && <SettingsDialog />}{ui.dialog === 'basis' && <BasisDialog />}{ui.dialog === 'sheets' && <SheetsDialog />}{ui.dialog === 'help' && <HelpDialog />}{ui.dialog === 'actions' && <ActionsDialog file={{ save: (as) => void save(as), open: () => void open(), fresh }} />}
+    {ui.dialog === 'gallery' && <Gallery />}{ui.dialog === 'settings' && <SettingsDialog />}{ui.dialog === 'basis' && <BasisDialog />}{ui.dialog === 'sheets' && <SheetsDialog />}{ui.dialog === 'help' && <HelpDialog />}{ui.dialog === 'actions' && <ActionsDialog file={file} />}
     <ConnectionEditorHost />
     <Toast />
   </div>;
@@ -96,7 +103,6 @@ function Backups() {
   return <div className="copies"><h2>עותקים קודמים במחשב הזה</h2><ul>{l.map((b) => <li key={b.id}><button type="button" className="lnk" onClick={() => take(b)}>{b.name}</button><small>{new Date(b.at).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' })}</small></li>)}</ul></div>;
 }
 function Toast() { const t = useStore((s) => s.ui.toast); return <div className={`toast ${t ? 'on' : ''} ${t?.bad ? 'bad' : ''}`} role="status" aria-live="polite">{t?.text}{t?.undo && <button type="button" onClick={() => { undo(); setUi({ toast: null }); }}>ביטול</button>}</div>; }
-const Mark = () => <svg className="mark" viewBox="0 0 32 32" aria-hidden><path d="M4 5H28V10H19V22H28V27H4V22H13V10H4Z" /></svg>;
 
 function ViewBar() {
   const ui = useStore((s) => s.ui), p = useStore((s) => s.p), g = effectiveGrid(p), v = ui.view, key = v.k === '3d' ? '3d' : v.k === 'plan' ? `p${v.z}` : `${v.k}${v.at}`, set = (k: string) => { const n = Number(k.slice(1)), w: ViewKind = k === '3d' ? { k: '3d' } : k[0] === 'p' ? { k: 'plan', z: n } : { k: k[0] as 'x' | 'y', at: n }; setUi({ view: w, ...(w.k === 'plan' ? { level: w.z } : {}) }); };
