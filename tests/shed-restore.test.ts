@@ -61,7 +61,7 @@ describe('Structure Restore 8: actual native model, not an overlay',()=>{
  });
  it('reports actual consecutive grid dimensions in 3D and elevation, independent of names or order',()=>{
   const g={x:[{label:'B',pos:5000},{label:'A',pos:0},{label:'C',pos:12000}],y:[{label:'2',pos:6400},{label:'1',pos:0}],levels:[]};
-  expect(axisDimensions(g,{k:'3d'},1000).map(d=>d.text)).toEqual(['5.00 m','7.00 m','6.40 m']);expect(axisDimensions(g,{k:'y',at:0},1000).map(d=>d.text)).toEqual(['5.00 m','7.00 m']);expect(axisDimensions({...g,x:[{label:'A',pos:0},{label:'B',pos:5005}]},{k:'y',at:0},1000)[0]!.text).toBe('5.005 m');
+  expect(axisDimensions(g,{k:'3d'},1000).map(d=>d.text)).toEqual(['5000','7000','6400']);expect(axisDimensions(g,{k:'y',at:0},1000).map(d=>d.text)).toEqual(['5000','7000']);expect(axisDimensions({...g,x:[{label:'A',pos:0},{label:'B',pos:5005}]},{k:'y',at:0},1000)[0]!.text).toBe('5005');
  });
 });
 

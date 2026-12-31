@@ -20,8 +20,8 @@ import { Scene3, type Palette, type Snap } from './scene';
 const palette = (): Palette => { const s = getComputedStyle(document.documentElement), c = (k: string) => s.getPropertyValue(`--v-${k}`).trim(); return { bg: c('bg'), bg2: c('bg2'), grid: c('grid'), edge: c('edge'), steel: c('steel'), light: c('light'), second: c('second'), plate: c('plate'), bolt: c('bolt'), select: c('select'), ok: c('ok'), warn: c('warn'), bad: c('bad'), none: c('none') }; };
 
 /** חלון התצוגה: בחירה, ציור, הזזה ומדידה */
-import {livePlan} from '../control18'
-function displayUi(p:ReturnType<typeof get>['p'],u:ReturnType<typeof get>['ui'],ro:boolean){return !ro&&livePlan(p,u)?{...u,show:{...u.show,axisDims:false}}:u}
+import {livePlan,gridPlan} from '../control18'
+function displayUi(p:ReturnType<typeof get>['p'],u:ReturnType<typeof get>['ui'],ro:boolean){return !ro&&(livePlan(p,u)||gridPlan(p,u))?{...u,show:{...u.show,axisDims:false}}:u}
 export function Viewport({ readOnly }: { readOnly: boolean }) {
   const axis17=useRef<SVGSVGElement>(null)
   const cv = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null), tags = useRef<HTMLDivElement>(null), pins = useRef<HTMLDivElement>(null), sc = useRef<Scene3 | null>(null);
@@ -128,7 +128,7 @@ export function Viewport({ readOnly }: { readOnly: boolean }) {
   const a = pts.current[0], b = pts.current[1] ?? target(), delta = a && b ? sub(b, a) : null;
   return <div className={`vp ${ui.tool ? 'tooling' : ''}`} ref={box}>
     <canvas ref={cv} aria-label="תצוגת המודל" onPointerDown={(e) => { if (e.button === 2) right.current = { x: e.clientX, y: e.clientY }; const q = xy(e), bx = e.shiftKey && e.button === 0 && !ui.tool && ui.ws === 'model' && !readOnly; down.current = { ...q, box: bx }; if (bx) sc.current!.ctl.enabled = false; else if (e.button === 0 && !readOnly && sc.current && grab(sc.current, q.x, q.y)) e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={move} onPointerUp={(e) => { if (e.button === 2) context(e); up(e); }} onPointerLeave={() => { sc.current?.hover(null); setHover(''); }} onDoubleClick={dbl} onContextMenu={(e) => { e.preventDefault(); if (ui.tool && !pts.current.length) setUi({ tool: null }); else { pts.current = []; draw(); } }} />
-    {!readOnly&&!ui.mode18&&ui.ws==='model'&&!ui.tool&&ui.view.k==='3d'&&ui.sel.length===1&&ui.show.axisDims&&<svg className="axis17" ref={axis17}><path fill="none" stroke="#007773" strokeWidth="1.6"/><g role="button" tabIndex={0} aria-label="עריכת אורך ציר" style={{pointerEvents:'auto',cursor:'pointer'}} onClick={()=>setUi({inspect23:'length'})} onKeyDown={e=>{if(e.key==='Enter')setUi({inspect23:'length'})}}><rect x="-79"  y="-14" width="158" height="28" rx="6" fill="#113850" stroke="#7fd4d0"/><text textAnchor="middle" direction="rtl" y="5" fill="white" fontWeight="600" fontSize="14"/></g></svg>}
+    {!readOnly&&!ui.mode18&&ui.ws==='model'&&!ui.tool&&ui.view.k==='3d'&&ui.sel.length===1&&ui.show.axisDims&&<svg className="axis17" ref={axis17}><path fill="none" stroke="#007773" strokeWidth="1.6"/><g role="button" tabIndex={0} aria-label="עריכת אורך ציר" style={{pointerEvents:'auto',cursor:'pointer'}} onClick={()=>setUi({inspect23:'length'})} onKeyDown={e=>{if(e.key==='Enter')setUi({inspect23:'length'})}}><rect x="-79"  y="-11" width="60" height="22" rx="3"/><text textAnchor="middle" direction="ltr" y="5" fill="white" fontWeight="600" fontSize="14"/></g></svg>}
     <div className="tags" ref={tags} aria-hidden dir="ltr" /><div className="pins" ref={pins} aria-hidden dir="ltr" />{ui.jointId && ui.dims && !ui.partId && !ui.lib && !ui.put && <DimLayer id={ui.jointId} readOnly={readOnly} redraw={() => sc.current?.draw()} />}
     {menu && <ElementMenu key={`${menu.id}${menu.x}`} {...menu} onClose={() => setMenu(null)} />}
     {rect && <div className="lasso" style={{ left: rect[0], top: rect[1], width: rect[2], height: rect[3] }} />}

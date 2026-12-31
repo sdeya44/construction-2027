@@ -5,7 +5,7 @@ export type AxisDimension={a:Vec3;b:Vec3;label:Vec3;text:string;tick:Vec3};
 export function axisDimensions(g:Grid,w:ViewKind,pad:number):AxisDimension[]{
  const out:AxisDimension[]=[],x=[...new Set(g.x.map(a=>a.pos))].sort((a,b)=>a-b),y=[...new Set(g.y.map(a=>a.pos))].sort((a,b)=>a-b),minX=Math.min(0,...x),minY=Math.min(0,...y),z=w.k==='plan'?w.z:0;
  const chain=(v:number[],at:(q:number)=>Vec3,tick:Vec3)=>{
-  for(let i=1;i<v.length;i++){const a=v[i-1]!,b=v[i]!;if(b-a<1)continue;out.push({a:at(a),b:at(b),label:at((a+b)/2),text:((b-a)/1000).toFixed(Math.abs((b-a)/10-Math.round((b-a)/10))<1e-6?2:3)+' m',tick});}
+  for(let i=1;i<v.length;i++){const a=v[i-1]!,b=v[i]!;if(b-a<1)continue;out.push({a:at(a),b:at(b),label:at((a+b)/2),text:String(+(b-a).toFixed(1)),tick});}
  };
  if(w.k==='3d'||w.k==='plan'){
   chain(x,t=>v3(t,minY-pad*.65,z),v3(0,pad*.08,0));

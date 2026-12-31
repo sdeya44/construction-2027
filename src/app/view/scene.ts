@@ -324,7 +324,10 @@ export class Scene3 {
       const d = (dir ?? this.persp.position.clone().sub(this.ctl.target)).normalize(); if (!Number.isFinite(d.x) || d.lengthSq() < 0.5) d.set(-0.55, -0.9, 0.5).normalize();
       // המרחק הקטן ביותר שבו כל פינות התיבה בתוך המסך
       const up = new THREE.Vector3(0, 0, 1), rt = up.clone().cross(d); if (rt.lengthSq() < 1e-4) rt.set(1, 0, 0); rt.normalize(); const u = d.clone().cross(rt), tv = Math.tan((this.persp.fov * Math.PI) / 360) * 0.86; let D = 300;
-      for (let i = 0; i < 8; i++) { const q = new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).sub(c), z = q.dot(d); D = Math.max(D, z + Math.abs(q.dot(u)) / tv, z + Math.abs(q.dot(rt)) / (tv * r)); }
+      const need = (q: THREE.Vector3) => { const z = q.sub(c).dot(d); D = Math.max(D, z + Math.abs(q.dot(u)) / tv, z + Math.abs(q.dot(rt)) / (tv * r)); };
+      for (let i = 0; i < 8; i++) need(new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z));
+      // גם שרשראות המידות שלפני המבנה נכנסות למסך
+      const st = get().ui; if (!ids && st.ws === 'model' && st.show.grid && st.show.axisDims !== false && this.grid.x.length + this.grid.y.length > 1) { const g = this.gridBox(), e = this.pad() * 2; for (const [x, y] of [[g.x0 - e, g.y0], [g.x0 - e, g.y1], [g.x0, g.y0 - e], [g.x1, g.y0 - e]] as const) need(new THREE.Vector3(x, y, 0)); }
       this.ctl.target.copy(c); this.persp.position.copy(c).addScaledVector(d, D);
     } else {
       const pl = v.k === 'plan', w = v.k === 'x' ? s.y : s.x, h = pl ? s.y : s.z, k = Math.max(h / 2, w / 2 / r) * 1.22 + this.pad() * 1.3; Object.assign(this.ortho, { top: k, bottom: -k, left: -k * r, right: k * r, zoom: 1 });

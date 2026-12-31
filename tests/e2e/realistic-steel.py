@@ -26,13 +26,13 @@ with sync_playwright() as pw:
  p.add_init_script('delete window.showOpenFilePicker;delete window.showSaveFilePicker')
  p.goto((root/'dist-single/index.html').as_uri(),wait_until='load',timeout=90000)
  load(p,'structure-restore-demo.k27')
- expect(p.locator('.tags .axis-dim').filter(has_text='4.00 m')).to_be_visible()
+ expect(p.locator('.marks18').get_by_text('4000',exact=True)).to_be_visible()
  expect(p.locator('.nogl')).to_have_count(0)
  baseline=save(p)
  screenshot(p,'light-main.jpg')
  # Front and shaded 3D model share the same accurate members and axis chains.
  btn(p,'חזית').click();p.wait_for_timeout(400);screenshot(p,'elevation.jpg')
- btn(p,'איזומטרי').click();p.wait_for_timeout(400)
+ btn(p,'ISO').click();p.wait_for_timeout(400)
  # Selected geometry remains identifiable in orange.
  p.locator('.panel .list button').filter(has_text='סככה 10').first.click()
  screenshot(p,'selected.jpg')

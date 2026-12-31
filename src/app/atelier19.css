@@ -24,10 +24,10 @@
 .cad17 .nbottom>div+div button:last-child,.cad17 .stage .oneLaunch,.cad17 .notice18 button,.cad17 .edit18 button[type=submit]{background:var(--accent);color:var(--accent-ink);border:0}
 .cad17 .stage .oneLaunch{padding:8px 14px;font-weight:600}
 .cad17 .nlinks button{background:var(--panel);font-size:13px}.cad17 .nlinks button:hover{background:var(--tint)}
-.cad17 .nlinks button b,.cad17 .marks18 button{background:var(--panel);color:var(--accent);border-color:var(--accent)}
+.cad17 .nlinks button b,.cad17 .marks18.nodes button{background:var(--panel);color:var(--accent);border-color:var(--accent)}
 .cad17 .marks18 path{stroke:var(--v-dim)}
-.cad17 .marks18 button:hover{background:var(--accent);color:var(--accent-ink)}
-.cad17 .axis17 path{stroke:var(--accent)}.cad17 .axis17 rect{fill:var(--panel);stroke:var(--accent)}.cad17 .axis17 text{fill:var(--accent)}
+.cad17 .marks18 button:hover,.cad17 .marks18 button:focus-visible{background:var(--accent);color:var(--accent-ink)}
+.cad17 .axis17 path{stroke:var(--accent)}.cad17 .axis17 rect{fill:var(--v-bg);fill-opacity:.88}.cad17 .axis17 text{fill:var(--accent)}
 .cad17 .orient17 path.lit{fill:var(--accent);stroke:var(--line2)}
 .cad17 .orient17 path:not(.lit){fill:var(--soft);stroke:var(--mut)}
 .cad17 .orient17{top:13px;left:13px}.cad17 .stage .bar.view{top:13px}
@@ -41,6 +41,5 @@
 .profile19 span{position:absolute;left:0;bottom:0;background:var(--panel);font-size:10px;color:var(--mut);padding:2px 5px;border-radius:4px}
 .cad17 .stage .quick18{border-color:var(--line2)}
 @container(max-width:485px){.quad19{top:77px;left:12px}.cad17 .key18{top:122px}.cad17 .orient17 button{min-width:32px}}
-.cad17 .marks18.dimensions button[data-key^="gap"]{width:56px;font:600 12px Arial;direction:ltr;height:24px;border-inline-start:1px solid var(--accent);border-bottom:2px solid var(--accent);padding:0}
 .cad17 .edit18{max-width:330px;width:90%}
 .cad17 .edit18 select{background:var(--soft);color:var(--ink);border:1px solid var(--line);padding:7px}

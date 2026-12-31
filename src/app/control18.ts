@@ -76,8 +76,12 @@ export function parameter18(o:StructObj,h:Handle18,n:number,all=false):[string,n
 }
 
 // One dimension owner for the desktop 3D model.
-export function livePlan(p:import('../model/types').Project,ui:import('./store').Ui){
- if(ui.slice22||ui.ws!=='model'||ui.lib||ui.tool||ui.view.k!=='3d'||ui.jointId||ui.partId)return false
+type P=import('../model/types').Project;type U=import('./store').Ui
+const open3d=(ui:U)=>!(ui.slice22||ui.ws!=='model'||ui.lib||ui.tool||ui.view.k!=='3d'||ui.jointId||ui.partId)
+/** שרשראות צירים לקריאה, למבנה שאין לו מידות סככה לעריכה */
+export function gridPlan(p:P,ui:U){return open3d(ui)&&!ui.mode18&&ui.show.grid&&ui.show.axisDims!==false&&!livePlan(p,ui)&&p.objects.length+p.elements.length>0}
+export function livePlan(p:P,ui:U){
+ if(!open3d(ui))return false
  if(ui.mode18==='dims')return true
  return !ui.mode18&&ui.show.grid&&ui.show.axisDims!==false&&p.objects.length===1&&dimensions18(p.objects[0]!,true).length>0
 }
