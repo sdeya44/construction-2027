@@ -30,7 +30,7 @@ describe('מפתחים לשקיעה', () => {
   it('עמוד עם חיבור המשך נמדד עד הראש, ולא עד החיבור', () => {
     const q = { ...p, splices: { 'S1/F1.C0': [2500] } }, d = derive(q), B = buildAnalysisModel(q, d).model, c = B.spans.filter((s) => s.role === 'column' && s.members[0]!.startsWith('S1/F1.C0')); expect(c).toHaveLength(1); expect(c[0]!.members).toHaveLength(2); expect(c[0]!.L).toBeCloseTo(of(M, 'S1/F1.C0')[0]!.L, 0);
   });
-  it('אלמנט שלא זוהתה לו תמיכה אינו נעלם: הוא נספר כחסר', () => { const none = { ...M, spans: M.spans.filter((s) => !s.members.includes('S1/E0.0')) }; expect(unspanned(M)).toEqual([]); expect(unspanned(none)).toEqual(['S1/E0.0']); expect(matchForces(parseForces(JSON.stringify(resultsOf(M))), { model: none, problems: [], notes: [] }, new Map([...m.joints].map(([k, j]) => [k, [j.site.sec.id, ...(j.site.sec2 ? [j.site.sec2.id] : [])]]))).sag).toEqual({ lost: 1, of: M.spans.length }); });
+  it('אלמנט שלא זוהתה לו תמיכה אינו נעלם: הוא נספר כחסר', () => { const none = { ...M, spans: M.spans.filter((s) => !s.members.includes('S1/E0.0')) }; expect(unspanned(M)).toEqual([]); expect(unspanned(none)).toEqual(['S1/E0.0']); expect(matchForces(parseForces(JSON.stringify(resultsOf(M))), { model: none, problems: [] }, new Map([...m.joints].map(([k, j]) => [k, [j.site.sec.id, ...(j.site.sec2 ? [j.site.sec2.id] : [])]]))).sag).toEqual({ lost: 1, of: M.spans.length }); });
 });
 
 describe('גבולות שקיעה', () => {

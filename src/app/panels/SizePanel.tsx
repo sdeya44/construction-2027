@@ -18,7 +18,7 @@ export function SizePanel() {
   </li>;
   return <Section title="הפרופילים מול הכוחות">
     {z.state !== 'idle' ? <div className="run" role="status"><b>{z.state === 'looking' ? `${z.round ? `סבב ${z.round + 1}. ` : ''}בודק: ${z.label || 'מכין'}` : `סבב ${z.round}: מחיל ומריץ אנליזה`}</b><progress max={z.total || 1} value={z.done} aria-label="התקדמות ההתאמה" />{z.state === 'looking' && <Btn small onClick={cancelSizing}>הפסקה</Btn>}</div>
-      : !list ? <><p className="note">התוכנה בודקת בכל מקום את הפרופילים מאותה סדרה, ומציעה את הקל ביותר שעומד. פרופיל שכבר מתאים נשאר.</p><Btn disabled={busy || !m.forcesValid} onClick={() => { setSkip(new Set()); void look(); }}>הצעת פרופילים</Btn></>
+      : !list ? <><p className="note">התוכנה בודקת בכל מקום את הפרופילים מאותה סדרה, {p.forces?.report?.combos.some((c) => !c.ok) ? 'ומציעה חיזוק למה שלא עומד. כל עוד חסרים צירופים, שום פרופיל אינו מוקטן.' : 'ומציעה את הקל ביותר שעומד. פרופיל שכבר מתאים נשאר.'}</p><Btn disabled={busy || !m.forcesValid} onClick={() => { setSkip(new Set()); void look(); }}>הצעת פרופילים</Btn></>
         : <><ul className="sz">{[...list].sort((a, b) => Number(b.state === 'fail') - Number(a.state === 'fail') || Number(!!b.to) - Number(!!a.to)).map(row)}</ul>
           {go.length > 0 ? <><p className="note">{go.length === 1 ? 'החלפה אחת' : `${go.length} החלפות`}, {kg > 0 ? 'תוספת' : 'חיסכון'} של {he(Math.abs(kg))} ק״ג. זו הערכה לפי הכוחות הנוכחיים. פרופיל אחר משנה את הכוחות, ולכן ההחלה מריצה אנליזה ובודקת שוב.</p><Btn kind="main" disabled={busy} onClick={() => void applyAndRun(go)}>החלה והרצת אנליזה</Btn></> : <p className="note">{list.some((x) => x.state === 'fail') ? 'אין החלפה בתוך אותה סדרה. ההסבר ליד כל שורה.' : 'אין מה לשנות.'}</p>}</>}
   </Section>;

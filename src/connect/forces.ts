@@ -150,8 +150,13 @@ export function readReport(o: { report?: unknown }): AnalysisReport | null {
   const n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
   return {
     status: r.status!, check: String(r.check ?? ''), facts: list(r.facts), notes: list(r.notes), reasons: list(r.reasons),
-    combos: r.combos.map((c) => ({ id: String(c.id), kind: c.kind === 'sls' ? 'sls' : 'uls', text: String(c.text ?? ''), ok: c.ok === true, ...(c.why ? { why: String(c.why) } : {}), ...(c.stay ? { stay: String(c.stay) } : {}), ...(c.only === 'purlin' || c.only === 'clad' || c.only === 'line' ? { only: c.only } : {}), d: n(c.d), drift: n(c.drift), slack: n(c.slack), amp: n(c.amp), residual: n(c.residual), diff: c.diff ? { N: n(c.diff.N), M: n(c.diff.M), d: n(c.diff.d) } : null })),
+    combos: r.combos.map((c) => ({ id: String(c.id), kind: c.kind === 'sls' ? 'sls' : 'uls', text: String(c.text ?? ''), ok: c.ok === true, ...(c.why ? { why: String(c.why) } : {}), ...(c.stay ? { stay: String(c.stay) } : {}), ...(c.member ? { member: String(c.member) } : {}), ...(c.only === 'purlin' || c.only === 'clad' || c.only === 'line' ? { only: c.only } : {}), d: n(c.d), drift: n(c.drift), slack: n(c.slack), amp: n(c.amp), residual: n(c.residual), diff: c.diff ? { N: n(c.diff.N), M: n(c.diff.M), d: n(c.diff.d) } : null })),
   };
+}
+
+/** האלמנטים שקרסו בצירופים שנכשלו */
+export function collapsed(f: Pick<ForceSet, 'report'> | null): Map<string, AnalysisReport['combos']> {
+  const out = new Map<string, AnalysisReport['combos']>(); for (const c of f?.report?.combos ?? []) if (!c.ok && c.member) (out.get(c.member) ?? out.set(c.member, []).get(c.member)!).push(c); return out;
 }
 
 const NUM = ['N', 'Vy', 'Vz', 'Mx', 'My', 'Mz'] as const;
@@ -163,13 +168,16 @@ export function parseForces(text: string): Omit<ForceSet, 'at'> {
   if (o.units?.force !== 'kN' || o.units.moment !== 'kNm') throw new Error('היחידות בקובץ חייבות להיות kN ו-kNm');
   if (typeof o.modelKey !== 'string' || !o.modelKey) throw new Error('חסרה בקובץ חתימת המודל');
   const report = readReport(o);
-  if (report && (report.status !== 'ok' || report.combos.some((c) => !c.ok))) throw new Error(`האנליזה לא הושלמה: ${report.reasons.join('. ') || 'יש צירופים שנכשלו'}`);
-  if (!Array.isArray(o.ends) || !o.ends.length) throw new Error('אין כוחות בקובץ');
+  const stop = (why = ''): never => { throw new Error(`האנליזה לא הושלמה: ${report!.reasons.join('. ') || why || 'יש צירופים שנכשלו'}`); };
+  // צירופים שהושלמו נקלטים גם כשאחרים נכשלו, והתוצאה חלקית. פער בין המנועים אינו נקלט, וגם לא דוח שסותר את עצמו
+  const lost = new Set(report?.combos.filter((c) => !c.ok).map((c) => c.id) ?? []); if (report && (report.status === 'mismatch' || (report.status === 'ok') !== !lost.size)) stop();
+  if (!Array.isArray(o.ends) || !o.ends.length) { if (lost.size) stop(); throw new Error('אין כוחות בקובץ'); }
   const joints: Record<string, EndForces[]> = {}, seen = new Set<string>();
   for (const [i, x] of (o.ends as Record<string, unknown>[]).entries()) {
     const at = `שורה ${i + 1}`;
     if (!x || typeof x.joint !== 'string' || typeof x.member !== 'string' || typeof x.combo !== 'string' || !x.combo) throw new Error(`${at}: חסר צומת, אלמנט או צירוף`);
     for (const k of NUM) if (typeof x[k] !== 'number' || !Number.isFinite(x[k])) throw new Error(`${at}: הרכיב ${k} חסר או אינו מספר`);
+    if (lost.has(x.combo)) throw new Error(`${at}: יש כוחות לצירוף ${x.combo}, שלפי הדוח לא הושלם`);
     const id = JSON.stringify([x.joint, x.member, x.combo]); if (seen.has(id)) throw new Error(`${at}: אותו קצה מופיע פעמיים באותו צירוף`); seen.add(id);
     (joints[x.joint] ??= []).push({ member: x.member, combo: x.combo, ...(Object.fromEntries(NUM.map((k) => [k, x[k]])) as Pick<EndForces, (typeof NUM)[number]>) });
   }

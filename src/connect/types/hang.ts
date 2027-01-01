@@ -49,12 +49,12 @@ export const hangLug: ConnType = {
   fits(s) {
     const no = base(s); if (no) return no; const m = view(s.main!), d = boltD(common(s).S);
     if (!m.s.isI) return 'מיועד לקורה מסוג I או H'; const q = lug(s, new P({ d, e: edgeFor(d) }));
-    if (Math.abs(dot(q.a.f.u, m.f.u)) < 0.98 || q.cos < 0.97) return 'מיועד לקורה בשיפוע של עד 14 מעלות, שהפטות מקבילות לה';
+    if (Math.abs(dot(q.a.f.u, m.f.u)) < 0.98 || q.cos < 0.9396) return 'מיועד לקורה בשיפוע של עד 20 מעלות, שהפטות מקבילות לה';
     return q.y < edgeFor(d) + 10 ? 'קצה הזוויתן קרוב מדי לאגף הקורה' : q.y > 200 ? 'קצה הזוויתן רחוק מדי מהקורה' : q.x - m.s.b / 2 > 80 ? 'פטות הקיר רחוקות מדי מאגף הקורה' : q.W < 40 ? 'אין מקום לריתוך האוזן' : null;
   },
   build(b, p) {
-    const q = lug(b.site, p), t = p.n('t'), d = p.n('d'), mid = add(q.O, scale(q.n, t / 2)), lift = (Math.abs(dot(sub(mid, q.m.m.start), q.m.f.v)) - q.m.s.h / 2) / q.cos, pts = rect(q.w0, 0, q.xe, q.H + lift), right = dot(cross(q.X, q.Y), q.n) > 0;
-    const pl = b.plate({ key: 'l', desc: 'אוזן לתליית פטות', /* אמצע עובי הפלטה נוגע באגף המשופע */ o: add(mid, scale(q.Y, -lift)), x: q.X, y: q.Y, t, contour: right ? pts : [...pts].reverse() });
+    const q = lug(b.site, p), t = p.n('t'), d = p.n('d'), mid = add(q.O, scale(q.n, t / 2)), lift = (Math.abs(dot(sub(mid, q.m.m.start), q.m.f.v)) - q.m.s.h / 2 - Math.max(0, (t / 2) * Math.sqrt(1 - q.cos ** 2) - 0.8)) / q.cos, pts = rect(q.w0, 0, q.xe, q.H + lift), right = dot(cross(q.X, q.Y), q.n) > 0;
+    const pl = b.plate({ key: 'l', desc: 'אוזן לתליית פטות', /* אמצע עובי הפלטה נוגע באגף המשופע. בשיפוע תלול היא יורדת מעט, כדי שהפינה לא תחדור לאגף */ o: add(mid, scale(q.Y, -lift)), x: q.X, y: q.Y, t, contour: right ? pts : [...pts].reverse() });
     b.weld(q.m.m.id, pl.id, p.n('a'), b.at(pl, q.w0, 0), b.at(pl, q.w1, 0), 2 * q.W);
     b.bolt('B1', add(q.back, scale(q.n, -q.S.tw)), q.n, d, q.S.tw + t, [q.a.m.id, pl.id]); b.cut(q.a.m, b.site.end, add(q.at, scale(q.D, -p.n('e'))), q.D);
   },

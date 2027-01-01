@@ -155,6 +155,8 @@ export const shed: Generator = {
         if (roof) { const c = c0 + (top % 2 ? 30 : -30); put(`${key}${name}.T`, pt(c, gap > 160 ? zs[top]! : zs[top - 1]!), add(at(c, roof(c) - 45), scale(n, (Q.h + sh.b) / 2))); return; }
         // האלכסון מתחיל בפטה רחוקה מספיק, כדי שלא יהיה שטוח
         let hi = top; while (hi > 1 && busy(hi)) hi--; if (busy(hi)) hi = top; let low = hi - 1; while (low > 0 && zs[hi]! - zs[low]! < 0.15 * l) low--;
+        // קיר נמוך: האלכסון היורד מתחיל מעל תחילת העולה, והם היו מצטלבים. שניהם יוצאים מאותה פטה, כל עוד העולה משופע מספיק (3:10)
+        let up = 1; while (up < top && zs[up]! - zs[0]! < 0.15 * l) up++; const flat = !!NL && up > low && up < hi && zs[hi]! - zs[up]! >= 0.3 * Math.min(c0, l - c0); if (flat) low = up;
         for (const k of sides) {
           // פטה שהאלכסון מדלג עליה ויש בה מוט תמיכה: הקצה זז מהנושא עד שהאלכסון עובר מחוץ למוט
           const e = tip(k, hi), rest = (s: number) => (k ? l - half[1] - s : s - half[0]), A = rest(off(k, 110)); let d = rest(e);
@@ -162,9 +164,9 @@ export const shed: Generator = {
           put(`${key}${name}.D${'AB'[k]!}`, pt(off(k, 110), zs[low]!), pt(k ? l - half[1] - d : half[0] + d, zs[hi]!));
         }
         // לכיוון השני: עד הפטה הראשונה
-        if (NL) { let up = 1; while (up < top && zs[up]! - zs[0]! < 0.15 * l) up++; for (const k of sides) {
+        if (NL) { for (const k of sides) {
           // מוט תמיכה בפטה הראשונה: אלכסון משופע מספיק עובר מעליו. אלכסון שטוח מתחיל מעבר לו
-          const from = off(k, up === low ? 200 : 110), side = half[k]!, d0 = k ? l - side - tip(k, 0) : tip(k, 0) - side, A = k ? l - side - from : from - side, over = stay(0) && !busy(0) && ((250 - d0) / (A - d0)) * (zs[up]! - zs[0]!) < 75 + sf.h / 2 + 0.65 * sh.b, d = over ? reach : d0;
+          const from = off(k, flat ? 320 : up === low ? 200 : 110), side = half[k]!, d0 = k ? l - side - tip(k, 0) : tip(k, 0) - side, A = k ? l - side - from : from - side, over = stay(0) && !busy(0) && ((250 - d0) / (A - d0)) * (zs[up]! - zs[0]!) < 75 + sf.h / 2 + 0.65 * sh.b, d = over ? reach : d0;
           put(`${key}${name}.D${'CD'[k]!}`, pt(from, zs[up]!), pt(k ? l - side - d : side + d, zs[0]!));
         } }
       };
@@ -316,8 +318,10 @@ export function roofRows(p:import('./kit').Reader,cfg:import('./shed-layout').Sh
  const sc=sec(p.str('column')),sr=sec(p.str('rafter')),sp=sec(p.str('purlin')),mono=p.str('roof')==='mono'
  const dir=Math.sign(q.b-q.a),cos=1/Math.hypot(1,p.num('slope')/100)
  const first=Math.max(100,sr.h>=420?sp.b/2+40:0)
+ /** מוט התמיכה יורד מהפטה בניצב לשיפוע, ולכן מתקרב לרכס ככל שהשיפוע והקורה גדולים. המרחק משאיר מקום לפלטת הקצה ולברגים */
+ const peak=p.num('fly')>0&&sp.cold?Math.max(160,(sp.h/2+sr.h)*(p.num('slope')/100)*cos+75):160
        const extA=Math.abs(X.a-q.a),extB=Math.abs(X.b-q.b);
-      const x0 = X.a + dir * (extA?Math.max(80,sp.b/2+20):sc.h / 2 + first), x1 = X.b - dir * (extB?Math.max(80,sp.b/2+20):mono ? sc.h / 2 + first : posts.some((x) => Math.abs(x - q.b) < 1) ? Math.max(160, (sec(p.str('post')).b + sp.b) / 2 + 10) : 160);
+      const x0 = X.a + dir * (extA?Math.max(80,sp.b/2+20):sc.h / 2 + first), x1 = X.b - dir * (extB?Math.max(80,sp.b/2+20):mono ? sc.h / 2 + first : posts.some((x) => Math.abs(x - q.b) < 1) ? Math.max(peak, (sec(p.str('post')).b + sp.b) / 2 + 10) : peak);
       const ps=cfg.purlins[q.key.startsWith('R')?'R':'L'], custom=ps.mode!=='legacy',st=custom?purlinDistances(ps,Math.abs(X.b-X.a)/cos,cos,sp.b):null;
       
       const px = custom?st!.stations.map(t=>X.a+dir*t*cos):divide(x0, x1, p.num('purlinStep') * cos)

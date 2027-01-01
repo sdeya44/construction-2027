@@ -19,7 +19,9 @@ export function steps(s: State): { state: Partial<Record<Workspace, StepState>>;
   const input = analysisInput(p, m), phi = input.problems.find((x) => /φ|חסימה/.test(x)); state.envelope = phi ? 'bad' : 'done';
   if (phi) return at('envelope', 'סככה פתוחה: קובעים כמה חסום המעבר מתחת לגג (φ)', 'להגדרות', () => setUi({ dialog: 'basis' }));
   if (m.forces.state !== 'complete') {
-    if (input.problems.length) { state.analysis = 'bad'; return at('analysis', input.problems[0]!, 'לפירוט'); }
+    if (input.problems.length) { state.analysis = 'bad'; return at('analysis', input.blocks[0]?.text ?? input.problems[0]!, s.ui.ws === 'analysis' ? '' : 'לפירוט'); }
+    const lost = m.forces.state === 'partial' ? p.forces?.report?.combos.filter((c) => !c.ok).length ?? 0 : 0;
+    if (lost) { state.analysis = 'bad'; return at('analysis', `${lost} צירופים לא הושלמו, וצריך לטפל בשלד. שאר התוצאות הן טיוטה`, s.ui.ws === 'analysis' ? '' : 'לפירוט'); }
     if (p.forces) state.analysis = 'bad'; return at('analysis', p.forces ? 'המודל השתנה, ולכן צריך להריץ אנליזה שוב' : 'מחשבים את הכוחות במבנה', s.ui.ws === 'analysis' ? '' : 'לאנליזה');
   }
   state.analysis = 'done';

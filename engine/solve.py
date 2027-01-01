@@ -323,6 +323,11 @@ def check_plan(M, jobs):
             raise LD.LoadError(f'המקדמים של צירוף {n} שונים בין התוכנה למנוע')
 
 
+def culprit(x):
+    """האלמנט שקרס, כדי שהתוכנה תדע איזה פרופיל להגדיל"""
+    return dict(member=x.member) if x.member else {}
+
+
 def cases_of(M, cases, jobs, main, second, tick=lambda: None):
     """פתרון של רשימת צירופים. אינו תלוי בצירופים אחרים, ולכן אפשר לחלק אותם בין ליבות."""
     rows, ends, status, mem, defl = [], [], 'ok', {}, {}
@@ -386,6 +391,8 @@ def cases_of(M, cases, jobs, main, second, tick=lambda: None):
                     second(M, W, P, uls, act)
                 except adapters.NoConvergence as y:
                     row['why'] = str(y)
+                    x = y
+            row.update(culprit(x))
             continue
         L = {e['id']: adapters.axes(M, e)[0] for e in M['elements']}
         total = sum((np.asarray(w) * L[e] for e, w in W.items()), np.zeros(3)) + sum(P.values(), np.zeros(3))
@@ -414,7 +421,7 @@ def cases_of(M, cases, jobs, main, second, tick=lambda: None):
             try:
                 b = b or second(M, W, P, True, act)
             except adapters.NoConvergence as x:
-                row.update(ok=False, why=f'מנוע ההשוואה לא השלים: {x}')
+                row.update(ok=False, why=f'מנוע ההשוואה לא השלים: {x}', **culprit(x))
                 continue
             row['diff'], bad = compare(M, r, b)
             if bad:
@@ -433,7 +440,7 @@ def cases_of(M, cases, jobs, main, second, tick=lambda: None):
                     near, ar, _ = tension_only(main, M, Wr, Pr, True, act)
                     row['diff'], bad = compare(M, near, second(M, Wr, Pr, True, ar))
                 except adapters.NoConvergence as x:
-                    row.update(ok=False, why=f'לחץ מקומי על התושבות: {x}')
+                    row.update(ok=False, why=f'לחץ מקומי על התושבות: {x}', **culprit(x))
                     continue
                 if bad:
                     status = 'mismatch'
@@ -532,9 +539,13 @@ def run(M, progress=lambda done, total: None, cancelled=lambda: False, main=adap
     fail = [x for x in rows if not x['ok']]
     if fail:
         status = 'mismatch' if status == 'mismatch' and all((x.get('why') or '').startswith('פער') for x in fail) else 'failed'
-        reasons.append(f'{len(fail)} מתוך {len(rows)} צירופים לא הושלמו. אין מסירה של כוחות חלקיים')
+        reasons.append(f'{len(fail)} מתוך {len(rows)} צירופים לא הושלמו')
+    # צירוף שנכשל אינו מוסר כוחות, והאחרים נמסרים כטיוטה. פער בין המנועים מטיל ספק במודל עצמו, ולכן דבר אינו נמסר
+    split = any((x.get('why') or '').startswith('פער') for x in fail)
+    if fail:
+        reasons.append('יש פער בין המנועים, ולכן לא נמסרו כוחות' if split else 'הכוחות של הצירופים שהושלמו נמסרו לטיוטה בלבד' if ends else 'לא נמסרו כוחות')
     v = adapters.versions()
     notes.append('שקיעות והיסטים: צירוף אופייני עם עומס משתנה אחד, בסדר ראשון ובלי עיוות גזירה, בקשיחות החתך המלא')
     notes += ['אנליזה אלסטית. עיוות מלוכד בחתך פתוח לא נכלל. הקשיחות הסיבובית של ברך ורכס בפלטת קצה נכללה לפי EN 1993-1-8 6.3; מחברים אחרים הם קשיחים או פרקיים לגמרי', 'פיתול מסדר שני (N·Ip/A) לא נכלל. בסככת ברירת המחדל השפעתו נמדדה: עד 0.2 kN, 0.2 kNm ו-1.5 מ"מ', 'קשיחות העיוות של החתך לא נכללה, ולכן עומס הקריסה בפיתול מחמיר. קריסה צידית-פיתולית מוכרעת בבדיקת האלמנט', f'סטיית עמודים: φ=1/{LD.num(1 / M["factors"]["phi0"]).removesuffix(".0")}·αh, αm={LD.num(M["factors"]["am"]).removesuffix(".0")}. סטיות מקומיות נכללות בבדיקת האלמנט, לא כאן']
     return dict(format='k27-forces/1', units=dict(force='kN', moment='kNm'), engine=dict(name='OpenSees', version=v['OpenSees']), modelKey=M['modelKey'], loadsKey=M['loadsKey'], inputKey=M['inputKey'],
-                ends=ends if status == 'ok' else [], members=mem if status == 'ok' else {}, defl={s['id']: dict({k: s[k] for k in ('role', 'members', 'L', 'tip')}, **defl[s['id']]) for s in M['spans'] if s['id'] in defl} if status == 'ok' else {}, report=dict(status=status, check=f'PyNite {v["PyNite"]}', combos=rows, facts=facts, notes=notes, reasons=reasons))
+                ends=[] if split else ends, members={} if split else mem, defl={s['id']: dict({k: s[k] for k in ('role', 'members', 'L', 'tip')}, **defl[s['id']]) for s in M['spans'] if s['id'] in defl} if status == 'ok' else {}, report=dict(status=status, check=f'PyNite {v["PyNite"]}', combos=rows, facts=facts, notes=notes, reasons=reasons))

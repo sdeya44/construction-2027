@@ -5,6 +5,7 @@ import type { Project } from '../model/types';
 import { startSize } from './altRun';
 import { checksDone, runChecks } from './checks';
 import { runDone, service } from './analysis';
+import { collapsed } from '../connect/forces';
 import { commit, get, settled, toast } from './store';
 
 /*
@@ -35,8 +36,8 @@ export async function applyAndRun(picked: Suggestion[]): Promise<void> {
   let l = picked.filter((x) => x.to); if (!l.length) return; set({ state: 'applying', round: 1, list: null }); await runDone(); await checksDone(); await settled();
   for (let round = 1; l.length && round <= 4; round++) {
     set({ state: 'applying', round, list: null }); commit((p) => applySizes(p, l)); await settled(); if (get().failed) break;
-    await runChecks(['analysis', 'members', 'thin', 'deflection', 'connections']); await settled(); if (get().m.forces.state !== 'complete') { set({ state: 'idle', round: 0 }); toast('הפרופילים הוחלו, והאנליזה לא הושלמה. הפירוט במסך האנליזה', true, true); return; }
-    if (!failing()) { set({ state: 'idle', round: 0 }); toast(round === 1 ? 'הפרופילים הוחלו, ואחרי אנליזה חדשה כולם עומדים במה שנבדק' : `אחרי ${round} סבבים כל הפרופילים עומדים במה שנבדק`, false, true); return; }
+    await runChecks(['analysis', 'members', 'thin', 'deflection', 'connections']); await settled(); const f = get().m.forces.state, more = f === 'partial' && collapsed(get().p.forces).size > 0; if (f !== 'complete' && !more) { set({ state: 'idle', round: 0 }); toast('הפרופילים הוחלו, והאנליזה לא הושלמה. הפירוט במסך האנליזה', true, true); return; }
+    if (!more && !failing()) { set({ state: 'idle', round: 0 }); toast(round === 1 ? 'הפרופילים הוחלו, ואחרי אנליזה חדשה כולם עומדים במה שנבדק' : `אחרי ${round} סבבים כל הפרופילים עומדים במה שנבדק`, false, true); return; }
     set({ state: 'looking' }); const next = await look(RESERVE, true); if (!next) { set({ state: 'idle', round: 0 }); return; } l = next.filter((x) => x.to); set({ round });
   }
   set({ state: 'idle', round: 0, list: null }); if (failing()) toast('נשארו אלמנטים שאינם עומדים, ובסדרה שלהם אין פרופיל מתאים. כדאי לשנות מרווח, תמיכה או סוג פרופיל', true, true);

@@ -73,7 +73,7 @@ await step('תפריט לחיצה ימנית, פרופיל סמוך וחיפוש
 });
 await step('סטודיו: החלפת סוג, כוחות, חיזוק והחלה', async () => {
   await tab('מחברים'); await idle(); await btn('קורה לעמוד', false).click(); await pg.locator('.list button').first().click(); await pg.waitForTimeout(400); await shot('studio');
-  await part('חוזק'); await pg.getByLabel('גזירה V').fill('120'); await pg.keyboard.press('Enter'); await idle(); await pg.getByLabel('מומנט M').fill('480'); await pg.keyboard.press('Enter'); await idle();
+  await part('חוזק'); await pg.getByLabel('גזירה V').fill('120'); await pg.keyboard.press('Enter'); await idle(); await pg.getByLabel('מומנט M').fill('450'); await pg.keyboard.press('Enter'); await idle();
   ok(await pg.locator('.verdict.fail').count() === 1, 'כשל צפוי'); await shot('fail-joint'); await btn('חיזוק אוטומטי').click(); await pg.waitForSelector('.verdict.partial', { timeout: 60000 }); await idle(); await shot('strong');
   await part('החלה'); const others = Number((await btn('בדיקה והחלה קבוצתית', false).innerText()).match(/\((\d+)\)/)[1]); await btn('בדיקה והחלה קבוצתית', false).click();
   const center = pg.getByRole('dialog', { name: 'מרכז מחברים' }); await center.getByRole('button', { name: 'בחר ללא עריכה פרטנית' }).click(); ok(Number((await center.getByText(/^\d+ נבחרו$/).innerText()).match(/\d+/)[0]) >= others, 'כל הצמתים הזהים נבחרו'); await center.getByRole('button', { name: 'בדיקה מקדימה' }).click(); await center.getByRole('button', { name: /^אשר החלה על/ }).click({ timeout: 60000 }); await idle(); await center.getByRole('button', { name: 'סגור מרכז מחברים' }).click(); ok(await pg.locator('.alert.bad').count() === 0, 'בלי בעיות');

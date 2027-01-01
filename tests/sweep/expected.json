@@ -1,0 +1,282 @@
+{
+ "ברירת המחדל": {
+  "combos": 169,
+  "lost": 0,
+  "loose": 0,
+  "state": "complete",
+  "joints": 799,
+  "jointFail": {
+   "basePin": 2,
+   "cleatPlate": 42,
+   "flyLug": 4,
+   "flyWeb": 4,
+   "hangBolt": 16
+  },
+  "jointOpen": {},
+  "uncovered": 0,
+  "memberFail": {},
+  "memberOpen": 0,
+  "util": 89,
+  "service": 0
+ },
+ "מפתח 12 מ'": {
+  "combos": 169,
+  "lost": 0,
+  "loose": 0,
+  "state": "complete",
+  "joints": 625,
+  "jointFail": {
+   "cleatPlate": 40,
+   "fin": 4,
+   "flyLug": 4,
+   "flyWeb": 4
+  },
+  "jointOpen": {},
+  "uncovered": 4,
+  "memberFail": {},
+  "memberOpen": 40,
+  "util": 86,
+  "service": 0
+ },
+ "מפתח 24 מ'": {
+  "combos": 169,
+  "lost": 0,
+  "loose": 0,
+  "state": "complete",
+  "joints": 939,
+  "jointFail": {
+   "basePin": 6,
+   "cleatPlate": 57,
+   "fin": 20,
+   "flyLug": 12,
+   "flyWeb": 12,
+   "gussetBolt": 4,
+   "hangBolt": 32
+  },
+  "jointOpen": {},
+  "uncovered": 4,
+  "memberFail": {
+   "hang": 5,
+   "purlin": 4,
+   "rafter": 2
+  },
+  "memberOpen": 0,
+  "util": 135,
+  "service": 1
+ },
+ "גובה 8 מ'": {
+  "combos": 169,
+  "lost": 0,
+  "loose": 0,
+  "state": "complete",
+  "joints": 893,
+  "jointFail": {
+   "basePin": 12,
+   "cleatPlate": 66,
+   "flyLug": 4,
+   "flyWeb": 6,
+   "hangBolt": 32
+  },
+  "jointOpen": {},
+  "uncovered": 0,
+  "memberFail": {
+   "column": 4,
+   "girt": 8,
+   "hang": 4,
+   "purlin": 4,
+   "rafter": 2
+  },
+  "memberOpen": 0,
+  "util": 150,
+  "service": 2
+ },
+ "שיפוע 20%": {
+  "combos": 169,
+  "lost": 0,
+  "loose": 0,
+  "state": "complete",
+  "joints": 799,
+  "jointFail": {
+   "cleatPlate": 49,
+   "flyLug": 4,
+   "flyWeb": 4,
+   "hangBolt": 24
+  },
+  "jointOpen": {},
+  "uncovered": 0,
+  "memberFail": {
+   "column": 4,
+   "girt": 4
+  },
+  "memberOpen": 0,
+  "util": 106,
+  "service": 0
+ },
+ "שני מפתחים של 6": {
+  "combos": 169,
+  "lost": 0,
+  "loose": 0,
+  "state": "complete",
+  "joints": 501,
+  "jointFail": {
+   "cleatPlate": 44,
+   "flyLug": 3,
+   "flyWeb": 3
+  },
+  "jointOpen": {},
+  "uncovered": 0,
+  "memberFail": {
+   "fly": 1
+  },
+  "memberOpen": 0,
+  "util": 112,
+  "service": 0
+ },
+ "חמישה מפתחים של 8": {
+  "combos": 169,
+  "lost": 0,
+  "loose": 0,
+  "state": "complete",
+  "joints": 946,
+  "jointFail": {
+   "basePin": 8,
+   "cleatPlate": 56,
+   "flyLug": 14,
+   "flyWeb": 14,
+   "hangBolt": 56
+  },
+  "jointOpen": {},
+  "uncovered": 0,
+  "memberFail": {
+   "girt": 38,
+   "purlin": 13
+  },
+  "memberOpen": 0,
+  "util": 174,
+  "service": 1
+ },
+ "קטנה": {
+  "combos": 169,
+  "lost": 0,
+  "loose": 0,
+  "state": "complete",
+  "joints": 416,
+  "jointFail": {
+   "cleatPlate": 24
+  },
+  "jointOpen": {
+   "cleatPlate": 10
+  },
+  "uncovered": 12,
+  "memberFail": {},
+  "memberOpen": 32,
+  "util": 46,
+  "service": 0
+ },
+ "בלי תמיכה לאגף ובלי קווי קשירה": {
+  "combos": 125,
+  "lost": 0,
+  "loose": 0,
+  "state": "complete",
+  "joints": 371,
+  "jointFail": {
+   "basePin": 6,
+   "cleatPlate": 42,
+   "fin": 8
+  },
+  "jointOpen": {},
+  "uncovered": 0,
+  "memberFail": {
+   "girt": 32,
+   "purlin": 4,
+   "rafter": 6
+  },
+  "memberOpen": 0,
+  "util": 142,
+  "service": 0
+ },
+ "פתוחה דו-שיפועית": {
+  "combos": 153,
+  "lost": 0,
+  "loose": 0,
+  "state": "complete",
+  "joints": 467,
+  "jointFail": {
+   "apexPlate": 2,
+   "basePin": 8,
+   "cleatPlate": 14,
+   "fin": 8,
+   "flyLug": 8,
+   "flyWeb": 8,
+   "gussetBolt": 24,
+   "hangBolt": 32
+  },
+  "jointOpen": {},
+  "uncovered": 0,
+  "memberFail": {
+   "column": 6,
+   "fly": 8,
+   "rafter": 4
+  },
+  "memberOpen": 0,
+  "util": 222,
+  "service": 0
+ },
+ "פתוחה חד-שיפועית": {
+  "combos": 73,
+  "lost": 0,
+  "loose": 0,
+  "state": "complete",
+  "joints": 411,
+  "jointFail": {
+   "basePin": 9,
+   "cleatPlate": 19,
+   "fin": 12,
+   "flyLug": 15,
+   "flyWeb": 15,
+   "gussetBolt": 32,
+   "hangBolt": 84
+  },
+  "jointOpen": {},
+  "uncovered": 0,
+  "memberFail": {
+   "column": 6,
+   "fly": 15,
+   "hang": 80,
+   "purlin": 26,
+   "rafter": 5
+  },
+  "memberOpen": 0,
+  "util": 304,
+  "service": 1
+ },
+ "חלשה, 24 מ׳": {
+  "combos": 125,
+  "lost": 10,
+  "loose": 29,
+  "state": "partial",
+  "joints": 273,
+  "jointFail": {
+   "apexPlate": 3,
+   "basePin": 9,
+   "cleatPlate": 39,
+   "fin": 26,
+   "gussetBolt": 8,
+   "haunch": 10
+  },
+  "jointOpen": {
+   "fin": 2
+  },
+  "uncovered": 4,
+  "memberFail": {
+   "beam": 4,
+   "column": 16,
+   "girt": 52,
+   "purlin": 42,
+   "rafter": 10
+  },
+  "memberOpen": 0,
+  "util": 519,
+  "service": 0
+ }
+}

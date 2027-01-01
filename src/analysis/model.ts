@@ -60,7 +60,9 @@ export interface AnalysisModel {
 }
 /** plan: תחום הגג במערכת המבנה, x0 y0 x1 y1. bare: רכיבי שלד חשופים, גובה ורוחב החתך */
 export interface Canopy { kind: 'duo' | 'mono'; plan: [number, number, number, number]; phi: number; cfr: number; cfm: number; walls: FreeWall[]; bare: { element: string; h: number; b: number }[] }
-export interface Built { model: AnalysisModel; problems: string[]; notes: string[] }
+/** מה עוצר את האנליזה, ועל מה זה יושב, כדי שהממשק יוכל להציע תיקון. text הוא אחד מ-problems */
+export interface Stop { kind: 'joint' | 'fixity' | 'clad'; ids: string[]; text: string }
+export interface Built { model: AnalysisModel; problems: string[]; stops: Stop[]; notes: string[] }
 
 const v3 = (q: Vec3): Axis => [q.x, q.y, q.z];
 /** האם חיכוך הרוח נדרש במבנה סגור: EN 1991-1-4 5.3(4), השטח המקביל לרוח גדול מפי 4 מהניצב, ו-7.5(3), יש שטח מעבר ל-2b או 4h. אותו תנאי נמצא ב-dragged שב-engine/loads.py */
@@ -101,7 +103,7 @@ const halfFly = (m: Source) => { const n = new Map<string, number>(); for (const
 /** מה שנדרש מהמודל הפיזי */
 export interface Source { members: Member[]; joints: Map<string, JointState>; surfaces: Surface[]; analysisKey: string }
 export function buildAnalysisModel(p: Project, m: Source): Built {
-  const problems: string[] = [], notes: string[] = [], half = halfFly(m), idle = idleBars(m.joints), mem = m.members.filter((x) => x.role && ['column', 'rafter', 'beam', 'brace', 'purlin', 'girt'].includes(x.kind) && !half.has(x.id)), F = new Map(mem.map((q) => [q.id, localFrame(q)] as const));
+  const problems: string[] = [], stops: Stop[] = [], halt = (kind: Stop['kind'] | 'other', ids: string[], text: string) => { problems.push(text); if (kind !== 'other') stops.push({ kind, ids, text }); }, notes: string[] = [], half = halfFly(m), idle = idleBars(m.joints), mem = m.members.filter((x) => x.role && ['column', 'rafter', 'beam', 'brace', 'purlin', 'girt'].includes(x.kind) && !half.has(x.id)), F = new Map(mem.map((q) => [q.id, localFrame(q)] as const));
   const L = (q: Member) => F.get(q.id)!.length, at = (q: Member, t: number) => add(q.start, scale(F.get(q.id)!.ex, t));
   /** הנקודות הקרובות בין שני צירים */
   const near = (a: Member, b: Member): [number, number] => {
@@ -125,7 +127,7 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
   const late = (f: string) => Number(f === 'fly' || f === 'hang');
   for (const J of [...m.joints.values()].sort((a, b) => late(a.family) - late(b.family))) {
     const s = J.site, nm = `${FAMILY_NAME[J.family]} ${s.sec.profile}`;
-    if (!J.type) { problems.push(`אין מחבר: ${nm}`); continue; }
+    if (!J.type) { halt('joint', [J.id], `אין מחבר: ${nm}`); continue; }
     if (half.has(s.sec.id)) continue;
     if (J.family === 'cross') { notes.push('אלכסונים שמצטלבים אינם מחוברים זה לזה במודל'); continue; }
     if (J.fixity === null) { undecided.push(J.id); continue; }
@@ -169,8 +171,8 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
   if (half.size) notes.push(`${half.size} מוטות תמיכה או תלייה אינם מחוברים בשני הקצוות, ולכן אינם במודל ואינם תומכים`);
   if (propped.size) notes.push('מוטות התמיכה לאגף הפנימי נכללים במודל. ציר המוט הועבר למישור ציר הפטה, והפיתול הקטן שהאקסצנטריות הזו יוצרת בפטה אינו נכלל');
   if (hung.size) notes.push('מוטות התלייה מחוברים במודל לציר הפטה. ההיסט בין הציר לאגף הפנימי, והפיתול שהוא יוצר, אינם נכללים');
-  if (undecided.length) problems.push(`${undecided.length === 1 ? 'מחבר אחד בלי הגדרה אם הוא קשיח או פרקי' : `${undecided.length} מחברים בלי הגדרה אם הם קשיחים או פרקיים`}. קובעים בלשונית חוזק של המחבר`);
-  if (semi.length) problems.push(`${semi.length} מחברים הוגדרו חצי-קשיחים. קפיץ בצומת נתמך בברך, ברכס, בחיבור המשך ובבסיס בלבד`);
+  if (undecided.length) halt('fixity', undecided, `${undecided.length === 1 ? 'מחבר אחד בלי הגדרה אם הוא קשיח או פרקי' : `${undecided.length} מחברים בלי הגדרה אם הם קשיחים או פרקיים`}. קובעים בלשונית חוזק של המחבר`);
+  if (semi.length) halt('fixity', semi, `${semi.length} מחברים הוגדרו חצי-קשיחים. קפיץ בצומת נתמך בברך, ברכס, בחיבור המשך ובבסיס בלבד`);
   if (!supports.length) problems.push('אין בסיסים: למבנה אין סמכים');
   if (stubs.length) notes.push(`${stubs.length} זיזים קצרים מעבר לסמך: העומס עבר לצומת, והמומנט הקטן שלהם הוזנח`);
 
@@ -233,11 +235,11 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
     for (const s of mine) {
       const P = s.q, up = ((w: Vec3) => scale(w, 1 / Math.max(1e-9, len(w))))(sub({ x: 0, y: 0, z: 1 }, scale(s.n, s.n.z))), co = (a: Vec3) => dot(sub(a, P[0]!), up), lo = Math.min(...P.map(co)), hi = Math.max(...P.map(co)), role = s.kind === 'roof' ? 'purlin' : 'girt';
       const on = mem.filter((q) => q.role === role && q.objId === o.id && [q.start, q.end].every((e) => Math.abs(dot(sub(e, P[0]!), s.n)) < 260) && co(q.start) > lo - 5 && co(q.start) < hi + 5), lines = [...new Set(on.map((q) => Math.round(co(q.start) / 5) * 5))].sort((a, b) => a - b);
-      if (!on.length) { problems.push(`${s.name}: יש חיפוי ואין פטות, ולכן העומס שלו אינו מגיע לשלד. מוסיפים פטות, או מכבים את החיפוי בלשונית מעטפת`); continue; }
-      if (!s.n || Math.abs(s.n.z) > 0.999) problems.push(`${s.name}: גג אופקי אינו נתמך`);
+      if (!on.length) { halt(s.kind === 'wall' ? 'clad' : 'other', [s.id], `${s.name}: יש חיפוי ואין פטות, ולכן העומס שלו אינו מגיע לשלד. מוסיפים פטות, או מכבים את החיפוי בלשונית מעטפת`); continue; }
+      if (!s.n || Math.abs(s.n.z) > 0.99998) problems.push(`${s.name}: גג אופקי אינו נתמך. צריך שיפוע של 1% לפחות`);
       if (s.kind === 'wall') {
         const side = s.id.split('/').pop()!.replace(/^\w+\./, ''), t = wallStrips(s, [...on, ...mem.filter((q) => (q.role === 'beam' || q.role === 'rafter') && q.objId === o.id && !on.includes(q))].flatMap((q) => (of.get(q.id) ?? []).map((e) => ({ e: e.id, girt: q.role === 'girt', a: at(q, e.x0), b: at(q, e.x1) }))));
-        if (!(t.lost < 0.03) || t.past > 1200) problems.push(`${s.name}: חלק מהקיר אינו נתמך בפטות או בקורות, ולכן העומס שלו אינו מגיע לשלד`);
+        if (!(t.lost < 0.03) || t.past > 1200) halt('clad', [s.id], `${s.name}: חלק מהקיר אינו נתמך בפטות או בקורות, ולכן העומס שלו אינו מגיע לשלד`);
         for (const x of t.strips) areas.push({ surface: s.id, side, kind: 'wall', element: x.e, object: o.id, n: v3(s.n), width: x.width * t.k, from: loc(x.a), to: loc(x.b) });
         continue;
       }
@@ -264,7 +266,7 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
     track: mem.map((q) => q.id), spans: spansOf(mem, m.joints.values(), of, held, at), stays: staysOf(mem, m.joints.values(), of, seats, struts, (id) => F.get(id)!.ex).map((s) => ({ ...s, pts: s.pts.map((q) => ({ ...q, node: find(q.node) })), ends: s.ends.map(find) as [string, string] })), stubs: stubs.map((s) => ({ ...s, node: find(s.node) })), areas, shapes, noWind, columns,
   };
   return {
-    model: { ...M, inputKey: inputKey(M) }, problems: [...new Set(problems)], notes: [...new Set(notes)],
+    model: { ...M, inputKey: inputKey(M) }, problems: [...new Set(problems)], stops, notes: [...new Set(notes)],
   };
 }
 
@@ -272,6 +274,6 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
 export function tryBuild(p: Project, m: Source): Built {
   try { return buildAnalysisModel(p, m); } catch (e) {
     const M = { format: 'k27-model/5', modelKey: m.analysisKey, loadsKey: loadsKey(p), inputKey: '', combos: null, bases: [], ends: [], track: [], spans: [], stays: [], shapes: [], noWind: [] } as unknown as AnalysisModel;
-    return { model: M, problems: [`המודל החישובי לא נבנה: ${(e as Error).message}`], notes: [] };
+    return { model: M, problems: [`המודל החישובי לא נבנה: ${(e as Error).message}`], stops: [], notes: [] };
   }
 }

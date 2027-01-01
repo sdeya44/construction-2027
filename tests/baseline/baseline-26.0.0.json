@@ -1051,6 +1051,7 @@
    "error:CLASH": 14,
    "error:GEOMETRY": 3,
    "info:NOLOAD": 1,
+   "warning:FIXITY": 1,
    "warning:SHED_REVIEW": 1
   },
   "checks": {
@@ -1079,8 +1080,8 @@
    "elems": "2e09936ff67e1984dc1cfb8cf5717904",
    "members": "270eb3ff0403d39928016b8eba194d0c",
    "joints": "1f67e26c05e39c4600f7d8cfa10dbdf2",
-   "issues": "24de720346badcd3d8e17615c2ab1a29",
-   "model": "858ddd6156440906eb81d888edf7db4e",
+   "issues": "8171cefa12cb4b1f3ab25eef9b35d0b4",
+   "model": "d2bf6c0a6013e81299c6cc5cb9411e4f",
    "envelope": "3832a1aef54f12120c0e5ea68fb78796",
    "analysis": "4db4ba336c9afc72595d17f26d04e669",
    "fabrication": "ed5101800ab79176de776200592f72b2",

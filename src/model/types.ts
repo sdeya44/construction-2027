@@ -273,6 +273,7 @@ export type SagValue = [number, string, number];
 export interface Sag { role: string; members: string[]; L: number; tip: 'a' | 'b' | null; v: SagValue; r: SagValue; vv: SagValue; vr: SagValue; /** עמוד: ההיסט האופקי של הראש יחסית לבסיס */ top?: SagValue }
 export interface ComboReport {
   id: string; kind: 'uls' | 'sls'; text: string; ok: boolean; why?: string; /** לחץ מקומי: התוצאה תקפה לאלמנטים מהתפקיד הזה בלבד */ only?: 'purlin' | 'clad' | 'line'; /** התמיכות באגפים הלחוצים אינן מספיקות בצירוף הזה, EN 1993-1-1 5.3.3. שאר התוצאות חושבו בלי הכוח שלהן */ stay?: string;
+  /** האלמנט שקרס בצירוף שנכשל. פרופיל חזק יותר עוזר */ member?: string;
   /** תזוזה מרבית, מ"מ */ d: number;
   /** היסט ראש עמוד חלקי גובהו */ drift: number;
   /** אלכסונים רפויים */ slack: number;

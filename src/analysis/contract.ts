@@ -65,7 +65,7 @@ export interface ForcesStatus { state: ForcesState; reasons: string[]; rows: num
 
 const NUM = ['N', 'Vy', 'Vz', 'Mx', 'My', 'Mz'] as const;
 /** allowed: אילו אלמנטים נפגשים בכל צומת במודל הנוכחי */
-export function matchForces(f: Omit<ForceSet, 'at'> | null, b: Built, allowed: Map<string, string[]>): ForcesStatus {
+export function matchForces(f: Omit<ForceSet, 'at'> | null, b: Pick<Built, 'model' | 'problems'>, allowed: Map<string, string[]>): ForcesStatus {
   if (!f) return { state: 'none', reasons: [], rows: 0, need: null };
   const M = b.model, ids = M.combos?.map((c) => c.id) ?? null, full = M.combos?.filter((c) => c.kind === 'uls') ?? null, uls = full?.map((c) => c.id) ?? null, only = new Map(full?.flatMap((c) => (c.only ? [[c.id, c.only] as const] : [])));
   /** הצירופים שנדרשים לאלמנט: צירוף של לחץ מקומי נדרש רק לתפקיד שלו */
@@ -96,7 +96,7 @@ export function matchForces(f: Omit<ForceSet, 'at'> | null, b: Built, allowed: M
   if (f.inputKey === undefined) why.push('בקובץ אין חתימה של נתוני החישוב, ולכן אי אפשר לוודא שהוא שייך לעומסים הנוכחיים');
   if (!f.report) why.push('אין בקובץ דוח הרצה');
   else {
-    if (f.report.status !== 'ok' || f.report.combos.some((c) => !c.ok)) why.push('בדוח ההרצה יש צירופים שלא הושלמו');
+    const bad = f.report.combos.filter((c) => !c.ok).length; if (f.report.status !== 'ok' || bad) why.push(`${bad} מתוך ${f.report.combos.length} צירופים לא הושלמו. מה שנבדק כאן אינו כולל אותם`);
     if (ids) { const got = f.report.combos.map((c) => c.id), miss = ids.filter((c) => !got.includes(c)); if (miss.length || got.length !== ids.length) why.push(miss.length ? `בדוח ההרצה חסרים ${miss.length} מתוך ${ids.length} צירופים` : 'רשימת הצירופים בדוח ההרצה אינה הרשימה הנדרשת'); }
   }
   if (b.problems.length) why.push('למודל הנוכחי אי אפשר לקבוע אילו תוצאות נדרשות'); else if (!uls) why.push('אי אפשר לקבוע את רשימת הצירופים הנדרשת');
@@ -105,7 +105,7 @@ export function matchForces(f: Omit<ForceSet, 'at'> | null, b: Built, allowed: M
     const noC = uls.filter((c) => !combos.has(c)).length, noE = M.ends.filter((e) => !seen.has(`${e.joint}|${e.member}`)), gaps = M.ends.reduce((a, e) => a + ulsOf(e.member).filter((c) => !seen.get(`${e.joint}|${e.member}`)?.has(c)).length, 0);
     if (noC) why.push(`חסרים ${noC} מתוך ${uls.length} צירופי הרס`);
     if (noE.length) why.push(`חסרים כוחות ל-${noE.length} מתוך ${M.ends.length} קצוות, ב-${new Set(noE.map((e) => e.joint)).size} מחברים`);
-    const thin = M.track.filter((k) => !ulsOf(k).every((c) => f.members?.[k]?.f[c])).length; if (thin) why.push(`חסרים כוחות לאורך ${thin} מתוך ${M.track.length} אלמנטים`);
+    const thin = M.track.filter((k) => !ulsOf(k).every((c) => !combos.has(c) || f.members?.[k]?.f[c])).length; if (thin) why.push(`חסרים כוחות לאורך ${thin} מתוך ${M.track.length} אלמנטים`);
     if (gaps && !noC && !noE.length) why.push(`חסרות ${gaps} רשומות כוח`);
   }
   const bare = unspanned(M).length;

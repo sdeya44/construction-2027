@@ -1170,8 +1170,21 @@ class Run(unittest.TestCase):
                 raise A.NoConvergence('בדיקה')
             return A.opensees(*a)
         R = solve.run(self.calm(), main=bad)
-        self.assertEqual((R['report']['status'], R['ends']), ('failed', []))
-        self.assertEqual(sum(not c['ok'] for c in R['report']['combos']), 1)
+        bad = [c['id'] for c in R['report']['combos'] if not c['ok']]
+        self.assertEqual((R['report']['status'], len(bad)), ('failed', 1))
+        # הצירוף שנכשל אינו מוסר דבר, וכל האחרים נמסרים בדיוק כמו בהרצה מלאה
+        full, n = solve.run(self.calm()), bad[0]
+        self.assertEqual(R['ends'], [e for e in full['ends'] if e['combo'] != n])
+        self.assertEqual(R['members'], {k: dict(x=v['x'], f={c: f for c, f in v['f'].items() if c != n}) for k, v in full['members'].items()})
+
+    def test_culprit(self):
+        """כשל של קריסה אומר איזה אלמנט קרס, גם בנתון ולא רק בטקסט"""
+        def second(*a):
+            raise A.NoConvergence('קרס', 'S1/F1.RL0')
+        R = solve.run(self.calm(), second=second)
+        bad = [c for c in R['report']['combos'] if not c['ok']]
+        self.assertTrue(bad and all(c['member'] == 'S1/F1.RL0' for c in bad))
+        self.assertEqual(R['ends'], [])
 
     def test_cancel(self):
         with self.assertRaises(InterruptedError):
@@ -1183,6 +1196,8 @@ class Run(unittest.TestCase):
         M['nodes']['XX'] = [(a + b) / 2 for a, b in zip(M['nodes'][e['i']], M['nodes'][e['j']])]
         with self.assertRaises(LD.LoadError):
             solve.run(M)
+        M['links'].append(dict(id='LX', i=e['i'], j='XX'))  # זרוע מקצה האלמנט לאורכו: מחובר, ולכן תקין
+        self.assertEqual([k for k, _ in A.crossing_nodes(M) if k == 'XX'], [])
 
 
 class Windows(unittest.TestCase):

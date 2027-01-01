@@ -40,7 +40,7 @@ export function captureProject(text: string) {
     issues: tally([...m.issues, ...env.issues].map((i) => `${i.severity}:${i.code}`)), checks: Object.fromEntries(statuses(p, m, env).map((c) => [c.id, c.state])),
     weight: bom.totalWeight, parts: fab.parts.length, marks: new Set(fab.parts.map((x) => x.mark)).size, assemblies: new Set(fab.assemblies.map((x) => x.mark)).size, sheets: tally(sheets.map((x) => x.kind)),
     hash: {
-      project: sha(p), elems: sha(m.elems), members: sha(m.members), joints: sha(m.joints), issues: sha([m.issues, env.issues]), model: sha(m), envelope: sha(env), analysis: sha(analysisInput(p, m)),
+      project: sha(p), elems: sha(m.elems), members: sha(m.members), joints: sha(m.joints), issues: sha([m.issues, env.issues]), model: sha(m), envelope: sha(env), analysis: sha(((i) => ({ model: i.model, problems: i.problems, notes: i.notes }))(analysisInput(p, m))),
       fabrication: sha(fab), bom: sha([bom, cutPlans(fab, p)]), nesting: sha(attempt(() => nesting(p, m, fab))), tables: sha(attempt(() => allTables(p, m, fab, env))), sheets: sha(sheets.map((x) => [x.id, x.title, x.sub, x.number, attempt(() => sheetToSvg(x.make()))])),
     },
   };

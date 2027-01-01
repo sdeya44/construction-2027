@@ -1,5 +1,6 @@
 import { valueOf } from '../basis';
 import { allElems, type Model } from '../connect/engine';
+import { collapsed } from '../connect/forces';
 import type { Elem, Member, Project, StructObj } from '../model/types';
 import { catalogNames, getProfile, massPerMeter, normalizeName, tryProfile, type Family } from '../profiles/library';
 import { sec } from '../profiles/sec';
@@ -15,7 +16,7 @@ import { sagKind, sagOf } from './service';
  */
 export interface Group { id: string; label: string; profile: string; /** איפה הפרופיל נקבע */ at: { obj: string; key: string } | { elems: string[] }; members: string[]; util: number; why: string; state: 'ok' | 'fail' | 'open' }
 export interface Suggestion extends Group { to: string | null; toUtil: number; toState: Group['state']; /** שינוי במשקל כל הקבוצה, ק"ג */ kg: number; note: string }
-const SAG = 'שקיעה', DRIFT = 'היסט ראש העמוד';
+const SAG = 'שקיעה', DRIFT = 'היסט ראש העמוד', FELL = 'קריסה באנליזה';
 const same = (a: string, b: string) => normalizeName(a) === normalizeName(b);
 
 /** כל מקום שבו נקבע פרופיל, והאלמנטים שהוא קובע. האלמנטים נמצאים בבנייה חוזרת עם פרופיל אחר, ולא לפי שם */
@@ -37,6 +38,7 @@ interface State { util: number; why: string; state: Group['state'] }
 function stateOf(p: Project, m: Model, members: string[]): State | null {
   const l = members.flatMap((id) => m.memberReports.get(id) ?? []); if (!l.length) return null;
   const w = l.reduce((a, r) => (rank(r.status, r.util) > rank(a.status, a.util) ? r : a)), s = serviceOf(p, m, members, 1, 1), top = l.reduce((a, r) => Math.max(a, r.util), 0);
+  if (members.some((id) => collapsed(p.forces).has(id))) return { util: Math.max(top, 1.01), why: FELL, state: 'fail' };
   if (s.util > Math.max(1, top)) return { util: s.util, why: s.why, state: 'fail' };
   return { util: Math.max(top, s.util), why: s.util > top ? s.why : w.rows[0]?.name ?? '', state: l.some((r) => r.status === 'fail') || top > 1 ? 'fail' : l.some((r) => r.status === 'none') ? 'open' : 'ok' };
 }
@@ -51,6 +53,10 @@ function serviceOf(p: Project, m: Model, members: string[], ky: number, kz: numb
   return { util, why };
 }
 const LIMIT_H = 700;
+/** הפרופיל הקל ביותר בסדרה שקשיח פי 1.8 בשני הצירים. אם אין, החזק שבה */
+function firm(profile: string, l: string[]): string | null {
+  const A = getProfile(profile).props, k = (n: string) => { const B = getProfile(n).props; return Math.min(B.Iy / A.Iy, B.Iz / A.Iz); }; return l.find((n) => k(n) >= 1.8) ?? l.filter((n) => k(n) > 1.05).sort((a, b) => k(b) - k(a))[0] ?? null;
+}
 /** פרופילים מאותה סדרה, מהקל לכבד */
 export function series(profile: string): string[] {
   const f = tryProfile(profile)?.family as Family | undefined, l = catalogNames().find((x) => x.family === f)?.names ?? [], seen = new Set<string>();
@@ -70,6 +76,8 @@ const within = (s: State, target: number) => s.state !== 'fail' && s.util <= (s.
 /** מחזיר הצעה לכל קבוצה, אחת אחת. target: הניצול המרבי הרצוי בחוזק. פרופיל שעומד אינו מוגדל. up: בסבב חוזר מותר רק להגדיל, אחרת שני פרופילים מתחלפים בלי סוף */
 export function* suggest(p: Project, m: Model, target: number, up = false): Generator<Suggestion> {
   if (!m.forcesValid || !p.forces?.members) return;
+  // כשחסרים צירופים, ייתכן שדווקא הם קובעים. לכן לא מקטינים שום פרופיל
+  const short = !!p.forces.report?.combos.some((c) => !c.ok); up ||= short;
   for (const g of groupsOf(p, m)) {
     const len = m.members.filter((q) => g.members.includes(q.id)).reduce((a, q) => a + Math.hypot(q.end.x - q.start.x, q.end.y - q.start.y, q.end.z - q.start.z) * (q.twin ? 2 : 1) / 1000, 0), w = (n: string) => massPerMeter(getProfile(n), 7850), keep = (note: string): Suggestion => ({ ...g, to: null, toUtil: g.util, toState: g.state, kg: 0, note });
     if (up && g.state === 'ok') { yield keep(''); continue; }
@@ -77,6 +85,8 @@ export function* suggest(p: Project, m: Model, target: number, up = false): Gene
     for (const n of all.slice(up ? at + 1 : 0)) {
       // חתך חלש בהרבה גם בשטח וגם בכפיפה אינו מועמד, ולכן אינו מחושב
       const B = getProfile(n).props, need = Math.min(1, g.util / target) * 0.5; if (B.Wy < A.Wy * need && B.area < A.area * need) continue;
+      // לצירוף שקרס אין כוחות, ולכן הבדיקה לבדה לא תדרוש חיזוק: הצעד הקטן ביותר הוא רבע בקשיחות, והאנליזה הבאה מכריעה
+      if (g.why === FELL && Math.min(B.Iy / A.Iy, B.Iz / A.Iz) < 1.25) continue;
       if (g.state === 'ok' && all.indexOf(n) >= at) break; const v = serviceOf(p, m, g.members, B.Iy / A.Iy, B.Iz / A.Iz); if (v.util > 1) continue; // השקיעה נבדקת מיד, והחוזק הוא החלק הארוך
       if (++tried > 60) break; let s: State | null = null; try { s = tryOne(p, m, g, n); } catch { continue; } if (!s) continue;
       const x: Suggestion = { ...g, to: n, toUtil: s.util, toState: s.state, kg: Math.round((w(n) - w(g.profile)) * len), note: s.why };
@@ -84,6 +94,8 @@ export function* suggest(p: Project, m: Model, target: number, up = false): Gene
     }
     if (best && same(best.to!, g.profile)) yield keep('');
     else if (best) yield best;
+    // קרוב לקריסה הכוחות מוגברים מאוד, ולפיהם שום פרופיל לא עומד. הצעד הראשון הוא חיזוק של הקשיחות, והאנליזה הבאה נותנת כוחות אמיתיים
+    else if (g.why === FELL && firm(g.profile, all.slice(at + 1))) { const to = firm(g.profile, all.slice(at + 1))!; yield { ...g, to, toUtil: 1, toState: 'open', kg: Math.round((w(to) - w(g.profile)) * len), note: 'צעד ראשון. האנליזה הבאה תקבע אם הוא מספיק' }; }
     else if (g.state === 'ok') yield keep('');
     else yield keep(open ? `אין בסדרה ${tryProfile(g.profile)!.family} פרופיל שמגיע למסקנה. חסרה בדיקה, או נתון של הפח` : `אין בסדרה ${tryProfile(g.profile)!.family} פרופיל שעומד. כדאי לשנות מרווח, תמיכה או סוג פרופיל`);
   }

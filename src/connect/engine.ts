@@ -25,7 +25,7 @@ import { purlinReports, twinsOf } from '../checks/member/purlins';
 import { design, withBasis } from '../checks/code';
 import { matchForces, type ForcesStatus } from '../analysis/contract';
 import { tryBuild, type Source } from '../analysis/model';
-import { casesOf, checkCases, frameKey, holdCase, modelKey, typeFixity } from './forces';
+import { casesOf, checkCases, collapsed, frameKey, holdCase, modelKey, typeFixity } from './forces';
 import { classify } from '../checks/stiffness';
 import { handEdited } from './check';
 import { applyExternal } from '../external';
@@ -469,7 +469,7 @@ function compute(p: Project, trustForces: boolean): Model {
   /** הפרט הקשיח שנבחר ראשון לא נכנס, והתוכנה עברה לפרט פרקי. זה משנה את שיטת הנשיאה, ולכן אינו נעשה בשקט. חיבור לגוף העמוד, כמו בעמוד חזית, אינו ברך */
   const softened = [...sel.values()].filter((x) => x.st.from !== 'joint' && x.st.type && x.list[0] && x.list[0].type !== x.st.type && p.fixity[x.st.id] === undefined && typeFixity(x.list[0].type, x.st.site) === 'rigid' && typeFixity(x.st.type, x.st.site) === 'pinned' && x.st.site.main && faceJoint(x.st.site).face.kind !== 'web').map((x) => ({ why: x.tried[0]?.why ?? '', id: x.st.id, was: x.list[0]!.type.name, now: x.st.type!.name, elem: x.st.site.sec.id, family: x.st.family }));
   /** פרט שנקבע בכלל, או פרט קשיח, שלא נכנס והוחלף בפרט אחר שאינו פרקי. הקשיחות והחוזק משתנים, ולכן גם זה נאמר */
-  const swapped = [...sel.values()].filter((x) => x.st.type && x.list[0] && x.list[0].type !== x.st.type && !softened.some((q) => q.id === x.st.id) && (x.st.from === 'rule' || (x.st.family === 'beamColumn' && x.list[0].type.haunch))).map((x) => ({ why: x.tried[0]?.why ?? '', id: x.st.id, was: x.list[0]!.type.name, now: x.st.type!.name, elem: x.st.site.sec.id, family: x.st.family }));
+  const swapped = [...sel.values()].filter((x) => x.st.type && x.list[0] && x.list[0].type !== x.st.type && !softened.some((q) => q.id === x.st.id) && (x.st.from === 'rule' || (x.st.family === 'beamColumn' && x.list[0].type.haunch) || x.st.family === 'apex')).map((x) => ({ why: x.tried[0]?.why ?? '', id: x.st.id, was: x.list[0]!.type.name, now: x.st.type!.name, elem: x.st.site.sec.id, family: x.st.family }));
   for (const [id, { st: s }] of sel) if (s.type) { const foot = s.family === 'base'; if (foot || typeFixity(s.type, s.site) === 'rigid') { const k = jointStiffness(s, sel, p); if (k) s.stiff = k; } s.fixity = p.fixity[id] ?? (s.stiff && !foot ? { sj: s.stiff.sj } : typeFixity(s.type, s.site)); fix.set(id, s.fixity); if (foot && s.stiff && p.fixity[id] === undefined) fix.set(`${id}+`, { sj: s.stiff.sj }); }
   const analysisKey = modelKey(elems, fix, p.settings.steel), surfaces = stamp(p.objects.flatMap((o) => buildStructure(o, p.settings.stockLength).surfaces), p);
   // trustForces: חישוב מקומי של צומת אחד, מתוך מודל שהכוחות שלו כבר אומתו
@@ -486,6 +486,8 @@ function compute(p: Project, trustForces: boolean): Model {
   // 5.3.3: תמיכות שאינן מחזיקות את האגפים הלחוצים. אורכי הקריסה בתכן האלמנטים נשענים עליהן, ולכן זה כשל ולא הערה
   const loose = forcesValid && !trustForces ? (p.forces?.report?.combos ?? []).filter((c) => c.stay) : []; if (loose.length) issues.push({ code: 'BRACING', severity: 'error', message: `הפטות והקשירה אינן מייצבות את האגפים הלחוצים ב-${loose.length} צירופים, למשל ${loose[0]!.id}`, detail: [...loose.slice(0, 8).map((c) => `${c.id}: ${c.stay}`), 'החיפוי אינו נחשב כמייצב. אפשר להוסיף קומות לקשירת הקיר, תמיכה לאגף הפנימי בכל פטת קיר, או לספור את קווי הקשירה של פטות הגג בבסיס התכן'].join('\n') });
   let memberChecks = new Map<string, MemberReport>();
+  // אלמנט שקרס באנליזה: בצירוף שלו אין כוחות, ולכן שום בדיקה אחרת לא הייתה אומרת זאת
+  if (forcesValid && !trustForces) for (const [id, l] of collapsed(p.forces)) { const q = st.byId.get(id); if (q) issues.push({ code: secOf(q.profile).cold ? 'THIN' : 'MEMBER', severity: 'error', elementId: id, message: `${q.label} ${q.profile}: קורס באנליזה ${l.length === 1 ? `בצירוף ${l[0]!.id}` : `ב-${l.length} צירופים, למשל ${l[0]!.id}`}. צריך פרופיל חזק יותר או תמיכה נוספת`, detail: l.slice(0, 6).map((c) => `${c.id}: ${c.why}`).join('\n') }); }
   if (forcesValid && !trustForces && p.forces?.members) {
     const js = new Map([...sel].map(([k, x]) => [k, x.st] as const));
     try { memberChecks = memberReports(st.members, js, p.forces.members, design().gamma, p.settings.steel, new Map(elems.flatMap((e) => (e.buckling ? [[e.id, e.buckling] as const] : [])))); }

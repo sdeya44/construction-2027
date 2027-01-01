@@ -24,7 +24,11 @@ ROLE = dict(column='עמוד', rafter='קורת גג', beam='קורה', brace='�
 
 
 class NoConvergence(RuntimeError):
-    pass
+    """member: האלמנט שקרס. נרשם רק בכשל של קריסה, שבו פרופיל חזק יותר עוזר"""
+
+    def __init__(self, text, member=None):
+        super().__init__(text)
+        self.member = member
 
 
 def axes(M, e):
@@ -174,7 +178,7 @@ def _condensed(L, s, t, w):
     return K[np.ix_(a, a)] - K[np.ix_(a, b)] @ h[:, :12], F[a] - K[np.ix_(a, b)] @ h[:, 12], np.linalg.eigvalsh(I)[0] > 0
 
 
-def _weakest(M, K, free, n, moves=False):
+def _weakest(M, K, free, n, moves=False, who=None):
     """איזה אלמנט זז הכי הרבה בצורת הקריסה הנמוכה, כדי שהמשתמש יידע מה לחזק"""
     from scipy.sparse.linalg import eigsh
     for shift in (-1.0, -1e2, -1e4, -1e6):
@@ -191,6 +195,8 @@ def _weakest(M, K, free, n, moves=False):
     move = np.linalg.norm(z.reshape(-1, 6)[:, :3], axis=1)
     at = {k: move[i // 6] for k, i in n.items()}
     e = max(M['elements'], key=lambda q: at[q['i']] + at[q['j']])
+    if who is not None:
+        who.append(e['member'])
     return f": {ROLE.get(e.get('role'), 'רכיב')} {e['profile']} ({e['member']}) {'חופשי לזוז' if moves else 'קורס ראשון'}"
 
 
@@ -252,9 +258,11 @@ def pynite(M, loads, points, second, active):
         if not second or (last is not None and np.abs(D - last).max() < STEP):
             # מעל עומס הקריסה למשוואות יש פתרון, אבל המטריצה אינה חיובית והפתרון חסר משמעות
             for i, t in low:
-                raise NoConvergence(f'{ROLE.get(role[i], "רכיב")} {prof[i]} ({i}) נלחץ ב-{-t / 1e3:.1f} kN, מעל כוח הקריסה שלו')
+                raise NoConvergence(f'{ROLE.get(role[i], "רכיב")} {prof[i]} ({i}) נלחץ ב-{-t / 1e3:.1f} kN, מעל כוח הקריסה שלו', i.split('#')[0])
             if len(free) and (not np.array_equal(lu.perm_r, lu.perm_c) or lu.U.diagonal().min() <= 0):
-                raise NoConvergence('העומס גבוה מעומס הקריסה של המבנה' + _weakest(M, K[free][:, free], free, n))
+                who = []
+                text = _weakest(M, K[free][:, free], free, n, who=who)
+                raise NoConvergence('העומס גבוה מעומס הקריסה של המבנה' + text, *who)
             break
         N = np.array([(q[6] - q[0]) / 2 for q in f])
     else:
@@ -272,7 +280,9 @@ def versions():
 
 
 def crossing_nodes(M):
-    """צומת שנופל על אלמנט ואינו שייך לו. PyNite היה מחבר אותם לבדו, ו-OpenSees לא."""
+    """צומת שנופל על אלמנט ואינו שייך לו. זרוע קשיחה שיוצאת מקצה האלמנט לאורכו, כמו היסט של עמוד חזית, אינה טעות: הצומת שלה מחובר לקצה.
+    אותה בדיקה נמצאת בתוכנה, ב-src/analysis/crossing.ts, כדי לעצור לפני ההרצה"""
+    tied = {p for l in M['links'] for p in ((l['i'], l['j']), (l['j'], l['i']))}
     K = list(M['nodes'])
     X = np.array([M['nodes'][k] for k in K], float)
     out = []
@@ -282,6 +292,6 @@ def crossing_nodes(M):
         t = (X - a) @ (b - a) / L
         d = np.linalg.norm(X - a - np.outer(t / L, b - a), axis=1)
         for k in np.flatnonzero((t > 0.5) & (t < L - 0.5) & (d < 0.5)):
-            if K[k] not in (e['i'], e['j']):
+            if K[k] not in (e['i'], e['j']) and not {(K[k], e['i']), (K[k], e['j'])} & tied:
                 out.append((K[k], e['id']))
     return out
