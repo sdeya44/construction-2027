@@ -19,4 +19,4 @@ export function parseSpans(t: string): number[] | null {
 export function showSpans(a: number[]): string { const o: string[] = []; for (let i = 0; i < a.length; ) { let k = i; while (a[k] === a[i]) k++; o.push(k - i > 1 ? `${k - i}x${fmt(a[i]! / 1000)}` : fmt(a[i]! / 1000)); i = k; } return o.join(' '); }
 
 /** ניצול באחוזים. ערך קיצוני אינו מספר שימושי, ולכן מוצג כחסם. */
-export const pct = (u: number) => (u > 9.99 ? 'מעל 1000%' : `${Math.round(u * 100)}%`);
+export const pct = (u: number) => (u === Infinity ? 'אין יכולת' : u > 9.99 ? 'מעל 1000%' : `${Math.round(u * 100)}%`);

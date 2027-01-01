@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { derive } from '../src/connect/engine';
 import type { Elem, Project } from '../src/model/types';
+import { defaultParams, generatorOf } from '../src/structures';
 import { proj } from './results';
 
 const shed = (params: object, elements: Elem[] = []): Project => { const p = proj('shed'); p.objects[0] = { ...p.objects[0]!, params: { ...p.objects[0]!.params, ...params } }; return { ...p, elements }; };
@@ -14,5 +15,14 @@ describe('ברך של מסגרת', () => {
     // צינור שנוגע רק בראש פלטת הקצה, במסגרת אחת
     const x: Elem = { id: 'X1', role: 'beam', profile: 'SHS40x4', a: { x: 135, y: 5700, z: 6038 }, b: { x: 135, y: 6300, z: 6038 } }, { m, k } = knees(shed({}, [x])), soft = k.filter((j) => j.fixity === 'pinned');
     expect(soft.length).toBeGreaterThan(0); for (const j of soft) expect(m.issues.some((i) => i.code === 'FIXITY' && i.severity === 'error' && i.jointId === j.id && i.message.includes('פרקי'))).toBe(true);
+  }, 60000);
+  it('ברך שלא נכנסה והוחלפה בפלטת קצה קשיחה: אזהרה עם הסיבה, ורק בצומת שהוחלף', () => {
+    // אולם 30 מ' לפי הדוגמה של Steel Buildings in Europe: מוט התמיכה נוגע בבורג של הברך ב-1.5 מ"מ, רק בשתי מסגרות
+    const { m, k } = knees(shed({ ...defaultParams(generatorOf('shed')), span: 30000, bays: Array(10).fill(7200), height: 6226, slope: 100 * Math.tan((5 * Math.PI) / 180), column: 'IPE500', rafter: 'IPE450', purlinStep: 1700, girtStep: 1900, fly: 1, flyCol: 2 })), odd = k.filter((j) => j.type?.key !== 'haunch').map((j) => j.id).sort();
+    expect(odd.length).toBeGreaterThan(0); expect(odd.length).toBeLessThan(k.length); const w = m.issues.filter((i) => i.code === 'FIXITY'); expect(w.map((i) => i.jointId).sort()).toEqual(odd); for (const i of w) { expect(i.severity).toBe('warning'); expect(i.message).toContain('נכנס לבורג'); }
+  }, 60000);
+  it('פרט שנקבע בכלל לכל הצמתים ואינו נכנס: נאמר שהוחלף', () => {
+    const p = shed({ span: 30000, height: 6226, column: 'IPE500', rafter: 'IPE450', fly: 1, flyCol: 2 }), { m, k } = knees({ ...p, rules: { beamColumn: { type: 'haunch', params: { hH: 503, hL: 2740 } } } }), odd = k.filter((j) => j.type?.key !== 'haunch');
+    expect(odd.length).toBeGreaterThan(0); for (const j of odd) expect(m.issues.some((i) => i.code === 'FIXITY' && i.jointId === j.id)).toBe(true);
   }, 60000);
 });

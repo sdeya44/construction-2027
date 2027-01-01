@@ -31,4 +31,8 @@ describe('קווי קשירה לאגף החופשי, EN 1993-1-3 10.1.4', () => 
     const q = bent(p, 15), n = derive(q), l = linesOf(n).filter((x) => x.nodes.some((k) => k.purlin === id)), bar = l[0]!.up[0]!, r = n.memberReports.get(bar.id)!; expect(r.restraint!.N).toBeGreaterThan(1000); expect(r.restraint!.pull).toBe(true); expect(n.joints.get(`${bar.id}:a`)!.report!.rows[0]!.combo).toContain('תמיכה באגף');
     const s = bent({ ...p, overrides: Object.fromEntries(l[0]!.bars.filter((b) => b.straight).map((b) => [b.id, { profile: 'L30x3' }])) }, 60), w = derive(s), bad = w.issues.filter((i) => i.code === 'MEMBER' && i.elementId?.includes('/HR')); if (bad.length) expect(util(s)).toBeGreaterThan(util(bent(p, 60)));
   }, 60000);
+  it('זוויתן ממחלקה 4 ב-S355: נאמר שהחתך מחוץ לתחום הבדיקה, ולא ניצול "מעל 1000%"', () => {
+    const n = derive(bent({ ...p, settings: { ...p.settings, steel: 'S355' } }, 15)), l = n.issues.filter((i) => i.code === 'MEMBER' && i.elementId?.includes('/HR')); expect(l.length).toBeGreaterThan(0);
+    for (const i of l) { expect(i.message).toContain('מחלקה 4'); expect(i.message).not.toContain('1000'); }
+  }, 60000);
 });
