@@ -47,8 +47,8 @@ const forced = (p: Project, id: string, st: (x: number, L: number) => Partial<Re
 const rep = (p: Project, id: string) => derive(p).memberReports.get(id)!, row = (p: Project, id: string, n: string) => rep(p, id).rows.find((r) => r.name === n)?.util ?? 0;
 describe('תמיכות מתוך המודל', () => {
   const p = proj('shed'), RL = 'S1/F2.RL0', C = 'S1/F2.C0';
-  it('עמוד: בסיס וברך. קורת גג: רכס אינו תמיכה, ולכן האורך הוא מעמוד לעמוד', () => {
-    const c = rep(forced(p, C, () => ({ N: -10, My: 10 })), C).L!; near(c.y, 5834, 0.01); near(c.z, 5834, 0.01); const r = rep(forced(p, RL, () => ({ N: -10, My: 10 })), RL).L!; near(r.y, 18090, 0.01); near(r.lt, 18090, 0.01); expect(r.lto).toBeLessThan(1700);
+  it('עמוד: בסיס וברך. קורת גג: לצד ולפיתול הרכס אינו תמיכה, מעמוד לעמוד. במישור: לפי קשיחות הברך והעמוד, A51', () => {
+    const c = rep(forced(p, C, () => ({ N: -10, My: 10 })), C).L!; near(c.y, 5834, 0.01); near(c.z, 5834, 0.01); const r = rep(forced(p, RL, () => ({ N: -10, My: 10 })), RL).L!; expect(r.y).toBeGreaterThan(18090 / 2); expect(r.y).toBeLessThan(0.75 * 18090); near(r.lt, 18090, 0.01); expect(r.lto).toBeLessThan(1700);
   });
   it('פטה תומכת רק באגף שלה: לחיצה באגף העליון נבדקת בין פטות, ובתחתון לכל האורך', () => {
     // My שלילי: לחיצה בגב, הצד של הפטות

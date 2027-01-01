@@ -58,7 +58,7 @@ describe('הפרט עצמו', () => {
 
 describe('התמיכה נספרת רק במקום שבו המוט קיים', () => {
   const p = shed({ fly: 2 });
-  it('בלי מוט: מעמוד לעמוד. עם מוט בכל פטה שנייה: המרחק בין המוטות', () => { expect(lt(shed()).L!.lt).toBeCloseTo(18090, -1); const r = lt(p); expect(r.L!.lt).toBeGreaterThan(2800); expect(r.L!.lt).toBeLessThan(3600); expect(r.L!.y).toBeCloseTo(18090, -1); expect(r.open.join()).toMatch(/מוטות תמיכה לאגף הפנימי נספרו/); expect(lt(shed()).util / r.util).toBeGreaterThan(2.5); });
+  it('בלי מוט: מעמוד לעמוד. עם מוט בכל פטה שנייה: המרחק בין המוטות', () => { expect(lt(shed()).L!.lt).toBeCloseTo(18090, -1); const r = lt(p); expect(r.L!.lt).toBeGreaterThan(2800); expect(r.L!.lt).toBeLessThan(3600); expect(r.L!.y).toBeCloseTo(lt(shed()).L!.y, 0); expect(r.L!.y).toBeGreaterThan(18090 / 2); expect(r.open.join()).toMatch(/מוטות תמיכה לאגף הפנימי נספרו/); expect(lt(shed()).util / r.util).toBeGreaterThan(2.5); });
   it('מסגרת בלי מוט אינה נתמכת במוט של מסגרת אחרת', () => { const ids = flies(derive(p)).filter((e) => e.id.startsWith('S1/FBL0.') && e.id.endsWith('.2')).map((e) => e.id); expect(ids.length).toBe(3); const q = { ...p, overrides: Object.fromEntries(ids.map((k) => [k, { hidden: true }])) }; expect(lt(q).L!.lt).toBeGreaterThan(9000); expect(lt(q, 'S1/F1.RL0').L!.lt).toBeLessThan(3600); });
   it('מחיקת הפטה מבטלת את התמיכה, והמוט שנשאר באוויר מדווח', () => {
     const fb = flies(derive(p)).find((e) => /FBL0\.4\.2$/.test(e.id))!, pur = derive(p).joints.get(`${fb.id}:a`)!.site.main!.id, q = { ...p, overrides: { [pur]: { hidden: true } } }, m = derive(q); expect(m.issues.some((i) => i.code === 'LOOSE' && i.elementId === fb.id && i.message.includes('אינו תומך'))).toBe(true); expect(lt(q).L!.lt).toBeGreaterThan(5500);
