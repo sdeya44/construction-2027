@@ -243,5 +243,31 @@ class SX017a(unittest.TestCase):
             self.assertAlmostEqual(float(W[k] @ np.array(n)) / .01 * 7.2, want, delta=.02, msg=k)
 
 
+class Sofistik(unittest.TestCase):
+    """מסגרת רתומה עם סטיית עמודים 1/200, SOFiSTiK Verification Manual 2024, דוגמה BE40. הייחוס לסדר שני: Schneider, Bautabellen.
+    בטבלה 1 של המקור קשיחויות העמוד והקורה רשומות הפוך: ε=1.639 ו-H=5.54 מתקבלים רק עם 4000 לעמוד ו-6000 לקורה, kNm²"""
+
+    def solve(self, engine, second, n=8):
+        sec = lambda EI: dict(A=2e5, Iy=EI * 1e9 / 210e3, Iz=EI * 1e9 / 210e3, It=EI * 1e9 / 210e3)
+        psi, nodes, els = second / 200, {}, []
+        for s, x in (('L', 0.), ('R', 6000.)):
+            nodes.update({f'{s}{i}': [x + psi * 5000 * i / n, 0, 5000 * i / n] for i in range(n + 1)})
+            els += [dict(id=f'{s}e{i}', member=s, profile='C', i=f'{s}{i}', j=f'{s}{i + 1}', web=[1., 0, 0], relI='', relJ='', kind='frame') for i in range(n)]
+        nodes.update({f'B{i}': [nodes[f'L{n}'][0] + 6000 * i / n, 0, 5000] for i in range(1, n)})
+        B = [f'L{n}', *(f'B{i}' for i in range(1, n)), f'R{n}']
+        els += [dict(id=f'b{i}', member='b', profile='B', i=B[i], j=B[i + 1], web=[0, 0, 1.], relI='', relJ='', kind='frame') for i in range(n)]
+        sup = [dict(node=k, joint=k, fix=[1] * 6) for k in ('L0', 'R0')] + [dict(node=k, joint=k, fix=[0, 1, 0, 1, 0, 1]) for k in (f'L{n}', f'R{n}')]
+        P = {f'L{n}': np.array([20e3, 0, -400e3]), f'R{n}': np.array([0, 0, -400e3])} if second else {}
+        r = engine(dict(nodes=nodes, sections=dict(C=sec(4000), B=sec(6000)), links=[], supports=sup, elements=els), {f'b{i}': np.array([0, 0, -10.]) for i in range(n)}, P, second, None)
+        M = lambda e, k: abs(r['f'][e][k]) / 1e6
+        return [M('Le0', 4), M(f'Le{n - 1}', 10), M(f'Re{n - 1}', 10), M('Re0', 4), r['d'][f'L{n}'][0]]
+
+    def test_frame(self):
+        for name, e in (('OpenSees', A.opensees), ('PyNite', A.pynite)):
+            with self.subTest(name):
+                np.testing.assert_allclose(self.solve(e, False)[:4], [9.23, 18.46, 18.46, 9.23], rtol=1e-3)
+                np.testing.assert_allclose(self.solve(e, True), [38.2, 22.5, 58.1, 58.8, 65.3], rtol=0.01)
+
+
 if __name__ == '__main__':
     unittest.main()
