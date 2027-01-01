@@ -181,5 +181,67 @@ class Wind(unittest.TestCase):
             self.net('WY+1p', ('L', 0, 33), None)
 
 
+# SX017a, Access Steel: מסבך גג 30 מ', 5 מעלות, כל 7.2 מ'. מוט, כוח בקבוע ושלג, כוח בקבוע ורוח. kN, לחיצה שלילית
+SX017 = "1-2 -139 52 1-12 214 -77 2-3 -344 126 12-2 -189 68 3-4 -487 179 2-13 183 -66 4-5 -588 213 13-3 -164 59 5-6 -653 238 3-14 119 -41 6-7 -695 252 14-4 -108 37 7-8 -715 260 4-15 106 -36 8-9 -721 262 15-5 -96 33 9-10 -711 260 5-16 56 -19 10-11 -693 253 16-6 -52 17 12-13 233 -84 6-17 51 -17 13-14 418 -151 17-7 -47 16 14-15 530 -189 7-18 9.0 -2.3 15-16 622 -221 18-8 -8.4 2.1 16-17 668 -237 8-19 8.3 -2.1 17-18 708 -250 19-9 -7.8 2.0 18-19 714 -252 9-20 -29 11 19-20 720 -253 20-10 28 -11 20-21 701 -246 10-21 -28 11 21-22 684 -239 21-11 26 -10".split()
+
+
+class SX017a(unittest.TestCase):
+    """מבנה 72 על 30 מ' עם גג של 5 מעלות, כמעט זהה לאולם הדוגמה. עומס הרוח במקור לקוח מ-SX016a, של אותו מבנה.
+    שיווי המשקל של הכוחות שפורסמו מגלה במקור עומס כפול ברכס: נפתר חצי מסבך, ובציר הסימטריה הופעל מלוא הכוח במקום חציו. כאן הכוחות מושווים עם אותו עומס כפול, ובנפרד נמדד גודל הטעות"""
+    REF = {SX017[i]: (float(SX017[i + 1]), float(SX017[i + 2])) for i in range(0, len(SX017), 3)}
+
+    def truss(self, e, P, ridge, side=0, first=(0, 0), end=0):
+        """P: הכוח האנכי בצומת של פטה, כל 3 מ'. ridge: המקדם שלו ברכס. side: רכיב אופקי, סימטרי. first: תוספת בפטה הראשונה. end: כוח אופקי בסמך"""
+        rise = math.tan(math.radians(5))
+        half = {**{str(i + 1): [1500. * i, 0., 1000 + 1500 * i * rise] for i in range(11)}, **{str(i + 12): [840. + 1510 * i, 0., 0.] for i in range(10)}}
+        N = {**half, **{k + 'm': [30000 - x, 0., z] for k, (x, _, z) in half.items() if k != '11'}}
+        m = lambda k: k if k == '11' else k + 'm'  # noqa: E731
+        bars = {n: n.split('-') for n in self.REF}
+        pairs = [(n, a, a + 'm') if b == '22' else (n, a, b) for n, (a, b) in bars.items()] + [(n + 'm', m(a), m(b)) for n, (a, b) in bars.items() if b != '22']
+        M = dict(nodes=N, sections={'S': dict(A=4000., Iy=1e6, Iz=1e6, It=1e4)}, links=[], elements=[dict(id=n, member=n, role='', profile='S', i=a, j=b, web=[0, 1, 0], relI='', relJ='', kind='truss') for n, a, b in pairs],
+                 supports=[dict(node=k, joint=k, fix=[int(k == '1'), 1, int(k in ('1', '1m')), 1, 1, 1]) for k in N])
+        F = {k: np.array([0., 0., P]) * 1e3 for k in '3579'}
+        F = {k: v + np.array([side, 0, 0]) * 1e3 + (np.array([first[0], 0, first[1]]) * 1e3 if k == '3' else 0) for k, v in F.items()}
+        F['1'] = np.array([end, 0., 0.]) * 1e3
+        F = {**F, **{k + 'm': v * np.array([-1, 1, 1]) for k, v in F.items()}, '11': np.array([0., 0., ridge * P]) * 1e3}
+        f = e(M, {}, F, False, None)['f']
+        return {n: f[n][6] / 1e3 for n in self.REF}
+
+    def test_forces(self):
+        """42 מוטות בשני מצבי עומס"""
+        k, edge = math.tan(math.radians(5)), 1.5 * (9.18 - 5.25) * 1.46  # תוספת אזור הקצה, מתחלקת בין הסמך לפטה הראשונה
+        for name, e in ENGINES.items():
+            with self.subTest(name):
+                snow = self.truss(e, -3 * (1.35 * 3.74 + 1.5 * 4.45), 2)
+                wind = self.truss(e, -3 * (3.74 - 1.5 * 5.25), 2, -3 * 1.5 * 5.25 * k, (-edge * .73 / 3 * k, edge * .73 / 3), -(1.5 * 1.5 * 5.25 + edge * 2.27 / 3) * k)
+                for n, (a, b) in self.REF.items():
+                    self.assertAlmostEqual(snow[n], a, delta=max(1.5, .01 * abs(a)), msg=n)
+                    self.assertAlmostEqual(wind[n], b, delta=max(1.5, .015 * abs(b)), msg=n)
+
+    def test_source_ridge_load(self):
+        """בעומס הנכון ברכס הכוח במיתר קטן ב-13% עד 16% מהפרסום. הסכום ידני: M/h"""
+        for name, e in ENGINES.items():
+            with self.subTest(name):
+                P = 3 * (1.35 * 3.74 + 1.5 * 4.45)
+                f = self.truss(e, -P, 1)
+                hand = (4.5 * P * 12 - P * (9 + 6 + 3)) / (1 + 12 * math.tan(math.radians(5)))
+                self.assertAlmostEqual(f['19-20'], hand, delta=1)
+                self.assertLess(f['19-20'] / 720, .87)
+                self.assertGreater(f['19-20'] / 720, .84)
+
+    def test_wind(self):
+        """שני המדרונות ברוח לרוחב, e=14.6 מ'. מהירות הרוח אינה כתובה ב-SX017a: 26 m/s בשטח II נותנים בדיוק את שני העומסים"""
+        q = LD.peak_pressure(26, 'II', 7.3, 1.25)
+        s, c = math.sin(math.radians(5)), math.cos(math.radians(5))
+        strip = lambda i, n, x0, y0, y1: dict(surface=i, side=i, kind='roof', element=i, object='S', n=n, width=10., **{'from': [x0 * 1e3, y0 * 1e3, 6500.], 'to': [x0 * 1e3, y1 * 1e3, 6500.]})  # noqa: E731
+        L, R = [-s, 0, c], [s, 0, c]
+        at = {'G': (.7, L, 9.18), 'H': (8, L, 5.25), 'J': (15.7, R, 5.25), 'I': (25, R, 5.25)}
+        M = dict(areas=[strip('a', L, 0, 0, 72), strip('b', R, 30, 0, 72), *(strip(k, n, x, 36, 36.01) for k, (x, n, _) in at.items())],
+                 shapes=[dict(object='S', slope=5, span=30e3, length=72e3, ridge=7.3e3, eave=7.3e3 - 15e3 * math.tan(math.radians(5)), cfr=.04, ax=[1, 0, 0], ay=[0, 1, 0])])
+        W = LD.wind_cases(M, q, (.2, -.3))[0]['WX+1p']
+        for k, (_, n, want) in at.items():
+            self.assertAlmostEqual(float(W[k] @ np.array(n)) / .01 * 7.2, want, delta=.02, msg=k)
+
+
 if __name__ == '__main__':
     unittest.main()

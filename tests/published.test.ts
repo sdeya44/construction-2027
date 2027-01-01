@@ -3,11 +3,12 @@ import { cantilever, flangeArea, split } from '../src/checks/base';
 import * as C from '../src/checks/ec3';
 import { twisted } from '../src/checks/member/torsion';
 import { chiLT, crossSection, sectionClass, stability, type Cls } from '../src/checks/member/ec3-member';
-import { shapeOf, type Shape } from '../src/checks/member/lib';
+import { Ncr, reduction, shapeOf, type Shape } from '../src/checks/member/lib';
 import { Report } from '../src/checks/report';
 import { derive } from '../src/connect/engine';
 import { finGroup } from '../src/connect/types/fin';
 import { newProject } from '../src/model/defaults';
+import { sec } from '../src/profiles/sec';
 import type { Project } from '../src/model/types';
 
 /*
@@ -133,4 +134,22 @@ describe('P398: חיבור מרותך, המשך קורה ובסיס עם מומ�
     const a = split(2000 * kN, 350 * kNm, 225, 148), b = split(350 * kN, 350 * kNm, 225, 148); near(a.T / kN, 144, '1 מתיחה'); near(a.C / kN, 2144, '1 לחיצה'); near(b.T / kN, 799, '2 מתיחה'); near(b.C / kN, 1149, '2 לחיצה');
     near(cantilever(50, 255, 17), 112, 'c'); const q = flangeArea({ h: 314.5, b: 307.4, tf: 18.7, t: 50, L: 600, W: 600, fy: 255, fjd: 17 }); near(q.beff * q.leff * 17 / kN, 2193, 'FC,Rd');
   });
+});
+
+describe('SX017a, Access Steel: מסבך גג 30 מ׳ מפרופילי UPE, S355', () => {
+  // הכוחות במוטות ועומס הרוח נבדקים במנוע: engine/tests/test_published.py. כאן החוזק, עם תכונות הפרופילים מהקטלוג של התוכנה, עקומה c
+  const U = (n: string) => sec(n).p.props, fy = 355, R = (A: number, I: number, L: number) => (reduction(Math.sqrt((A * fy) / Ncr(I, L)), 0.49) * A * fy) / kN;
+  it('קריסה של המיתרים והאלכסון', () => {
+    const t = U('UPE160'), b = U('UPE140'), w = U('UPE80');
+    near(R(2 * t.area, 2 * t.Iy, 1510), 1459, 'מיתר עליון במישור'); near(R(t.area, t.Iz, 1000), 610, 'פרופיל אחד בין פסי הקישור'); near(R(w.area, w.Iz, 0.9 * 1310), 199, 'אלכסון במישור'); near(R(w.area, w.Iy, 1310), 297, 'אלכסון מחוץ למישור');
+    near(R(2 * b.area, 2 * b.Iy, 1510), 1208, 'מיתר תחתון במישור'); near(R(b.area, b.Iz, 1000), 500, 'פרופיל אחד במיתר התחתון');
+  });
+  it('מתיחה', () => { near(C.tensionGross(2 * U('UPE160').area, fy) / kN, 1541, 'עליון'); near(C.tensionGross(U('UPE80').area, fy) / kN, 359, 'אלכסון'); near(C.tensionGross(2 * U('UPE140').area, fy) / kN, 1306, 'תחתון'); });
+  it('לחיצה עם כפיפה בציר החלש: kzz והניצול', () => {
+    const c = (n: string, Wplz: number): Shape => ({ ...shapeOf('HEB160')!, A: U(n).area, Iy: U(n).Iy, Iz: U(n).Iz, Wplz, curve: () => ({ name: 'c', a: 0.49 }) });
+    const a = stability(c('UPE160', 40.7e3), fy, g, { N: 405.9 * kN, My: 0, Mz: 1.7 * kNm, MyLT: 0, Ly: 1000, Lz: 1000, Cmz: 0.9 }, 1), b = stability(c('UPE140', 32.6e3), fy, g, { N: 293 * kN, My: 0, Mz: 1.3 * kNm, MyLT: 0, Ly: 1000, Lz: 1000, Cmz: 0.9 }, 1);
+    near(a.lz, 0.589, 'λz'); near(a.kzz, 1.25, 'kzz'); near(a.e62, 0.81, 'עליון'); near(b.lz, 0.632, 'λz'); near(b.kzz, 1.25, 'kzz'); near(b.e62, 0.73, 'תחתון');
+  });
+  it('ריתוך 4 מ״מ. המקור ב-fu=510 מ-EN 1993-1-1, התוכנה ב-470 מ-EN 10025-2, לצד הבטוח', () => { near((C.fvw({ fy, fu: 510, bw: 0.9 }) * 4 * kN) / kN, 1047, 'N/mm'); expect(C.fvw(C.steel('S355', 9)) * 4).toBeLessThan(1047); });
+  it('פרופיל U אינו נבדק כאלמנט שלם, והתוכנה אומרת זאת ואינה מאשרת אותו', () => expect(shapeOf('UPE160')).toBeNull());
 });
