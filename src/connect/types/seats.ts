@@ -22,8 +22,11 @@ const axisAt = (s: Site, m: Member): Vec3 => { const f = localFrame(m); return a
 const cols = (s: Site, e: number, gp: number): number[] => (s.sec2 ? [-(gp / 2 + e), gp / 2 + e] : [0]);
 
 const plateDefaults = (s: Site): ConnParams => {
-  const { S } = seatGeo(s), d = S.h > 220 ? 16 : 12, e = edgeFor(d);
-  return { d, t: d >= 16 ? 10 : 8, rows: S.h - 2 * e - 30 >= pitchFor(d) ? 2 : 1, p: Math.max(pitchFor(d), Math.min(100, up5(S.h * 0.45))), e, a: 4, gap: 10 };
+  const { S, m, kind } = seatGeo(s), d = S.h > 220 ? 16 : 12, e = edgeFor(d);
+  // אותה פלטה בקצה ובאמצע. תושבת קצה צרה נכשלה בכפיפה מכוח לאורך הפטה, שהאנליזה מוצאת בכל קו פטות. 130 הוא רוחב הפלטה האחידה במדריך Steadmans, עמ' 35
+  // על הגוף הפלטה נכנסת בין האגפים ומחוץ לעיגול שבפינה
+  const room = s.main?.twin ? 130 : kind === 'flange' ? m.s.b : kind === 'web' ? m.s.h - 2 * (m.s.tf + m.s.r) : 130, w = Math.max(60, Math.min(130, Math.floor(room / 10) * 10));
+  return { w, d, t: d >= 16 ? 10 : 8, rows: S.h - 2 * e - 30 >= pitchFor(d) ? 2 : 1, p: Math.max(pitchFor(d), Math.min(100, up5(S.h * 0.45))), e, a: 4, gap: 10 };
 };
 const seatPair = (b: JointBuilder, s: Site, T: Vec3, gp: number) => {
   // שתי היחידות נפגשות מעל הסמך עם מרווח קטן
@@ -48,7 +51,7 @@ const SEAT_TAKES: SideForce[] = ['Vy', 'Mx', 'A', 'Me'];
 const check: ConnType['check'] = ({ site, p, loads, steel, grade }) => {
   const r = new Report(), { S } = seatGeo(site), d = p.n('d'), n = p.n('rows'), angle = p.v.t === undefined, t = angle ? secOf(p.s('angle')).tw : p.n('t'), e = p.n('e');
   if (loads.V === undefined && loads.T === undefined) return r.need('כוח ניצב לגג: V (כלפי מטה) או T (עילוי)').done();
-  const q = layout(site, p), R = Math.max(loads.V ?? 0, loads.T ?? 0) * 1e3, H = Math.abs(loads.Vy ?? 0) * 1e3, A = Math.abs(loads.A ?? 0) * 1e3, Mx = Math.abs(loads.Mx ?? 0) * 1e6, Me = Math.abs(loads.Me ?? 0) * 1e6, arm = (n - 1) * p.n('p');
+  const q = layout(site, p), W = q.We, R = Math.max(loads.V ?? 0, loads.T ?? 0) * 1e3, H = Math.abs(loads.Vy ?? 0) * 1e3, A = Math.abs(loads.A ?? 0) * 1e3, Mx = Math.abs(loads.Mx ?? 0) * 1e6, Me = Math.abs(loads.Me ?? 0) * 1e6, arm = (n - 1) * p.n('p');
   // מומנט בקצה הפטה, ובשורה אחת אין לו זרוע
   if (Me && !arm) return { ...r.done(), status: 'none', uncovered: ['מומנט בקצה הפטה, בשורת ברגים אחת'] };
   const F = Math.hypot(R, A) / n + (Me ? Me / arm : 0), mp = C.steel(steel, t), fu = C.steel(site.sec.material || steel, S.tw).fu, weak = S.tw <= 3;
@@ -57,7 +60,8 @@ const check: ConnType['check'] = ({ site, p, loads, steel, grade }) => {
   r.add('גזירת ברגים', F, C.FvWithTension(C.Fv(d, grade), T, Ft), 'EN 1993-1-8 טבלה 3.4');
   r.add('לחץ דופן בתושבת', F, C.Fb(d, grade, t, mp.fu, e, null, e, null), 'EN 1993-1-8 טבלה 3.4');
   if (T) r.add('מתיחת ברגים ומשיכת הראש דרך הפח', T, Math.min(Ft, C.Bp(d, S.tw, fu), C.Bp(d, t, mp.fu)), 'EN 1993-1-8 טבלה 3.4', 'kN', 'בלי כוח חיטוט');
-  const y = Math.max(...q.ys, q.lift + S.h / 2), Mw = H * y + Mx, Mi = A * y + Me, W = q.W, fw = p.n('a') * C.fvw(mp);
+  // כוח לאורך הפטה פועל בציר שלה. כוח לאורך השיפוע נכנס מהפח שעל האגף העליון, ולכן נלקח הבורג העליון
+  const ax = q.lift + S.h / 2, y = Math.max(...q.ys, ax), Mw = H * y + Mx, Mi = A * ax + Me, fw = p.n('a') * C.fvw(mp);
   if (Mw || Mi) r.add('כיפוף התושבת בבסיס', (4 * Mw) / (W * t * t * mp.fy) + (4 * Mi) / (t * W * W * mp.fy) + R / (W * t * mp.fy), 1, 'EN 1993-1-1 6.2.9.1', '', 'חיבור ליניארי של כל הרכיבים');
   r.add('ריתוך התושבת לנושא', q.k * Math.hypot(R / (2 * W) + Mw / (t * W) + (3 * Mi) / (W * W), Math.hypot(H, A) / (2 * W)), fw, 'EN 1993-1-8 4.5.3.3', '', 'N/mm לאורך הריתוך');
   if (loads.Vy === undefined) r.open('כוח לאורך השיפוע: כיפוף התושבת בציר החלש');
@@ -66,13 +70,15 @@ const check: ConnType['check'] = ({ site, p, loads, steel, grade }) => {
   if (n < 2) r.open('קריסה מקומית של הפטה מעל הסמך (EN 1993-1-3)');
   return r.done();
 };
-const seatParams = [bolt, { key: 'rows', label: 'ברגים בגובה', kind: 'int' as const, min: 1, max: 3 }, mm('p', 'מרווח ברגים בגובה', 25, 250), mm('e', 'מרחק בורג מהקצה', 10, 80), throat, mm('gap', 'מרווח בין יחידות הפטה', 2, 60, 1)];
+const seatParams = [bolt, { key: 'rows', label: 'ברגים בגובה', kind: 'int' as const, min: 1, max: 3 }, mm('p', 'מרווח ברגים בגובה', 25, 250), mm('e', 'מרחק בורג מהקצה', 10, 80), mm('w', 'רוחב התושבת', 50, 300), throat, mm('gap', 'מרווח בין יחידות הפטה', 2, 60, 1)];
 const layout = (s: Site, p: P) => {
   const g = seatGeo(s), { S } = g, e = p.n('e'), n = p.n('rows'), pt = p.n('p'), xs = cols(s, Math.max(e, 25), p.n('gap')), W = 2 * (Math.max(...xs) + e), sd = freeSide(g.q.m.profile, g.vN);
   const mid = g.lift + S.h / 2, ys = Array.from({ length: n }, (_, i) => mid + (i - (n - 1) / 2) * pt), H = Math.min(g.lift + S.h - S.tw - 14, ys[n - 1]! + Math.max(e, 25));
   // על מיתר כפול הפלטה מגשרת מעל המרווח ומרותכת לשני האגפים בלבד, 50 מ"מ על כל אחד לפחות
-  const gp = s.main?.twin?.gap ?? 0, full = Math.max(W, 60, gp ? gp + 100 : 0);
-  return { ...g, e, n, pt, xs, W: full, k: full / (full - gp), sd, ys, H };
+  const gp = s.main?.twin?.gap ?? 0, full = Math.max(W, 60, p.n('w') || 0, gp ? gp + 100 : 0);
+  // ריתוך וכיפוף נספרים רק על מה שיושב על האגף
+  const on = g.kind === 'flange' ? gp + (gp ? 2 : 1) * g.m.s.b : Infinity, We = Math.min(full, on);
+  return { ...g, e, n, pt, xs, W: full, We, k: We / (We - gp), sd, ys, H };
 };
 export const cleatPlate: ConnType = {
   key: 'cleatPlate', carries: 'VT', takes: SEAT_TAKES, name: 'תושבת פלטה', desc: 'פלטה עומדת מרותכת לנושא במפעל, וברגים דרך גוף הפטה.', families: ['seat'],

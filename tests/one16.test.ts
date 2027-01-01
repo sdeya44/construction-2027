@@ -27,7 +27,7 @@ it('links 82 parts, checks wall volumes, through-bores and undrilled opposite fl
   expect(d.bores).toHaveLength(part.holes.length)
   expect(d.net).toBeGreaterThan(0)
   for(const h of d.bores)expect(Math.abs(h.volume/(Math.PI*h.d**2*h.depth/4)-1)).toBeLessThan(.004)
-  if(part.mark==='pl2')expect(d.after!).toBeCloseTo((142.5*60-2*Math.PI*6.5**2)*8,-1)
+  if(part.mark==='pl2')expect(d.after!).toBeCloseTo((142.5*130-2*Math.PI*6.5**2)*8,-1)
   if(part.mark==='r1'){
    const g=new BufferGeometry();g.setAttribute('position',new Float32BufferAttribute(d.solid.tris,3))
    const obj=new Mesh(g,new MeshBasicMaterial({side:DoubleSide}))

@@ -37,13 +37,13 @@ function growth(t: ConnType, base: ConnParams, moment: boolean): ConnParams[] {
     const h: ConnParams = f > 1 ? { hH: Math.ceil((num('hH') * f) / 10) * 10, hL: Math.ceil((num('hL') * f) / 50) * 50 } : {};
     return has('extT') && !base.extT ? [h, { ...h, extT: true }] : [h];
   });
-  for (const shape of shapes) for (const kt of [1, 1.25, 1.6, 2, 2.5]) for (const dr of has('rows') ? [0, 1, 2, 3, 4] : has('nf') ? [0, 1, 2, 3] : [0]) for (const d of has('d') ? sizes : [0]) for (const wide of t.families.includes('seat') && has('e') ? [0, 10, 20, 30] : [0]) for (const deep of has('emb') ? [1, 1.3, 1.7, 2.3] : [1]) {
+  for (const shape of shapes) for (const kt of [1, 1.25, 1.6, 2, 2.5]) for (const dr of has('rows') ? [0, 1, 2, 3, 4] : has('nf') ? [0, 1, 2, 3] : [0]) for (const d of has('d') ? sizes : [0]) for (const wide of t.families.includes('seat') && has('w') ? [0, 20, 40, 70] : [0]) for (const deep of has('emb') ? [1, 1.3, 1.7, 2.3] : [1]) {
     const c: ConnParams = { ...shape, ...(d ? { d, ...fix(d) } : {}) };
-    // תושבת רחבה יותר: יעילה מול כוח לאורך הפטה
     // עוגן בבסיס: עומק וראש לפי הקוטר
     if (deep > 1) c.emb = Math.min(1200, Math.ceil((num('emb') * deep) / 10) * 10);
     if (has('dh') && d) c.dh = Math.max(num('dh'), Math.ceil((3 * d) / 5) * 5);
-    if (wide) c.e = Number(c.e ?? base.e) + wide;
+    // תושבת רחבה יותר: יעילה מול כוח לאורך הפטה
+    if (wide) c.w = num('w') + wide;
     if (has('rows')) c.rows = num('rows') + dr;
     if (has('nf')) { c.nf = num('nf') + dr; c.nw = num('nw') + Math.min(2, dr); }
     for (const k of ['t', 'tf', 'tw']) if (has(k)) c[k] = Math.ceil(num(k) * kt);

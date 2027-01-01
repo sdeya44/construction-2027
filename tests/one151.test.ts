@@ -15,7 +15,7 @@ it('measures from model references and refuses stale output',()=>{
  const d=makeDim(v,'00',last.id,0,12)
  expect(d.value).toBe(117.5)
  expect(renderDims(sh,[d]).errors).toEqual([])
- expect(makeDim(v,'00',last.id,1,25).value).toBe(30)
+ expect(makeDim(v,'00',last.id,1,25).value).toBe(65)
  expect(()=>makeDim(v,'00','10',1,15)).toThrow()
  for(const bad of [{value:116},{part:'bad'},{a:'lost'},{offset:0}]){
  expect(renderDims(sh,[{...d,...bad}]).errors).toHaveLength(1)

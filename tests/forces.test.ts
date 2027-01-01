@@ -77,6 +77,14 @@ describe('תושבת פטה', () => {
     const r = run(j, { V: 0, T: 0, Vy: 1 }), pl = j.plates[0]!, xs = pl.contour.map((q) => q[0]), W = Math.max(...xs) - Math.min(...xs), t = pl.t, y = Math.max(...pl.holes.map((h) => h.y));
     expect(R(r, 'כיפוף התושבת')!.util).toBeCloseTo((1e3 * y * 4) / (W * t * t * 275), 2); expect(R(r, 'מתיחת ברגים')!.Ed).toBeCloseTo(1 / Number(j.params.rows), 6);
   });
+  it('כוח לאורך הפטה: כפיפה וריתוך מחישוב יד, ותושבת קצה ברוחב תושבת הביניים', () => {
+    const wide = (q: typeof j) => { const xs = q.plates[0]!.contour.map((c) => c[0]); return Math.max(...xs) - Math.min(...xs); }, W = wide(one), t = one.plates[0]!.t, hs = one.plates[0]!.holes.map((h) => h.y), y = hs.reduce((a, b) => a + b, 0) / hs.length;
+    expect(W).toBe(130); expect(wide(j)).toBe(W);
+    // זיז: מומנט = הכוח כפול הגובה של ציר הפטה. הפלטה פלסטית, W²t/4, ושני התפרים אלסטיים, 2·W²/6
+    const top = (n: number) => { const r = run(one, { V: 0, T: 0, A: 20 }, { w: n }), M = 20e3 * y; expect(R(r, 'כיפוף התושבת')!.util).toBeCloseTo((4 * M) / (t * n * n * 275), 2); expect(R(r, 'ריתוך התושבת')!.Ed).toBeCloseTo(Math.hypot((3 * M) / (n * n), 20e3 / (2 * n)), 0); return r; };
+    expect(top(130).status).not.toBe('fail'); expect(top(60).status).toBe('fail');
+  });
+  it('תושבת שרחבה מהאגף: הריתוך והכפיפה רק על מה שיושב עליו', () => { const a = run(one, { V: 0, T: 0, A: 20 }, { w: 190 }), b = run(one, { V: 0, T: 0, A: 20 }, { w: 260 }); expect(R(b, 'ריתוך התושבת')!.Ed).toBeCloseTo(R(a, 'ריתוך התושבת')!.Ed, 6); });
   it('מומנט בקצה פטה: זוג כוחות בשתי שורות, ובשורה אחת אין מסקנה', () => { const two = run(one, { V: 0, T: 0, Me: 1 }, { rows: 2 }), prm = Number(one.params.p); expect(R(two, 'גזירת ברגים')!.Ed).toBeCloseTo(1e3 / prm, 6); expect(run(one, { V: 2, T: 0, Me: 1 }, { rows: 1 }).status).toBe('none'); });
   it('הזנה ידנית של V בלבד משאירה את השיפוע כפתוח', () => { expect(run(j, { V: 4 }).open.some((x) => x.startsWith('כוח לאורך השיפוע'))).toBe(true); expect(run(j, { V: 4, Vy: 0.2 }).open.some((x) => x.startsWith('כוח לאורך השיפוע'))).toBe(false); });
 });

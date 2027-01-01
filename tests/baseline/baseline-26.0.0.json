@@ -27,7 +27,7 @@
    "deflection": "not-run",
    "fabrication": "not-run"
   },
-  "weight": 2599.0162501001746,
+  "weight": 2610.2919901001746,
   "parts": 82,
   "marks": 20,
   "assemblies": 12,
@@ -40,17 +40,17 @@
   "hash": {
    "project": "4e7bbf4a5a8e3ab71da683479bc8ec43",
    "elems": "40b2121572fdf94297a10b8e14178287",
-   "members": "c52a783732a509dacf4b04a164672d75",
-   "joints": "8849dc6cf8d9bdd7bcf44cbd68271ca0",
+   "members": "b40968b65c8cb1d279eb684d77a07d01",
+   "joints": "5a1c6eac5319ecac87924091a12f0158",
    "issues": "ba72d07dce1d053b84aa972abb32741a",
-   "model": "a68724420747fb61a73f0f5b7fe3aa21",
+   "model": "a6e348286332f9712484cb89aa6391ae",
    "envelope": "0b97bb02fa92d6c6e17fa4cb50ef9084",
    "analysis": "ddb4bab466df417d373196fc6d43e0a8",
-   "fabrication": "5cd8cb32e77a3a51de290dbced5ff70b",
-   "bom": "0f77efd1ddc9eec0390a74e734f34afe",
-   "nesting": "d21e95d6777d802fac5d9e449f905b0b",
-   "tables": "ecebf1aec083422902831f65083d2e8d",
-   "sheets": "819ae1cd78072f6a0b73670ec8160719"
+   "fabrication": "a6f7da683ec05fb8a2c07788beefa56b",
+   "bom": "c7d6fc3c5b33f6ce8f39e9bd10165f2d",
+   "nesting": "1f075f6bd9ea4bea4fefd35b918b6530",
+   "tables": "54484bf45d2a21abab7222334664ddf2",
+   "sheets": "818ef8452743d549078f2db7866ac59c"
   }
  },
  "examples/Campus26-wide.k27": {
@@ -254,7 +254,7 @@
    "deflection": "not-run",
    "fabrication": "not-run"
   },
-  "weight": 4495.262625920218,
+  "weight": 4512.802665920218,
   "parts": 92,
   "marks": 16,
   "assemblies": 14,
@@ -267,17 +267,17 @@
   "hash": {
    "project": "c0cc1284111a37d05548d8d8204ffb19",
    "elems": "ba151124da045ce32007437e339d0749",
-   "members": "12b4c6038f7e3421a047a0b4036a0e08",
-   "joints": "c16244275b02caeb4bda7248a94ef314",
+   "members": "4654a3f4ec86162243021768417caded",
+   "joints": "1ec66e8d2f290e7557f3a60c5620de7b",
    "issues": "ce0a6d8225b330d9a75511d2ae63068c",
-   "model": "c911121fe01adb1fc776dc92532ded61",
+   "model": "07775e23ab68e4e146e689da30e93ddc",
    "envelope": "8ffba397745eec1692545fd61d5b6d63",
    "analysis": "4bc696729150f8ac070d5c1649fca476",
-   "fabrication": "3dfdb87c6397ff23c6b0f00b2ddf6a7c",
-   "bom": "362e05621edb71b33628f08feeb7f5d2",
-   "nesting": "2218ecc71fec7214350fd241e305831f",
-   "tables": "f8cc8b13c470d73f4187662f35adab4d",
-   "sheets": "90e420626ab8c14c76b7e3e751200c72"
+   "fabrication": "af37d0fe258286246a287e2bf39729a0",
+   "bom": "b17a87836a3a18ec579660ab482a8c2c",
+   "nesting": "b18fe07680b08d0c391df2bcaf84f24c",
+   "tables": "f87ad40f1d93834d0a37550d897aa06c",
+   "sheets": "1b6c1d9e1ad6e20c1d5e33a0338216b1"
   }
  },
  "examples/Shaft25.k27": {
@@ -1065,7 +1065,7 @@
    "deflection": "not-run",
    "fabrication": "not-run"
   },
-  "weight": 8447.854336665123,
+  "weight": 8476.038976665122,
   "parts": 203,
   "marks": 46,
   "assemblies": 15,
@@ -1078,17 +1078,17 @@
   "hash": {
    "project": "2e1701864132ffe42cc06f007cfd3fb7",
    "elems": "2e09936ff67e1984dc1cfb8cf5717904",
-   "members": "270eb3ff0403d39928016b8eba194d0c",
-   "joints": "1f67e26c05e39c4600f7d8cfa10dbdf2",
+   "members": "bcd15bb15ae076b3725e75e65e39e59f",
+   "joints": "b513f65d08f2699503a221c6563aa8e9",
    "issues": "8171cefa12cb4b1f3ab25eef9b35d0b4",
-   "model": "d2bf6c0a6013e81299c6cc5cb9411e4f",
+   "model": "ecde6f28a27f87d8098c5c8691a05921",
    "envelope": "3832a1aef54f12120c0e5ea68fb78796",
    "analysis": "4db4ba336c9afc72595d17f26d04e669",
-   "fabrication": "ed5101800ab79176de776200592f72b2",
-   "bom": "97afe02d56ed6c1dbd3f15b92d59f47c",
-   "nesting": "de9fa89806012bed3b185c01ac0ce134",
-   "tables": "3aa14f3c7cf739c5eb02205c84b0aed2",
-   "sheets": "279220fe19c60e2ff8ae0b85f73bc2dc"
+   "fabrication": "43bc112fa7991deac97a14211af64dfd",
+   "bom": "9e7a26b243e25a76e21f101bcddbe72e",
+   "nesting": "113059c4cf14d7a42c86937f4f5c9021",
+   "tables": "5c3e62f8d9cd12c6076d492b8962280f",
+   "sheets": "0cf2a909cdb0e5b823f128e051b26025"
   }
  },
  "examples/structure-restore-start.k27": {
@@ -1116,7 +1116,7 @@
    "deflection": "not-run",
    "fabrication": "not-run"
   },
-  "weight": 6484.136402583505,
+  "weight": 6509.758802583505,
   "parts": 162,
   "marks": 17,
   "assemblies": 8,
@@ -1129,17 +1129,17 @@
   "hash": {
    "project": "455c9ce7090bba20a24fac3fb412650b",
    "elems": "1a7acc3977fccff167cd3a70823059ca",
-   "members": "7aa9814e3040f912d2c10a06b153e813",
-   "joints": "674ca56921619d526811a97ffeff5620",
+   "members": "82cdaa7ed47ad783a17f6913c3b41064",
+   "joints": "c9fddaca26625476cb740b83414de900",
    "issues": "7b1e8e7f79972c96f21aa8c18c713d7c",
-   "model": "a37710893e0df825b06be97b9b56eb1d",
+   "model": "1bbb1421f2d7cbc6bb27ebf1e4a74dc7",
    "envelope": "829abea6f82bd4b149660eaa335044bc",
    "analysis": "70b893cb00455984ecf35168f66fbfa4",
-   "fabrication": "67f5521425fc6a16a8c3ada4678d0ddf",
-   "bom": "5b3055526ad1c05eb2b96df7698503f8",
-   "nesting": "588fe7ae784aa05826df87e1ba368dc8",
-   "tables": "679d4b72b7e89b2161acfafb6dad54f9",
-   "sheets": "ef80337b41d0b95e705ee05258551a85"
+   "fabrication": "65d420cf6098015380713ecbe218bde2",
+   "bom": "6acff8962fd9ee10cf9fff23dbc2e51e",
+   "nesting": "d4a7babe30de64a5e0e144f821c9b92f",
+   "tables": "f0c12cd2107867d00db93ba8c7249dc0",
+   "sheets": "13125a6e7849e08c751d2da2d5abcaf7"
   }
  },
  "examples/topology-lab.k27": {

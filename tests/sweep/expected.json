@@ -7,7 +7,7 @@
   "joints": 799,
   "jointFail": {
    "basePin": 2,
-   "cleatPlate": 42,
+   "cleatPlate": 12,
    "flyLug": 4,
    "flyWeb": 4,
    "hangBolt": 16
@@ -26,7 +26,7 @@
   "state": "complete",
   "joints": 625,
   "jointFail": {
-   "cleatPlate": 40,
+   "cleatPlate": 6,
    "fin": 4,
    "flyLug": 4,
    "flyWeb": 4
@@ -46,7 +46,7 @@
   "joints": 939,
   "jointFail": {
    "basePin": 6,
-   "cleatPlate": 57,
+   "cleatPlate": 16,
    "fin": 20,
    "flyLug": 12,
    "flyWeb": 12,
@@ -72,7 +72,7 @@
   "joints": 893,
   "jointFail": {
    "basePin": 12,
-   "cleatPlate": 66,
+   "cleatPlate": 21,
    "flyLug": 4,
    "flyWeb": 6,
    "hangBolt": 32
@@ -97,7 +97,7 @@
   "state": "complete",
   "joints": 799,
   "jointFail": {
-   "cleatPlate": 49,
+   "cleatPlate": 10,
    "flyLug": 4,
    "flyWeb": 4,
    "hangBolt": 24
@@ -119,7 +119,7 @@
   "state": "complete",
   "joints": 501,
   "jointFail": {
-   "cleatPlate": 44,
+   "cleatPlate": 11,
    "flyLug": 3,
    "flyWeb": 3
   },
@@ -140,7 +140,7 @@
   "joints": 946,
   "jointFail": {
    "basePin": 8,
-   "cleatPlate": 56,
+   "cleatPlate": 18,
    "flyLug": 14,
    "flyWeb": 14,
    "hangBolt": 56
@@ -162,7 +162,7 @@
   "state": "complete",
   "joints": 416,
   "jointFail": {
-   "cleatPlate": 24
+   "cleatPlate": 4
   },
   "jointOpen": {
    "cleatPlate": 10
@@ -181,7 +181,7 @@
   "joints": 371,
   "jointFail": {
    "basePin": 6,
-   "cleatPlate": 42,
+   "cleatPlate": 14,
    "fin": 8
   },
   "jointOpen": {},
@@ -204,7 +204,6 @@
   "jointFail": {
    "apexPlate": 2,
    "basePin": 8,
-   "cleatPlate": 14,
    "fin": 8,
    "flyLug": 8,
    "flyWeb": 8,
@@ -230,7 +229,7 @@
   "joints": 411,
   "jointFail": {
    "basePin": 9,
-   "cleatPlate": 19,
+   "cleatPlate": 12,
    "fin": 12,
    "flyLug": 15,
    "flyWeb": 15,
@@ -259,7 +258,7 @@
   "jointFail": {
    "apexPlate": 3,
    "basePin": 9,
-   "cleatPlate": 39,
+   "cleatPlate": 10,
    "fin": 26,
    "gussetBolt": 8,
    "haunch": 10
