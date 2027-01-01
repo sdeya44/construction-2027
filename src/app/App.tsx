@@ -1,3 +1,4 @@
+import { ViewMenu } from './ViewMenu';
 import { Cube22, SliceBar22 } from './Cad22';
 import { Overlay18 } from './Overlay18';
 import shed15 from '../../examples/5x10.k27?raw';
@@ -107,7 +108,7 @@ export function App() {
         {ui.ws === 'joints' && ui.return23 && m.elems.some((e) => e.id === ui.return23) && <button type="button" className="back23" onClick={() => { const id = ui.return23!; goto('model'); setUi({ sel: [id], objId: null, inspect23: 'links' }); }}>חזרה לאלמנט ↩</button>}
         <ViewBar />
         {three && <button type="button" className="quad19" aria-pressed={views} title={keyFor('quad')} onClick={toggleQuad}><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden><rect x="2" y="2" width="16" height="16" rx="2" /><path d="M2 12h16M7 12v6m6-6v6" /></svg>{views ? 'מבט יחיד' : '4 מבטים'}</button>}
-        {three && ui.roles18 && !ui.mode18 && !ui.tool && <div className="key18"><span>עמודים</span><span>קורות</span><span>פטות</span><span>אחר</span></div>}
+        {canBrowse && ui.roles18 && !ui.mode18 && !ui.tool && <div className="key18"><span>עמודים</span><span>קורות</span><span>פטות</span><span>אחר</span></div>}
         {three && <Overlay18 key={ui.mode18 || 'default'} />}{three ? <><Cube22 />{canBrowse && <SliceBar22 />}</> : <Tools />}
         {ui.build !== 'move' && <PlateEditor />}{ui.jointId && !ui.partId && !ui.lib && !ui.build && <AltStrip id={ui.jointId} />}
         <Stale />
@@ -139,14 +140,12 @@ function Backups() {
 }
 function Toast() { const t = useStore((s) => s.ui.toast); return <div className={`toast ${t ? 'on' : ''} ${t?.bad ? 'bad' : ''}`} role="status" aria-live="polite">{t?.text}{t?.undo && <button type="button" onClick={() => { undo(); setUi({ toast: null }); }}>ביטול</button>}</div>; }
 
-const LAYERS = [['clad', 'חיפוי'], ['plates', 'פלטות'], ['bolts', 'ברגים'], ['grid', 'צירים'], ['axisDims', 'מידות צירים'], ['edges', 'קווי מתאר']] as const;
 /** המבט, ההתאמה והשכבות. אותו סרגל בכל הסביבות */
 function ViewBar() {
-  const [layers, setLayers] = useState(false), ui = useStore((s) => s.ui), p = useStore((s) => s.p), g = effectiveGrid(p), v = ui.view, key = v.k === '3d' ? '3d' : v.k === 'plan' ? `p${v.z}` : `${v.k}${v.at}`, set = (k: string) => { const n = Number(k.slice(1)), w: ViewKind = k === '3d' ? { k: '3d' } : k[0] === 'p' ? { k: 'plan', z: n } : { k: k[0] as 'x' | 'y', at: n }; setUi({ view: w, ...(w.k === 'plan' ? { level: w.z } : {}) }); };
+  const ui = useStore((s) => s.ui), p = useStore((s) => s.p), g = effectiveGrid(p), v = ui.view, key = v.k === '3d' ? '3d' : v.k === 'plan' ? `p${v.z}` : `${v.k}${v.at}`, set = (k: string) => { const n = Number(k.slice(1)), w: ViewKind = k === '3d' ? { k: '3d' } : k[0] === 'p' ? { k: 'plan', z: n } : { k: k[0] as 'x' | 'y', at: n }; setUi({ view: w, ...(w.k === 'plan' ? { level: w.z } : {}) }); };
   if (ui.jointId) return <div className="bar view"><button type="button" onClick={() => viewApi.joint?.('iso')}>איזומטרי</button><button type="button" onClick={() => viewApi.joint?.('front')}>חזית</button><button type="button" onClick={() => viewApi.joint?.('end')}>לאורך האלמנט</button><button type="button" onClick={() => viewApi.joint?.('top')}>מלמעלה</button><i /><button type="button" aria-pressed={ui.dims} onClick={() => setUi({ dims: !ui.dims, pins: false, dim: null, linking: false, offer: null })}>מידות</button><button type="button" aria-pressed={ui.pins} onClick={() => setUi({ pins: !ui.pins, dims: false, dim: null, linking: false, offer: null })}>מספרי חלקים</button><button type="button" aria-pressed={ui.xray} onClick={() => setUi({ xray: !ui.xray })}>אלמנטים שקופים</button></div>;
   return <div className="bar view"><select aria-label="מבט" value={key} onChange={(e) => set(e.target.value)}><option value="3d">תלת-ממד</option><optgroup label="תוכניות">{[0, ...g.levels.map((l) => l.z).filter((z) => z > 0)].map((z) => <option key={z} value={`p${z}`}>מפלס {mtr(z)}</option>)}</optgroup><optgroup label="חתכים בצירים">{g.y.map((a) => <option key={`y${a.label}`} value={`y${a.pos}`}>ציר {a.label}</option>)}{g.x.map((a) => <option key={`x${a.label}`} value={`x${a.pos}`}>ציר {a.label}</option>)}</optgroup></select>
-    <button type="button" onClick={() => viewApi.fit?.()} title={keyFor('fit') || 'F'}>התאמה</button><button type="button" data-icon="layers" aria-expanded={layers} onClick={() => setLayers(!layers)}>שכבות</button>
-    {layers && <div className="layerMenu17" role="group" aria-label="שכבות">{LAYERS.map(([k, l]) => <label key={k}><input type="checkbox" checked={ui.show[k]} onChange={() => setUi({ show: { ...ui.show, [k]: !ui.show[k] } })} />{l}</label>)}</div>}</div>;
+    <button type="button" onClick={() => viewApi.fit?.()} title={keyFor('fit') || 'F'}>התאמה</button><ViewMenu /></div>;
 }
 function Tools() {
   const ui = useStore((s) => s.ui); if (ui.ws !== 'model') return null; const t = ui.tool, role = t?.k === 'draw' ? t.role : '';

@@ -1,4 +1,3 @@
-.cad17 .strip17 .layerMenu17{z-index:10}
 .cad17 .navtitle b{display:flex;align-items:center;gap:8px}
 .cad17 .navtitle b:before{content:'';width:4px;height:15px;background:#ffbf58;border-radius:2px}
 .cad17 .nrow[data-active=true] .ngroup svg{background:#fff7df;color:#9a5a15}
@@ -34,7 +33,6 @@
 .key18 span:nth-child(3):before{background:#299b96}
 .key18 span:nth-child(4):before{background:#976ab5}
 @container(max-width:560px){.key18{top:70px}}
-@media(max-width:960px){.cad17 .strip17 .layerMenu17{position:fixed;top:154px;left:12px}}
 .nodes button:is(:hover,:focus-visible):after{content:attr(data-hint);position:absolute;bottom:34px;left:50%;transform:translateX(-50%);background:#0e2b44;border-radius:5px;font:600 13px 'IBM Plex Sans Hebrew',Arial;color:#fff;padding:5px 9px;pointer-events:none}
 .cad17 .nlinks button b{background:#143950;color:white;font-size:11px;padding:2px 5px;border-radius:9px}
 .cad17 .nlinks button small{margin-inline-start:auto}

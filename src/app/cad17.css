@@ -3,8 +3,6 @@
 .layerKey:before{content:'';display:block;width:8px;height:8px;border:1px solid var(--line2);border-radius:2px}
 .layerKey[aria-pressed=true]:before{background:#0f9b90;border-color:#0f9b90}
 .layerKey[aria-pressed=true]{background:#17a79310}
-.strip17 .layerMenu17{position:absolute;top:100%;left:14px;padding:14px;display:grid;gap:8px;background:var(--panel);color:var(--ink);box-shadow:var(--sh);border:1px solid var(--line);border-radius:8px;min-width:190px}
-.strip17 .layerMenu17 label{display:flex;gap:8px}
 .orient17{position:absolute;left:16px;top:14px;display:flex;gap:1px;border-radius:8px;background:color-mix(in srgb,var(--panel) 94%,transparent);box-shadow:0 2px 8px #0a345219;border:1px solid var(--line);padding:3px}
 .orient17 button{min-width:39px;font-size:11px;padding:2px 4px}
 .orient17 svg{width:22px;height:22px;fill:#e8f2f7;stroke:#48738f;stroke-width:1.25}

@@ -1,9 +1,7 @@
 import {Art21,Menu21} from './Menu21'
 import {SteelIcon} from './SteelIcon'
-import {Mode18} from './Overlay18'
 export {Cut19 as Section17} from './Atelier'
 import {setUi, useStore, viewApi} from './store'
-import {Visual22} from './Cad22'
 
 const icons={
  gallery:'M2 21V8L12 3l10 5v13M2 8l8 4 12-4M10 12v9M5 16h4M7 14v4',
@@ -19,7 +17,7 @@ const icons={
  same:'M3 3h12v12H3zM15 9h6v12H9v-6',
  layers:'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
 }
-/** כלי המידול בתוך סרגל הפעולה. מצב ממוקד נמצא בסוף הסרגל, משותף לכל הסביבות */
+/** יצירה, בחירה ומדידה בתוך סרגל הפעולה. מצבי התצוגה בתפריט השכבות. מצב ממוקד נמצא בסוף הסרגל, משותף לכל הסביבות */
 export function Ribbon17({showPanel}:{showPanel:()=>void}){
  const ui=useStore(s=>s.ui), t=ui.tool
  function cmd(icon:keyof typeof icons,label:string,go:()=>void,on=false,disabled=false,hint=''){
@@ -32,7 +30,6 @@ export function Ribbon17({showPanel}:{showPanel:()=>void}){
  </div>
  <div>{cmd('ruler','מדידה',()=>setUi({tool:{k:'measure'}}),t?.k==='measure',false,'M')}
 </div>
- <Mode18/><Visual22/>
  </div>
 }
 export function Orient17(){

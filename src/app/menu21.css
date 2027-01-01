@@ -1,7 +1,6 @@
 .art21{display:block;background-repeat:no-repeat;pointer-events:none;flex:none;max-width:100%}
 .picb48{background-image:url('./art21/b48.webp')}.piccef{background-image:url('./art21/cef.webp')}.pica5d{background-image:url('./art21/a5d.webp')}.pic45b{background-image:url('./art21/45b.webp')}
 .m21trigger .art21{height:34px;mix-blend-mode:multiply}
-body .app.cad17 .strip17 .layerMenu17{position:fixed;top:151px;left:40px}
 .fly21,.fly21 *{box-sizing:border-box}
 .fly21{position:fixed;top:151px;right:14px;max-height:calc(100dvh - 163px);overflow:auto;z-index:1500;width:min(480px,95vw);background:#fff;color:#102339;box-shadow:0 12px 42px #041e4044,0 1px 5px #0e25451c;border:1px solid #aebacc;border-radius:12px;padding:17px;font:14px 'IBM Plex Sans Hebrew',Arial,sans-serif;--accent:#f09520;color-scheme:light}
 .fly21 header,.fly21 footer,.size21{display:flex;align-items:center;gap:10px;justify-content:space-between}

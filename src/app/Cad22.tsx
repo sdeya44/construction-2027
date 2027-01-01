@@ -1,25 +1,12 @@
 import {useEffect,useRef,useState} from 'react'
-import {setUi,useStore,viewApi,get,toast} from './store'
+import {setUi,useStore,viewApi,toast} from './store'
+import {cut,slice,VIEW_MODES} from './view-modes'
 import {commands,search,type Command} from './commands'
 import type {Slice22} from './view/detail22'
 import {Editor} from './panels/ShedLayoutPanel'
 import {column20} from './edit20'
 import {dimensions18} from './control18'
 import {openJoint} from './store'
-function slice(axis:Slice22['axis']){
- const [a,b]=viewApi.range22?.(axis)??[0,1]
- setUi({view:{k:'3d'},tool:null,mode18:undefined,slice22:{axis,at:Math.round((a+b)/2),flip:false,sheet:true}})
-}
-function cut(){if(get().ui.slice22)setUi({slice22:undefined});else slice('y')}
-function xray(){setUi({transparent22:!get().ui.transparent22})}
-function weld(){setUi({weld22:!get().ui.weld22})}
-export function Visual22(){
- const u=useStore(s=>s.ui)
- return <div>{[
- {id:'cut',name:'חתך נע',f:cut,on:u.slice22,d:'M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9M7 2v14l10 5V7Z'},
- {id:'xray',name:'שקיפות',f:xray,on:u.transparent22,d:'M2 3h13v13H2zM9 9h13v13H9zM9 14l5-5m-2 7 3-3'},
- {id:'weld',name:'ריתוכים',f:weld,on:u.weld22,d:'M3 18h18v3H3zM7 3h3v15H7zM10 10l8 8m-8-4 4 4'}].map(v=><button key={v.id} data-icon={v.id} aria-pressed={!!v.on} onClick={v.f} title={v.id==='weld'?'המחשת תפרים מוגדרים בלבד':v.name}><svg viewBox="0 0 24 24"><path d={v.d}/></svg>{v.name}</button>)}</div>
-}
 export function SliceBar22(){
  const {ui,m}=useStore(s=>s),c=ui.slice22
  const [bad,B]=useState(0)
@@ -40,8 +27,9 @@ export function Cube22(){
 export function Command22({file}:{file:Parameters<typeof commands>[0]}){
  const ref=useRef<HTMLInputElement>(null),[q,Q]=useState(''),[i,I]=useState(0),[open,O]=useState(false)
  useEffect(()=>{function focus(e:KeyboardEvent){if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!(e.target as Element)?.closest('input,textarea,select,[contenteditable]')&&!document.querySelector('dialog[open],.modal')){e.preventDefault();ref.current?.focus()}}window.addEventListener('keydown',focus);return()=>window.removeEventListener('keydown',focus)},[])
- const local:Command[]=[['CUT','חתך נע',cut],['XRAY','שקיפות',xray],['FIT','התאמת המודל',()=>viewApi.fit?.()],['ISO','איזומטריה',()=>viewApi.look?.('iso')],['TOP','מבט על',()=>viewApi.look?.('top')],['WELD','ריתוכים',weld]].map(([id,name,run])=>({id,words:id,name,run,topic:'תצוגה'} as Command))
- const list=open&&q.trim()?search([...local,...commands(file)],q).slice(0,7):local
+ const mode=(id:string)=>VIEW_MODES.find(m=>m.id===id)!.run
+ const local:Command[]=[['CUT','חתך נע',mode('cut')],['XRAY','שקיפות',mode('xray')],['FIT','התאמת המודל',()=>viewApi.fit?.()],['ISO','איזומטריה',()=>viewApi.look?.('iso')],['TOP','מבט על',()=>viewApi.look?.('top')],['WELD','ריתוכים',mode('weld')]].map(([id,name,run])=>({id,words:id,name,run,topic:'תצוגה'} as Command))
+ const list=open&&q.trim()?search([...local,...commands(file).filter(c=>!['view-cut','view-xray','view-weld'].includes(c.id))],q).slice(0,7):local
  function run(c?:Command){if(!c)return;const issue=c.off?.();if(issue){toast(issue,true);return}ref.current?.blur();Q('');I(0);c.run()}
  return <div className="cmd22"><input ref={ref} value={q} aria-label="שורת פקודה" placeholder="/   הקלדת פקודה" onFocus={()=>O(true)} onBlur={()=>O(false)} onChange={e=>{I(0);Q(e.target.value)}} onKeyDown={e=>{e.stopPropagation();if(e.key==='Escape'){Q('');I(0);e.currentTarget.blur()}if(e.key==='Enter')run(list[i]);if(list.length&&['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();I((i+list.length+(e.key==='ArrowDown'?1:-1))%list.length)}}}/>
  {open&&<div>{!list.length&&'אין פקודה מתאימה'}{list.map((c,j)=><button key={c.id} aria-pressed={i===j} onMouseDown={e=>e.preventDefault()} onClick={()=>run(c)}>{c.name}<small>{local.includes(c)?c.id:c.keys||c.topic}</small></button>)}</div>}</div>

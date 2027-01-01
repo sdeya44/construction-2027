@@ -1,3 +1,4 @@
+import { VIEW_MODES } from './view-modes';
 import type { GroupId } from '../basis';
 import { GROUPS } from '../basis';
 import { PICKS, statuses } from '../checks/centre';
@@ -66,6 +67,7 @@ export function commands(file: { save: (as?: boolean) => void; open: () => void;
   add('שרטוטים וייצור', 'detail', 'סטודיו מכלולים ופירוט', () => setUi({ dialog: 'one' }), { top: true, off: () => { const s = get(); return s.busy || s.failed ? 'המודל עדיין לא עודכן' : s.m.parts.length ? null : 'אין חלקים במודל'; }, words: 'פירוט מכלול חלק פעולות ייצור DSTV בקרה' });
   add('שרטוטים וייצור', 'pack', 'טיוטה למתכנן וחבילת ייצור', () => { goto('make'); setUi({ focus: 'make:pack' }); }, { top: true, off: empty, words: 'ZIP IFC DXF אישור הורדה' });
 
+  for (const m of VIEW_MODES) add('תצוגה', `view-${m.id}`, `תצוגה: ${m.name}`, m.run, { off: () => { const s = get(); return s.ui.ws !== 'model' || !s.m.elems.length ? 'פועל במודל שיש בו אלמנטים' : m.off?.(s) ?? null; }, words: m.hint });
   add('תצוגה', 'quad', 'ארבעה מבטים', toggleQuad, { words: 'חזית תכנית צד פיצול מסך' });
   add('תצוגה', 'fit', 'התאמה למסך', () => viewApi.fit?.(), { top: true }); for (const [k, n] of [['iso', 'מבט איזומטרי'], ['front', 'מבט חזית'], ['side', 'מבט צד'], ['top', 'מבט על']] as const) add('תצוגה', `look-${k}`, n, () => viewApi.look?.(k), { top: k === 'iso' || k === 'front' });
   for (const [k, n] of [['clad', 'חיפוי'], ['plates', 'פלטות'], ['bolts', 'ברגים'], ['grid', 'צירים']] as const) add('תצוגה', `show-${k}`, `הצגה או הסתרה: ${n}`, () => setUi({ show: { ...get().ui.show, [k]: !get().ui.show[k] } }));

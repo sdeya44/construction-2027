@@ -7,27 +7,11 @@ import {goto,openJoint,setUi,useStore,viewApi} from './store'
 import {showCtx} from './shell/layout'
 import {jointName} from '../connect/engine'
 import {FAMILY_NAME} from '../connect/registry'
-import {livePlan,gridPlan,dimensions18} from './control18'
+import {livePlan,gridPlan} from './control18'
 import type {Vec3} from '../core/vec'
 import {buildDims,gridBubbles,gridDims,placeDims,type Dim} from './view/dims3d'
 import {effectiveGrid} from '../model/grid'
 
-export function Mode18(){
- const {ui,p,m}=useStore(s=>s)
- const owner=ui.objId||m.elems.find(e=>ui.sel.includes(e.id))?.objId
- const obj=p.objects.find(o=>o.id===owner)||(p.objects.length===1?p.objects[0]:undefined)
- const ok=obj&&dimensions18(obj,true).length>0
- const set=(mode18:'dims'|'nodes')=>{
- const off=ui.mode18===mode18
- setUi({mode18:off?undefined:mode18,tool:null,solo:null,view:{k:'3d'}})
- if(!off)setTimeout(()=>viewApi.fit?.(),60)
- }
- return <div className="mode18">
- <button data-mode="dims" disabled={!ok} title={ok?'עריכת מידות הפרמטרים על המודל':'יש לבחור סככה'} aria-pressed={ui.mode18==='dims'} onClick={()=>set('dims')}><svg viewBox="0 0 24 24"><path d="M3 4v16M21 4v16M3 12h18M7 8l-4 4 4 4m10-8 4 4-4 4"/></svg>מידות וגרירה</button>
- <button data-mode="nodes" aria-pressed={ui.mode18==='nodes'} onClick={()=>set('nodes')}><svg viewBox="0 0 24 24"><path d="M3 21V3h7v18zM10 6h11v9H10M14 4v13M6 6v1m0 5v1m0 5v1"/></svg>צמתים</button>
- <button data-mode="roles" aria-pressed={!!ui.roles18} onClick={()=>setUi({roles18:!ui.roles18})}><svg viewBox="0 0 24 24"><path fill="#458bbf" d="M2 3h9v8H2z"/><path fill="#f4b04c" d="M13 3h9v8h-9z"/><path fill="#23afa3" d="M2 13h9v8H2z"/><path fill="#ab84d2" d="M13 13h9v8h-9z"/></svg>צבעי רכיבים</button>
- </div>
-}
 type Label={key:string;title:string;p:Vec3;node:string}
 /** מה מוצג כשאלמנט נבחר. אורכו שלו מוצג לידו, ולכן מידות גובה אינן חוזרות כאן. */
 const forElement=(e:{role:string},d:Dim)=>e.role==='purlin'?!!d.handle?.gap:e.role==='rafter'?['span','left','right','slope'].includes(d.key)||d.key.startsWith('width'):
