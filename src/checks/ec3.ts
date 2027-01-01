@@ -85,6 +85,17 @@ export const tensionNet = (An: number, fu: number) => (0.9 * An * fu) / GAMMA.M2
 export const blockTearing = (Ant: number, Anv: number, m: Mat, ecc: boolean) => ((ecc ? 0.5 : 1) * m.fu * Math.max(0, Ant)) / GAMMA.M2 + (m.fy * Math.max(0, Anv)) / (SQ3 * GAMMA.M0);
 export const blockGroup = (n1: number, n2: number, p1: number, p2: number, e1: number, e2: number, d0: number, t: number, m: Mat, ecc: boolean) =>
   blockTearing((e2 + (n2 - 1) * p2 - (n2 - 0.5) * d0) * t, (e1 + (n1 - 1) * p1 - (n1 - 0.5) * d0) * t, m, ecc);
+/** הגוף של קורה באזור הקיטום: חתך T (אגף אחד קוטם) או מלבן (שניים). SCI P358 בדיקות 4 עד 6. top, bot: עומק הקיטום */
+export interface Notch { /** שטח גזירה */ Av: number; /** גובה הגוף שנותר */ h: number; W: number; V: number; /** יכולת מומנט לכוח גזירה נתון */ M: (V: number) => number; /** אורך קיטום שעד אליו היציבות המקומית אינה נבדקת */ L: number }
+export function notched(s: ISec, top: number, bot: number, fy: number): Notch {
+  const h = s.h - top - bot, t = s.tw, both = top > 0 && bot > 0, hw = both ? h : h - s.tf;
+  const A = s.b * s.tf + hw * t, z = (s.b * s.tf * s.tf / 2 + hw * t * (s.tf + hw / 2)) / A, I = (s.b * s.tf ** 3) / 12 + s.b * s.tf * (z - s.tf / 2) ** 2 + (t * hw ** 3) / 12 + hw * t * (s.tf + hw / 2 - z) ** 2;
+  const W = both ? (t * h * h) / 6 : I / Math.max(z, h - z), Av = both ? t * h : hw * t + ((t + 2 * s.r) * s.tf) / 2, V = shearGross(Av, fy);
+  const k = s.h / t, [lim, c] = fy > 275 ? [48, 110000] : [54.3, 160000], deep = both ? Math.max(top, bot) > s.h / 5 : Math.max(top, bot) > s.h / 2;
+  return { Av, h, W, V, M: (q) => ((W * fy) / GAMMA.M0) * (q <= V / 2 ? 1 : Math.max(0, 1 - ((2 * q) / V - 1) ** 2)), L: deep ? 0 : k <= lim ? s.h : (c * s.h) / k ** 3 };
+}
+/** קריעת גוש כשהכוח ניצב לטור הברגים ומושך אותו לשפה: מתיחה בין הברגים, גזירה בשני קווים. SCI P358 בדיקות 11 ו-12 */
+export const blockPull = (n: number, p: number, e2: number, d0: number, t: number, m: Mat) => blockTearing((n - 1) * (p - d0) * t, 2 * t * (e2 - d0 / 2), m, false);
 /** זוויתן מחובר ברגל אחת, 3.10.3 */
 export function angleNet(n: number, Anet: number, t: number, d0: number, e2: number, p1: number, fu: number): number {
   if (n === 1) return (2 * (e2 - 0.5 * d0) * t * fu) / GAMMA.M2;

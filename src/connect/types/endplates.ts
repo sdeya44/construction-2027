@@ -10,7 +10,7 @@ import { down5, rect, spread, type JointBuilder, type PlateRef, type Pt } from '
 import { bolt, clamp, edgeFor, faceJoint, flag, gap, gaugeRange, HW, holeD, mm, P, pitch, pitchFor, rows, thick, throat, up5, wrench, type CheckCtx, type ConnType, type FaceJoint } from '../conntype';
 import { deg, endPoint, view, type MemberView, type Site } from '../site';
 import type { ConnParams, JointLoads, Member } from '../../model/types';
-import { copeFor, supportFace, webZone } from './fin';
+import { copeFor, notchRows, supportFace, webZone } from './fin';
 
 /** פריסת שורות ברגים בפלטת קצה: שורה מחוץ לאגף (אם הפלטה בולטת), שורה מתחתיו, ושורות ביניים במרווח שווה */
 export interface PlateRows { y0: number; y1: number; rows: number[]; m1: number }
@@ -308,7 +308,7 @@ export const shearPlate: ConnType = {
     r.add('גזירת הפלטה, חתך נטו', V, 2 * C.shearNet((H - n * holeD(d)) * t, mp.fu), 'EN 1993-1-8');
     r.add('גזירת גוף הקורה לאורך הפלטה', V, 0.9 * C.shearGross(H * S.tw, mb.fy), 'SCI P358 בדיקה 4');
     r.add('ריתוך הגוף לפלטה', V, 2 * (H - 2 * p.n('a')) * p.n('a') * C.fvw(mb), 'EN 1993-1-8 4.5.3.3');
-    if (cope) r.open('חוזק ויציבות הגוף באזור הקיטום');
+    if (cope) notchRows(r, S, cope, { V, gap: t, steel });
     if (loads.T) { supportFace(r, j, { t, H, N: loads.T * 1e3, steel }); r.open('כיפוף הפלטה ממתיחה'); }
     if (loads.M) r.open('מומנט: המחבר פרקי');
     return r.done();

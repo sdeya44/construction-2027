@@ -1,7 +1,7 @@
 import {transverse,parseLayout} from '../structures/shed-layout'
 import { add, dot, len, scale, sub, type Vec3 } from '../core/vec';
 import type { JointState } from '../connect/engine';
-import { faceJoint } from '../connect/conntype';
+import { faceJoint, P } from '../connect/conntype';
 import { loadsKey } from '../connect/forces';
 import { FAMILY_NAME } from '../connect/registry';
 import { localFrame } from '../geometry/frame';
@@ -12,6 +12,8 @@ import { sec } from '../profiles/sec';
 import { Reader } from '../structures/kit';
 import { inputKey, plan, type Combo } from './contract';
 import { spansOf, type Span } from './spans';
+import { compound } from '../checks/member/haunch';
+import { shapeOf } from '../checks/member/lib';
 import { idleBars, straightBars } from '../checks/member/lines';
 import { staysOf, type Seat, type Stay } from './stays';
 import { enclosure, type FreeWall, type Openings } from './openings';
@@ -163,6 +165,15 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
   if (!supports.length) problems.push('אין בסיסים: למבנה אין סמכים');
   if (stubs.length) notes.push(`${stubs.length} זיזים קצרים מעבר לסמך: העומס עבר לצומת, והמומנט הקטן שלהם הוזנח`);
 
+  // הברך: קטעים עם החתך המורכב בציר החזק, סביב ציר הקורה. בלעדיהם המומנט בעמוד יוצא קטן מדי (SCI P397 נספח D: כ-7%). לציר החלש ולפיתול נספרת הקורה לבדה
+  const deep = new Map<string, { a: number; b: number; key: string; A: number; I: number }[]>();
+  for (const J of m.joints.values()) {
+    const q = J.site.sec, s = J.type?.haunch && !J.error && J.fixity && J.fixity !== 'pinned' && F.has(q.id) ? shapeOf(q.profile) : null, h = s?.kind === 'I' ? J.type!.haunch!(J.site, new P(J.params)) : null; if (!s || !h) continue;
+    const l = L(q), n = 4, step = (h.x1 - h.x0) / n, at0 = (x: number) => (J.site.end === 'a' ? x : l - x), list = deep.get(q.id) ?? deep.set(q.id, []).get(q.id)!; if (!(step > 20) || h.x1 > l) continue;
+    for (let i = 0; i <= n; i++) nodeAt(q, at0(h.x0 + i * step));
+    for (let i = 0; i < n; i++) { const d = h.h * (1 - (i + 0.5) / n), c = compound(s, h, d, true), x = [at0(h.x0 + i * step), at0(h.x0 + (i + 1) * step)].sort((a, b) => a - b) as [number, number]; list.push({ a: x[0], b: x[1], key: `${q.profile}~h${Math.round(d)}/${Math.round(h.b)}x${h.tf}x${h.tw}`, A: c.A, I: c.I }); }
+  }
+
   // רכיבים
   const upright = straightBars(m.joints);
   const elements: AnalysisModel['elements'] = [], sections: AnalysisModel['sections'] = {}, approx = new Set<string>();
@@ -175,8 +186,10 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
     const kind = q.role === 'fly' ? 'truss' as const : q.role === 'hang' ? (upright.has(q.id) ? 'truss' as const : 'tie' as const) : q.role === 'brace' ? (S.angle || S.p.family === 'RD' ? 'tie' as const : 'truss' as const) : 'frame' as const;
     if (kind !== 'frame' && c.length > 2) problems.push(`אלכסון ${q.profile} מחובר גם באמצעו, וזה אינו נתמך`);
     const at0 = (k: number) => springs.get(q.id)?.find((x) => c[k]!.t > x.a - 1 && c[k + 1]!.t < x.b + 1);
+    const deepAt = (k: number) => deep.get(q.id)?.find((x) => c[k]!.t > x.a - 2 && c[k + 1]!.t < x.b + 2);
+    for (const x of deep.get(q.id) ?? []) sections[x.key] = { ...sections[q.profile]!, A: x.A, Iy: x.I };
     for (const x of springs.get(q.id) ?? []) sections[x.key] = { ...sections[q.profile]!, Iy: x.I };
-    for (let k = 0; k < c.length - 1; k++) elements.push({ id: `${q.id}#${k + 1}`, member: q.id, role: idle.has(q.id) ? 'line' : q.role!, profile: at0(k)?.key ?? q.profile, i: c[k]!.node, j: c[k + 1]!.node, x0: c[k]!.t, x1: c[k + 1]!.t, web: v3(f.v), relI: k !== 0 ? '' : rel.has(`${q.id}:a`) ? 'My,Mz' : relZ.has(`${q.id}:a`) ? 'Mz' : '', relJ: k !== c.length - 2 ? '' : rel.has(`${q.id}:b`) ? 'My,Mz' : relZ.has(`${q.id}:b`) ? 'Mz' : '', kind });
+    for (let k = 0; k < c.length - 1; k++) elements.push({ id: `${q.id}#${k + 1}`, member: q.id, role: idle.has(q.id) ? 'line' : q.role!, profile: (at0(k) ?? deepAt(k))?.key ?? q.profile, i: c[k]!.node, j: c[k + 1]!.node, x0: c[k]!.t, x1: c[k + 1]!.t, web: v3(f.v), relI: k !== 0 ? '' : rel.has(`${q.id}:a`) ? 'My,Mz' : relZ.has(`${q.id}:a`) ? 'Mz' : '', relJ: k !== c.length - 2 ? '' : rel.has(`${q.id}:b`) ? 'My,Mz' : relZ.has(`${q.id}:b`) ? 'Mz' : '', kind });
   }
   if (approx.size) notes.push(`בפרופילים ${[...approx].join(', ')} הוזנחה מכפלת האינרציה: הכיפוף חושב בצירי הגוף והאגף`);
   const of = new Map<string, AnalysisModel['elements']>(); for (const e of elements) (of.get(e.member) ?? of.set(e.member, []).get(e.member)!).push(e);

@@ -41,7 +41,7 @@ export function teeBuckling(s: Rafter, q: Pick<Haunch, 'b' | 'tf' | 'tw'>, d: nu
   const web = (s.h + d - s.tf - q.tf) / 6, A = q.b * q.tf + web * q.tw, I = (q.tf * q.b ** 3 + web * q.tw ** 3) / 12, i = Math.sqrt(I / A), lam = L / i / (Math.PI * Math.sqrt(E / fy)), X = reduction(lam, 0.49); return { N: s1 * A, Rd: (X * A * fy) / g.M1, i, X };
 }
 const lerp = (st: Station[], x: number, k: 'N' | 'My' | 'Vz') => { let i = st.findIndex((p) => p.x >= x); if (i < 0) return st[st.length - 1]![k]; if (!i) return st[0]![k]; const a = st[i - 1]!, b = st[i]!, d = b.x - a.x; return d < 1e-6 ? b[k] : a[k] + ((b[k] - a[k]) * (x - a.x)) / d; };
-const mix = (st: Station[], x: number): Station => { const i = st.findIndex((p) => p.x >= x); if (i < 0) return { ...st[st.length - 1]!, x }; if (!i) return { ...st[0]!, x }; const a = st[i - 1]!, b = st[i]!, t = b.x - a.x < 1e-6 ? 1 : (x - a.x) / (b.x - a.x), q = { x } as Station; for (const k of ['N', 'Vy', 'Vz', 'Mx', 'My', 'Mz'] as const) q[k] = a[k] + (b[k] - a[k]) * t; return q; };
+const mix = (st: Station[], x: number): Station => { const i = st.findIndex((p) => p.x >= x); if (i < 0) return { ...st[st.length - 1]!, x }; if (!i) return { ...st[0]!, x }; const a = st[i - 1]!, b = st[i]!, t = b.x - a.x < 1e-6 ? 1 : (x - a.x) / (b.x - a.x), q = { x } as Station; for (const k of ['N', 'Vy', 'Vz', 'Mx', 'My', 'Mz'] as const) q[k] = a[k] + (b[k] - a[k]) * t; if (a.Mw || b.Mw) q.Mw = (a.Mw ?? 0) + ((b.Mw ?? 0) - (a.Mw ?? 0)) * t; return q; };
 /**
  * תחנות הקורה, כשהמומנט לאורך הברך מוחלף במומנט שקול: זה שמביא את הקורה לבדה לאותו ניצול כמו המאמץ האלסטי הגבוה בחתך המורכב, בפן העליון או באגף הברך.
  * הוא אינו עולה על המומנט בפועל, כי הברך אינה מחלישה את הקורה. הכוח הצירי, הגזירה והמומנט בציר החלש נשארים כולם על הקורה לבדה.
@@ -53,6 +53,14 @@ export function eased(s: Shape, q: Haunch, st: Station[], W: number, fy: number,
     const c = compound(s, q, (q.h * (q.x1 - p.x)) / (q.x1 - q.x0), false), N = -p.N, M = -q.side * p.My, m = (M - N * c.z) / c.I, u = Math.max((Math.abs(m) * c.out) / cos2 / fyh, (Math.abs(m) * (s.h / 2 + c.z)) / fy); return { ...p, My: Math.sign(p.My) * Math.min(Math.abs(p.My), u * W * fy) };
   };
   const first = at(mix(st, q.x0)); return [...st.filter((p) => p.x < q.x0 - 1e-6).map((p) => ({ ...p, My: first.My })), first, ...st.filter((p) => p.x > q.x0 + 1e-6 && p.x < q.x1 - 1e-6).map(at), mix(st, q.x1), ...st.filter((p) => p.x > q.x1 + 1e-6)];
+}
+/**
+ * תחנות עמוד, כשבין תחתית הברך לציר הקורה (from עד to, x לאורך העמוד) המומנט אינו עולה על זה שבתחתית הברך. SCI P397 10.1, Steel Buildings in Europe חלק 4 נספח D.
+ * בגובה הזה העמוד הוא חלק מהמחבר, ונבדק שם: גזירת הגוף, לחיצה ומתיחה (EN 1993-1-8 6.2.6).
+ */
+export function belowKnee(st: Station[], from: number, to: number): Station[] {
+  const a = Math.min(from, to), b = Math.max(from, to); if (!st.length || b - a < 1) return st; const edge = mix(st, from), cap = Math.abs(edge.My);
+  const l = st.filter((p) => Math.abs(p.x - from) > 1e-6).map((p) => (p.x > a - 1e-6 && p.x < b + 1e-6 ? { ...p, My: Math.sign(p.My) * Math.min(Math.abs(p.My), cap) } : p)); return [...l, edge].sort((p, q) => p.x - q.x);
 }
 export interface HaunchRow { key: string; name: string; ref: string; util: number; detail: string }
 /** כל בדיקות הברך בצירוף אחד. st: תחנות הקורה, x מהקצה שבו הברך. L: אורך הקריסה של האגף */

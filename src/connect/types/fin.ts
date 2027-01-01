@@ -32,6 +32,22 @@ export function copeFor(j: FaceJoint, end: number): CopeEnd | null {
   return out.top || out.bottom ? out : null;
 }
 
+/** מהבורג הקיצוני עד השפה הקרובה של הגוף. בקיטום השפה היא תחתית הקיטום */
+const cutEdge = (S: FaceJoint['s']['s'], cope: CopeEnd | null, n: number, p: number, c: number) => Math.max(0, S.h / 2 - ((n - 1) / 2) * p - Math.max((cope?.top?.d ?? 0) + c, (cope?.bottom?.d ?? 0) - c));
+/** בדיקות הגוף של קורה מקוטמת. x: מרחק מפני הנושא עד סוף הקיטום; pull: קבוצת ברגים בגוף, e1 מהשפה הקטומה */
+export function notchRows(r: Report, S: FaceJoint['s']['s'], cope: CopeEnd, i: { V: number; gap: number; steel: string; group?: { n: number; p: number; /** מקצה הקורה */ e: number; d0: number; /** מרכז הקבוצה מעל ציר הקורה */ c: number } }): void {
+  const top = cope.top?.d ?? 0, bot = cope.bottom?.d ?? 0, c = Math.max(cope.top?.c ?? 0, cope.bottom?.c ?? 0), m = C.steel(i.steel, S.tw), q = C.notched(C.iSec(S), top, bot, m.fy), src = 'SCI P358 בדיקה';
+  r.add('גזירת הגוף באזור הקיטום', i.V, q.V, `${src} 4`);
+  r.add('כפיפת הקורה בסוף הקיטום', i.V * (i.gap + c), q.M(i.V), `${src} 5`, 'kNm');
+  const g = i.group; if (g) {
+    const e1 = cutEdge(S, cope, g.n, g.p, g.c), n = g.n * g.d0 * S.tw;
+    r.add('גזירת הגוף בקיטום, חתך נטו', i.V, C.shearNet(q.Av - n, m.fu), `${src} 4`);
+    r.add('קריעת גוש בגוף הקורה', i.V, C.blockGroup(g.n, 1, g.p, 0, Math.max(0, e1), g.e, g.d0, S.tw, m, true), `EN 1993-1-8 3.10.2; ${src} 4`);
+  }
+  if (c > q.L) r.open(`יציבות הגוף בקיטום: האורך ${c} מ"מ, וללא חישוב נוסף מותר עד ${Math.floor(q.L)}`);
+  r.open('קריסה צידית-פיתולית של קורה מקוטמת שאינה נתמכת לצד (SCI P358 בדיקה 7)');
+}
+
 const layout = (s: Site, p: P) => {
   const j = faceJoint(s), coped = p.b('cope') && copeFor(j, p.n('gap')) !== null, enters = j.enters || coped;
   const reach = enters ? p.n('gap') : j.face.tip - j.face.off + p.n('gap');
@@ -73,14 +89,14 @@ export const fin: ConnType = {
     if (cp) b.cope(j.s.m, b.site.end, cp);
   },
   check: ({ site, p, loads, steel, grade }) => {
-    const r = new Report(), { j, coped, xb, H } = layout(site, p), S = j.s.s, t = p.n('t'), d = p.n('d'), n = p.n('rows'), e = p.n('e'), pt = p.n('p'), d0 = holeD(d);
+    const r = new Report(), { j, coped, xb, H, zone } = layout(site, p), cut = coped ? copeFor(j, p.n('gap')) : null, S = j.s.s, t = p.n('t'), d = p.n('d'), n = p.n('rows'), e = p.n('e'), pt = p.n('p'), d0 = holeD(d);
     const mp = C.steel(steel, t), lim = (steel === 'S355' ? 0.42 : 0.5) * d;
     r.rule('משיכות הפלטה', t <= lim, `t=${t}, מומלץ עד ${lim.toFixed(1)}`, 'SCI P358 5.3');
     r.rule('גובה הפלטה', H >= 0.6 * S.h, `H=${H}, מומלץ לפחות ${(0.6 * S.h).toFixed(0)}`, 'SCI P358 5.3');
     if (loads.V === undefined && loads.T === undefined) return r.need('גזירה V').done();
     if (loads.V === undefined) r.need('גזירה V');
     const V = (loads.V ?? 0) * 1e3, N = Math.max(loads.T ?? 0, loads.C ?? 0) * 1e3, z = xb;
-    finGroup(r, { V, N, z, n, pt, e, d, grade, t, tw: S.tw, h: S.h, steel });
+    finGroup(r, { V, N, z, n, pt, e, d, grade, t, tw: S.tw, h: 2 * cutEdge(S, cut, n, pt, zone.c) + (n - 1) * pt, steel });
     r.add('גזירת הפלטה, חתך מלא', V, C.shearGross(H * t, mp.fy) / 1.27, 'SCI P358 בדיקה 3');
     r.add('גזירת הפלטה, חתך נטו', V, C.shearNet((H - n * d0) * t, mp.fu), 'EN 1993-1-8 3.10');
     r.add('קריעת גוש בפלטה', V, C.blockGroup(n, 1, pt, 0, e, e, d0, t, mp, true), 'EN 1993-1-8 3.10.2');
@@ -88,7 +104,11 @@ export const fin: ConnType = {
     const mb = C.steel(steel, S.tw), Av = S.open ? C.iSec(S).Avz : S.h * S.tw;
     r.add('גזירת גוף הקורה', V, C.shearGross(Av, mb.fy), 'EN 1993-1-1 6.2.6');
     r.add('גזירת גוף הקורה בקו הברגים', V, C.shearNet((H - n * d0) * S.tw, mb.fu), 'SCI P358 בדיקה 4');
-    if (N) r.add('מתיחה בפלטה, חתך נטו', N, C.tensionNet((H - n * d0) * t, mp.fu), 'EN 1993-1-1 6.2.3');
+    if (N) {
+      r.add('מתיחה בפלטה, חתך נטו', N, C.tensionNet((H - n * d0) * t, mp.fu), 'EN 1993-1-1 6.2.3');
+      const T = (loads.T ?? 0) * 1e3; if (T) r.add('מתיחה בגוף הקורה, חתך נטו', T, C.tensionNet((H - n * d0) * S.tw, mb.fu), 'SCI P358 בדיקה 12');
+      if (T && n > 1) { r.add('קריעת גוש בפלטה ממתיחה', T, C.blockPull(n, pt, e, d0, t, mp), 'EN 1993-1-8 3.10.2; SCI P358 בדיקה 11'); r.add('קריעת גוש בגוף ממתיחה', T, C.blockPull(n, pt, e, d0, S.tw, mb), 'EN 1993-1-8 3.10.2; SCI P358 בדיקה 12'); }
+    }
     const fw = 2 * p.n('a') * C.fvw(mp), tau = V / (H * fw), sig = N / (H * fw);
     r.add('ריתוך הפלטה לנושא', Math.hypot(tau, sig), 1, 'EN 1993-1-8 4.5.3.3', '');
     r.rule('גרון ריתוך', p.n('a') >= (steel === 'S355' ? 0.6 : 0.5) * t, `a=${p.n('a')}, מומלץ ${((steel === 'S355' ? 0.6 : 0.5) * t).toFixed(1)}`, 'SCI P358 בדיקה 8');
@@ -96,7 +116,7 @@ export const fin: ConnType = {
     r.add('גזירה מקומית בדופן הנושא', V, C.shearGross(H * ts, C.steel(steel, ts).fy), 'SCI P358 בדיקה 10');
     supportFace(r, j, { t, H, N, steel });
     if (t / z < 0.15) r.open('כפיפה-פיתול של פלטה ארוכה (t/z קטן מ-0.15)');
-    if (coped) r.open('חוזק ויציבות הגוף באזור הקיטום');
+    if (cut) notchRows(r, S, cut, { V, gap: p.n('gap'), steel, group: { n, p: pt, e, d0, c: zone.c } });
     if (loads.M) r.open('מומנט: פלטת גוף היא חיבור פרקי ואינה מיועדת להעביר מומנט');
     return r.done();
   },
@@ -168,7 +188,7 @@ export const cleats: ConnType = {
     if (coped) b.cope(j.s.m, b.site.end, coped);
   },
   check: ({ site, p, loads, steel, grade }) => {
-    const r = new Report(), { j, S, L, H, coped, g } = cleatGeo(site, p), n = p.n('rows'), d = p.n('d'), e = p.n('e'), pt = p.n('p'), t = L.tw, d0 = holeD(d);
+    const r = new Report(), { j, S, L, H, coped, g, zone } = cleatGeo(site, p), n = p.n('rows'), d = p.n('d'), e = p.n('e'), pt = p.n('p'), t = L.tw, d0 = holeD(d);
     if (loads.V === undefined) return r.need('גזירה V').done();
     const V = loads.V * 1e3, m = C.steel(steel, t), mb = C.steel(steel, S.tw), pp = n > 1 ? pt : null;
     const F = Math.max(...C.boltGroup(spread(n, pt).map((y) => [0, y]), 0, -V, -V * g).map((q) => q.F));
@@ -183,7 +203,7 @@ export const cleats: ConnType = {
     const ts = j.face.kind === 'flange' ? j.m.s.tf : j.m.s.tw;
     r.add('לחץ דופן בנושא', V / (2 * n), C.Fb(d, grade, ts, C.steel(steel, ts).fu, null, pp, null, null), 'EN 1993-1-8 טבלה 3.4');
     if (loads.T || loads.C) r.open('כוח צירי בקורה: זוויתנים לא נבדקו לכיפוף ממתיחה');
-    if (coped) r.open('חוזק ויציבות הגוף באזור הקיטום');
+    if (coped) notchRows(r, S, coped, { V, gap: p.n('gap'), steel, group: { n, p: pt, e: Math.max(0, g - p.n('gap')), d0, c: zone.c } });
     return r.done();
   },
 };

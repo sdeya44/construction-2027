@@ -18,16 +18,16 @@ export function sectionClass(s: Shape, fy: number, N: number): Cls {
   return Math.max(web(s.h - 2 * s.tf - 2 * s.r, s.tw, 1), of((s.b - s.tw - 2 * s.r) / 2 / s.tf, [9 * e, 10 * e, 14 * e])) as Cls;
 }
 
-export interface Station { x: number; N: number; Vy: number; Vz: number; Mx: number; My: number; Mz: number }
+export interface Station { x: number; N: number; Vy: number; Vz: number; Mx: number; My: number; Mz: number; /** מומנט באגף אחד מעיוות מלוכד, ראו torsion.ts */ Mw?: number }
 export interface Gamma { M0: number; M1: number }
 /**
  * חתך: סכום ליניארי לפי 6.2.1(7), שמרני לעומת נוסחאות השילוב ב-6.2.9. גזירה מעל חצי היכולת מקטינה את חוזק הכפיפה (6.2.8).
- * פיתול: סן-ונאן בלבד (6.2.7), ומקטין את יכולת הגזירה.
+ * פיתול (6.2.7): כל המומנט המפתל נחשב כסן-ונאן ומקטין את יכולת הגזירה, והמומנט באגפים מהעיוות המלוכד מתווסף לכפיפה. אגף: חצי מהחתך בציר החלש.
  */
 export function crossSection(s: Shape, fy: number, g: Gamma, q: Station, c: Cls): { bend: number; shear: number; tors: number } {
   const f = fy / g.M0, tf = f / Math.sqrt(3), el = c === 3, tau = s.kind === 'I' ? (Math.abs(q.Mx) * s.tf) / s.It : Math.abs(q.Mx) / (2 * s.t * (s.kind === 'CHS' ? (Math.PI * (s.h - s.t) ** 2) / 4 : (s.h - s.t) * (s.b - s.t)));
   const tors = tau / tf, kT = s.kind === 'I' ? Math.sqrt(Math.max(0, 1 - tors / 1.25)) : Math.max(0, 1 - tors), vz = Math.abs(q.Vz) / (s.Avz * tf * kT), vy = Math.abs(q.Vy) / (s.Avy * tf * kT), v = Math.max(vz, vy), red = v > 0.5 ? Math.max(0, 1 - (2 * v - 1) ** 2) : 1;
-  const bend = Math.abs(q.N) / (s.A * f) + (Math.abs(q.My) / ((el ? s.Wely : s.Wply) * f) + Math.abs(q.Mz) / ((el ? s.Welz : s.Wplz) * f)) / red;
+  const bend = Math.abs(q.N) / (s.A * f) + (Math.abs(q.My) / ((el ? s.Wely : s.Wply) * f) + (Math.abs(q.Mz) + 2 * (q.Mw ?? 0)) / ((el ? s.Welz : s.Wplz) * f)) / red;
   return { bend, shear: v, tors };
 }
 

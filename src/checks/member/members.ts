@@ -7,11 +7,12 @@ import { sec } from '../../profiles/sec';
 import { steel } from '../ec3';
 import { chiLT, crossSection, sectionClass, stability, type Gamma, type Station } from './ec3-member';
 import { angleStrut, braceForce, flyCos } from './fly';
-import { eased, haunchRows, type Haunch } from './haunch';
+import { belowKnee, eased, haunchRows, type Haunch } from './haunch';
 import { kneeEnd, ridgeLength, type KneeEnd } from './inplane';
 import { straightBars } from './lines';
 import { c1Of, E, shapeOf } from './lib';
 import { flyStiffness, softness } from './spring';
+import { torsionTerm, twisted } from './torsion';
 
 /*
  * תכן אלמנטים לפי EN 1993-1-1, מתוך כוחות האנליזה מסדר שני. כל צירוף נבדק לבדו.
@@ -117,12 +118,18 @@ function reports(members: Member[], joints: Map<string, JointState>, f: ForceSet
     const end = (s: number, first: boolean) => { for (const l of C.links) { const L = F.get(l.q.id)!.length, mine = Math.abs((first ? l.at : l.at + L) - s) < 1; if (mine) return spring(l.q.id, (l.dir === 1) === first ? 'a' : 'b', combo); } return null; }, a = end(y.a, true), b = end(y.b, false);
     return a === null || b === null ? null : ridgeLength([r[0]! - y.a, y.b - r[0]!], E * I, [a, b], Math.max(0, ...alongChain(C, combo, read).filter((x) => x.x > y.a && x.x < y.b).map((x) => -x.N)));
   };
-  /** הכוחות לבדיקת הקורה עצמה. בקטע הברך המומנט שקול, ראו eased */
+  /** לכל עמוד: מתחתית הברך ועד ציר הקורה, לאורך העמוד */
+  const under = new Map<string, [number, number][]>(); for (const [id, kn] of knees) for (const h of kn) {
+    const J = heads.get(`${id}:${h.end}`), c = J?.site.main; if (!J || !c || !byId.has(c.id) || !J.fixity || J.fixity === 'pinned' || faceJoint(J.site).face.kind === 'web') continue;
+    const r = byId.get(id)!, fr = F.get(id)!, S = sec(r.profile), x = h.end === 'a' ? h.q.x0 : fr.length - h.q.x0, low = pos(c, add(add(r.start, scale(fr.ex, x)), scale(fr.v, h.q.side * (S.h / 2 + h.q.h))));
+    (under.get(c.id) ?? under.set(c.id, []).get(c.id)!).push([low, pos(c, J.site.p)]);
+  }
+  /** הכוחות לבדיקת האלמנט: מומנט שקול בקטע הברך של הקורה (eased), מומנט בתחתית הברך לעמוד (belowKnee), והמומנט באגפים מפיתול (twisted) */
   const ease = new Map<string, Station[]>(), beam = (id: string, c: string): Station[] => {
-    const kn = knees.get(id); if (!kn) return read(id, c); const key = `${id}|${c}`, hit = ease.get(key); if (hit) return hit; let st = read(id, c); const m = byId.get(id)!, s = shapeOf(m.profile), L = F.get(id)!.length, turn = (l: Station[]) => l.map((x) => ({ ...x, x: L - x.x })).reverse();
+    const key = `${id}|${c}`, hit = ease.get(key); if (hit) return hit; const kn = knees.get(id), m = byId.get(id)!, s = shapeOf(m.profile), L = F.get(id)!.length, turn = (l: Station[]) => l.map((x) => ({ ...x, x: L - x.x })).reverse(); let st = read(id, c);
     if (s && s.kind === 'I' && st.length) try {
-      const fy = steel(m.material || defSteel, Math.max(s.tf, s.tw)).fy, k = sectionClass(s, fy, Math.max(0, ...st.map((x) => -x.N))), W = k >= 3 ? s.Wely : s.Wply;
-      for (const h of kn) { const fyh = steel(m.material || defSteel, Math.max(h.q.tf, h.q.tw)).fy; st = h.end === 'a' ? eased(s, h.q, st, W, fy, fyh) : turn(eased(s, h.q, turn(st), W, fy, fyh)); }
+      const fy = steel(m.material || defSteel, Math.max(s.tf, s.tw)).fy; st = twisted(s, fy, st); for (const [low, axis] of under.get(id) ?? []) st = belowKnee(st, low, axis);
+      if (kn) { const k = sectionClass(s, fy, Math.max(0, ...st.map((x) => -x.N))), W = k >= 3 ? s.Wely : s.Wply; for (const h of kn) { const fyh = steel(m.material || defSteel, Math.max(h.q.tf, h.q.tw)).fy; st = h.end === 'a' ? eased(s, h.q, st, W, fy, fyh) : turn(eased(s, h.q, turn(st), W, fy, fyh)); } }
     } catch { /* פלדה לא מוכרת: נרשם בבדיקת האלמנט עצמו */ }
     ease.set(key, st); return st;
   };
@@ -153,14 +160,14 @@ function reports(members: Member[], joints: Map<string, JointState>, f: ForceSet
     }
     const s = shapeOf(q.profile); if (!s) { none(`${name}: צורת החתך עדיין אינה נכללת בבדיקה`); continue; }
     const C = chainOf(q), me = C.links.find((l) => l.q.id === q.id)!, L0 = F.get(q.id)!.length, inMe = (z: { a: number; b: number }) => Math.min(z.b, me.at + L0) - Math.max(z.a, me.at) > 1;
-    const set = own.get(q.id), truss = q.role === 'brace', whole = [{ a: 0, b: C.T, free: false }], Y = (truss ? whole : cut(C.T, C.ys)).filter(inMe), Z = (truss ? whole : cut(C.T, C.zs)).filter(inMe), lens = { y: 0, z: 0, lt: 0, lto: null as number | null }; let cls = 1, stuck = '';
+    const set = own.get(q.id), truss = q.role === 'brace', whole = [{ a: 0, b: C.T, free: false }], Y = (truss ? whole : cut(C.T, C.ys)).filter(inMe), Z = (truss ? whole : cut(C.T, C.zs)).filter(inMe), lens = { y: 0, z: 0, lt: 0, lto: null as number | null }; let cls = 1, stuck = ''; if (under.has(q.id)) open.add('העמוד נבדק במומנט שבתחתית הברך. בגובה הברך הוא נבדק כחלק מהמחבר');
     // בין שתי תמיכות מלאות: כמה התמיכות הרכות מאריכות את אורך הקריסה. האגף הלחוץ: חצי מהאינרציה של החתך בציר החלש
     const firm = [0, ...C.zs.filter((x) => !C.fly.some((y) => Math.abs(y.s - x) < 1)), C.T].sort((a, b) => a - b), soft = (z: { a: number; b: number }) => { const a = Math.max(...firm.filter((x) => x <= z.a + 1)), b = Math.min(...firm.filter((x) => x >= z.b - 1)), l = C.fly.filter((x) => x.s > a + 1 && x.s < b - 1); return l.length ? softness((E * s.Iz) / 2, b - a, l.map((x) => ({ s: x.s - a, k: x.k }))) : 1; }, kz = new Map(Z.map((z) => [z, soft(z)])), most = Math.max(1, ...kz.values());
     let ridge: { L: number; K: number } | null = null;
     for (const c of combos) {
       const mine = beam(q.id, c), comp = Math.max(0, ...mine.map((x) => -x.N)), k = sectionClass(s, fy, comp); cls = Math.max(cls, k); if (k === 4) { stuck = `${name}: חתך מחלקה 4 בצירוף ${c}. רוחב אפקטיבי עדיין אינו מחושב`; break; }
       const ridges = new Map(Y.map((y) => [y, set?.y === undefined && !truss ? ridged(C, y, s.Iy, c) : null])), lenY = (y: (typeof Y)[0]) => ridges.get(y)?.L ?? (y.b - y.a) * (y.free ? 2 : 1); for (const r of ridges.values()) if (r && (!ridge || r.L > ridge.L)) ridge = r;
-      for (const x of mine) { const r = crossSection(s, fy, g, x, k), T = () => `x=${(x.x / 1e3).toFixed(2)} m, N=${(x.N / 1e3).toFixed(1)} kN, My=${(x.My / 1e6).toFixed(1)}, Mz=${(x.Mz / 1e6).toFixed(1)} kNm`; put('N', NAME.N, 'EN 1993-1-1 6.2.1(7)', r.bend, c, T); put('V', NAME.V, 'EN 1993-1-1 6.2.6', r.shear, c, () => `x=${(x.x / 1e3).toFixed(2)} m, Vz=${(x.Vz / 1e3).toFixed(1)}, Vy=${(x.Vy / 1e3).toFixed(1)} kN`); put('T', NAME.T, 'EN 1993-1-1 6.2.7', r.tors, c, () => `Mx=${(x.Mx / 1e6).toFixed(2)} kNm`); if (s.kind === 'I' && r.tors > 0.05) open.add('פיתול שאינו זניח: מאמצי העיוות המלוכד לא חושבו'); }
+      for (const x of mine) { const r = crossSection(s, fy, g, x, k), T = () => `x=${(x.x / 1e3).toFixed(2)} m, N=${(x.N / 1e3).toFixed(1)} kN, My=${(x.My / 1e6).toFixed(1)}, Mz=${(x.Mz / 1e6).toFixed(1)} kNm`; put('N', NAME.N, 'EN 1993-1-1 6.2.1(7)', r.bend, c, T); put('V', NAME.V, 'EN 1993-1-1 6.2.6', r.shear, c, () => `x=${(x.x / 1e3).toFixed(2)} m, Vz=${(x.Vz / 1e3).toFixed(1)}, Vy=${(x.Vy / 1e3).toFixed(1)} kN`); put('T', NAME.T, 'EN 1993-1-1 6.2.7', r.tors, c, () => `Mx=${(x.Mx / 1e6).toFixed(2)} kNm`); if (x.Mw && 2 * x.Mw > 0.02 * s.Wplz * fy) open.add('פיתול: המומנט באגפים מהעיוות המלוכד נכלל בבדיקת החתך ובקריסה (EN 1993-6 נספח A), בהנחה שקצות האלמנט חופשיים לעיוות'); }
       const all = alongChain(C, c, beam), within = (z: { a: number; b: number }) => all.filter((x) => x.x > z.a - 1 && x.x < z.b + 1), max = (l: number[]) => Math.max(0, ...l);
       for (const z of Z) {
         const st = within(z), ly = Math.max(...Y.filter((y) => Math.min(y.b, z.b) - Math.max(y.a, z.a) > 1).map(lenY)), Ly = set?.y ?? ly, Lz = set?.z ?? (z.b - z.a) * (z.free ? 2 : 1) * kz.get(z)!, N = max([...st, ...Y.filter((y) => Math.min(y.b, z.b) - Math.max(y.a, z.a) > 1).flatMap(within)].map((x) => -x.N)), Mz = max(st.map((x) => Math.abs(x.Mz)));
@@ -168,10 +175,10 @@ function reports(members: Member[], joints: Map<string, JointState>, f: ForceSet
         const fl = C.flange.filter((x) => x.s > z.a + 1 && x.s < z.b - 1), side = fl.length && fl.every((x) => x.side === fl[0]!.side) ? fl[0]!.side : 0, held = side ? max(st.map((x) => -side * x.My)) : 0, bare = side ? max(st.map((x) => side * x.My)) : max(st.map((x) => Math.abs(x.My)));
         const LT = set?.lt ?? (z.b - z.a) * kz.get(z)!, gap = side ? Math.max(...[z.a, ...fl.map((x) => x.s).sort((a, b) => a - b), z.b].map((x, i, l) => (i ? x - l[i - 1]! : 0))) : null, Lo = gap === null ? null : Math.min(gap, LT);
         if (z.free && set?.lt === undefined && s.kind === 'I') { stuck = `${name}: קצה חופשי. אורך הקריסה הצידית נקבע על ידי המתכנן`; break; }
-        const a = chiLT(s, fy, k, LT, set?.lt === undefined && bare > 0 ? c1Of(st) : 1), o = Lo === null ? null : chiLT(s, fy, k, Lo, 1), mb = bare / a.X, mo = o ? held / o.X : 0, MyLT = Math.max(mb, mo), r = stability(s, fy, g, { N, My: Math.max(held, bare), Mz, MyLT, Ly, Lz }, k), W = (k === 3 ? s.Wely : s.Wply) * fy / g.M1;
+        const a = chiLT(s, fy, k, LT, set?.lt === undefined && bare > 0 ? c1Of(st) : 1), o = Lo === null ? null : chiLT(s, fy, k, Lo, 1), mb = bare / a.X, mo = o ? held / o.X : 0, MyLT = Math.max(mb, mo), r = stability(s, fy, g, { N, My: Math.max(held, bare), Mz, MyLT, Ly, Lz }, k), W = (k === 3 ? s.Wely : s.Wply) * fy / g.M1, Wz = (k === 3 ? s.Welz : s.Wplz) * fy, lean = mb >= mo ? [bare, a.Mcr] : [held, o!.Mcr], tw = torsionTerm(max(st.map((x) => x.Mw ?? 0)), Wz / 2 / g.M0, Mz, Wz / g.M0, lean[0]!, lean[1]!);
         lens.y = Math.max(lens.y, Ly); lens.z = Math.max(lens.z, Lz); lens.lt = Math.max(lens.lt, LT); if (Lo !== null) lens.lto = Math.max(lens.lto ?? 0, Lo);
-        const T = (X: number, l: number) => () => `N=${(N / 1e3).toFixed(1)} kN, My=${(Math.max(held, bare) / 1e6).toFixed(1)}, Mz=${(Mz / 1e6).toFixed(1)} kNm, L=${(l / 1e3).toFixed(2)} m, χ=${X.toFixed(2)}, χLT=${(mb >= mo ? a.X : o!.X).toFixed(2)}`;
-        put('y', NAME.y, 'EN 1993-1-1 6.3.3, (6.61)', r.e61, c, T(r.Xy, Ly)); put('z', NAME.z, 'EN 1993-1-1 6.3.3, (6.62)', r.e62, c, T(r.Xz, Lz));
+        const T = (X: number, l: number) => () => `N=${(N / 1e3).toFixed(1)} kN, My=${(Math.max(held, bare) / 1e6).toFixed(1)}, Mz=${(Mz / 1e6).toFixed(1)} kNm, L=${(l / 1e3).toFixed(2)} m, χ=${X.toFixed(2)}, χLT=${(mb >= mo ? a.X : o!.X).toFixed(2)}${tw > 0.005 ? `, פיתול ${tw.toFixed(2)}` : ''}`;
+        put('y', NAME.y, 'EN 1993-1-1 6.3.3, (6.61)', r.e61 + tw, c, T(r.Xy, Ly)); put('z', NAME.z, 'EN 1993-1-1 6.3.3, (6.62)', r.e62 + tw, c, T(r.Xz, Lz));
         if (s.kind !== 'CHS') put('LT', NAME.LT, 'EN 1993-1-1 6.3.2.2', MyLT / W, c, () => `My=${((mb >= mo ? bare : held) / 1e6).toFixed(1)} kNm, L=${((mb >= mo ? LT : Lo!) / 1e3).toFixed(2)} m, χLT=${(mb >= mo ? a.X : o!.X).toFixed(2)}. ${mb >= mo && side ? 'לחוץ האגף שהפטות אינן תומכות בו' : side ? 'בין פטות' : 'בין תמיכות'}`);
       }
       if (stuck) break;

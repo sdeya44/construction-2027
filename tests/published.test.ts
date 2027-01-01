@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cantilever, flangeArea, split } from '../src/checks/base';
 import * as C from '../src/checks/ec3';
+import { twisted } from '../src/checks/member/torsion';
 import { chiLT, crossSection, sectionClass, stability, type Cls } from '../src/checks/member/ec3-member';
 import { shapeOf, type Shape } from '../src/checks/member/lib';
 import { Report } from '../src/checks/report';
@@ -38,8 +39,9 @@ describe('P364: אלמנטים', () => {
   it('5: קורה במחלקה 3', () => {
     const x = chiLT(C305x97, 355, 3, 9000, 1.32); expect(sectionClass(C305x97, 355, 0)).toBe(3); near(Vc(C305x97, 355), 721, 'Vc', 0.015); near(crossSection(C305x97, 355, g, { ...q0, My: 330 * kNm }, 3).bend, 0.64, 'חתך'); near(x.Mcr / kNm, 607.7, 'Mcr מול LTBeam'); expect(x.X).toBeLessThan(0.79);
   });
-  it('6: כפיפה עם פיתול. מאמצי העיוות המלוכד אינם בחישוב, והפיתול גדול מהסף שמעליו נרשמת הסתייגות', () => {
-    const r = crossSection(C254x89, 265, g, { ...q0, My: 92 * kNm, Vz: 47 * kN, Mx: 3.375 * kNm }, 1); near(Vc(C254x89, 265), 467, 'Vc'); near(r.bend, 0.285, 'כפיפה בלבד'); expect(r.bend).toBeLessThan(0.66); expect(r.tors).toBeGreaterThan(0.05);
+  it('6: כפיפה עם פיתול. המקור מזניח את סן-ונאן באגפים (0.66); התוכנה פותרת את שניהם יחד', () => {
+    const x = Array.from({ length: 21 }, (_, i) => i * 200), at = (i: number, sg: number) => ({ ...q0, x: x[i]!, My: 92 * kNm * (1 - Math.abs(i - 10) / 10), Vz: 47 * kN, Mx: sg * 3.375 * kNm }), st = [...x.slice(0, 11).map((_, i) => at(i, 1)), ...x.slice(10).map((_, i) => at(i + 10, -1))];
+    const r = crossSection(C254x89, 265, g, twisted(C254x89, 265, st)[10]!, 1); near(Vc(C254x89, 265), 467, 'Vc'); near(crossSection(C254x89, 265, g, st[10]!, 1).bend, 0.285, 'בלי פיתול'); expect(r.bend).toBeGreaterThan(0.45); expect(r.bend).toBeLessThan(0.66); expect(r.tors).toBeGreaterThan(0.05);
   });
   it('9: עמוד פרקי במחלקה 3', () => { expect(sectionClass(C356x129, 345, 3500 * kN)).toBe(3); const n = Nb(C356x129, 345, 6000, 6000, 3); near(n.z, 3678, 'Nb,z'); near(n.y, 5010, 'Nb,y'); });
   it('10: עמוד עם תמיכה באמצע', () => { expect(sectionClass(C305x97, 275, 2850 * kN)).toBe(2); const n = Nb(C305x97, 275, 6000, 3000, 2); near(n.z, 2943, 'Nb,z'); near(n.y, 2970, 'Nb,y'); });
@@ -102,4 +104,34 @@ describe('עומס מרוכז על גוף קורה, EN 1993-1-5 פרק 6', () =>
     const id = [...derive(p).joints.values()].find((j) => j.family === 'cap')!.id; p.loads[id] = { V: 0, C: 100 }; p.joints[id] = { type: 'cap', params: { stiff: false } }; return derive(p).joints.get(id)!.report!.rows.find((r) => r.name === 'גוף הקורה מעל העמוד')!.Rd;
   };
   it('במודל: עמוד בקצה הקורה חלש מעמוד באמצע, ועמוד מסובב לפי הרוחב שלו', () => { expect(cap(135)).toBeLessThan(0.97 * cap(3000)); expect(cap(5865)).toBeCloseTo(cap(135), 6); expect(cap(3000, { x: 0, y: 1, z: 0 })).toBeLessThan(cap(3000)); });
+});
+
+/** SCI P358, Joints in Steel Construction: Simple Joints, פלטות גוף, דוגמאות 1 ו-2, קורות מקוטמות ומתיחה. מועתקים קלט ותוצאות בלבד */
+describe('P358: גוף הקורה בקיטום ומתיחה בפלטת גוף', () => {
+  const m = { fy: 275, fu: 410, bw: 0.85 }, k = 1.25 / 1.1, a = C.iSec({ h: 412.8, b: 179.5, tw: 9.5, tf: 16, r: 10.2 }), b = C.iSec({ h: 533.1, b: 209.3, tw: 10.1, tf: 15.6, r: 12.7 });
+  it('קיטום אגף אחד: גזירה, מומנט ואורך מותר', () => {
+    const p = C.notched(a, 50, 0, 275), q = C.notched(b, 50, 0, 275); near(p.Av, 3534, 'Av'); near(p.V / kN, 561, '406 גזירה'); near(q.V / kN, 794, '533 גזירה'); near(p.W, 8370e4 / 257.8, '406 W'); near(q.M(350 * kN) / kNm, 164, '533 מומנט');
+    expect(q.L).toBe(533.1); expect(q.M(600 * kN)).toBeLessThan(q.M(350 * kN)); expect(C.notched(b, 300, 0, 275).L).toBe(0);
+  });
+  it('קיטום שני אגפים: מלבן', () => { const q = C.notched(a, 50, 50, 275); near(q.V, (312.8 * 9.5 * 275) / Math.sqrt(3), 'גזירה', 1e-6); near(q.W, (9.5 * 312.8 ** 2) / 6, 'W', 1e-6); });
+  // המקור: γM2=1.1 לחתכים נטו. התוכנה: 1.25, לצד הבטוח
+  it('קריעת גוש בגוף', () => { near(C.blockTearing(276 * k, 1644, m, true) / kN, 312, 'המקור, γM2=1.1'); const v = C.blockGroup(4, 1, 70, 0, 40, 40, 22, 9.5, m, true) / kN; expect(v).toBeLessThan(312); expect(v).toBeGreaterThan(0.97 * 312); });
+  it('קריעת גוש ממתיחה, γM2 של קשירה 1.1 ו-fu', () => { const pull = (t: number, e: number) => (3 * 48 * t * 410) / 1.1 / kN + (2 * t * (e - 11) * 275) / Math.sqrt(3) / kN; near(pull(10, 50), 661, 'פלטה'); near(pull(9.5, 40), 597, 'גוף'); expect(C.blockPull(4, 70, 40, 22, 9.5, m) / kN).toBeLessThan(597); expect(C.blockPull(4, 70, 40, 22, 9.5, m) / kN).toBeGreaterThan(0.88 * 597); });
+});
+
+/** SCI P398, Joints in Steel Construction: Moment-Resisting Joints. מועתקים קלט ותוצאות בלבד. γM2=1.1 לחתכים נטו במקור, 1.25 בתוכנה */
+describe('P398: חיבור מרותך, המשך קורה ובסיס עם מומנט', () => {
+  const col = C.iSec({ h: 528.3, b: 208.8, tw: 9.6, tf: 13.2, r: 12.7 });
+  it('F.1: גוף העמוד במתיחה, בלחיצה ובגזירה', () => {
+    near(C.colWebTension(col, 161, 275) / kN, 404, 'מתיחה'); near(C.colWebCompression(col, 11.8, 10 / Math.SQRT2, 0, 275) / kN, 331, 'לחיצה עם קריסה'); near(C.colWebShear(col, 275) / kN, 779, 'פאנל הגזירה');
+  });
+  it('D.1: פלטות אגף וגוף', () => {
+    near((6 * C.Fv(20, '8.8')) / kN, 565, 'ברגים באגף'); near((C.tensionNet((180 - 44) * 12, 410) * 1.25) / 1.1 / kN, 547, 'נטו'); near(C.tensionGross(180 * 12, 275) / kN, 594, 'מלא'); near(C.stripBuckling(12, 72, 180, 275) / kN, 582, 'פלטה בלחיצה');
+    near((2 * C.shearGross(3400, 275)) / 1.27 / kN, 850, 'גוף, מלא'); near((2 * C.shearNet(2740, 410) * 1.25) / 1.1 / kN, 1180, 'גוף, נטו');
+    const g = [-42.5, 42.5].flatMap((x) => [-120, 0, 120].map((y) => [x, y] as [number, number])); near(Math.max(...C.boltGroup(g, 63.9 * kN, 150 * kN, 54.4 * kNm).map((b) => b.F)) / kN, 121, 'הבורג העמוס בגוף');
+  });
+  it('E.1: שני מצבי העמסה בבסיס', () => {
+    const a = split(2000 * kN, 350 * kNm, 225, 148), b = split(350 * kN, 350 * kNm, 225, 148); near(a.T / kN, 144, '1 מתיחה'); near(a.C / kN, 2144, '1 לחיצה'); near(b.T / kN, 799, '2 מתיחה'); near(b.C / kN, 1149, '2 לחיצה');
+    near(cantilever(50, 255, 17), 112, 'c'); const q = flangeArea({ h: 314.5, b: 307.4, tf: 18.7, t: 50, L: 600, W: 600, fy: 255, fjd: 17 }); near(q.beff * q.leff * 17 / kN, 2193, 'FC,Rd');
+  });
 });
