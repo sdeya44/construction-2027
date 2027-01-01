@@ -116,7 +116,7 @@ export function checkCases(t: ConnType, c: Omit<CheckCtx, 'loads'>, ch: ConnChoi
 export function modelKey(elems: Elem[], fix: Map<string, Fixity | null>, steel: Steel): string {
   const r = (x: number) => Math.round(x * 10) / 10, v = (q?: { x: number; y: number; z: number }) => (q ? [r(q.x), r(q.y), r(q.z)] : 0);
   const s = JSON.stringify([
-    elems.map((e) => [e.id, e.role, e.profile, e.material ?? steel, v(e.a), v(e.b), e.up ? [e.up.x, e.up.y, e.up.z].map((x) => Math.round(x * 1e4)) : 0, e.roll ?? 0, e.mirror ? 1 : 0]).sort((a, b) => (String(a[0]) < String(b[0]) ? -1 : 1)),
+    elems.map((e) => [e.id, e.role, e.profile, e.material ?? steel, v(e.a), v(e.b), e.up ? [e.up.x, e.up.y, e.up.z].map((x) => Math.round(x * 1e4)) : 0, e.roll ?? 0, e.mirror ? 1 : 0, ...(e.twin ? [[e.twin.gap, e.twin.a]] : [])]).sort((a, b) => (String(a[0]) < String(b[0]) ? -1 : 1)),
     [...fix].sort((a, b) => (a[0] < b[0] ? -1 : 1)),
   ]);
   return `m2-${hash53(s)}`;

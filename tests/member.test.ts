@@ -36,7 +36,7 @@ it('סיווג לבדיקה מול eurocodepy (engine/tests/classes.json)', () =
   if (process.env.UPDATE || !existsSync(f)) writeFileSync(f, JSON.stringify(out)); expect(out).toEqual(JSON.parse(readFileSync(f, 'utf8')));
 });
 it('כל פרופיל בקטלוג: צורה תקינה או סירוב מפורש, בלי חריגה', () => { let n = 0; for (const x of catalogNames().flatMap((g) => g.names)) { const s = shapeOf(x); if (!s) continue; n++; for (const v of [s.A, s.Iy, s.Iz, s.It, s.Wply, s.Wplz, s.Avy, s.Avz]) expect(v > 0 && Number.isFinite(v), x).toBe(true); expect(s.Avz).toBeLessThan(s.A); expect(s.Wply).toBeGreaterThan(s.Wely); } expect(n).toBeGreaterThan(400); });
-it('יסודות: אוילר, חתך חלול ו-χ', () => { const s = S('SHS100x5'); near(Ncr(s.Iy, 3000), (Math.PI ** 2 * 210000 * s.Iy) / 9e6, 1e-9); expect(chiLT(s, fy, 1, 9000, 1).X).toBe(1); expect(shapeOf('C150x50x20x2')).toBeNull(); expect(shapeOf('UPN200')).toBeNull(); expect(shapeOf('L70x7')).toBeNull(); });
+it('יסודות: אוילר, חתך חלול ו-χ', () => { const s = S('SHS100x5'); near(Ncr(s.Iy, 3000), (Math.PI ** 2 * 210000 * s.Iy) / 9e6, 1e-9); expect(chiLT(s, fy, 1, 9000, 1).X).toBe(1); expect(shapeOf('C150x50x20x2')).toBeNull(); expect(shapeOf('UPN200')!.kind).toBe('U'); expect(shapeOf('L70x7')).toBeNull(); });
 
 /** כוחות מלאכותיים וידועים לאורך אלמנט אחד, בצירוף אחד. שאר האלמנטים כמעט בלי כוח */
 const forced = (p: Project, id: string, st: (x: number, L: number) => Partial<Record<'N' | 'Vy' | 'Vz' | 'Mx' | 'My' | 'Mz', number>>): Project => {

@@ -1,3 +1,4 @@
+import { twinOwner } from '../connect/twin';
 import {settleEdit} from "../structures/placement"
 import {adoptAutoPolicy} from '../model/auto-connection-policy';
 import {blockedTypes,getCuration} from './catalog-curation';
@@ -150,11 +151,11 @@ export function openConnectionEditor(id:string,choice?:ConnChoice,sample?:Projec
  if(!sample)openJoint(id);
  setUi({connectionEditor:{id,choice:choice?structuredClone(choice):undefined,sample,templateId}});
 }
-export const select = (sel: string[], objId: string | null = null) => setUi({ sel, objId });
+export const select = (sel: string[], objId: string | null = null) => setUi({ sel: [...new Set(sel.map((x) => twinOwner(x, S.m.byId)))], objId });
 export function focusIssue(i: ValidationIssue) {
   if (i.jointId && S.m.joints.has(i.jointId)) openJoint(i.jointId);
   else if (i.surfaceId) { goto('envelope'); setUi({ surfaceId: i.surfaceId }); }
-  else if (i.elementId) { setUi({ ws: 'model', jointId: null, sel: [i.elementId, ...(i.relatedIds ?? [])].filter((x) => S.m.byId.has(x)), objId: null, view: { k: '3d' } }); viewApi.zoom?.(); }
+  else if (i.elementId) { setUi({ ws: 'model', jointId: null, sel: [...new Set([i.elementId, ...(i.relatedIds ?? [])].map((x) => twinOwner(x, S.m.byId)))].filter((x) => S.m.byId.has(x)), objId: null, view: { k: '3d' } }); viewApi.zoom?.(); }
 }
 
 /** הקלט שממנו חושב המודל המוצג. שונה מ-p בזמן חישוב ואחרי חישוב שנכשל, ולכן כל תצוגה של שרטוט או רשימה משתמשת בו. */

@@ -38,6 +38,11 @@ function product(o: Outline): number {
   return I - (Su * Sv) / A;
 }
 
+/** פרופיל U לפי קו אמצע הדופן. e0: מאמצע הגוף עד מרכז הגזירה, בצד שמול האגפים. נבדק מול הטבלה של SCI P385 נספח A */
+export function channel(d: Record<string, number>): { e0: number; Iw: number } {
+  const b = d.b! - d.tw! / 2, h = d.h! - d.tf!, F = 6 * b * d.tf! + h * d.tw!;
+  return { e0: (3 * b * b * d.tf!) / F, Iw: ((d.tf! * b ** 3 * h * h) / 12) * ((3 * b * d.tf! + 2 * h * d.tw!) / F) };
+}
 const cache = new Map<string, DesignProps>();
 onCatalogChange(() => cache.clear());
 export function designProps(name: string): DesignProps {
@@ -56,6 +61,8 @@ export function designProps(name: string): DesignProps {
   }
   if (isI) { Iw = (P.props.Iz * (d.h! - d.tf!) ** 2) / 4; wf = 'formula'; }
   else if (['CHS', 'RD', 'L', 'PL'].includes(f)) { Iw = 0; wf = 'formula'; }
+  /* UPN: האגף משופע, והנוסחה היא לאגף בעובי קבוע */
+  else if (f === 'UPE') { Iw = channel(d).Iw; wf = 'formula'; }
   // קשת השורש במתאר היא מצולע, ולכן בפרופיל I החישוב הוא בנוסחה המדויקת
   let Wply = plastic(o, 'v');
   if (isI) { const { h, b, tw, tf, r } = d as Record<'h' | 'b' | 'tw' | 'tf' | 'r', number>, hw = h - 2 * tf; Wply = b * tf * (h - tf) + (tw * hw * hw) / 4 + 4 * (1 - Math.PI / 4) * r * r * (hw / 2 - (r * (10 - 3 * Math.PI)) / (12 - 3 * Math.PI)); }

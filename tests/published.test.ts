@@ -151,5 +151,5 @@ describe('SX017a, Access Steel: מסבך גג 30 מ׳ מפרופילי UPE, S355
     near(a.lz, 0.589, 'λz'); near(a.kzz, 1.25, 'kzz'); near(a.e62, 0.81, 'עליון'); near(b.lz, 0.632, 'λz'); near(b.kzz, 1.25, 'kzz'); near(b.e62, 0.73, 'תחתון');
   });
   it('ריתוך 4 מ״מ. המקור ב-fu=510 מ-EN 1993-1-1, התוכנה ב-470 מ-EN 10025-2, לצד הבטוח', () => { near((C.fvw({ fy, fu: 510, bw: 0.9 }) * 4 * kN) / kN, 1047, 'N/mm'); expect(C.fvw(C.steel('S355', 9)) * 4).toBeLessThan(1047); });
-  it('פרופיל U אינו נבדק כאלמנט שלם, והתוכנה אומרת זאת ואינה מאשרת אותו', () => expect(shapeOf('UPE160')).toBeNull());
+  // המיתר הכפול עצמו, לפי 6.4: tests/builtup.test.ts
 });

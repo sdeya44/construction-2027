@@ -4,7 +4,8 @@ import { sec } from '../../profiles/sec';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { jointName, ROLE_NAME } from '../../connect/engine';
 import { dist } from '../../core/vec';
-import type { Elem, Role, Steel, StructObj } from '../../model/types';
+import { defaultTwin, isU, twinError, twinOf } from '../../connect/twin';
+import type { Elem, Role, Steel, StructObj, Twin } from '../../model/types';
 import { getProfile, massPerMeter, tryProfile } from '../../profiles/library';
 import { buildStructure, defaultParams, generatorOf, type ParamDef } from '../../structures';
 import * as A from '../actions';
@@ -87,6 +88,18 @@ function ObjPanel({ o }: { o: StructObj }) {
   </>;
 }
 
+// ───────── מיתר כפול ─────────
+/** שני פרופילי U גב אל גב עם פסי קישור. מוצג רק כשכל הבחירה היא פרופיל U */
+function TwinPanel({ ids, es }: { ids: string[]; es: Elem[] }) {
+  if (!es.length || !es.every((e) => isU(e.profile))) return null;
+  const on = es.filter((e) => e.twin), t = on[0]?.twin, set = (x: Twin | null) => A.editElements(ids, { twin: x }, `twin-${ids.join()}`), bad = t && twinError(t);
+  const one = (k: keyof Twin, label: string, min: number, max: number, step: number, hint?: string) => <Num label={label} min={min} max={max} step={step} value={on.every((e) => e.twin![k] === t![k]) ? t![k] : undefined} onChange={(v) => v !== undefined && set({ ...t!, [k]: v })} {...(hint ? { hint } : {})} />;
+  return <Section title="מיתר כפול" open={!!t}>
+    <Check label="שני פרופילים גב אל גב" value={on.length === es.length} onChange={(v) => set(v ? t ?? defaultTwin() : null)} />
+    {t && <>{one('gap', 'מרווח בין הגופים', 20, 400, 5, 'ברוחב מוט המסבך שנכנס ביניהם')}{one('a', 'מרווח מרבי בין פסים', 200, 6000, 50, 'לפחות 3 שדות בין תמיכות')}{one('l', 'אורך הפס', 50, 1000, 10)}{one('t', 'עובי הפס', 4, 40, 1)}{bad && <p className="note" role="alert">{bad}. עד לתיקון האלמנט מחושב כפרופיל אחד.</p>}</>}
+  </Section>;
+}
+
 // ───────── חוזק אלמנט ─────────
 /** תוצאות התכן של אלמנט אחד ואורכי הקריסה שלו. מוצג רק אחרי שהופעלה בדיקת האלמנטים. */
 function Strength({ e }: { e: Elem }) {
@@ -116,7 +129,7 @@ const same = <T,>(a: T[]): T | undefined => (a.every((x) => x === a[0]) ? a[0] :
 function ElemPanel({ ids }: { ids: string[] }) {
   const on = useStore(activeChecks), m = useStore((s) => s.m), p = useStore((s) => s.p), es = m.elems.filter((e) => ids.includes(e.id)), one = es.length === 1 ? es[0]! : null, [d, setD] = useState({ x: 0, y: 0, z: 0 }), [n, setN] = useState(1), [at, setAt] = useState<number | undefined>();
   if (!es.length) return <Overview />;
-  const pr = same(es.map((e) => e.profile)), mat = same(es.map((e) => e.material ?? p.settings.steel)), L = es.reduce((a, e) => a + dist(e.a, e.b), 0), kg = es.reduce((a, e) => { const q = tryProfile(e.profile); return a + (q ? (massPerMeter(q, 7850) * dist(e.a, e.b)) / 1000 : 0); }, 0);
+  const pr = same(es.map((e) => e.profile)), mat = same(es.map((e) => e.material ?? p.settings.steel)), L = es.reduce((a, e) => a + dist(e.a, e.b), 0), kg = es.reduce((a, e) => { const q = tryProfile(e.profile); return a + (q ? (massPerMeter(q, 7850) * dist(e.a, e.b) * (twinOf(e) ? 2 : 1)) / 1000 : 0); }, 0);
   const objs = new Set(es.map((e) => e.objId)), obj = objs.size === 1 ? p.objects.find((o) => o.id === es[0]!.objId) : undefined, over = es.some((e) => p.overrides[e.id.replace(/~\d+$/, '')]);
   const like = (f: (e: typeof es[number]) => string) => { const k = new Set(es.map(f)); select(m.elems.filter((e) => k.has(f(e))).map((e) => e.id)); };
   const js = one ? [...m.joints.values()].filter((j) => j.site.sec.id === one.id || j.site.main?.id === one.id || j.site.sec2?.id === one.id) : [];
@@ -134,6 +147,7 @@ function ElemPanel({ ids }: { ids: string[] }) {
     </Section>
     {one && obj?.gen === 'shed' && dimensions18(obj, true).length > 0 && <Section title="מידות המבנה באלמנט הזה"><div className="chips"><Context22 key={one.id} id={one.id} /></div></Section>}
     {js.length > 0 && <Section title={`מחברים (${js.length})`} open={js.length < 5}><ul className="list">{js.map((j) => <li key={j.id}><button type="button" onClick={() => openJoint(j.id)}><Status s={jointDot(j, on)} /><b>{jointName(j) || 'ללא מחבר'}</b><small dir="ltr">{j.site.main?.id === one?.id ? j.site.sec.profile : j.site.main?.profile ?? ''}</small></button></li>)}</ul></Section>}
+    <TwinPanel ids={ids} es={es} />
     {one && <Strength e={one} />}
     {one && <Deflection id={one.id} />}
     <Section title="בחירת דומים" open={false}><div className="chips"><Btn small onClick={() => like((e) => e.profile)}>אותו פרופיל</Btn><Btn small onClick={() => like((e) => e.role)}>אותו תפקיד</Btn></div></Section>

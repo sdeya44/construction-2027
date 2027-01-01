@@ -27,7 +27,7 @@ export const weld: ConnType = {
       const s = Math.max(...[b.site.main!, b.site.sec2].map((main) => { const q = faceJoint({ ...b.site, main }); return dot(sub(q.O, e0), j.dir) + h * Math.tan(Math.acos(Math.min(1, q.cos))); }));
       b.cut(j.s.m, b.site.end, add(e0, scale(j.dir, s)), j.dir);
     } else b.cut(j.s.m, b.site.end, pt, j.face.N, tube && S.round ? { p: b.site.p, axis: j.m.f.ex, r: j.m.s.h / 2 } : undefined);
-    const h = S.h / 2 / Math.max(0.3, j.cos), per = S.round ? Math.PI * S.h : S.p.family === 'PL' ? 2 * S.b : 2 * (S.h + S.b);
+    const h = S.h / 2 / Math.max(0.3, j.cos), per = (j.s.m.twin ? 2 : 1) * (S.round ? Math.PI * S.h : S.p.family === 'PL' ? 2 * S.b : 2 * (S.h + S.b));
     const side = norm(cross(j.dir, Math.abs(dot(j.dir, j.m.f.ex)) < 0.95 ? cross(j.dir, j.m.f.ex) : j.ax.Y));
     b.weld(j.s.m.id, j.m.m.id, p.n('a'), add(j.O, scale(sub(side, scale(j.face.N, dot(side, j.face.N))), -h)), add(j.O, scale(sub(side, scale(j.face.N, dot(side, j.face.N))), h)), per);
     if (S.hollow) b.notes.push('בצינור סגור: קדח ניקוז ואוורור לפני גלוון');
@@ -35,7 +35,7 @@ export const weld: ConnType = {
   check({ site, p, loads, steel }) {
     const r = new Report(), j = faceJoint(site), S = j.s.s, V = loads.V, N = Math.max(loads.T ?? 0, loads.C ?? 0);
     if (loads.V === undefined && loads.T === undefined && loads.C === undefined) return r.need('כוח באלמנט (T או C, ו-V)').done();
-    const per = S.round ? Math.PI * S.h : S.p.family === 'PL' ? 2 * S.b : 2 * (S.h + S.b);
+    const per = (j.s.m.twin ? 2 : 1) * (S.round ? Math.PI * S.h : S.p.family === 'PL' ? 2 * S.b : 2 * (S.h + S.b));
     r.add('ריתוך היקפי', Math.hypot(V ?? 0, N) * 1e3, per * p.n('a') * C.fvw(C.steel(steel, S.tw)), 'EN 1993-1-8 4.5.3.3');
     if (j.m.s.hollow) r.open('כשל פני הנושא החלול ופיצול הצומת (EN 1993-1-8 פרק 7)'); else r.open('כיפוף מקומי בדופן הנושא');
     r.open('חפיפה או אקסצנטריות בין אלכסונים סמוכים בצומת');

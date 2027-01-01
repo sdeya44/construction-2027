@@ -13,7 +13,7 @@ import { applyStudio, compute, computeStale, sizeStudio } from './connector';
 import { uid } from '../core/ids';
 import { add, dist, dot, norm, scale, sub, type Vec3 } from '../core/vec';
 import { frameKey, parseForces } from '../connect/forces';
-import type { BucklingInput, ConnChoice, ConnParams, BoltEdit, Elem, Family, Fixity, IssueFix, JointComp, LibraryItem, ParamBound, ParamLink, PlateEdit, Project, Role, Steel, StructObj, SurfaceSetting } from '../model/types';
+import type { BucklingInput, Twin, ConnChoice, ConnParams, BoltEdit, Elem, Family, Fixity, IssueFix, JointComp, LibraryItem, ParamBound, ParamLink, PlateEdit, Project, Role, Steel, StructObj, SurfaceSetting } from '../model/types';
 import { buildStructure, defaultParams, generatorOf, keepIds } from '../structures';
 import { addFirst, axisIds, dropFirst, reconcile } from '../structures/axes';
 import { Reader } from '../structures/kit';
@@ -79,7 +79,7 @@ export function deleteObj(id: string) {
 export function explodeObj(id: string) {
   if(get().p.objects.some(o=>o.placement26?.parent===id||o.id===id&&o.placement26)){toast('יש לנתק קשרי אגפים לפני פירוק',true);return}
   const p = get().p, o = p.objects.find((x) => x.id === id); if (!o) return;
-  const el = buildStructure(o, p.settings.stockLength).elems.filter((e) => !p.overrides[e.id]?.hidden).map((e): Elem => { const v = p.overrides[e.id], { objId: _, ...r } = e; return { ...r, ...(v?.profile ? { profile: v.profile } : {}), ...(v?.material ? { material: v.material } : {}), ...(v?.roll !== undefined ? { roll: (e.roll ?? 0) + v.roll } : {}), ...(v?.buckling ? { buckling: v.buckling } : {}) }; }), ids = new Set(el.map((e) => e.id));
+  const el = buildStructure(o, p.settings.stockLength).elems.filter((e) => !p.overrides[e.id]?.hidden).map((e): Elem => { const v = p.overrides[e.id], { objId: _, ...r } = e; return { ...r, ...(v?.profile ? { profile: v.profile } : {}), ...(v?.material ? { material: v.material } : {}), ...(v?.roll !== undefined ? { roll: (e.roll ?? 0) + v.roll } : {}), ...(v?.buckling ? { buckling: v.buckling } : {}), ...(v?.twin ? { twin: v.twin } : {}) }; }), ids = new Set(el.map((e) => e.id));
   commit((q) => ({ ...q, objects: q.objects.filter((x) => x.id !== id), elements: [...q.elements, ...el], overrides: dropKeys(q.overrides, (k) => ids.has(k)) })); select([]); toast('המבנה פורק לאלמנטים חופשיים. משטחי החיפוי שלו הוסרו.', false, true);
 }
 
@@ -91,7 +91,7 @@ function own(p: Project, ids: string[]): { p: Project; ids: string[] } {
     if (free.has(id)) { out.push(id); continue; }
     const o = p.objects.flatMap((x) => buildStructure(x, p.settings.stockLength).elems).find((e) => e.id === id), src = o ?? all.get(id); if (!src) continue;
     const v = p.overrides[id], { objId: _, ...r } = src, n = `${id}'`;
-    add2.push({ ...r, id: n, ...(v?.profile ? { profile: v.profile } : {}), ...(v?.material ? { material: v.material } : {}), ...(v?.roll !== undefined ? { roll: (src.roll ?? 0) + v.roll } : {}), ...(v?.buckling ? { buckling: v.buckling } : {}) }); hide[id] = { ...v, hidden: true }; out.push(n);
+    add2.push({ ...r, id: n, ...(v?.profile ? { profile: v.profile } : {}), ...(v?.material ? { material: v.material } : {}), ...(v?.roll !== undefined ? { roll: (src.roll ?? 0) + v.roll } : {}), ...(v?.buckling ? { buckling: v.buckling } : {}), ...(v?.twin ? { twin: v.twin } : {}) }); hide[id] = { ...v, hidden: true }; out.push(n);
   }
   if (!add2.length) return { p, ids: out };
   const { p: q } = renameJoints(p, (r) => { const root = rootOf(r.id); return hide[root] ? { ...r, id: `${root}'${r.id.slice(root.length)}` } : r; });
@@ -102,12 +102,12 @@ export function addElement(role: Role, profile: string, a: Vec3, b: Vec3): strin
   const e: Elem = { id, role, profile, a, b, ...(Math.abs(d.z) > 0.98 ? { up: { x: 1, y: 0, z: 0 } } : {}) };
   commit((p) => ({ ...p, elements: [...p.elements, e] })); return id;
 }
-export function editElements(ids: string[], v: { profile?: string; material?: Steel; roll?: number; buckling?: BucklingInput | undefined }, key = '') {
-  const set = new Set(ids.map(rid));
+export function editElements(ids: string[], v: { profile?: string; material?: Steel; roll?: number; buckling?: BucklingInput | undefined; /** null: ביטול */ twin?: Twin | null }, key = '') {
+  const set = new Set(ids.map(rid)), { twin, ...rest } = v, free1: Partial<Elem> = { ...(rest as Partial<Elem>), ...(twin !== undefined ? { twin: twin ?? undefined } as Partial<Elem> : {}) };
   commit((p) => {
     const free = new Set(p.elements.map((e) => e.id)), o = { ...p.overrides };
     for (const id of set) if (!free.has(id)) o[id] = { ...o[id], ...v };
-    return { ...p, elements: p.elements.map((e) => (set.has(e.id) ? { ...e, ...v } : e)), overrides: o };
+    return { ...p, elements: p.elements.map((e) => (set.has(e.id) ? { ...e, ...free1 } : e)), overrides: o };
   }, key);
 }
 /** פעולה שמעבירה הגדרות בין קטעים צריכה מודל מחושב, כדי לדעת איפה כל צומת */

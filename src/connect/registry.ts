@@ -12,6 +12,8 @@ import { flyLug, flyWeb } from './types/fly';
 import { hangBolt, hangLug } from './types/hang';
 import { custom } from './types/custom';
 import { STUDIO_TYPES } from './studio';
+import { twinFits } from './twin';
+import { twinWeld } from './types/twin-weld';
 import type { Site } from './site';
 
 /** כל סוגי המחברים. סוג חדש נכנס לתוכנה בהוספה לרשימה הזו בלבד. */
@@ -19,9 +21,9 @@ export const CONN_TYPES: ConnType[] = [
   basePin, base4, baseRibs, baseIn,
   haunch, endplate, fin, shearPlate, cleats, platePair,
   apexPlate, splicePlate, cover, miter,
-  cap, gussetBolt, gussetTongue, cornerBolt, cornerTongue, weld,
+  cap, gussetBolt, gussetTongue, cornerBolt, cornerTongue, weld, twinWeld,
   cleatPlate, cleatAngle, seatBolts, seatWeld, crossBolt, flyWeb, flyLug, hangBolt, hangLug, custom, ...STUDIO_TYPES,
-];
+].map((t) => ({ ...t, fits: (s: Site) => twinFits(t.key, s) ?? t.fits(s) }));
 export const connType = (key: string): ConnType | undefined => CONN_TYPES.find((t) => t.key === key);
 export const typesFor = (f: Family): ConnType[] => CONN_TYPES.filter((t) => t.families.includes(f));
 
@@ -39,7 +41,7 @@ export function preferred(s: Site): string[] {
     case 'splice': return ['cover', 'splicePlate', 'miter'];
     case 'cap': return ['cap', 'weld'];
     /* בפינה, כשפלטה על אלמנט אחד פוגעת בשני, פלטה פינתית קודמת לריתוך ישיר באתר */ case 'brace': return ['gussetBolt', 'gussetTongue', ...(s.mate ? ['cornerBolt', 'cornerTongue'] : []), 'weld'];
-    case 'web': return ['weld', 'gussetBolt', 'gussetTongue'];
+    case 'web': return [...(s.main?.twin ? ['twinWeld'] : []), 'weld', 'gussetBolt', 'gussetTongue'];
     case 'seat': return ['cleatPlate', 'cleatAngle', 'seatBolts', 'seatWeld'];
     case 'cross': return ['crossBolt'];
     case 'fly': return ['flyWeb', 'flyLug'];

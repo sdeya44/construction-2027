@@ -8,6 +8,7 @@ import { faceJoint } from './conntype';
 import { allElems, derive, type JointState } from './engine';
 import { preferred, typesFor } from './registry';
 import { isStudio } from './studio';
+import { defaultTwin, isU } from './twin';
 import type { Site } from './site';
 import { TEMPLATES } from './templates';
 
@@ -61,7 +62,7 @@ export const RELATIONS: Relation[] = [
   { key: 'braceCorner', a: 'brace', b: 'column', name: 'בפינה שבין העמוד לקורה', family: 'brace', pa: 'CHS88.9x4', pb: 'HEB240', elems: (a, b) => { const u = Math.SQRT1_2; return [el('B', 'column', b, v3(0, 0, -L), O), el('K', 'beam', 'IPE240', O, v3(2 * L, 0, 0)), el('A', 'brace', a, O, v3(1300, 0, -1300), { up: v3(u, 0, u) })]; } },
   { key: 'braceBeam', a: 'brace', b: 'beam', name: 'בזווית לקורה', family: 'brace', pa: 'L70x7', pb: 'IPE300', elems: (a, b) => [beamB(b, 'rafter'), el('A', 'brace', a, O, v3(1100, 1100, 0), { roll: 90 })] },
   { key: 'cross', a: 'brace', b: 'brace', name: 'הצטלבות', family: 'cross', pa: 'L70x7', pb: 'L70x7', elems: (a, b) => { const s = Math.SQRT1_2, y = 5 + secOf(a).b / 2, w = 5 + secOf(b).b / 2; return [el('A', 'brace', a, v3(-1000, y, -1000), v3(1000, y, 1000), { up: v3(-s, 0, s) }), el('B', 'brace', b, v3(-1000, -w, 1000), v3(1000, -w, -1000), { up: v3(-s, 0, -s) })]; } },
-  { key: 'web', a: 'web', b: 'chord', name: 'אל חגורת המסבך', family: 'web', pa: 'SHS80x4', pb: 'SHS120x5', elems: (a, b) => [el('B', 'chord', b, v3(-L, 0, 0), v3(L, 0, 0)), el('A', 'web', a, O, v3(500, 0, 900))] },
+  { key: 'web', a: 'web', b: 'chord', name: 'אל חגורת המסבך', family: 'web', pa: 'SHS80x4', pb: 'SHS120x5', elems: (a, b) => [{ ...el('B', 'chord', b, v3(-L, 0, 0), v3(L, 0, 0)), ...(isU(b) ? { twin: defaultTwin() } : {}) }, el('A', 'web', a, O, v3(500, 0, 900))] },
   { key: 'flyPurlin', a: 'fly', b: 'purlin', name: 'לגוף הפטה', family: 'fly', pa: 'L60x6', pb: 'Z260x67x24x3', elems: (a, b) => fromShed('fly', a, b, null) },
   { key: 'flyBeam', a: 'fly', b: 'beam', name: 'לאגף הפנימי של הקורה', family: 'fly', pa: 'L60x6', pb: 'IPE450', elems: (a, b) => fromShed('fly', a, null, b) },
   { key: 'hangPurlin', a: 'hang', b: 'purlin', name: 'לאגף הפטה', family: 'hang', pa: 'L60x6', pb: 'Z260x67x24x3', elems: (a, b) => fromShed('hang', a, b, null) },

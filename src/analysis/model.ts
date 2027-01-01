@@ -13,6 +13,7 @@ import { Reader } from '../structures/kit';
 import { inputKey, plan, type Combo } from './contract';
 import { spansOf, type Span } from './spans';
 import { compound } from '../checks/member/haunch';
+import { ieff, pairOf } from '../checks/member/builtup';
 import { shapeOf } from '../checks/member/lib';
 import { idleBars, straightBars } from '../checks/member/lines';
 import { staysOf, type Seat, type Stay } from './stays';
@@ -188,19 +189,22 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
     // פטה שמוט תמיכה נשען עליה נלחצת בין המוטות: רכיב קובי אחד אינו רואה את הכיפוף שהלחיצה מוסיפה באמצעו
     if (propped.has(q.id)) { const l = cuts.get(q.id)!.map((x) => x.t).filter((t) => t > a - 1 && t < b + 1).sort((x, y) => x - y); l.slice(1).forEach((t, i) => { const n = Math.ceil((t - l[i]!) / 1600); for (let k = 1; k < n; k++) nodeAt(q, l[i]! + ((t - l[i]!) * k) / n); }); }
     const c = cuts.get(q.id)!.filter((x) => x.t > a - 1 && x.t < b + 1).sort((x, y) => x.t - y.t), f = F.get(q.id)!, S = sec(q.profile), D = designProps(q.profile);
-    if (!sections[q.profile]) { sections[q.profile] = { A: S.p.props.area, Iy: S.p.props.Iy, Iz: S.p.props.Iz, It: D.It ?? 0 }; if (!D.It) problems.push(`אין קבוע פיתול לפרופיל ${q.profile}`); if (Math.abs(D.Iyz) > 0.02 * S.p.props.Iy && !S.angle) approx.add(q.profile); }
+    // מיתר כפול: שני הפרופילים, ובציר החלש האינרציה האפקטיבית (6.74). המפתח שונה, כדי שפרופיל בודד באותו מודל יישאר כפי שהוא
+    const pair = q.twin ? shapeOf(q.profile) : null, prof = pair ? `${q.profile}~x2/${q.twin!.gap}/${Math.round(L(q))}` : q.profile;
+    if (pair) sections[prof] = { A: 2 * pair.A, Iy: 2 * pair.Iy, Iz: ieff(pair, pairOf(pair, q.twin!), L(q)), It: 2 * pair.It };
+    else if (!sections[q.profile]) { sections[q.profile] = { A: S.p.props.area, Iy: S.p.props.Iy, Iz: S.p.props.Iz, It: D.It ?? 0 }; if (!D.It) problems.push(`אין קבוע פיתול לפרופיל ${q.profile}`); if (Math.abs(D.Iyz) > 0.02 * S.p.props.Iy && !S.angle) approx.add(q.profile); }
     const kind = q.role === 'fly' ? 'truss' as const : q.role === 'hang' ? (upright.has(q.id) ? 'truss' as const : 'tie' as const) : q.role === 'brace' ? (S.angle || S.p.family === 'RD' ? 'tie' as const : 'truss' as const) : 'frame' as const;
     if (kind !== 'frame' && c.length > 2) problems.push(`אלכסון ${q.profile} מחובר גם באמצעו, וזה אינו נתמך`);
     const at0 = (k: number) => springs.get(q.id)?.find((x) => c[k]!.t > x.a - 1 && c[k + 1]!.t < x.b + 1);
     const deepAt = (k: number) => deep.get(q.id)?.find((x) => c[k]!.t > x.a - 2 && c[k + 1]!.t < x.b + 2);
-    for (const x of deep.get(q.id) ?? []) sections[x.key] = { ...sections[q.profile]!, A: x.A, Iy: x.I };
-    for (const x of springs.get(q.id) ?? []) sections[x.key] = { ...sections[q.profile]!, Iy: x.I };
-    for (let k = 0; k < c.length - 1; k++) elements.push({ id: `${q.id}#${k + 1}`, member: q.id, role: idle.has(q.id) ? 'line' : q.role!, profile: (at0(k) ?? deepAt(k))?.key ?? q.profile, i: c[k]!.node, j: c[k + 1]!.node, x0: c[k]!.t, x1: c[k + 1]!.t, web: v3(f.v), relI: k !== 0 ? '' : rel.has(`${q.id}:a`) ? 'My,Mz' : relZ.has(`${q.id}:a`) ? 'Mz' : '', relJ: k !== c.length - 2 ? '' : rel.has(`${q.id}:b`) ? 'My,Mz' : relZ.has(`${q.id}:b`) ? 'Mz' : '', kind });
+    for (const x of deep.get(q.id) ?? []) sections[x.key] = { ...sections[prof]!, A: x.A, Iy: x.I };
+    for (const x of springs.get(q.id) ?? []) sections[x.key] = { ...sections[prof]!, Iy: x.I };
+    for (let k = 0; k < c.length - 1; k++) elements.push({ id: `${q.id}#${k + 1}`, member: q.id, role: idle.has(q.id) ? 'line' : q.role!, profile: (at0(k) ?? deepAt(k))?.key ?? prof, i: c[k]!.node, j: c[k + 1]!.node, x0: c[k]!.t, x1: c[k + 1]!.t, web: v3(f.v), relI: k !== 0 ? '' : rel.has(`${q.id}:a`) ? 'My,Mz' : relZ.has(`${q.id}:a`) ? 'Mz' : '', relJ: k !== c.length - 2 ? '' : rel.has(`${q.id}:b`) ? 'My,Mz' : relZ.has(`${q.id}:b`) ? 'Mz' : '', kind });
   }
   if (approx.size) notes.push(`בפרופילים ${[...approx].join(', ')} הוזנחה מכפלת האינרציה: הכיפוף חושב בצירי הגוף והאגף`);
   const of = new Map<string, AnalysisModel['elements']>(); for (const e of elements) (of.get(e.member) ?? of.set(e.member, []).get(e.member)!).push(e);
 
-  const bases = rock.map(({ joint, node, q, S }): AnalysisModel['bases'][number] => { const e = of.get(q.id)!.find((x) => x.i === node || x.j === node)!, l = e.x1 - e.x0, profile = `${q.profile}~b${Math.round(S / 1e6)}/${Math.round(l)}`; sections[profile] = { ...sections[q.profile]!, Iy: (S * l) / 210000 }; return { joint, node, element: e.id, at: e.i === node ? 'i' : 'j', profile }; });
+  const bases = rock.map(({ joint, node, q, S }): AnalysisModel['bases'][number] => { const e = of.get(q.id)!.find((x) => x.i === node || x.j === node)!, l = e.x1 - e.x0, profile = `${q.profile}~b${Math.round(S / 1e6)}/${Math.round(l)}`; sections[profile] = { ...sections[e.profile]!, Iy: (S * l) / 210000 }; return { joint, node, element: e.id, at: e.i === node ? 'i' : 'j', profile }; });
 
   // רצועות העמסה
   const D = resolve(p.basis), open: (AnalysisModel['shapes'][number] & { canopy: Canopy })[] = [], dirs = new Map<string, { ax: Axis; ay: Axis }>(), areas: AnalysisModel['areas'] = [], shapes: AnalysisModel['shapes'] = [], noWind: string[] = [];

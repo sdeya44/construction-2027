@@ -11,7 +11,7 @@ export interface Warp { /** מומנט באגף אחד */ M: number; /** סיב�
 const N = 120;
 /** st: תחנות לאורך האלמנט, x עולה. מוחזר ערך לכל תחנה */
 export function warping(s: Shape, st: { x: number; Mx: number }[]): Warp[] {
-  const zero = st.map(() => ({ M: 0, phi: 0 })), x0 = st[0]?.x ?? 0, L = (st[st.length - 1]?.x ?? 0) - x0; if (s.kind !== 'I' || !s.Iw || L < 1) return zero;
+  const zero = st.map(() => ({ M: 0, phi: 0 })), x0 = st[0]?.x ?? 0, L = (st[st.length - 1]?.x ?? 0) - x0; if ((s.kind !== 'I' && s.kind !== 'U') || !s.Iw || L < 1) return zero;
   // אלמנטים ליניאריים. בכל אלמנט המומנט המפתל נלקח כממוצע מדויק של הקו בין התחנות, כדי שקפיצה בנקודת עומס לא תיטשטש
   const d = L / N, k = (E * s.Iw) / d, m = (G * s.It * d) / 6, a = new Float64Array(N + 1), f = new Float64Array(N + 1), c = m - k, P = prefix(st);
   let prev = P(x0); for (let e = 0; e < N; e++) { const q = P(x0 + (e + 1) * d), F = (q - prev) / 2; f[e]! += F; f[e + 1]! += F; prev = q; a[e]! += k + 2 * m; a[e + 1]! += k + 2 * m; }
@@ -30,7 +30,12 @@ function prefix(st: { x: number; Mx: number }[]): (x: number) => number {
 const SMALL = 0.002;
 /** תחנות עם המומנט באגפים ועם φ·My בציר החלש. Mw מוחלט */
 export function twisted(s: Shape, fy: number, st: Station[]): Station[] {
-  if (s.kind !== 'I' || !st.some((p) => (Math.abs(p.Mx) * s.tf) / s.It > (SMALL * fy) / Math.sqrt(3))) return st;
+  // U: הכוחות באנליזה פועלים בציר השרטוט, ומרכז הגזירה בצד השני של הגוף. הכיוון תלוי בהצבה, ולכן נבדקים שניהם
+  if (s.u) { const e = s.u.ea, two = [1, -1].map((k) => bent(s, fy, st.map((p) => ({ ...p, Mx: p.Mx + k * e * p.Vz })))); return two[0]!.map((a, i) => { const b = two[1]![i]!, big = (x: number, y: number) => (Math.abs(x) >= Math.abs(y) ? x : y); return { ...a, Mx: big(a.Mx, b.Mx), Mz: big(a.Mz, b.Mz), ...(a.Mw !== undefined || b.Mw !== undefined ? { Mw: Math.max(a.Mw ?? 0, b.Mw ?? 0) } : {}) }; }); }
+  return bent(s, fy, st);
+}
+function bent(s: Shape, fy: number, st: Station[]): Station[] {
+  if ((s.kind !== 'I' && s.kind !== 'U') || !st.some((p) => (Math.abs(p.Mx) * s.tf) / s.It > (SMALL * fy) / Math.sqrt(3))) return st;
   return warping(s, st).map((w, i) => { const p = st[i]!, more = Math.abs(w.phi * p.My); return { ...p, Mw: Math.abs(w.M), Mz: p.Mz + (p.Mz < 0 ? -more : more) }; });
 }
 /** EN 1993-6 נספח A: התוספת של הפיתול לבדיקת הקריסה. My/Mcr קרוב ל-1: אין יציבות */

@@ -71,7 +71,7 @@ const within = (s: State, target: number) => s.state !== 'fail' && s.util <= (s.
 export function* suggest(p: Project, m: Model, target: number, up = false): Generator<Suggestion> {
   if (!m.forcesValid || !p.forces?.members) return;
   for (const g of groupsOf(p, m)) {
-    const len = m.members.filter((q) => g.members.includes(q.id)).reduce((a, q) => a + Math.hypot(q.end.x - q.start.x, q.end.y - q.start.y, q.end.z - q.start.z) / 1000, 0), w = (n: string) => massPerMeter(getProfile(n), 7850), keep = (note: string): Suggestion => ({ ...g, to: null, toUtil: g.util, toState: g.state, kg: 0, note });
+    const len = m.members.filter((q) => g.members.includes(q.id)).reduce((a, q) => a + Math.hypot(q.end.x - q.start.x, q.end.y - q.start.y, q.end.z - q.start.z) * (q.twin ? 2 : 1) / 1000, 0), w = (n: string) => massPerMeter(getProfile(n), 7850), keep = (note: string): Suggestion => ({ ...g, to: null, toUtil: g.util, toState: g.state, kg: 0, note });
     if (up && g.state === 'ok') { yield keep(''); continue; }
     const A = getProfile(g.profile).props, all = series(g.profile), at = all.findIndex((n) => same(n, g.profile)); let best: Suggestion | null = null, tried = 0, open: Suggestion | null = null;
     for (const n of all.slice(up ? at + 1 : 0)) {

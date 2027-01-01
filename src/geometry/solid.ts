@@ -115,7 +115,7 @@ function baseSolid(m: Member): Solid {
   // top: פני עליון על הקו · purlin: פני תחתון על הקו וציר הווב על הקו (מגע 0 מ"מ עם האגף העליון של הקורה)
   const uMin = Math.min(...prof.outline.outer.map((p) => p.u));
   const dv = m.anchor === 'top' ? -vTop : m.anchor === 'purlin' || m.anchor === 'corner' ? -vBot : 0;
-  const du = m.anchor === 'purlin' ? -webCenterU(m.profile) : m.anchor === 'corner' ? -uMin : 0;
+  const du = (m.anchor === 'purlin' ? -webCenterU(m.profile) : m.anchor === 'corner' ? -uMin : 0) + (m.shiftU ?? 0);
 
   const startPlane: Plane = m.startCut ?? { point: m.start, normal: f.ex };
   const endPlane: Plane = m.endCut ?? { point: m.end, normal: f.ex };

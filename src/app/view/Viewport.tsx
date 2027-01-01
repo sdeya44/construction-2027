@@ -1,3 +1,4 @@
+import { twinOwner } from '../../connect/twin';
 import {projectAxis} from './axis17'
 import { useEffect, useRef, useState } from 'react';
 import { jointName, type JointState } from '../../connect/engine';
@@ -119,7 +120,7 @@ export function Viewport({ readOnly }: { readOnly: boolean }) {
     const h = S.pick(q.x, q.y, ui.ws === 'envelope');
     if (!h) { if (ui.jointId) { if (ui.partId) setUi({ partId: null }); } else if (ui.ws === 'envelope') setUi({ surfaceId: null }); else if (!ui.jointId && !e.shiftKey && !e.ctrlKey) select([]); return; }
     if (h.kind === 'joint') { openJoint(h.id); return; } if (h.kind === 'surface') { setUi({ surfaceId: h.id }); return; }
-    const x = m.byId.get(h.id)!; if (ui.jointId) { if (x.connId === ui.jointId) setUi({ partId: x.kind === 'bolt' || x.kind === 'anchor' ? x.id.slice(0, x.id.lastIndexOf('.')) : x.id }); return; }
+    const x = m.byId.get(ui.jointId ? h.id : twinOwner(h.id, m.byId))!; if (ui.jointId) { if (x.connId === ui.jointId) setUi({ partId: x.kind === 'bolt' || x.kind === 'anchor' ? x.id.slice(0, x.id.lastIndexOf('.')) : x.id }); return; }
     if (x.connId) { openJoint(x.connId); return; }
     if (ui.ws !== 'model') goto('model');
     if (e.shiftKey || e.ctrlKey || e.metaKey) select(ui.sel.includes(x.id) ? ui.sel.filter((i) => i !== x.id) : [...ui.sel, x.id]); else select([x.id]);

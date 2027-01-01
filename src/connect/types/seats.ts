@@ -59,7 +59,7 @@ const check: ConnType['check'] = ({ site, p, loads, steel, grade }) => {
   if (T) r.add('מתיחת ברגים ומשיכת הראש דרך הפח', T, Math.min(Ft, C.Bp(d, S.tw, fu), C.Bp(d, t, mp.fu)), 'EN 1993-1-8 טבלה 3.4', 'kN', 'בלי כוח חיטוט');
   const y = Math.max(...q.ys, q.lift + S.h / 2), Mw = H * y + Mx, Mi = A * y + Me, W = q.W, fw = p.n('a') * C.fvw(mp);
   if (Mw || Mi) r.add('כיפוף התושבת בבסיס', (4 * Mw) / (W * t * t * mp.fy) + (4 * Mi) / (t * W * W * mp.fy) + R / (W * t * mp.fy), 1, 'EN 1993-1-1 6.2.9.1', '', 'חיבור ליניארי של כל הרכיבים');
-  r.add('ריתוך התושבת לנושא', Math.hypot(R / (2 * W) + Mw / (t * W) + (3 * Mi) / (W * W), Math.hypot(H, A) / (2 * W)), fw, 'EN 1993-1-8 4.5.3.3', '', 'N/mm לאורך הריתוך');
+  r.add('ריתוך התושבת לנושא', q.k * Math.hypot(R / (2 * W) + Mw / (t * W) + (3 * Mi) / (W * W), Math.hypot(H, A) / (2 * W)), fw, 'EN 1993-1-8 4.5.3.3', '', 'N/mm לאורך הריתוך');
   if (loads.Vy === undefined) r.open('כוח לאורך השיפוע: כיפוף התושבת בציר החלש');
   else if (Mw) r.open('כיפוף מקומי של אגף הנושא מתחת לתושבת');
   // 6.1.7.1(3): תושבת שמונעת עיוות של הגוף ונושאת את כל התגובה. שורה אחת אינה מונעת סיבוב
@@ -70,7 +70,9 @@ const seatParams = [bolt, { key: 'rows', label: 'ברגים בגובה', kind: '
 const layout = (s: Site, p: P) => {
   const g = seatGeo(s), { S } = g, e = p.n('e'), n = p.n('rows'), pt = p.n('p'), xs = cols(s, Math.max(e, 25), p.n('gap')), W = 2 * (Math.max(...xs) + e), sd = freeSide(g.q.m.profile, g.vN);
   const mid = g.lift + S.h / 2, ys = Array.from({ length: n }, (_, i) => mid + (i - (n - 1) / 2) * pt), H = Math.min(g.lift + S.h - S.tw - 14, ys[n - 1]! + Math.max(e, 25));
-  return { ...g, e, n, pt, xs, W: Math.max(W, 60), sd, ys, H };
+  // על מיתר כפול הפלטה מגשרת מעל המרווח ומרותכת לשני האגפים בלבד, 50 מ"מ על כל אחד לפחות
+  const gp = s.main?.twin?.gap ?? 0, full = Math.max(W, 60, gp ? gp + 100 : 0);
+  return { ...g, e, n, pt, xs, W: full, k: full / (full - gp), sd, ys, H };
 };
 export const cleatPlate: ConnType = {
   key: 'cleatPlate', carries: 'VT', takes: SEAT_TAKES, name: 'תושבת פלטה', desc: 'פלטה עומדת מרותכת לנושא במפעל, וברגים דרך גוף הפטה.', families: ['seat'],
@@ -78,7 +80,7 @@ export const cleatPlate: ConnType = {
   build(b, p) {
     const q = layout(b.site, p), t = p.n('t'), { sd, U, T, N, O } = q, u = sd.web + sd.side * (sd.t / 2 + t / 2), ax = axisAt(b.site, q.q.m), o = add(add(O, scale(U, u + dot(sub(ax, O), U))), scale(T, 0));
     const pl = b.plate({ key: 'c', desc: 'תושבת פטה', o, x: T, y: N, t, contour: rect(-q.W / 2, 0, q.W / 2, q.H) });
-    b.weld(q.m.m.id, pl.id, p.n('a'), b.at(pl, -q.W / 2, 0), b.at(pl, q.W / 2, 0), 2 * q.W);
+    b.weld(q.m.m.id, pl.id, p.n('a'), b.at(pl, -q.W / 2, 0), b.at(pl, q.W / 2, 0), (2 * q.W) / q.k);
     q.xs.forEach((x, i) => q.ys.forEach((y, k) => b.bolt(`B${i * q.n + k + 1}`, add(b.at(pl, x, y), scale(U, sd.side * t / 2)), scale(U, -sd.side), p.n('d'), t + sd.t, [pl.id, owner(b.site, x, T).id])));
     seatPair(b, b.site, T, p.n('gap'));
   }, check,

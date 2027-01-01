@@ -32,6 +32,7 @@ export interface Elem {
   mirror?: boolean;
   material?: Steel;
   buckling?: BucklingInput;
+  twin?: Twin;
   /** מזהה המבנה שיצר את האלמנט; ריק = אלמנט חופשי */
   objId?: string;
 }
@@ -58,12 +59,15 @@ export interface AxisIds { ids: string[]; next: number; /** קווים שנעל�
 
 /** שינוי שהמשתמש עשה לאלמנט שנוצר במחולל, בלי לפרק את המבנה */
 /** אורכי קריסה שקבע המתכנן, מ"מ. חסר: לפי התמיכות שבמודל. why: ההצדקה */
+/** מיתר כפול: שני פרופילי U גב אל גב. gap: המרווח נטו בין הגופים. a: מרווח מרבי בין פסי הקישור. l, t: אורך ועובי הפס. מ"מ */
+export interface Twin { gap: Mm; a: Mm; l: Mm; t: Mm }
 export interface BucklingInput { y?: Mm; z?: Mm; lt?: Mm; why: string }
 export interface ElemOverride {
   profile?: string;
   material?: Steel;
   roll?: number;
   buckling?: BucklingInput;
+  /** null: ביטול */ twin?: Twin | null;
   hidden?: boolean;
 }
 
@@ -422,6 +426,8 @@ export interface Member {
   rollDeg: number;
   mirror: boolean;
   anchor: Anchor;
+  twin?: Twin;
+  /** היסט החתך לאורך u: פרופיל אחד מתוך מיתר כפול */ shiftU?: Mm;
   refUp: Vec3;
   startCut?: Plane;
   endCut?: Plane;

@@ -14,7 +14,7 @@ function example(r:Relation,a:string,b:string):CatalogContext|null{
  try{const s=sample(r,a,b);if(s.id){const site=derive(s.local,true).sites.get(s.id);if(site)out={local:s.local,id:s.id,site}}}catch{}
  examples.set(k,out);return out;
 }
-const variants:Record<string,[string,string][]>={base:[['HEB300','']],beamColF:[['IPE300','SHS160x6'],['RHS120x80x5','HEB240'],['IPE300','HEB300']],beamColW:[['IPE300','HEB300']],braceCol:[['SHS80x4','HEB240'],['CHS88.9x4','HEB240']],braceCorner:[['L70x7','HEB240'],['SHS80x4','HEB240']],braceBeam:[['SHS80x4','IPE300']],purlinBeam:[['HEB200','HEB300'],['RHS100x50x4','IPE300'],['SHS80x4','IPE300']],web:[['L70x7','SHS120x5']]};
+const variants:Record<string,[string,string][]>={base:[['HEB300','']],beamColF:[['IPE300','SHS160x6'],['RHS120x80x5','HEB240'],['IPE300','HEB300']],beamColW:[['IPE300','HEB300']],braceCol:[['SHS80x4','HEB240'],['CHS88.9x4','HEB240']],braceCorner:[['L70x7','HEB240'],['SHS80x4','HEB240']],braceBeam:[['SHS80x4','IPE300']],purlinBeam:[['HEB200','HEB300'],['RHS100x50x4','IPE300'],['SHS80x4','IPE300']],web:[['SHS80x4','UPE160'],['L70x7','SHS120x5']]};
 /** Exact current connection where possible. Otherwise an independently generated, labeled sample; never use it to authorize loading. */
 export function catalogPicture(entry:CatalogEntry,current?:CatalogContext):CatalogPicture{
  if(entry.image)return {kind:'snapshot',url:entry.image};

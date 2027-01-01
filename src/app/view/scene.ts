@@ -1,3 +1,4 @@
+import { twinOwner } from '../../connect/twin';
 import {caps235} from './caps235'
 import {hardware22,section22,type Slice22} from './detail22'
 import * as THREE from 'three';
@@ -148,9 +149,10 @@ export class Scene3 {
     const ghost = joint ? ui.xray : ui.ws==="model"&&!!ui.transparent22, order = ghost ? [...ms.filter((x) => !x.role), ...ms.filter((x) => x.role)] : ms, chosen = (x: Member) => !!ui.partId && (x.id === ui.partId || x.id.startsWith(`${ui.partId}.`) && (x.kind === 'bolt' || x.kind === 'anchor'));
     const parts = order.map((x) => ({ x, s: memberSolid(x) })), n = parts.reduce((a, q) => a + q.s.tris.length, 0), pos = new Float32Array(n), col = new Uint8Array(n), sel = new Set(ui.sel);
     let o = 0; const lines: number[] = [], selectedLines: number[] = [];
-    const selected = (x: Member) => sel.has(x.id) || (!!ui.objId && x.objId === ui.objId);
+    const by = new Map(ms.map((x) => [x.id, x])), picked = (x: Member) => sel.size > 0 && sel.has(x.role ? x.id : twinOwner(x.id, by));
+    const selected = (x: Member) => picked(x) || (!!ui.objId && x.objId === ui.objId);
     for (const { x, s } of parts) {
-      const c = new THREE.Color(!joint && ui.roles18 && ui.ws==='model' ? (x.role==='column'?'#4075ac':x.role==='rafter'||x.role==='beam'?'#df9a39':x.role==='purlin'||x.role==='girt'?'#299b96':x.role?'#976ab5':'#576472') : this.colorOf(x, !!joint)); if (sel.has(x.id) || chosen(x)) c.set(this.pal.select); else if (selected(x) && (joint || !ui.show.edges)) c.lerp(new THREE.Color(joint ? this.pal.plate : this.pal.select), joint ? 0.2 : 0.20); if (joint && x.role) c.lerp(new THREE.Color(this.pal.bg), 0.18);
+      const c = new THREE.Color(!joint && ui.roles18 && ui.ws==='model' ? (x.role==='column'?'#4075ac':x.role==='rafter'||x.role==='beam'?'#df9a39':x.role==='purlin'||x.role==='girt'?'#299b96':x.role?'#976ab5':'#576472') : this.colorOf(x, !!joint)); if (picked(x) || chosen(x)) c.set(this.pal.select); else if (selected(x) && (joint || !ui.show.edges)) c.lerp(new THREE.Color(joint ? this.pal.plate : this.pal.select), joint ? 0.2 : 0.20); if (joint && x.role) c.lerp(new THREE.Color(this.pal.bg), 0.18);
       const box = new THREE.Box3(); pos.set(s.tris, o);
       for (let i = 0; i < s.tris.length; i += 3) box.expandByPoint(new THREE.Vector3(s.tris[i], s.tris[i + 1], s.tris[i + 2]));
       this.ranges.push({ m: x, start: o / 3, count: s.tris.length / 3, box, color: c }); this.fill(col, o, s.tris.length, c); o += s.tris.length;

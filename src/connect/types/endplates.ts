@@ -417,7 +417,7 @@ export const miter: ConnType = {
   build(b, p) {
     const q = pairOf(b.site), S = q.a.s, L = b.site.p;
     b.cut(q.a.m, b.site.end, q.O, q.N); b.cut(q.b.m, b.site.mainEnd!, q.O, q.N);
-    b.weld(q.a.m.id, q.b.m.id, p.n('a'), add(q.O, scale(q.Y, -S.h / 2)), add(q.O, scale(q.Y, S.h / 2)), S.round ? Math.PI * S.h : 2 * (S.h + S.b), p.b('shop') ? 'shop' : 'site');
+    b.weld(q.a.m.id, q.b.m.id, p.n('a'), add(q.O, scale(q.Y, -S.h / 2)), add(q.O, scale(q.Y, S.h / 2)), (q.a.m.twin ? 2 : 1) * (S.round ? Math.PI * S.h : 2 * (S.h + S.b)), p.b('shop') ? 'shop' : 'site');
     b.notes.push('ריתוך השקה בחדירה מלאה לכל היקף החתך'); void L;
   },
   check: () => new Report().open('ריתוך בחדירה מלאה שווה לחוזק החתך הדק רק אם איכותו נבדקה (EN 1993-1-8 4.7.1)', 'חוזק החתך עצמו').done(),

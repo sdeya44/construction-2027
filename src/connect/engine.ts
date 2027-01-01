@@ -34,6 +34,7 @@ import { nearEnd } from './types/endplates';
 import { detect } from './detect';
 import { detailKey, isStudio, missingCases, studioNums } from './studio';
 import { connType, FAMILY_NAME, LADDER, preferred } from './registry';
+import { shiftOf, twinOf, twinParts } from './twin';
 import type { Site } from './site';
 
 const KIND: Record<Role, MemberKind> = {
@@ -101,7 +102,7 @@ export function allElems(p: Project): Elem[] {
   const push = (e: Elem) => {
     const o = p.overrides[e.id];
     if (o?.hidden) return;
-    const r: Elem = o ? { ...e, ...(o.profile ? { profile: o.profile } : {}), ...(o.material ? { material: o.material } : {}), ...(o.roll !== undefined ? { roll: (e.roll ?? 0) + o.roll } : {}), ...(o.buckling ? { buckling: o.buckling } : {}) } : e;
+    const r: Elem = o ? { ...e, ...(o.profile ? { profile: o.profile } : {}), ...(o.material ? { material: o.material } : {}), ...(o.roll !== undefined ? { roll: (e.roll ?? 0) + o.roll } : {}), ...(o.buckling ? { buckling: o.buckling } : {}), ...(o.twin !== undefined ? { twin: o.twin ?? undefined } : {}) } as Elem : e;
     const cuts = p.splices[e.id];
     if (!cuts?.length) { out.push(r); return; }
     const d = sub(r.b, r.a), L = Math.hypot(d.x, d.y, d.z);
@@ -115,10 +116,10 @@ const memCache = new Map<string, Member>();
 const memo = <T>(m: Map<string, T>, k: string, f: () => T, max = 20000): T => { let v = m.get(k); if (!v) { if (m.size > max) m.clear(); v = f(); m.set(k, v); } return v; };
 const pt = (v: Vec3) => `${v.x.toFixed(3)},${v.y.toFixed(3)},${v.z.toFixed(3)}`;
 function toMember(e: Elem, steel: string): Member {
-  const mat = e.material ?? steel, k = `${e.id}|${e.role}|${e.profile}|${pt(e.a)}|${pt(e.b)}|${e.up ? pt(e.up) : ''}|${e.roll ?? 0}|${e.mirror ?? false}|${mat}`;
+  const tw = twinOf(e), mat = e.material ?? steel, k = `${tw ? JSON.stringify(tw) : ''}${e.id}|${e.role}|${e.profile}|${pt(e.a)}|${pt(e.b)}|${e.up ? pt(e.up) : ''}|${e.roll ?? 0}|${e.mirror ?? false}|${mat}`;
   return memo(memCache, k, () => ({
     id: e.id, kind: KIND[e.role], role: e.role, label: ROLE_NAME[e.role], ...(e.objId ? { objId: e.objId } : {}), start: e.a, end: e.b, profile: e.profile, material: mat,
-    rollDeg: e.roll ?? 0, mirror: e.mirror ?? false, anchor: 'center' as const, refUp: e.up ?? { x: 0, y: 0, z: 1 }, source: e.objId ? 'generated' as const : 'manual' as const, manualPlacement: !e.objId,
+    ...(tw ? { twin: tw, shiftU: shiftOf(e.profile, tw) } : {}), rollDeg: e.roll ?? 0, mirror: e.mirror ?? false, anchor: 'center' as const, refUp: e.up ?? { x: 0, y: 0, z: 1 }, source: e.objId ? 'generated' as const : 'manual' as const, manualPlacement: !e.objId,
   }));
 }
 
@@ -180,7 +181,7 @@ const detailIds = new WeakMap<object, number>(); let detailCount = 0;
 function studioStamp(s: Site, c: Candidate, p: Project): string { const i = c.choice?.studio, d = i && p.details ? p.details[detailKey(s, i)] : undefined; if (!d) return `none/${JSON.stringify(design().foot)}`; let n = detailIds.get(d); if (n === undefined) detailIds.set(d, (n = ++detailCount)); return `${n}/${JSON.stringify(design().foot)}`; }
 interface Built { b: JointBuilder; problems: string[]; error?: string }
 const buildCache = new Map<string, Built>();
-const memKey = (m?: Member) => (m ? `${m.id}|${m.profile}|${pt(m.start)}|${pt(m.end)}|${pt(m.refUp)}|${m.rollDeg}|${m.mirror}|${m.material}` : '');
+const memKey = (m?: Member) => (m ? `${m.twin ? JSON.stringify(m.twin) : ''}${m.id}|${m.profile}|${pt(m.start)}|${pt(m.end)}|${pt(m.refUp)}|${m.rollDeg}|${m.mirror}|${m.material}` : '');
 function buildJoint(s: Site, c: Candidate, p: Project): Built {
   const choice = c.choice;
   const k = [s.id, s.family, s.end, s.mainEnd ?? '', c.type.key, JSON.stringify(c.params), c.bad ?? '', JSON.stringify(choice?.limits ?? 0), JSON.stringify([choice?.edits, choice?.bolts, choice?.comps, choice?.vars, choice?.drives, choice?.featureDrives, choice?.constraints, choice?.endFits, choice?.coreDimensions, choice?.coreCuts, isStudio(c.type.key) ? [choice?.studio, studioStamp(s, c, p)] : 0]), p.settings.steel, p.settings.boltGrade, memKey(s.sec), memKey(s.main), memKey(s.sec2), memKey(s.mate)].join('¦');
@@ -270,7 +271,8 @@ function assemble(raw: Member[], sel: Map<string, { st: JointState; built: Built
       parts: b.parts.map((m) => m.id), bolts: b.bolts, welds: b.welds, ...(b.slots.length ? { slots: b.slots } : {}), ...(b.holes.length ? { holes: b.holes } : {}),
     });
   }
-  let members = [...raw.map((m) => { const e = ends.get(m.id); return e ? finalize(m, e[0], e[1]) : m; }), ...parts];
+  const own = raw.map((m) => { const e = ends.get(m.id); return e ? finalize(m, e[0], e[1]) : m; }), pair = twinParts(own, [...sel.values()].filter((x) => x.built).map((x) => x.st)); conns.push(...pair.conns);
+  let members = [...own, ...pair.parts, ...parts];
   if(ops.size){
     members=members.map(m=>{
       const cuts=ops.get(m.id);if(!cuts)return m;
