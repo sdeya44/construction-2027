@@ -142,7 +142,7 @@ class Checks {
     for (const [a, z] of [[a1, a2], [a2, a1]] as const) {
       const p = F[0] * a[0] + F[1] * a[1]; if (Math.abs(p) < 0.005 * Fm) continue;
       const sg = Math.sign(p), e1 = E([a[0] * sg, a[1] * sg]), e2 = Math.min(E(z), E([-z[0], -z[1]]));
-      const R = cold ? C.FbThin(k.d, t, 430, e1) : C.Fb(k.d, k.grade, t, mt.fu, fin(e1), pitch(a), fin(e2), pitch(z), k.d0);
+      const R = cold ? C.FbThin(k.d, t, mt.fu, e1) : C.Fb(k.d, k.grade, t, mt.fu, fin(e1), pitch(a), fin(e2), pitch(z), k.d0);
       u = Math.hypot(u, R > 0 ? p / R : 1e6);
     }
     this.row(`לחץ דופן ${inPart(this.m.name(l.body))}`, Fm, Fm / u, 'EN 1993-1-8 טבלה 3.4');

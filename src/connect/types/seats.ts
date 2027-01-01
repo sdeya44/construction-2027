@@ -51,12 +51,12 @@ const check: ConnType['check'] = ({ site, p, loads, steel, grade }) => {
   const q = layout(site, p), R = Math.max(loads.V ?? 0, loads.T ?? 0) * 1e3, H = Math.abs(loads.Vy ?? 0) * 1e3, A = Math.abs(loads.A ?? 0) * 1e3, Mx = Math.abs(loads.Mx ?? 0) * 1e6, Me = Math.abs(loads.Me ?? 0) * 1e6, arm = (n - 1) * p.n('p');
   // מומנט בקצה הפטה, ובשורה אחת אין לו זרוע
   if (Me && !arm) return { ...r.done(), status: 'none', uncovered: ['מומנט בקצה הפטה, בשורת ברגים אחת'] };
-  const F = Math.hypot(R, A) / n + (Me ? Me / arm : 0), mp = C.steel(steel, t), weak = S.tw <= 3;
-  r.add('לחץ דופן בגוף הפטה הדק', F, weak ? C.FbThin(d, S.tw, 430, e) : C.Fb(d, grade, S.tw, 430, e, null, e, null), 'EN 1993-1-3 טבלה 8.4', 'kN', 'לפי fu=430; יש לאמת מול תעודת הפטה');
+  const F = Math.hypot(R, A) / n + (Me ? Me / arm : 0), mp = C.steel(steel, t), fu = C.steel(site.sec.material || steel, S.tw).fu, weak = S.tw <= 3;
+  r.add('לחץ דופן בגוף הפטה הדק', F, weak ? C.FbThin(d, S.tw, fu, e) : C.Fb(d, grade, S.tw, fu, e, null, e, null), 'EN 1993-1-3 טבלה 8.4', 'kN', `לפי fu=${fu}; יש לאמת מול תעודת הפטה`);
   const T = H / n + (Mx ? Mx / (arm || e) : 0), Ft = C.Ft(d, grade);
   r.add('גזירת ברגים', F, C.FvWithTension(C.Fv(d, grade), T, Ft), 'EN 1993-1-8 טבלה 3.4');
   r.add('לחץ דופן בתושבת', F, C.Fb(d, grade, t, mp.fu, e, null, e, null), 'EN 1993-1-8 טבלה 3.4');
-  if (T) r.add('מתיחת ברגים ומשיכת הראש דרך הפח', T, Math.min(Ft, C.Bp(d, S.tw, 430), C.Bp(d, t, mp.fu)), 'EN 1993-1-8 טבלה 3.4', 'kN', 'בלי כוח חיטוט');
+  if (T) r.add('מתיחת ברגים ומשיכת הראש דרך הפח', T, Math.min(Ft, C.Bp(d, S.tw, fu), C.Bp(d, t, mp.fu)), 'EN 1993-1-8 טבלה 3.4', 'kN', 'בלי כוח חיטוט');
   const y = Math.max(...q.ys, q.lift + S.h / 2), Mw = H * y + Mx, Mi = A * y + Me, W = q.W, fw = p.n('a') * C.fvw(mp);
   if (Mw || Mi) r.add('כיפוף התושבת בבסיס', (4 * Mw) / (W * t * t * mp.fy) + (4 * Mi) / (t * W * W * mp.fy) + R / (W * t * mp.fy), 1, 'EN 1993-1-1 6.2.9.1', '', 'חיבור ליניארי של כל הרכיבים');
   r.add('ריתוך התושבת לנושא', Math.hypot(R / (2 * W) + Mw / (t * W) + (3 * Mi) / (W * W), Math.hypot(H, A) / (2 * W)), fw, 'EN 1993-1-8 4.5.3.3', '', 'N/mm לאורך הריתוך');

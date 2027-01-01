@@ -61,7 +61,8 @@ describe('חישוב כללי מול חישוב לפי סוג', () => {
   });
   it('פלטת קשר: ברגים, גוש ונטו', () => {
     const p = free(col('HEB200'), { role: 'brace', profile: 'L80x8', a: v(0, 45, 600), b: v(3000, 45, 3000), up: v(-0.62, 0, 0.78) }), [a, b] = both(p, 'gussetBolt', { T: 80 });
-    same(row(a, 'ברגים').util, row(b, 'גזירת ברגים').util); same(row(a, 'קריעת גוש בזוויתן').util, row(b, 'קריעת גוש באלמנט').util); same(row(a, 'חתך נטו').util, row(b, 'חתך נטו').util);
+    // במדויק גזירה ולחץ דופן הם שורה אחת, ובכללי שתיים
+    same(row(a, 'ברגים').util, Math.max(row(b, 'גזירת ברגים').util, row(b, 'לחץ דופן באלמנט המחובר').util)); same(row(a, 'קריעת גוש בזוויתן').util, row(b, 'קריעת גוש באלמנט').util); same(row(a, 'חתך נטו').util, row(b, 'חתך נטו').util);
   });
   it('פלטת קצה במומנט: הכללי אינו מקל יותר מהמדויק', () => { const [a, b] = both(bc(), 'endplate', { V: 60, M: 60 }); expect(b.maxUtil).toBeGreaterThanOrEqual(a.maxUtil * 0.97); expect(b.maxUtil).toBeLessThan(a.maxUtil * 1.6); });
   it('כיוון הכוח: שיווי משקל בגזירה פשוטה', () => { const [, b] = both(bc(), 'shearPlate', { V: 60 }); same(row(b, 'גזירת ברגים').Ed, 10, 0.05); });

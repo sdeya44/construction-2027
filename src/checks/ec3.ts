@@ -14,17 +14,20 @@ export const GAMMA: Readonly<Gamma> = { get M0() { return gamma().M0; }, get M1(
 const SQ3 = Math.sqrt(3), E = 210000;
 
 export interface Mat { fy: number; fu: number; bw: number }
-const STEELS: Record<Steel, { fy: [number, number]; fu: [number, number]; bw: number }> = {
-  S235: { fy: [235, 215], fu: [360, 360], bw: 0.8 },
-  S275: { fy: [275, 255], fu: [430, 410], bw: 0.85 },
-  S355: { fy: [355, 335], fu: [490, 470], bw: 0.9 },
+/**
+ * EN 10025-2 טבלה 7, כמו בנספח הבריטי NA.2.4 וב-SCI P364, P398 ו-P358. נמוך מ-EN 1993-1-1 טבלה 3.1 או שווה לו.
+ * fy: עד 16, 40, 63 ו-80 מ"מ. fu: הערך ל-3 עד 100 מ"מ. בפח דק מ-3 מ"מ התקן גבוה יותר (S275: 430, S355: 510), וזה לא נוצל.
+ */
+const STEELS: Record<Steel, { fy: [number, number, number, number]; fu: number; bw: number }> = {
+  S235: { fy: [235, 225, 215, 215], fu: 360, bw: 0.8 },
+  S275: { fy: [275, 265, 255, 245], fu: 410, bw: 0.85 },
+  S355: { fy: [355, 345, 335, 325], fu: 470, bw: 0.9 },
 };
 export function steel(g: string, t: number): Mat {
   const s = STEELS[g as Steel];
   if (!s) throw new Error(`דרגת פלדה לא מוכרת: ${g}`);
   if (!(t > 0) || t > 80) throw new Error(`עובי ${t} מ"מ מחוץ לתחום הנתונים`);
-  const i = t <= 40 ? 0 : 1;
-  return { fy: s.fy[i]!, fu: s.fu[i]!, bw: s.bw };
+  return { fy: s.fy[t <= 16 ? 0 : t <= 40 ? 1 : t <= 63 ? 2 : 3], fu: s.fu, bw: s.bw };
 }
 export const GRADES: Record<string, { fyb: number; fub: number }> = {
   '4.6': { fyb: 240, fub: 400 }, '5.6': { fyb: 300, fub: 500 }, '8.8': { fyb: 640, fub: 800 }, '10.9': { fyb: 900, fub: 1000 },

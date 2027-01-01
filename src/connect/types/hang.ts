@@ -29,7 +29,7 @@ export const hangBolt: ConnType = {
   build(b, p) { const q = common(b.site), d = p.n('d'), t = q.m.s.tw; b.bolt('B1', add(q.back, scale(q.n, q.S.tw)), scale(q.n, -1), d, q.S.tw + t, [q.a.m.id, q.m.m.id]); trim(b, q, p.n('e')); },
   check(c) {
     const r = new Report(), F = force(c, r); if (!F) return r.done(); const q = onFlange(c.site);
-    boltRows(r, c, q.S, F.N, F.T, { t: q.m.s.tw, fu: 430, e: q.free, thin: q.m.s.tw <= 3, name: 'אגף הפטה' });
+    boltRows(r, c, q.S, F.N, F.T, { t: q.m.s.tw, fu: C.steel(q.m.m.material || c.steel, q.m.s.tw).fu, e: q.free, thin: q.m.s.tw <= 3, name: 'אגף הפטה' });
     return r.open('פיתול הפטה: המשקל של החיפוי פועל באגף החיצוני, והתלייה באגף הפנימי').done();
   },
 };

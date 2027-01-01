@@ -7,6 +7,7 @@ import { captureLibrary, captureProject, NOW } from './capture';
  * הקובץ baseline-26.0.0.json נוצר מהקוד המקורי של 26.0 כפי שנמסר, לפני המיזוג עם שלב 0.
  * עודכן פעם אחת: shed5, פירוט תכן קורות הגג בקטע הברך (docs/decisions.md, A50.4 ו-A50.5).
  * פעם שנייה: קשיחות הברך נכנסה לאנליזה, והכוחות של shed5 חושבו מחדש (A54.3). הגאומטריה, החלקים והגיליונות לא השתנו.
+ * פעם שלישית: חוזק הפלדה לפי EN 10025-2 (A55). השתנו הניצולים במחברים, ובגיליונות של shed5 רק המספר "ניצול מרבי", מ-79% ל-83%.
  * רק שינוי מכוון ומאושר בתוצאות מצדיק עדכון: BASELINE_WRITE=1 npx vitest run tests/baseline
  */
 const FILE = 'tests/baseline/baseline-26.0.0.json', write = process.env.BASELINE_WRITE === '1';

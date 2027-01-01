@@ -43,7 +43,7 @@ describe('חלוקת הכוח', () => {
   });
   it('צירים מוסטים: המומנט מחושב ומונע מסקנה', () => { const j = at({ dz: 60, loads: { T: 60, C: 60 } }); expect(j.site.mate).toBeDefined(); const w = j.report!; expect(w.status).not.toBe('partial'); expect(w.uncovered?.join()).toMatch(/מוסטים/); });
   it('הריתוך לפי חישוב נפרד', () => {
-    const j = at({ loads: { T: 80, C: 80 } }), r = j.report!, main = j.site.main!.id === 'C', a = Number(j.params.a), L = Number(j.params.lc) - Number(j.params.q) - 2 * a, F = 80e3 * Math.SQRT1_2, M = F * (main ? 76 : 100), fvw = 430 / Math.sqrt(3) / 0.85 / 1.25, u = Math.hypot((6 * M) / L ** 2, F / L) / (2 * a * fvw);
+    const j = at({ loads: { T: 80, C: 80 } }), r = j.report!, main = j.site.main!.id === 'C', a = Number(j.params.a), L = Number(j.params.lc) - Number(j.params.q) - 2 * a, F = 80e3 * Math.SQRT1_2, M = F * (main ? 76 : 100), fvw = 410 / Math.sqrt(3) / 0.85 / 1.25, u = Math.hypot((6 * M) / L ** 2, F / L) / (2 * a * fvw);
     const row = r.rows.find((x) => x.name === 'ריתוך הפלטה לנושא')!; expect(row.util).toBeCloseTo(u, 2);
   });
 });

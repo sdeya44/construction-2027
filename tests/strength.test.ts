@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as C from '../src/checks/ec3';
 import { endPlateResistance } from '../src/checks/endplate';
 import { Report } from '../src/checks/report';
@@ -8,12 +8,22 @@ import { newProject } from '../src/model/defaults';
 import { finGroup } from '../src/connect/types/fin';
 import fx from './fixtures/ec3-skill.json';
 
+/** הסקיל חישב עם EN 1993-1-1 טבלה 3.1. בהשוואה אליו בלבד מוחזרים הערכים האלה, כדי להשוות נוסחאות ולא חומר. התוכנה עצמה: EN 10025-2, ראו למטה */
+const old = vi.hoisted(() => ({ on: false }));
+vi.mock('../src/checks/ec3', async (load) => { const m = await load<typeof import('../src/checks/ec3')>(); return { ...m, steel: (g: string, t: number) => { const q = m.steel(g, t); const o = { S235: { fy: 235, fu: 360 }, S275: { fy: 275, fu: 430 }, S355: { fy: 355, fu: 490 } }[g]; return old.on && o && t <= 40 ? { ...q, ...o } : q; } }; });
 /** ערכי הייחוס חושבו בפייתון של סקיל המחברים V4.1.3; כאן משווים אליהם את הקוד של התוכנה */
 const near = (a: number, b: number, rel = 0.004) => expect(Math.abs(a - b), `${a} מול ${b}`).toBeLessThanOrEqual(Math.abs(b) * rel + 1e-3);
 const F = fx as any;
 const sec = (n: string) => { const [h, b, tw, tf, r] = F.sec[n].raw; return C.iSec({ h, b, tw, tf, r }); };
 
+describe('חוזק הפלדה, EN 10025-2 טבלה 7', () => {
+  it('לפי דרגה ועובי', () => {
+    for (const [g, fy, fu] of [['S235', [235, 225, 215, 215], 360], ['S275', [275, 265, 255, 245], 410], ['S355', [355, 345, 335, 325], 470]] as const) [16, 40, 63, 80].forEach((t, i) => { expect(C.steel(g, t)).toMatchObject({ fy: fy[i], fu }); if (i) expect(C.steel(g, [16, 40, 63][i - 1]! + 0.1).fy).toBe(fy[i]); });
+    expect(() => C.steel('S275', 81)).toThrow(); expect(() => C.steel('S460', 10)).toThrow();
+  });
+});
 describe('EN 1993-1-8 מול הסקיל', () => {
+  beforeAll(() => { old.on = true; }); afterAll(() => { old.on = false; });
   it('ברגים', () => {
     for (const [d, g, v] of F.Fv) near(C.Fv(d, g), v);
     for (const [d, g, v] of F.Ft) near(C.Ft(d, g), v);

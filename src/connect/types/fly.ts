@@ -20,7 +20,7 @@ export function boltRows(r: Report, c: CheckCtx, S: Sec, N: number, T: number, o
   const d = c.p.n('d'), e = c.p.n('e'), d0 = holeD(d), ms = C.steel(c.steel, S.tw);
   r.add('גזירת הבורג', N, C.Fv(d, c.grade), 'EN 1993-1-8 טבלה 3.4');
   r.add('לחץ דופן בזוויתן', N, C.Fb(d, c.grade, S.tw, ms.fu, e, null, S.h / 2, null), 'EN 1993-1-8 טבלה 3.4');
-  r.add(`לחץ דופן ב${other.name}`, N, other.thin ? C.FbThin(d, other.t, other.fu, other.e ?? 3 * d) : C.Fb(d, c.grade, other.t, other.fu, other.e, null, other.e, null), other.thin ? 'EN 1993-1-3 טבלה 8.4' : 'EN 1993-1-8 טבלה 3.4', 'kN', other.thin ? 'לפי fu=430; יש לאמת מול תעודת הפטה' : undefined);
+  r.add(`לחץ דופן ב${other.name}`, N, other.thin ? C.FbThin(d, other.t, other.fu, other.e ?? 3 * d) : C.Fb(d, c.grade, other.t, other.fu, other.e, null, other.e, null), other.thin ? 'EN 1993-1-3 טבלה 8.4' : 'EN 1993-1-8 טבלה 3.4', 'kN', other.thin ? `לפי fu=${other.fu}; יש לאמת מול תעודת הפטה` : undefined);
   if (T) r.add('זוויתן מחובר ברגל אחת, חתך נטו', T, C.angleNet(1, 0, S.tw, d0, S.h / 2, 0, ms.fu), 'EN 1993-1-8 3.10.3');
 }
 export const force = (c: CheckCtx, r: Report) => { const { T, C: K } = c.loads; if (T === undefined && K === undefined) { r.need('כוח במוט: מתיחה T או לחיצה C'); return null; } return { N: Math.max(T ?? 0, K ?? 0) * 1e3, T: (T ?? 0) * 1e3 }; };
@@ -43,7 +43,7 @@ export const flyWeb: ConnType = {
   },
   check(c) {
     const r = new Report(), F = force(c, r); if (!F) return r.done(); const q = common(c.site), m = q.m, v = m.s.h / 2 - Math.abs(dot(sub(q.back, m.m.start), m.f.v));
-    boltRows(r, c, q.S, F.N, F.T, { t: m.s.tw, fu: 430, e: v, thin: m.s.tw <= 3, name: 'גוף הפטה' });
+    boltRows(r, c, q.S, F.N, F.T, { t: m.s.tw, fu: C.steel(m.m.material || c.steel, m.s.tw).fu, e: v, thin: m.s.tw <= 3, name: 'גוף הפטה' });
     return r.open('כיפוף מקומי של גוף הפטה מחוץ למישורו, מהאקסצנטריות של רגל הזוויתן').done();
   },
 };
