@@ -30,7 +30,7 @@ describe('מודל חישובי', () => {
   });
   it('סיבוב המבנה אינו משנה את העומסים', () => { const r = build(proj('shed', {}, 90)).model, w = (x: typeof M) => x.areas.map((a) => [a.element, a.side, a.width, ...a.from, ...a.to].map((q) => (typeof q === 'number' ? Math.round(q) : q)).join()).sort(); expect(w(r)).toEqual(w(M)); });
   it('מה שאינו נתמך עוצר את ההרצה', () => {
-    expect(build(proj('building')).problems.join()).toContain('רצפות'); expect(build(proj('truss')).problems.join()).toContain('בלי הגדרה');
+    expect(build(proj('building')).problems.join()).toContain('רצפות'); const q = proj('truss'), o = q.objects[0]!; expect(build({ ...q, objects: [{ ...o, params: { ...o.params, tie: 'SHS100x4' } }] }).problems.join()).toContain('בלי הגדרה');
     const p = proj('shed'), id = [...derive(p).joints.values()].find((j) => j.family === 'seat')!.id; expect(build({ ...p, fixity: { [id]: { sj: 5000 } } }).problems.join()).toContain('חצי-קשיח');
   });
 });

@@ -9,6 +9,7 @@ import { clearWeb, type Sec } from '../../profiles/sec';
 import { down5, rect, spread, type JointBuilder, type PlateRef, type Pt } from '../builder';
 import { bolt, clamp, edgeFor, faceJoint, flag, gap, gaugeRange, HW, holeD, mm, P, pitch, pitchFor, rows, thick, throat, up5, wrench, type CheckCtx, type ConnType, type FaceJoint } from '../conntype';
 import { deg, endPoint, view, type MemberView, type Site } from '../site';
+import { mateId } from '../twin';
 import type { ConnParams, JointLoads, Member } from '../../model/types';
 import { copeFor, notchRows, supportFace, webZone } from './fin';
 
@@ -410,18 +411,31 @@ export const splicePlate: ConnType = {
 };
 /** חיתוך בזווית חוצה וריתוך מלא */
 export const miter: ConnType = {
-  key: 'miter', name: 'ריתוך ישיר בקצה', desc: 'שני הקצוות נחתכים בזווית החוצה ומרותכים בחדירה מלאה. במפעל, או באתר עם ריתוך מאושר.',
+  key: 'miter', carries: (s) => (chords(s) ? 'VTCM' : ''), takes: (s) => (chords(s) ? ['Vy', 'Mx', 'Mz'] : []), name: 'ריתוך ישיר בקצה', desc: 'שני הקצוות נחתכים בזווית החוצה ומרותכים בחדירה מלאה. במפעל, או באתר עם ריתוך מאושר.',
   families: ['apex', 'splice'], params: [throat, flag('shop', 'ריתוך במפעל')],
   defaults: (s) => ({ a: Math.max(3, Math.ceil(Math.max(3, pairOf(s).a.s.tw * 0.7))), shop: true }),
   fits: (s) => { const q = pairOf(s); return q.ang < 35 ? 'הזווית חדה מדי' : q.a.s.round !== q.b.s.round ? 'החתכים אינם מאותו סוג' : null; },
   build(b, p) {
     const q = pairOf(b.site), S = q.a.s, L = b.site.p;
     b.cut(q.a.m, b.site.end, q.O, q.N); b.cut(q.b.m, b.site.mainEnd!, q.O, q.N);
-    b.weld(q.a.m.id, q.b.m.id, p.n('a'), add(q.O, scale(q.Y, -S.h / 2)), add(q.O, scale(q.Y, S.h / 2)), (q.a.m.twin ? 2 : 1) * (S.round ? Math.PI * S.h : 2 * (S.h + S.b)), p.b('shop') ? 'shop' : 'site');
+    const W = (x: string, y: string, o: Vec3) => b.weld(x, y, p.n('a'), add(o, scale(q.Y, -S.h / 2)), add(o, scale(q.Y, S.h / 2)), S.round ? Math.PI * S.h : 2 * (S.h + S.b), p.b('shop') ? 'shop' : 'site');
+    // מיתר כפול: כל פרופיל מרותך להמשך שלו. הצד נקבע בכיוון u, שמתהפך כשהקטעים מצוירים זה מול זה
+    if (q.a.m.twin) { const at = scale(q.a.f.u, q.a.m.twin.gap / 2 + S.tw / 2), same = dot(q.a.f.u, q.b.f.u) > 0, [x, y] = [q.a.m.id, q.b.m.id]; W(x, same ? y : mateId(y), add(q.O, at)); W(mateId(x), same ? mateId(y) : y, sub(q.O, at)); }
+    else W(q.a.m.id, q.b.m.id, q.O);
     b.notes.push('ריתוך השקה בחדירה מלאה לכל היקף החתך'); void L;
   },
-  check: () => new Report().open('ריתוך בחדירה מלאה שווה לחוזק החתך הדק רק אם איכותו נבדקה (EN 1993-1-8 4.7.1)', 'חוזק החתך עצמו').done(),
+  check: ({ site, loads, steel }) => { if (!chords(site)) return new Report().open(FULL, 'חוזק החתך עצמו').done();
+    // 4.7.1(1): חוזק התפר הוא חוזק החלק הדק. הכוחות בצומת מושווים לחתך עצמו, בסיכום אלסטי
+    const r = new Report(), S = secOf(site.sec.profile), P = S.p.props, k = site.sec.twin ? 2 : 1, fy = C.steel(steel, Math.max(S.tf, S.tw)).fy, Z = (I: number, c: number) => I / c;
+    const h0 = site.sec.twin ? site.sec.twin.gap + S.b : 0, N = Math.max(loads.T ?? 0, loads.C ?? 0) * 1e3, M = Math.max(loads.M ?? 0, loads.Mr ?? 0) * 1e6, Mz = (loads.Mz ?? 0) * 1e6;
+    // במיתר כפול המומנט מחוץ למישור הוא זוג כוחות בין שני הפרופילים. הזרוע נלקחת קטנה מהמרחק בין מרכזי הכובד שלהם
+    const sg = N / (k * P.area) + M / (k * Z(P.Iy, S.h / 2)) + (k === 2 ? Mz / ((h0 - S.b) * P.area) : Mz / Z(P.Iz, S.b / 2));
+    const tau = ((loads.V ?? 0) * 1e3) / (k * (S.hollow ? 2 : 1) * (S.h - 2 * S.tf) * S.tw) + ((loads.Vy ?? 0) * 1e3) / (2 * k * S.b * S.tf) + ((loads.Mx ?? 0) * 1e6) / (k === 2 ? (h0 - S.b) * 2 * S.h * S.tw : 2 * (S.h - S.tw) * (S.b - S.tw) * S.tw);
+    return r.add('החתך בתפר', Math.hypot(sg, Math.sqrt(3) * tau), fy, 'EN 1993-1-8 4.7.1(1), EN 1993-1-1 (6.1)', '', 'N/mm², סיכום אלסטי').open(FULL).done(); },
 };
+const FULL = 'ריתוך בחדירה מלאה שווה לחוזק החתך הדק רק אם איכותו נבדקה (EN 1993-1-8 4.7.1)';
+/** המשך או רכס של מיתר מסבך: אותו פרופיל משני הצדדים */
+const chords = (s: Site) => s.sec.role === 'chord' && s.main?.role === 'chord' && s.main.profile === s.sec.profile;
 
 // ───────── פלטות כיסוי ─────────
 const coverGeo = (s: Site, p: P) => {

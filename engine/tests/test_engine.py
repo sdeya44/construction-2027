@@ -148,6 +148,19 @@ class Closed(unittest.TestCase):
                 return r['f'][k][6] / 1e3
             self.near(30 * math.hypot(h, L) / L, 1e-3, go)
 
+    def test_both_slack(self):
+        """משקל בלבד על שני העמודים: שני האלכסונים נלחצים מההתקצרות. אם שניהם יוצאים נשאר מנגנון, ולכן אחד נשאר, בלי כוח. העמודים נושאים את כל המשקל"""
+        h, L = 4000., 6000.
+        N = {'a': [0, 0, 0], 'b': [L, 0, 0], 'c': [0, 0, h], 'd': [L, 0, h]}
+        M = model(N, [('c1', 'C', 'a', 'c', X, '', 'My,Mz', 'frame'), ('c2', 'C', 'b', 'd', X, '', 'My,Mz', 'frame'), ('g', 'B', 'c', 'd', Z, '', '', 'frame'), ('d1', 'C', 'a', 'd', Z, '', '', 'tie'), ('d2', 'C', 'c', 'b', Z, '', '', 'tie')],
+                  [('a', [1, 1, 1, 1, 0, 1]), ('b', [1, 1, 1, 1, 0, 1]), ('c', [0, 1, 0, 1, 0, 1]), ('d', [0, 1, 0, 1, 0, 1])])
+        # רק המנוע שמזהה מנגנון. OpenSees פותר מנגנון שאין בכיוונו עומס, ולכן בסדר שני התוצאה שלו נבדקת תמיד מול המנוע הזה
+        r, act, _ = solve.tension_only(A.pynite, M, {}, {k: np.array([0, 0, -50000.]) for k in 'cd'}, False, None)
+        self.assertEqual(len(act), 1)
+        self.assertLess(abs(r['f'][next(iter(act))][6]), 1.0)
+        for c in ('c1', 'c2'):
+            self.assertAlmostEqual(r['f'][c][6] / 1e3, -50, places=2)
+
     def test_continuous(self):
         """קורה רציפה שיושבת על קשר עם פרק: M מעל הסמך qL²/8, והקשר מוסר 1.25qL"""
         L = 5000.
@@ -870,6 +883,18 @@ class Stays(unittest.TestCase):
         q = 8 * N * math.sqrt(.75) * s['L'] / 500 / s['L']**2
         got = sum(float(F[p['node']] @ np.array(s['dir'])) for p in s['pts'])
         self.assertAlmostEqual(got / (q * s['L']), 1, delta=1e-4)
+
+    def test_chord(self):
+        """חגורת מסבך נלחצת כולה: q = 8·N·e0/L² עם N מלא, ולא חצי כמו באגף של קורה"""
+        L, n, N = 12000., 4, 200e3
+        nodes = {f'p{i}': [L * i / n, 0, 0] for i in range(n + 1)}
+        M = model(nodes, [(f'T#{i + 1}', 'B', f'p{i}', f'p{i + 1}', Z, '', '', 'frame') for i in range(n)], [('p0', [1, 1, 1, 1, 0, 0]), (f'p{n}', [0, 1, 1, 1, 0, 0])])
+        M['stays'] = [dict(id='T', role='chord', els=[dict(id=f'T#{i + 1}', side=1) for i in range(n)], both=False, h=114, L=L, dir=[0, 1, 0], pts=[dict(node=f'p{i}', s=L * i / n) for i in range(1, n)], ends=['p0', f'p{n}'], m=2)]
+        P = {f'p{n}': np.array([-N, 0, 0])}
+        r = A.opensees(M, {}, P, False, None)
+        F, _, _ = solve.flange_forces(M, lambda *a: dict(r, d={k: [0, 0, 0] for k in nodes}), r, {}, P, None, 1)
+        self.assertAlmostEqual(sum(F[f'p{i}'][1] for i in range(1, n)), 8 * N * math.sqrt(.75) * L / 500 / L, delta=1e-3)
+        np.testing.assert_allclose(sum(F.values()), 0, atol=1e-6)
 
     def test_missing_bracing(self):
         """בלי אלכסוני גג אין מה שיחזיק את האגפים: הצירוף נכשל ואינו מוסר כוחות. לפני התיקון הוא עבר"""

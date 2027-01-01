@@ -38,7 +38,8 @@ export const geo = (s: Site, p: P) => {
 /** המתאר: מעטפת של רצועת הברגים ושל קו המגע עם הנושא */
 function contour(q: ReturnType<typeof geo>, s1: number, s2: number, off: number, half0: number): { c: Pt[]; y0: number; y1: number } {
   // מול גוף של קורה נושאת: הפלטה נשארת בין רדיוסי השורש
-  const web = q.j.face.kind === 'web' && Math.abs(dot(q.Y, q.j.m.f.v)) > 0.7 ? clearWeb(q.j.m.s) / 2 - 2 : Infinity, half = Math.min(half0, Math.max(20, web - Math.abs(q.j.ym)));
+  // על דופן של צינור נושא: הפלטה נשארת בחלק השטוח של הדופן
+  const M0 = q.j.m.s, along = Math.abs(dot(q.Y, q.j.m.f.v)) > 0.7, web = along && q.j.face.kind === 'web' ? clearWeb(M0) / 2 - 2 : along && q.j.face.kind === 'side' && M0.hollow ? M0.h / 2 - 1.5 * M0.tw : Infinity, half = Math.min(half0, Math.max(20, web - Math.abs(q.j.ym)));
   const D: Pt = [q.c, q.s], L: Pt = [-q.s, q.c], at = (s: number, l: number): Pt => [s * D[0] + l * L[0], s * D[1] + l * L[1]];
   const strip = [at(s1, off - half), at(s1, off + half), at(s2, off - half), at(s2, off + half)];
   const yEnd = at(s2, off)[1], sg = Math.sign(yEnd) || 1, near = Math.max(half, 40);
@@ -47,7 +48,7 @@ function contour(q: ReturnType<typeof geo>, s1: number, s2: number, off: number,
   // קו הריתוך נשאר על הנושא גם בקצהו
   const k = dot(q.Y, q.j.m.f.ex), M = Math.hypot(...(Object.values(sub(q.j.m.m.end, q.j.m.m.start)) as [number, number, number]));
   if (Math.abs(k) > 0.8) { const t0 = dot(sub(q.j.O, q.j.m.m.start), q.j.m.f.ex), a = (10 - t0) / k, b = (M - 10 - t0) / k; y0 = Math.max(y0, Math.min(a, b)); y1 = Math.min(y1, Math.max(a, b)); }
-  if (Number.isFinite(web)) { const yc = dot(sub(q.j.m.m.start, q.j.O), q.Y); y0 = Math.max(y0, yc - web); y1 = Math.min(y1, yc + web); }
+  if (Number.isFinite(web)) { /* הציר במקום הצומת: בנושא משופע תחילת האלמנט נמצאת בגובה אחר */ const ex = q.j.m.f.ex, yc = dot(add(sub(q.j.m.m.start, q.j.O), scale(ex, dot(sub(q.j.O, q.j.m.m.start), ex))), q.Y); y0 = Math.max(y0, yc - web); y1 = Math.min(y1, yc + web); }
   return { c: hull([[0, y0], [0, y1], ...strip]), y0, y1 };
 }
 function gusset(b: JointBuilder, q: ReturnType<typeof geo>, o: Vec3, s1: number, s2: number, off: number, half: number, a: number): PlateRef {
@@ -62,7 +63,7 @@ export const braceDefaults = (s: Site): ConnParams => {
   return { d, rows: 2, p: pitchFor(d), e, t, gap: beamGap(s), a: Math.max(3, Math.ceil(0.5 * t)), ...(lapped(S) ? {} : { Lw: up5(Math.max(60, S.h * 1.2)) }) };
 };
 /** בקורה שנכנסת לקורה אחרת הצינור נעצר לפני אגפי הנושא */
-function beamGap(s: Site): number { const f = faceJoint(s).face; return s.family === 'beamBeam' || s.family === 'beamColumn' ? Math.ceil(f.tip - f.off) + 15 : 20; }
+function beamGap(s: Site): number { const f = faceJoint(s).face; return s.main?.twin || s.family === 'beamBeam' || s.family === 'beamColumn' ? Math.ceil(f.tip - f.off) + 15 : 20; }
 export const planeFit = (s: Site): string | null => {
   const q = plane(s);
   if (Math.abs(dot(q.j.face.N, q.nv)) > 0.25) return 'האלכסון מסובב ביחס לפאה: הרגל אינה במישור פלטת קשר אפשרית';
@@ -92,7 +93,7 @@ export const gussetBolt: ConnType = {
   check: (c) => braceCheck(c, 'lap'),
 };
 export const gussetTongue: ConnType = {
-  key: 'gussetTongue', carries: 'TC', name: 'לשון ופלטת קשר', desc: 'לשון בחריץ בצינור (ריתוך במפעל) וברגים לפלטת קשר. מתאים לצינור ולמוט עגול.',
+  key: 'gussetTongue', carries: (s) => (s.family === 'beamBeam' ? 'VTC' : 'TC'), takes: (s) => (s.family === 'beamBeam' ? ['Vy'] : []), name: 'לשון ופלטת קשר', desc: 'לשון בחריץ בצינור (ריתוך במפעל) וברגים לפלטת קשר. מתאים לצינור ולמוט עגול.',
   families: ['brace', 'web', 'beamColumn', 'beamBeam'], params: [bolt, rows(1, 6), pitch, edge, thick(), mm('gap', 'מרחק האלכסון מהנושא', 10, 800), mm('Lw', 'אורך הלשון בתוך הצינור', 40, 600), throat], defaults: braceDefaults,
   fits: (s) => { const S = view(s.sec).s; return S.hollow || S.p.family === 'RD' ? oneFace(s) : 'מיועד לצינור או למוט עגול'; },
   build(b, p) {
@@ -141,8 +142,15 @@ export function braceSide(r: Report, q: ReturnType<typeof geo>, { p, loads, stee
 function braceCheck(ctx: CheckCtx, kind: 'lap' | 'tongue') {
   const { site, p, loads, steel } = ctx, r = new Report(), q = geo(site, p), { S, t, e, n, pt, j } = q, mp = C.steel(steel, t); if (!braceSide(r, q, ctx, kind)) return r.done(); const N = Math.max(loads.T ?? 0, loads.C ?? 0) * 1e3;
   const k = contour(q, q.s0, q.s0 + 2 * e + (n - 1) * pt, 0, Math.max(e, 40)), Lc = k.y1 - k.y0, Nn = N * q.c, Nt = N * Math.abs(q.s), ecc = Math.abs((k.y0 + k.y1) / 2);
-  const fw = 2 * p.n('a') * C.fvw(mp), sig = Nn / Lc + (6 * Nn * ecc) / Lc ** 2;
-  r.add('ריתוך פלטת הקשר לנושא', Math.hypot(sig, Nt / Lc) / fw, 1, 'EN 1993-1-8 4.5.3.3', '');
+  // מוט שנושא גם את משקלו ואת הרוח עליו: הפרק במרכז קבוצת הברגים, והפלטה והריתוך נושאים את המומנט עד שם
+  const V = kind === 'tongue' && site.family === 'beamBeam' ? (loads.V ?? 0) * 1e3 : 0, Vy = kind === 'tongue' && site.family === 'beamBeam' ? (loads.Vy ?? 0) * 1e3 : 0, x = q.gp + e + ((n - 1) * pt) / 2;
+  if (V || Vy) {
+    const H = Math.min(Lc, 2 * Math.max(e, Math.max(e, S.h / 2 + 10) * 0.9)), d = p.n('d');
+    r.add('ברגים: כוח צירי עם גזירה', Math.hypot(N, V) / n, Math.min(C.Fv(d, ctx.grade, 1), C.Fb(d, ctx.grade, t, mp.fu, e, n > 1 ? pt : null, e, null)), 'EN 1993-1-8 טבלה 3.4');
+    r.add('פלטת הקשר בכיפוף', N / (H * t) + (6 * V * x) / (t * H * H) + (6 * Vy * x) / (H * t * t), mp.fy, 'EN 1993-1-1 6.2.9.2', '', `N/mm², מרחק ${x.toFixed(0)} מ"מ מהברגים לנושא`);
+  }
+  const fw = 2 * p.n('a') * C.fvw(mp), sig = Nn / Lc + (6 * Nn * ecc) / Lc ** 2 + (6 * V * x) / Lc ** 2 + (Vy * x) / (Lc * t);
+  r.add('ריתוך פלטת הקשר לנושא', Math.hypot(sig, (Nt + V) / Lc) / fw, 1, 'EN 1993-1-8 4.5.3.3', '');
   supportFace(r, j, { t, H: Lc, N: Nn, steel });
   if (S.angle) r.open('קריסת האלכסון עצמו והמומנט מאקסצנטריות הרגל');
   return r.done();

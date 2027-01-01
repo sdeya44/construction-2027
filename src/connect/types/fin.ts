@@ -57,7 +57,7 @@ const layout = (s: Site, p: P) => {
 };
 
 export const fin: ConnType = {
-  key: 'fin', carries: 'VTC', pinned: true, name: 'פלטת גוף', desc: 'פלטה מרותכת לנושא במפעל, ברגים בגוף הקורה באתר. פשוט ומהיר, חיבור פרקי.',
+  key: 'fin', carries: 'VTC', takes: ['Vy'], pinned: true, name: 'פלטת גוף', desc: 'פלטה מרותכת לנושא במפעל, ברגים בגוף הקורה באתר. פשוט ומהיר, חיבור פרקי.',
   families: ['beamColumn', 'beamBeam'],
   params: [bolt, rows(1, 9), pitch, edge, thick(), gap, throat, flag('cope', 'קיטום אגף הקורה', 'הקורה נכנסת בין אגפי הקורה הנושאת ומקצרת את הפלטה'), flag('inner', 'פלטה בצד הפתוח', 'בפרופיל U או C: כשגב הפרופיל תפוס, למשל במדרך')],
   defaults(s) {
@@ -101,6 +101,8 @@ export const fin: ConnType = {
     r.add('גזירת הפלטה, חתך נטו', V, C.shearNet((H - n * d0) * t, mp.fu), 'EN 1993-1-8 3.10');
     r.add('קריעת גוש בפלטה', V, C.blockGroup(n, 1, pt, 0, e, e, d0, t, mp, true), 'EN 1993-1-8 3.10.2');
     r.add('כיפוף הפלטה', V * z, ((t * H * H) / 6) * mp.fy, 'EN 1993-1-1 6.2.5', 'kNm');
+    // רוח על קורה חשופה: הפלטה נכפפת בציר החלש שלה, עד קו הברגים
+    if (loads.Vy) r.add('כיפוף הפלטה ממישורה', N / (H * t) + (6 * V * z) / (t * H * H) + (6 * loads.Vy * 1e3 * z) / (H * t * t), mp.fy, 'EN 1993-1-1 6.2.9.2', '', 'N/mm², סיכום אלסטי');
     const mb = C.steel(steel, S.tw), Av = S.open ? C.iSec(S).Avz : S.h * S.tw;
     r.add('גזירת גוף הקורה', V, C.shearGross(Av, mb.fy), 'EN 1993-1-1 6.2.6');
     r.add('גזירת גוף הקורה בקו הברגים', V, C.shearNet((H - n * d0) * S.tw, mb.fu), 'SCI P358 בדיקה 4');

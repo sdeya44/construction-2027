@@ -20,7 +20,7 @@ RIGID = dict(A=1e5, Iy=1e9, Iz=1e9, It=1e9)
 MAX_ITER = 40
 # מ"מ. רעש העיגול בסככה עם חלוקה עדינה הוא כ-0.001, וסף הפער בין המנועים 2
 STEP = 5e-3
-ROLE = dict(column='עמוד', rafter='קורת גג', beam='קורה', brace='אלכסון', purlin='פטת גג', girt='פטת קיר')
+ROLE = dict(column='עמוד', rafter='קורת גג', beam='קורה', brace='אלכסון', purlin='פטת גג', girt='פטת קיר', chord='חגורה', web='מוט מסבך')
 
 
 class NoConvergence(RuntimeError):

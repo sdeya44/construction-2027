@@ -1,7 +1,7 @@
 import { add, cross, lerp, norm, scale, sub, v3, type Vec3 } from '../core/vec';
 import type { Family } from '../profiles/library';
 import { sec } from '../profiles/sec';
-import type { Elem, Role, StructObj, ValidationIssue } from '../model/types';
+import type { Twin, Elem, Role, StructObj, ValidationIssue } from '../model/types';
 import { axisIds, firstLines, lineIds, reconcileLines, type Anchor, type Lines } from './axes';
 
 /** הגדרת פרמטר של מחולל. כל הערכים נשמרים במ"מ; 'm' מוצג למשתמש במטרים. */
@@ -96,10 +96,10 @@ export class Builder {
   private W(p: Vec3): Vec3 { const d = this.D(p); return add(this.obj.origin, d); }
   private D(p: Vec3): Vec3 { return v3(p.x * this.c - p.y * this.s, p.x * this.s + p.y * this.c, p.z); }
 
-  el(key: string, role: Role, profile: string, a: Vec3, b: Vec3, up0?: Vec3, mirror = false): void {
+  el(key: string, role: Role, profile: string, a: Vec3, b: Vec3, up0?: Vec3, mirror = false, twin?: Twin): void {
     // עמוד אנכי מסתובב יחד עם המבנה
     const up = up0 ?? (Math.abs(this.obj.rot % 180) > 1e-6 && Math.hypot(b.x - a.x, b.y - a.y) < 0.045 * Math.abs(b.z - a.z) ? v3(1, 0, 0) : undefined);
-    this.elems.push({ id: `${this.obj.id}/${key}`, role, profile, a: this.W(a), b: this.W(b), objId: this.obj.id, ...(up ? { up: this.D(up) } : {}), ...(mirror ? { mirror } : {}) });
+    this.elems.push({ id: `${this.obj.id}/${key}`, role, profile, a: this.W(a), b: this.W(b), objId: this.obj.id, ...(up ? { up: this.D(up) } : {}), ...(mirror ? { mirror } : {}), ...(twin ? { twin } : {}) });
   }
 
   /** קו רציף על סמכים: מפוצל מעל סמך כך שאף יחידה אינה ארוכה מחומר הגלם. at: זהות כל סמך; היחידה נקראת לפי הסמך שממנו היא מתחילה. */

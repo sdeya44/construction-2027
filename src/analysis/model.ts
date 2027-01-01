@@ -2,7 +2,7 @@ import {transverse,parseLayout} from '../structures/shed-layout'
 import { add, dot, len, scale, sub, type Vec3 } from '../core/vec';
 import type { JointState } from '../connect/engine';
 import { faceJoint, P } from '../connect/conntype';
-import { loadsKey } from '../connect/forces';
+import { chordEnd, loadsKey, webEnd } from '../connect/forces';
 import { FAMILY_NAME } from '../connect/registry';
 import { localFrame } from '../geometry/frame';
 import { resolve, type Design } from '../basis';
@@ -112,7 +112,7 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
   const alias = new Map<string, string>(), find = (n: string): string => (alias.has(n) ? find(alias.get(n)!) : n);
   const nodeAt = (q: Member, t: number): string => { const l = cuts.get(q.id)!, h = l.find((c) => Math.abs(c.t - t) < 1); if (h) return h.node; const id = `N${++nn}`; nodes.set(id, at(q, t)); l.push({ t, node: id }); return id; };
   const links: AnalysisModel['links'] = [], supports: AnalysisModel['supports'] = [], ends: (AnalysisModel['ends'][number] & { end?: 'a' | 'b' })[] = [], stubs: AnalysisModel['stubs'] = [], rel = new Set<string>(), held = new Map<string, number[]>(), hold = (q: Member, t: number) => { (held.get(q.id) ?? held.set(q.id, []).get(q.id)!).push(t); }, trim = new Map(mem.map((q) => [q.id, [0, L(q)] as [number, number]]));
-  const rock: { joint: string; node: string; q: Member; S: number }[] = [], springs = new Map<string, { a: number; b: number; I: number; key: string }[]>(), relZ = new Set<string>(), seats: Seat[] = [], undecided: string[] = [], semi: string[] = [], propped = new Set<string>();
+  const rock: { joint: string; node: string; q: Member; S: number }[] = [], springs = new Map<string, { a: number; b: number; I: number; key: string }[]>(), relZ = new Set<string>(), relY = new Set<string>(), seats: Seat[] = [], struts: Seat[] = [], undecided: string[] = [], semi: string[] = [], propped = new Set<string>();
 
   /**
    * קפיץ סיבובי בציר החזק: קטע קצר של הקורה, באורך l, עם EI = S·l. סיבובו תחת מומנט אחיד הוא M/S. שני המנועים מקבלים אותו בלי רכיב מיוחד.
@@ -149,12 +149,14 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
       }
       const g = hung.get(s.main!.id)!.find((x) => x.includes(s.t))!, node = nodeAt(s.main!, g.reduce((a, x) => a + x, 0) / g.length); cuts.get(q.id)!.push({ t: s.end === 'a' ? 0 : L(q), node }); ends.push({ joint: J.id, member: q.id, at: s.end === 'a' ? 'i' : 'j', end: s.end }); continue;
     }
-    for (const q of [s.sec, s.sec2]) {
+    // במוט מסבך שמגיע לרכס, sec2 הוא החגורה השנייה שלפיה הוא נחתך. היא כבר מחוברת בחיבור הרכס, ולכן אינה אלמנט שמתחבר כאן
+    for (const q of [s.sec, J.family === 'web' ? undefined : s.sec2]) {
       if (!q) continue;
       const [ts, tm] = near(q, s.main!), fl = L(q), end = ts < fl / 2 ? 'a' as const : 'b' as const, over = end === 'a' ? ts : fl - ts, mid = over > STUB, a = nodeAt(s.main!, tm), b = nodeAt(q, ts), gap = len(sub(nodes.get(a)!, nodes.get(b)!));
       if (J.family === 'seat' && (q.role === 'purlin' || q.role === 'girt')) seats.push({ main: s.main!.id, t: tm, node: b, purlin: q.id, side: dot(sub(nodes.get(b)!, nodes.get(a)!), F.get(s.main!.id)!.v) >= 0 ? 1 : -1 });
+      if (J.family === 'beamBeam' && s.main!.role === 'chord' && q.role === 'beam') struts.push({ main: s.main!.id, t: tm, node: a, purlin: q.id, side: 1 });
       if (J.family !== 'apex' && J.family !== 'splice') { if (q.role === 'column') hold(s.main!, tm); else hold(q, ts); }
-      if (!mid) { const tr = trim.get(q.id)!; if (end === 'a') tr[0] = ts; else tr[1] = ts; if (over > 1) stubs.push({ member: q.id, node: b, length: over }); if (pinned) rel.add(`${q.id}:${end}`); if (soft) spring(q, ts, J.family === 'beamColumn' ? Math.max(100, faceJoint(s).face.off) : 200, J.family === 'beamColumn' ? soft : 2 * soft); }
+      if (!mid) { const tr = trim.get(q.id)!; if (end === 'a') tr[0] = ts; else tr[1] = ts; if (over > 1) stubs.push({ member: q.id, node: b, length: over }); if (pinned) (p.fixity[J.id] !== undefined ? rel : chordEnd(J.type, s) ? relY : webEnd(J.type, s) ? (Math.abs(dot(F.get(q.id)!.v, F.get(s.main!.id)!.u)) > 0.7 ? relZ : relY) : rel).add(`${q.id}:${end}`); if (soft) spring(q, ts, J.family === 'beamColumn' ? Math.max(100, faceJoint(s).face.off) : 200, J.family === 'beamColumn' ? soft : 2 * soft); }
       // שתי יחידות פטה שנפגשות מעל אותו סמך: צומת אחד. צמתים נפרדים באותה נקודה היו מתחברים בחלק מהמנועים ובאחרים לא.
       const twin = links.find((l) => l.i === a && len(sub(nodes.get(l.j)!, nodes.get(b)!)) < 1); let link: string | undefined;
       if (gap < 1) { if (find(a) !== find(b)) alias.set(find(b), find(a)); if (mid) problems.push(`אלמנט רציף שציריו נחתכים בסמך אינו נתמך: ${nm}`); }
@@ -199,7 +201,7 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
     const deepAt = (k: number) => deep.get(q.id)?.find((x) => c[k]!.t > x.a - 2 && c[k + 1]!.t < x.b + 2);
     for (const x of deep.get(q.id) ?? []) sections[x.key] = { ...sections[prof]!, A: x.A, Iy: x.I };
     for (const x of springs.get(q.id) ?? []) sections[x.key] = { ...sections[prof]!, Iy: x.I };
-    for (let k = 0; k < c.length - 1; k++) elements.push({ id: `${q.id}#${k + 1}`, member: q.id, role: idle.has(q.id) ? 'line' : q.role!, profile: (at0(k) ?? deepAt(k))?.key ?? prof, i: c[k]!.node, j: c[k + 1]!.node, x0: c[k]!.t, x1: c[k + 1]!.t, web: v3(f.v), relI: k !== 0 ? '' : rel.has(`${q.id}:a`) ? 'My,Mz' : relZ.has(`${q.id}:a`) ? 'Mz' : '', relJ: k !== c.length - 2 ? '' : rel.has(`${q.id}:b`) ? 'My,Mz' : relZ.has(`${q.id}:b`) ? 'Mz' : '', kind });
+    for (let k = 0; k < c.length - 1; k++) elements.push({ id: `${q.id}#${k + 1}`, member: q.id, role: idle.has(q.id) ? 'line' : q.role!, profile: (at0(k) ?? deepAt(k))?.key ?? prof, i: c[k]!.node, j: c[k + 1]!.node, x0: c[k]!.t, x1: c[k + 1]!.t, web: v3(f.v), relI: k !== 0 ? '' : rel.has(`${q.id}:a`) ? 'My,Mz' : relZ.has(`${q.id}:a`) ? 'Mz' : relY.has(`${q.id}:a`) ? 'My' : '', relJ: k !== c.length - 2 ? '' : rel.has(`${q.id}:b`) ? 'My,Mz' : relZ.has(`${q.id}:b`) ? 'Mz' : relY.has(`${q.id}:b`) ? 'My' : '', kind });
   }
   if (approx.size) notes.push(`בפרופילים ${[...approx].join(', ')} הוזנחה מכפלת האינרציה: הכיפוף חושב בצירי הגוף והאגף`);
   const of = new Map<string, AnalysisModel['elements']>(); for (const e of elements) (of.get(e.member) ?? of.set(e.member, []).get(e.member)!).push(e);
@@ -210,6 +212,11 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
   const D = resolve(p.basis), open: (AnalysisModel['shapes'][number] & { canopy: Canopy })[] = [], dirs = new Map<string, { ax: Axis; ay: Axis }>(), areas: AnalysisModel['areas'] = [], shapes: AnalysisModel['shapes'] = [], noWind: string[] = [];
   const wind = (o: Project['objects'][number], all: Surface[], loc: (q: Vec3) => Axis, ax: Axis, ay: Axis) => {
     const no = (why = '') => { noWind.push(why ? `${o.name} (${why})` : o.name); }, E = enclosure(all, (id) => p.surfaces[id] ?? {}, D.open, loc), cano = o.gen === 'canopy', R = new Reader(o, generatorOf(o.gen).params);
+    if (o.gen === 'truss' && E.kind === 'open') {
+      // גג אגדים בלי קירות: גג פתוח דו-שיפועי. הגבהים נלקחים מהחיפוי עצמו
+      const q = all.filter((s) => s.kind === 'roof').flatMap((s) => s.q.map(loc)), at = (k: number) => q.map((v) => v[k]!), sl = R.num('slope') / 100, slope = (Math.atan(sl) * 180) / Math.PI; if (D.open.phi === null) return no('חסר ערך: חסימה מתחת לגג פתוח, φ. קובעים אותו בהגדרות הנדסיות, רוח ושלג'); if (slope > 30) return no('גג פתוח בשיפוע מעל 30°: אין מקדמים בתקן');
+      open.push({ object: o.id, shape: 'gable', span: R.num('span'), length: R.spans('bays').reduce((a, b) => a + b, 0), eave: Math.min(...at(2)), ridge: Math.max(...at(2)), slope, ax, ay, canopy: { kind: 'duo', plan: [Math.min(...at(0)), Math.min(...at(1)), Math.max(...at(0)), Math.max(...at(1))], phi: D.open.phi, cfr: D.open.cfr, cfm: D.open.cfm, walls: [], bare: [] } }); return;
+    }
     if (o.gen !== 'shed' && !cano) return no(); if (E.kind === 'none') return no(E.why);
     const mono = cano || R.str('roof') === 'mono', n = cano ? 1 : R.num('nspan'), S = cano ? R.num('front') + R.num('back') : transverse(R.num('span'),mono?n:1,parseLayout(o.params.layout).layout).reduce((s,v)=>s+v,0), sl = R.num('slope') / 100, slope = (Math.atan(sl) * 180) / Math.PI, h = R.num('height') - (cano ? R.num('back') * sl : 0);
     const base = { object: o.id, shape: 'gable' as const, span: S, length: R.spans('bays').reduce((a, b) => a + b, 0), eave: h, ridge: h + (mono ? S : S / 2) * sl, slope, ax, ay };
@@ -254,7 +261,7 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
     nodes: Object.fromEntries([...nodes].filter(([k]) => used.has(k)).map(([k, q]) => [k, v3(q)])), sections,
     elements: elements.map((e) => ({ ...e, i: find(e.i), j: find(e.j) })), links: links.map((l) => ({ ...l, i: find(l.i), j: find(l.j) })), supports: supports.map((s) => ({ ...s, node: find(s.node) })), bases: bases.map((x) => ({ ...x, node: find(x.node) })),
     ends: ends.map(({ end, ...e }) => { if (e.link) return e; const l = of.get(e.member)!; return { ...e, element: (end === 'a' ? l[0]! : l[l.length - 1]!).id }; }),
-    track: mem.map((q) => q.id), spans: spansOf(mem, m.joints.values(), of, held, at), stays: staysOf(mem, m.joints.values(), of, seats, (id) => F.get(id)!.ex).map((s) => ({ ...s, pts: s.pts.map((q) => ({ ...q, node: find(q.node) })), ends: s.ends.map(find) as [string, string] })), stubs: stubs.map((s) => ({ ...s, node: find(s.node) })), areas, shapes, noWind, columns,
+    track: mem.map((q) => q.id), spans: spansOf(mem, m.joints.values(), of, held, at), stays: staysOf(mem, m.joints.values(), of, seats, struts, (id) => F.get(id)!.ex).map((s) => ({ ...s, pts: s.pts.map((q) => ({ ...q, node: find(q.node) })), ends: s.ends.map(find) as [string, string] })), stubs: stubs.map((s) => ({ ...s, node: find(s.node) })), areas, shapes, noWind, columns,
   };
   return {
     model: { ...M, inputKey: inputKey(M) }, problems: [...new Set(problems)], notes: [...new Set(notes)],

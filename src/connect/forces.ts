@@ -48,7 +48,9 @@ export function toCase(site: Site, t: ConnType, name: string, ends: EndForces[],
   }
   const f = view(site.sec).f, on = X ? add(add(scale(site.dir, sum('N')), scale(f.v, sum('Vz'))), scale(f.u, sum('Vy'))) : null, N = z(on ? dot(on, X!) : sum('N')); if (N > 0) l.T = N; else l.C = -N;
   if (site.family === 'brace' || site.family === 'web' || site.family === 'fly' || site.family === 'hang') {
-    minor('גזירה באלכסון', Math.hypot(Vy, Vz), small(N), 'kN'); minor('מומנט באלכסון', sum('My'), (design().minor * D.Wply * fy) / 1e6, 'kNm');
+    if (takes.includes('Vy')) l.V = Math.hypot(Vy, Vz); else minor('גזירה באלכסון', Math.hypot(Vy, Vz), small(N), 'kN');
+    // מחוץ למישור המסבך. במישור שלו הקצה משוחרר, ולכן רק אחד משני המומנטים אינו אפס
+    if (takes.includes('Mz')) l.Mz = z(Math.hypot(sum('My'), sum('Mz'))); else minor('מומנט באלכסון', sum('My'), (design().minor * D.Wply * fy) / 1e6, 'kNm');
     return { name, loads: l, neglected, lost };
   }
   const inP = on ? z(len(sub(sub(on, scale(X!, dot(on, X!))), scale(f.u, dot(on, f.u))))) : Math.abs(Vz);
@@ -65,9 +67,17 @@ export function toCase(site: Site, t: ConnType, name: string, ends: EndForces[],
 }
 
 const rigidType = (t: ConnType, s: Site) => !t.pinned && ['beamColumn', 'beamBeam', 'apex', 'splice'].includes(s.family) && t.key !== 'custom' && (typeof t.carries === 'function' ? t.carries(s) : t.carries ?? '').includes('M');
+/** קצה מיתר שמרותך סביב לעמוד: פרק במישור המסבך בלבד (EN 1993-1-8 5.1.5). מחוץ למישור הריתוך רציף, והוא מחזיק את העמוד מפני סיבוב סביב צירו. המומנט הזה נבדק בריתוך. */
+export const chordEnd = (t: ConnType, s: Site) => t.key === 'weld' && s.family === 'beamColumn' && s.sec.role === 'chord';
+/** מוט מסבך שמרותך לשני הפרופילים של מיתר כפול: פרק במישור המסבך, ומחוץ לו שני התפרים הם זוג כוחות. כך המוט מחזיק את המיתר מפני פיתול */
+export const webEnd = (t: ConnType, s: Site) => t.key === 'twinWeld' && s.family === 'web';
 /** התנהגות הצומת לפי סוג המחבר. null = הסוג אינו קובע, והמשתמש צריך להצהיר. */
 export function typeFixity(t: ConnType, s: Site): 'rigid' | 'pinned' | null {
   if (['base', 'cap', 'seat', 'brace', 'web', 'cross', 'fly', 'hang'].includes(s.family) || t.pinned) return t.key === 'custom' && s.family !== 'cross' ? null : 'pinned';
+  // מסבך, EN 1993-1-8 5.1.5: המיתר רציף בריתוך המשך בחדירה מלאה, וקצה המיתר על העמוד הוא פרק
+  if (s.sec.role === 'chord') { if (chordEnd(t, s)) return 'pinned'; if (t.key === 'miter' && s.main?.role === 'chord' && s.main.profile === s.sec.profile) return 'rigid'; }
+  // מוט לחיצה בין מסבכים, על פלטת קשר אחת: כמו אלכסון באותו מחבר
+  if (t.key === 'gussetTongue' && s.family === 'beamBeam' && s.main?.role === 'chord') return 'pinned';
   return rigidType(t, s) ? 'rigid' : null;
 }
 

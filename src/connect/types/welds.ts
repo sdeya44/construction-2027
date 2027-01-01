@@ -2,11 +2,15 @@ import { add, cross, dot, norm, scale, sub } from '../../core/vec';
 import * as C from '../../checks/ec3';
 import { Report } from '../../checks/report';
 import { faceJoint, throat, type ConnType } from '../conntype';
-import { endPoint, view } from '../site';
+import { endPoint, view, type Site } from '../site';
 
+/** קו ריתוך מלבני סביב צינור, או סביב כל פרופיל של מיתר כפול */
+const boxed = (s: Site) => { const S = view(s.sec).s; return !!s.sec.twin || (S.hollow && !S.round); };
+/** מודול החתך של קו הריתוך לכפיפה מחוץ למישור, מ"מ² לכל מ"מ גרון */
+const lineW = (s: Site) => { const S = view(s.sec).s, I = S.b ** 3 / 6 + (S.h * S.b * S.b) / 2, g = s.sec.twin?.gap; return g === undefined ? (2 * I) / S.b : (2 * (I + 2 * (S.h + S.b) * ((g + S.b) / 2) ** 2)) / (g / 2 + S.b); };
 /** ריתוך ישיר: הקצה נחתך לפי פאת הנושא (מישור, או אוכף בין צינורות עגולים) */
 export const weld: ConnType = {
-  key: 'weld', carries: 'VTC', name: 'ריתוך ישיר', desc: 'הקצה נחתך לפי צורת הנושא ומרותך סביב. מסבכים, מעקות, מדרגות ועמודונים.',
+  key: 'weld', carries: 'VTC', takes: (s) => (s.family === 'beamColumn' && s.sec.role === 'chord' && boxed(s) ? ['Vy', 'Mx', 'Mz'] : s.family === 'web' && s.main?.role === 'chord' ? ['Vy'] : []), name: 'ריתוך ישיר', desc: 'הקצה נחתך לפי צורת הנושא ומרותך סביב. מסבכים, מעקות, מדרגות ועמודונים.',
   families: ['web', 'cap', 'beamColumn', 'beamBeam', 'brace'], params: [throat],
   defaults: (s) => ({ a: Math.max(3, Math.min(8, Math.ceil(0.7 * Math.min(view(s.sec).s.tw, 10)))) }),
   fits(s) {
@@ -37,6 +41,11 @@ export const weld: ConnType = {
     if (loads.V === undefined && loads.T === undefined && loads.C === undefined) return r.need('כוח באלמנט (T או C, ו-V)').done();
     const per = (j.s.m.twin ? 2 : 1) * (S.round ? Math.PI * S.h : S.p.family === 'PL' ? 2 * S.b : 2 * (S.h + S.b));
     r.add('ריתוך היקפי', Math.hypot(V ?? 0, N) * 1e3, per * p.n('a') * C.fvw(C.steel(steel, S.tw)), 'EN 1993-1-8 4.5.3.3');
+    if (loads.Mz || loads.Vy || loads.Mx) {
+      // פיתול: בצינור זרם גזירה סביב ההיקף, ובמיתר כפול זוג כוחות בין שני הפרופילים
+      const g = site.sec.twin?.gap, tw = ((loads.Mx ?? 0) * 1e6) / (g === undefined ? 2 * S.h * S.b : 2 * (S.h + S.b) * (g + S.b)), f = Math.hypot((N * 1e3) / per + ((loads.Mz ?? 0) * 1e6) / lineW(site), Math.hypot(V ?? 0, loads.Vy ?? 0) * 1e3 / per + tw);
+      r.add('ריתוך היקפי עם מומנט מחוץ למישור ופיתול', f, p.n('a') * C.fvw(C.steel(steel, S.tw)), 'EN 1993-1-8 4.5.3.3', '', 'N/mm לאורך התפר');
+    }
     if (j.m.s.hollow) r.open('כשל פני הנושא החלול ופיצול הצומת (EN 1993-1-8 פרק 7)'); else r.open('כיפוף מקומי בדופן הנושא');
     r.open('חפיפה או אקסצנטריות בין אלכסונים סמוכים בצומת');
     if (loads.M) r.open('מומנט בריתוך לא נבדק');

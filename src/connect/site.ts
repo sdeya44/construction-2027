@@ -38,6 +38,8 @@ export function faceOf(m: Member, dir: Vec3): Face {
   const dv = dot(dir, f.v), du = dot(dir, f.u);
   if (Math.abs(dv) >= Math.abs(du)) return { N: scale(f.v, Math.sign(dv) || 1), off: s.h / 2, kind: 'flange', tip: s.h / 2 };
   const sg = Math.sign(du) || 1, N = scale(f.u, sg);
+  // מיתר כפול: מכל צד מגיעים לגוף של הפרופיל שבאותו צד, בין האגפים שלו
+  if (m.twin) return { N, off: m.twin.gap / 2 + s.tw, kind: 'web', tip: m.twin.gap / 2 + s.b };
   if (s.isI) return { N, off: s.tw / 2, kind: 'web', tip: s.b / 2 };
   if (s.open) { const wc = webCenterU(m.profile); return sg > 0 ? { N, off: wc + s.tw / 2, kind: 'web', tip: s.b / 2 } : { N, off: s.b / 2, kind: 'web', tip: s.b / 2 }; }
   return { N, off: s.b / 2, kind: 'side', tip: s.b / 2 };
@@ -46,7 +48,7 @@ export function faceOf(m: Member, dir: Vec3): Face {
 /** חצי המידה של חתך בכיוון נתון (תיבה חוסמת) */
 export function halfExtent(m: Member, d: Vec3): number {
   const s = secOf(m.profile), f = localFrame(m);
-  return s.round ? s.h / 2 : (Math.abs(dot(d, f.v)) * s.h + Math.abs(dot(d, f.u)) * s.b) / 2;
+  return s.round ? s.h / 2 : (Math.abs(dot(d, f.v)) * s.h + Math.abs(dot(d, f.u)) * (m.twin ? m.twin.gap + 2 * s.b : s.b)) / 2;
 }
 
 export interface Axes { X: Vec3; Y: Vec3; Z: Vec3 }

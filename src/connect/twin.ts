@@ -4,7 +4,7 @@ import { localFrame } from '../geometry/frame';
 import type { Connection, Elem, Member, Twin, WeldInfo } from '../model/types';
 import { sec as secOf } from '../profiles/sec';
 import type { JointState } from './engine';
-import type { Site } from './site';
+import { faceOf, type Site } from './site';
 
 /*
  * מיתר כפול: האלמנט הוא הפרופיל הראשון, מוסט לצד. כאן נוספים הפרופיל השני ופסי הקישור, כחלקים אמיתיים במודל, בכמויות ובשרטוט.
@@ -27,9 +27,11 @@ export const mateId = (id: string) => `${id}~m`;
 export const twinOwner = (id: string, byId: Map<string, Member>) => { const k = id.replace(/~(m|p\d+)$/, ''); return k !== id && byId.get(k)?.twin ? k : id; };
 
 /** מחברים שמכירים מיתר כפול. השאר נבנים לפרופיל אחד על הציר, ושם במיתר כפול יש מרווח */
-const KNOWS = ['twinWeld', 'weld', 'miter', 'cleatPlate', 'custom'];
+const KNOWS = ['twinWeld', 'weld', 'miter', 'cleatPlate', 'custom'], SIDE = ['gussetBolt', 'gussetTongue', 'fin'];
 export function twinFits(key: string, s: Site): string | null {
   const a = s.sec.twin, b = s.main?.twin; if (!a && !b) return key === 'twinWeld' ? 'מיועד למיתר כפול' : null;
+  // מהצד: פלטה שמרותכת לגוף, בין האגפים
+  if (!a && SIDE.includes(key)) return faceOf(s.main!, s.dir).kind === 'web' ? null : 'לא מתאים למיתר כפול מלמעלה או מלמטה';
   if (!KNOWS.includes(key)) return 'לא מתאים למיתר כפול';
   if (key === 'miter') return a && b && a.gap === b.gap && s.sec.profile === s.main!.profile ? null : 'שני הצדדים צריכים להיות אותו מיתר כפול';
   if (key === 'weld' && b) return 'במיתר כפול אין חומר על הציר';

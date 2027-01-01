@@ -5,6 +5,8 @@ import { add, cross, dot, norm, scale, sub, type Plane, type Vec3 } from '../cor
 import type { StudioDetail, BoltEdit, BoltInfo, Connection, CopeEnd, Member, PlateEdit, Saddle, SlotCut, WeldInfo } from '../model/types';
 import type { Surf } from './comps';
 import type { EndKey, Site } from './site';
+import { localFrame } from '../geometry/frame';
+import { mateId } from './twin';
 
 /** מידות בורג, אום ודיסקית: ISO 4014, ISO 4032, ISO 7089 */
 export const HW: Record<number, { s: number; k: number; m: number; w: number; P: number; D: number }> = {
@@ -160,6 +162,8 @@ export class JointBuilder {
   }
 
   weld(a: string, b: string, throat: number, from: Vec3, to: Vec3, length?: number, location: 'shop' | 'site' = 'shop'): void {
+    // פלטה על הצד השני של מיתר כפול מרותכת לפרופיל השני
+    const M = this.site.main; if (M?.twin && this.site.sec.id !== a && a === M.id && dot(sub(from, M.start), localFrame(M).u) < 0) a = mateId(M.id);
     const key='W'+(this.welds.length+1), driven=this.features?.value('weld',key,'throat',throat,weldOwner(this,{between:[a,b]}));
     if(driven!==undefined){if(driven<3||driven>20)throw Error('גרון ריתוך מחוץ לתחום 3–20');throat=driven;}
     const L = length ?? Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);

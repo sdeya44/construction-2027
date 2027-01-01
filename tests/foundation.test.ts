@@ -135,10 +135,12 @@ describe('קובץ מגרסה 1', () => {
   const longer = new Set(['S1/H']), added = new Set(['S1/C0:b', 'S1/C1:b']), stairs = (g: string, l: Set<string>, id: string) => g === 'stair' && l.has(id);
   // סככה: קשירת הגג סודרה מחדש סביב עמודי החזית, ונוספו מוטות לחיצה. אין לה המשך לאלמנטים הקודמים. בעל המערכת אישר שאין פרויקטים קיימים.
   const anew = (g: string, id: string) => g === 'shed' && /\/(BR|ST)[LRS]/.test(id);
+  // גג אגדים: בקובץ קודם הקשירות שנוספו ב-A61 כבויות, וקורת הקשר באמצע גובה המסבך. הפרופילים הם ברירות המחדל שהיו אז
+  const BEFORE = { tieAt: 'mid', wallEnds: false, roofBr: false, lowBr: false, column: 'HEA240', chord: 'SHS120x6', purlin: 'Z200x80x20x2', tie: 'SHS100x4', brace: 'L70x7' };
   it('כל הגדרה עוברת לאותו אלמנט ולאותו צומת, בכל המחוללים', () => {
     for (const g of GENERATORS) {
       const all = (v1 as unknown as Record<string, { elems: [string, string][]; joints: [string, string][] }>)[g.key]!, was = { elems: all.elems.filter(([id]) => !anew(g.key, id)) }, js = all.joints.filter(([id]) => !anew(g.key, id));
-      const old = { app: 'construction-2027', schemaVersion: 1, id: 'x', meta: { name: 'x' }, objects: [obj(g.key, g.key === 'shed' ? { ...WEAK, post: 'IPE200' } : {})], overrides: Object.fromEntries(was.elems.map(([id, at]) => [id, { at }])), loads: Object.fromEntries(js.map(([id, at]) => [id, { at }])), joints: {}, splices: {} };
+      const old = { app: 'construction-2027', schemaVersion: 1, id: 'x', meta: { name: 'x' }, objects: [obj(g.key, g.key === 'shed' ? { ...WEAK, post: 'IPE200' } : g.key === 'truss' ? BEFORE : {})], overrides: Object.fromEntries(was.elems.map(([id, at]) => [id, { at }])), loads: Object.fromEntries(js.map(([id, at]) => [id, { at }])), joints: {}, splices: {} };
       const p = parseProject(JSON.stringify(old)), now = buildStructure(p.objects[0]!).elems.filter((e) => !anew(g.key, e.id)), ov = p.overrides as unknown as Record<string, { at: string }>, ld = p.loads as unknown as Record<string, { at: string }>;
       expect(Object.keys(ov)).toHaveLength(now.length); for (const e of now) { expect(ov[e.id], `${g.key} ${e.id}`).toBeTruthy(); if (!stairs(g.key, longer, e.id)) expect(ov[e.id]!.at, `${g.key} ${e.id}`).toBe(place(e)); }
       const m = derive({ ...p, overrides: {}, loads: {} }); const js2 = [...m.joints.values()].filter((j) => !stairs(g.key, added, j.id) && !anew(g.key, j.id)); expect(Object.keys(ld)).toHaveLength(js2.length);

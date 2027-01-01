@@ -1,5 +1,6 @@
 import type { ConnParams, Family } from '../model/types';
 import { design } from '../checks/code';
+import { sec } from '../profiles/sec';
 import type { ConnType } from './conntype';
 import { cleats, fin } from './types/fin';
 import { apexPlate, cover, endplate, haunch, miter, platePair, shearPlate, splicePlate } from './types/endplates';
@@ -36,9 +37,9 @@ export function preferred(s: Site): string[] {
   switch (s.family) {
     case 'base': return design().base === 'pinned' ? ['basePin', 'base4', 'baseIn'] : ['base4', 'baseIn'];
     case 'beamColumn': return s.sec.role === 'chord' ? ['weld', 'platePair', 'endplate', 'fin', 'gussetTongue'] : s.sec.role === 'rafter' ? ['haunch', 'endplate', 'platePair', 'fin', 'shearPlate', 'weld'] : ['fin', 'shearPlate', 'platePair', 'endplate', 'cleats', 'weld', 'gussetTongue'];
-    case 'beamBeam': return ['fin', 'shearPlate', 'cleats', 'weld', 'gussetTongue'];
+    case 'beamBeam': return s.main?.role === 'chord' ? ['fin', 'gussetTongue', 'shearPlate', 'cleats', 'weld'] : ['fin', 'shearPlate', 'cleats', 'weld', 'gussetTongue'];
     case 'apex': return s.sec.role === 'chord' ? ['miter', 'apexPlate'] : ['apexPlate', 'miter'];
-    case 'splice': return ['cover', 'splicePlate', 'miter'];
+    case 'splice': return s.sec.role === 'chord' && !['IPE', 'HEA', 'HEB', 'HEM', 'INP'].includes(sec(s.sec.profile).p.family) ? ['miter', 'splicePlate'] : ['cover', 'splicePlate', 'miter'];
     case 'cap': return ['cap', 'weld'];
     /* בפינה, כשפלטה על אלמנט אחד פוגעת בשני, פלטה פינתית קודמת לריתוך ישיר באתר */ case 'brace': return ['gussetBolt', 'gussetTongue', ...(s.mate ? ['cornerBolt', 'cornerTongue'] : []), 'weld'];
     case 'web': return [...(s.main?.twin ? ['twinWeld'] : []), 'weld', 'gussetBolt', 'gussetTongue'];

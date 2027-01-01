@@ -53,11 +53,12 @@ def factored(cases, f):
     return W
 
 
-def tension_only(engine, M, W, P, second, start):
+def tension_only(engine, M, W, P, second, start, single=False):
     """מערך פעיל: אלכסון לחוץ יוצא מהמודל, ואלכסון רפוי שמתארך חוזר. נעצר רק כשהמצב עקבי.
     כשמצב חוזר על עצמו משנים בכל סבב רק את האלכסון הראשון ברשימה שאינו עקבי (הכלל של Murty, שבסדר ראשון מתכנס תמיד). תנאי העצירה אינו משתנה."""
     ties = {e['id']: e for e in M['elements'] if e['kind'] == 'tie'}
-    active, seen, single = set(start) if start is not None else set(ties), set(), False
+    active, seen = set(start) if start is not None else set(ties), set()
+    last = None  # המערך האחרון שנפתר, והאלכסונים שאינם עקביים בו
     for n in range(1, 5 * MAX_ROUNDS + 1):
         key = frozenset(active)
         if key in seen:
@@ -65,7 +66,19 @@ def tension_only(engine, M, W, P, second, start):
                 raise adapters.NoConvergence('האלכסונים מתחלפים בין מצב רפוי למתוח ואין מצב עקבי')
             single, seen = True, set()
         seen.add(key)
-        r = engine(M, W, P, second, active)
+        try:
+            r = engine(M, W, P, second, active)
+        except adapters.NoConvergence:
+            # שני האלכסונים של אותו X נרפו יחד, למשל כשהעמודים רק מתקצרים ממשקל, ונשאר מנגנון. חוזרים למערך האחרון שנפתר ומוציאים אלכסון אחד בכל סבב:
+            # בלי בן זוגו האלכסון שנשאר נושא רק מה ששיווי המשקל דורש ממנו, ואינו נלחץ מההתקצרות
+            if last is None:
+                raise
+            base, left = last
+            if not left:
+                raise
+            k, left = left[0], left[1:]
+            last, active, single, seen = (base, left), base ^ {k}, True, seen - {frozenset(base ^ {k})}
+            continue
         drop = {k for k in active if r['f'][k][6] < -1.0}
         back = set()
         for k, e in ties.items():
@@ -76,9 +89,10 @@ def tension_only(engine, M, W, P, second, start):
                 back.add(k)
         if not drop and not back:
             return r, active, n
+        wrong = [k for k in ties if k in drop or k in back]
+        last = (set(active), wrong[1:] if single else wrong)
         if single:
-            one = {next(k for k in ties if k in drop or k in back)}
-            drop, back = drop & one, back & one
+            drop, back = drop & {wrong[0]}, back & {wrong[0]}
         active = (active - drop) | back
     raise adapters.NoConvergence(f'אין מצב עקבי לאלכסונים אחרי {n} סבבים')
 
@@ -99,6 +113,7 @@ def imperfection(M, r, axis, sign):
 
 def flange_forces(M, main, r, W, P, act, sign):
     """הכוחות שהאגפים הלחוצים מפעילים על הפטות והקשירה, EN 1993-1-1 5.3.3.
+    בחגורה של מסבך NEd הוא הלחיצה בחגורה כולה.
     e0 = αm·L/500, NEd = M/h + N/2 (המרבי לאורך הרכיב, באגף שהפטות או מוטות התמיכה מחזיקים), q = 8·NEd·(e0+δq)/L². הכוח פועל בנקודות החיבור של הפטות ומתאזן בקצות הרכיב.
     δq: השקיעה של הקשירה מהכוח הזה ומהעומס, בסדר ראשון. מחושבת בסבבים. קשירה רכה מדי אינה מתכנסת, וזה כשל."""
     S = M.get('stays') or []
@@ -110,7 +125,7 @@ def flange_forces(M, main, r, W, P, act, sign):
         for e in s['els']:
             q = r['f'][e['id']]
             for My, n in ((-q[4], -q[0]), (q[10], q[6])):  # My חיובי: מתיחה בצד web
-                top = max(top, *(-k * My / s['h'] - n / 2 for k in ((1, -1) if s['both'] else (e['side'],))))
+                top = max(top, -n) if s['role'] == 'chord' else max(top, *(-k * My / s['h'] - n / 2 for k in ((1, -1) if s['both'] else (e['side'],))))
         N.append(top)
     dq, D = np.zeros(len(S)), [np.array(s['dir'], float) for s in S]
     for n in range(MAX_ROUNDS):
@@ -351,6 +366,19 @@ def cases_of(M, cases, jobs, main, second, tick=lambda: None):
             if b is None:
                 first, act, _ = tension_only(main, M, W, P, False, act)
                 r, act, _ = tension_only(main, M, W, P, True, act) if uls else (first, act, 1)
+                if uls and any(e['kind'] == 'tie' and e['id'] not in act for e in M['elements']):
+                    try:
+                        b = second(M, W, P, True, act)
+                    except adapters.NoConvergence:
+                        # שיווי משקל לא יציב: האלכסונים נרפו בזוגות, ואין מה שיחזיק את השלד לצד. בפועל תזוזה קטנה מותחת אחד מכל זוג.
+                        # מתחילים שוב מכל האלכסונים ומוציאים אחד בכל סבב. אם גם אז השלד אינו יציב, הצירוף נכשל למטה
+                        try:
+                            f2, a2, _ = tension_only(main, M, W, P, False, None, True)
+                            r2, a2, _ = tension_only(main, M, W, P, True, a2, True)
+                            b = second(M, W, P, True, a2)
+                            first, r, act = f2, r2, a2
+                        except adapters.NoConvergence:
+                            b = None
         except adapters.NoConvergence as x:
             row['why'] = str(x)
             if row['why'] == 'המבנה אינו יציב' or 'מתחלפים' in row['why']:  # המנוע השני יודע לומר איזה אלמנט זז או קורס
