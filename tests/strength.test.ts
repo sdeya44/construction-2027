@@ -27,7 +27,8 @@ describe('EN 1993-1-8 מול הסקיל', () => {
   });
   it('חתכים, עומס מרוכז ובסיס', () => {
     for (const [n, s] of Object.entries<any>(F.sec)) { const q = sec(n); near(q.A, s.A); near(q.Wply, s.Wply); near(q.Avz, s.Avz); near(q.dWeb, s.d_web); }
-    for (const [n, ss, v] of F.patch) near(C.patchLoad(sec(n), ss, C.steel('S275', 10).fy), v);
+    // EN 1993-1-5 6.3(1): אורך המגע אינו עולה על hw. בסקיל המגבלה חסרה, ולכן באורך גדול יותר הערך שלנו נמוך ממנו
+    for (const [n, ss, v] of F.patch) { const s = sec(n), R = C.patchLoad(s, ss, C.steel('S275', 10).fy); if (ss <= s.h - 2 * s.tf) near(R, v); else { expect(R).toBeLessThan(v); expect(R).toBe(C.patchLoad(s, s.h - 2 * s.tf, C.steel('S275', 10).fy)); } }
     for (const [b0, t0, fy, t1, h1, v] of F.rhs) near(C.rhsFacePlate(b0, t0, fy, t1, h1)!, v);
     for (const [d0, t0, fy, h1, v] of F.chs) near(C.chsFacePlate(d0, t0, fy, h1), v);
     for (const [n, bp, hp, tp, v] of F.base) near(C.basePlateAxial(sec(n), bp, hp, tp, C.steel('S275', tp).fy, C.fjd(25)), v, 0.01);

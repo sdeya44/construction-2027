@@ -1,4 +1,4 @@
-import { add, cross, dot, linePlaneT, norm, scale, sub, v3 } from '../../core/vec';
+import { add, cross, dot, len, linePlaneT, norm, scale, sub, v3 } from '../../core/vec';
 import * as C from '../../checks/ec3';
 import { design } from '../../checks/code';
 import { baseStiffness, cantilever, flangeArea, split } from '../../checks/base';
@@ -240,7 +240,11 @@ export const cap: ConnType = {
     const r = new Report(), q = capGeo(site, p), { j, d, S } = q, M = C.iSec(j.m.s), t = p.n('t');
     if (loads.C === undefined) r.need('לחיצה C (אם אין, כתבו 0)');
     if (loads.V === undefined) r.need('גזירה V');
-    if (loads.C && !p.b('stiff')) r.add('גוף הקורה מעל העמוד', loads.C * 1e3, C.patchLoad(M, S.h + 2 * t, C.steel(steel, M.tw).fy), 'EN 1993-1-5 6.2');
+    if (loads.C && !p.b('stiff')) {
+      // פיזור 1:1 דרך הפלטה, רק עד קצה הקורה
+      const L = len(sub(j.m.m.end, j.m.m.start)), lo = Math.max(-site.t, -q.he - t), hi = Math.min(L - site.t, q.he + t), end = Math.max(0, Math.min(site.t + lo, L - site.t - hi));
+      r.add('גוף הקורה מעל העמוד', loads.C * 1e3, C.patchLoad(M, hi - lo, C.steel(steel, M.tw).fy, end), 'EN 1993-1-5 6.2');
+    }
     if (loads.C && p.b('stiff')) r.open('מקשחים מעל העמוד: קריסת המקשח לא נבדקה');
     const Mx = Math.abs(loads.Mx ?? 0) * 1e6, T = (loads.T ?? 0) * 1e3;
     if (loads.V !== undefined) r.add('גזירת ברגים', (loads.V * 1e3) / 4 + Mx / (4 * Math.hypot(q.a, q.g / 2)), C.FvWithTension(C.Fv(d, grade), ((loads.T ?? 0) * 1e3) / 4, C.Ft(d, grade)), 'EN 1993-1-8 טבלה 3.4');

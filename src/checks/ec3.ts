@@ -153,12 +153,15 @@ export function basePlateHollow(h: number, b: number, t: number, round: boolean,
 /** גזירת עוגן, 6.2.2(7): הקטן מבין F1 (טבלה 3.4) ו-F2 (αb) */
 export const anchorShear = (d: number, g: string) => Math.min(Fv(d, g), ((0.44 - 0.0003 * GRADES[g]!.fyb) * GRADES[g]!.fub * AS[d]!) / GAMMA.M2);
 
-/** עומס מרוכז על גוף קורה דרך האגף (EN 1993-1-5, סוג a) */
-export function patchLoad(s: ISec, ss: number, fy: number): number {
-  const hw = s.h - 2 * s.tf, Fcr = (0.9 * 6 * E * s.tw ** 3) / hw, m1 = s.b / s.tw;
-  let ly = ss + 2 * s.tf * (1 + Math.sqrt(m1)), lam = Math.sqrt((ly * s.tw * fy) / Fcr);
-  if (lam > 0.5) { ly = ss + 2 * s.tf * (1 + Math.sqrt(m1 + 0.02 * (hw / s.tf) ** 2)); lam = Math.sqrt((ly * s.tw * fy) / Fcr); }
-  return (Math.min(1, 0.5 / lam) * ly * s.tw * fy) / GAMMA.M1;
+/**
+ * עומס מרוכז על גוף קורה דרך האגף, בלי מקשחים (EN 1993-1-5 6.2 עד 6.5). end: מרחק מסוף אורך המגע לקצה הקורה.
+ * ליד קצה חופשי: סוג c, kF=2+6(ss+c)/hw, ואורך אפקטיבי קצר יותר. במרחק של גובה הגוף ומעלה: סוג a, kF=6. ss אינו עולה על hw (6.3(1)).
+ */
+export function patchLoad(s: ISec, bearing: number, fy: number, end = Infinity): number {
+  const hw = s.h - 2 * s.tf, ss = Math.min(bearing, hw), kF = Math.min(6, 2 + (6 * (ss + end)) / hw), Fcr = (0.9 * kF * E * s.tw ** 3) / hw, m1 = s.b / s.tw, le = Math.min((kF * E * s.tw ** 2) / (2 * fy * hw), ss + end);
+  const run = (m2: number) => { const mid = ss + 2 * s.tf * (1 + Math.sqrt(m1 + m2)), ly = end >= hw ? mid : Math.min(mid, le + s.tf * Math.sqrt(m1 / 2 + (le / s.tf) ** 2 + m2), le + s.tf * Math.sqrt(m1 + m2)); return { ly, lam: Math.sqrt((ly * s.tw * fy) / Fcr) }; };
+  let r = run(0); if (r.lam > 0.5) r = run(0.02 * (hw / s.tf) ** 2);
+  return (Math.min(1, 0.5 / r.lam) * r.ly * s.tw * fy) / GAMMA.M1;
 }
 
 /** פלטה אורכית על דופן RHS, טבלה 7.13. מחוץ לתחום התוקף מוחזר null */
