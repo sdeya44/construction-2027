@@ -4,7 +4,7 @@ import type { Gamma, Station } from './ec3-member';
 
 /*
  * קטע הברך של קורת גג: גוף משולש ואגף משופע מתחת לקורה. יחידות: N, mm, MPa.
- * הקורה עצמה נבדקת לאורך הברך כאילו הברך אינה שם (members.ts). כאן נבדקים החלקים שהברך מוסיפה, וקצה הברך.
+ * הקורה עצמה נבדקת (members.ts) לאורך הברך במומנט שקול, ומקצה הברך במומנט המלא. ראו eased. כאן נבדקים גם החלקים שהברך מוסיפה, וקצה הברך.
  * - מאמץ אלסטי בחתך המורכב, בחמישה חתכים. האגף התחתון של הקורה אינו נספר, כמו ב-Steel Buildings in Europe חלק 4, נספח D.
  * - קריסה לצד של האגף הלחוץ: מוט שקול, אגף הברך ושליש מהגוף הלחוץ. SCI P397, נספח D, 11.2.1.
  * - כוח ניצב בקצה: רכיב הכוח באגף הברך בחתך המורכב, עם האגף התחתון של הקורה. New Steel Construction, אפריל 2023.
@@ -41,6 +41,19 @@ export function teeBuckling(s: Rafter, q: Pick<Haunch, 'b' | 'tf' | 'tw'>, d: nu
   const web = (s.h + d - s.tf - q.tf) / 6, A = q.b * q.tf + web * q.tw, I = (q.tf * q.b ** 3 + web * q.tw ** 3) / 12, i = Math.sqrt(I / A), lam = L / i / (Math.PI * Math.sqrt(E / fy)), X = reduction(lam, 0.49); return { N: s1 * A, Rd: (X * A * fy) / g.M1, i, X };
 }
 const lerp = (st: Station[], x: number, k: 'N' | 'My' | 'Vz') => { let i = st.findIndex((p) => p.x >= x); if (i < 0) return st[st.length - 1]![k]; if (!i) return st[0]![k]; const a = st[i - 1]!, b = st[i]!, d = b.x - a.x; return d < 1e-6 ? b[k] : a[k] + ((b[k] - a[k]) * (x - a.x)) / d; };
+const mix = (st: Station[], x: number): Station => { const i = st.findIndex((p) => p.x >= x); if (i < 0) return { ...st[st.length - 1]!, x }; if (!i) return { ...st[0]!, x }; const a = st[i - 1]!, b = st[i]!, t = b.x - a.x < 1e-6 ? 1 : (x - a.x) / (b.x - a.x), q = { x } as Station; for (const k of ['N', 'Vy', 'Vz', 'Mx', 'My', 'Mz'] as const) q[k] = a[k] + (b[k] - a[k]) * t; return q; };
+/**
+ * תחנות הקורה, כשהמומנט לאורך הברך מוחלף במומנט שקול: זה שמביא את הקורה לבדה לאותו ניצול כמו המאמץ האלסטי הגבוה בחתך המורכב, בפן העליון או באגף הברך.
+ * הוא אינו עולה על המומנט בפועל, כי הברך אינה מחלישה את הקורה. הכוח הצירי, הגזירה והמומנט בציר החלש נשארים כולם על הקורה לבדה.
+ * מציר העמוד עד תחילת הברך אין קורה, ולכן נלקח המומנט בתחילת הברך. בקצה הברך נוספת תחנה עם המומנט המלא.
+ * st: x מהקצה שבו הברך. W: מודול החתך של הקורה לפי המחלקה. fy: של הקורה. fyh: של הברך
+ */
+export function eased(s: Shape, q: Haunch, st: Station[], W: number, fy: number, fyh: number): Station[] {
+  if (!st.length || q.x1 <= q.x0) return st; const cos2 = Math.cos(q.alpha) ** 2, at = (p: Station): Station => {
+    const c = compound(s, q, (q.h * (q.x1 - p.x)) / (q.x1 - q.x0), false), N = -p.N, M = -q.side * p.My, m = (M - N * c.z) / c.I, u = Math.max((Math.abs(m) * c.out) / cos2 / fyh, (Math.abs(m) * (s.h / 2 + c.z)) / fy); return { ...p, My: Math.sign(p.My) * Math.min(Math.abs(p.My), u * W * fy) };
+  };
+  const first = at(mix(st, q.x0)); return [...st.filter((p) => p.x < q.x0 - 1e-6).map((p) => ({ ...p, My: first.My })), first, ...st.filter((p) => p.x > q.x0 + 1e-6 && p.x < q.x1 - 1e-6).map(at), mix(st, q.x1), ...st.filter((p) => p.x > q.x1 + 1e-6)];
+}
 export interface HaunchRow { key: string; name: string; ref: string; util: number; detail: string }
 /** כל בדיקות הברך בצירוף אחד. st: תחנות הקורה, x מהקצה שבו הברך. L: אורך הקריסה של האגף */
 export function haunchRows(s: Shape, q: Haunch, st: Station[], L: number, grade: string, g: Gamma): HaunchRow[] {

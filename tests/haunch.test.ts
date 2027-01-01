@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as C from '../src/checks/ec3';
-import { beffFlange, compound, haunchRows, stressAt, teeBuckling, tipRule, tipWeb, type Haunch } from '../src/checks/member/haunch';
+import { beffFlange, compound, eased, haunchRows, stressAt, teeBuckling, tipRule, tipWeb, type Haunch } from '../src/checks/member/haunch';
 import { shapeOf } from '../src/checks/member/lib';
 import type { Station } from '../src/checks/member/ec3-member';
 import { derive } from '../src/connect/engine';
@@ -36,6 +36,22 @@ describe('שיווי משקל ומקרי קצה', () => {
   it('מקשחים מחליפים את בדיקת הגוף, וברך בצד השני רואה סימן הפוך', () => { expect(rows({ ...q, stiff: true }, st(150e6)).hp).toBeUndefined(); expect(rows({ ...q, side: 1 }, st(-150e6)).hs!.util).toBeCloseTo(rows(q, st(150e6)).hs!.util, 9); });
   it('גוף הברך: המאמץ הגדול יכול להיות גם בצד הקורה, ואז היחס מתהפך', () => { const r = rows(q, st(1e3, -200e3)).hw!; expect(Number(/ψ=(-?[\d.]+)/.exec(r.detail)![1])).toBeLessThanOrEqual(1); expect(r.util).toBeLessThan(1); });
   it('מאמץ לאורך הגוף מעל 0.7fy מקטין את ההתנגדות', () => { const r = (x: number) => tipWeb(s, 16, 11.2, 0.29, 275, x); expect(r(100)).toBe(r(192)); near(r(250) / r(100), 1.7 - 250 / 275, 1e-9); });
+});
+describe('הקורה בקטע הברך: מומנט שקול', () => {
+  const s = shapeOf('IPE450')!, fy = 355, q: Haunch = { x0: 0, x1: 2740, h: 503, b: 210, tf: 17.2, tw: 9.4, aW: 5, aT: 10, alpha: Math.atan(503 / 2740), side: -1, stiff: false }, St = (x: number, My: number, N = 0): Station => ({ x, N, Vy: 0, Vz: 0, Mx: 0, My, Mz: 0 }), W = s.Wply * fy;
+  const pub = [[0, 661, 1440], [685, 562, 1189], [1370, 471, 953], [2055, 383, 736]] as const, line = [...pub.map(([x, M]) => St(x, M * 1e6)), St(2740, 298e6), St(8000, -300e6)], at = (l: Station[], x: number) => l.find((p) => Math.abs(p.x - x) < 1)!;
+  it('Steel Buildings in Europe חלק 4, נספח D: הניצול האלסטי בארבעת החתכים', () => {
+    // אגף הברך מחולק כאן ב-cos² של השיפוע, 1.034, והמקור אינו מחלק. מודול החתך שם נמדד עד אמצע האגף
+    const e = eased(s, q, line, s.Wply, fy, fy); for (const [x, M, Rd] of pub) { const u = at(e, x).My / W, v = M / Rd; expect(u / v, `${x}: ${u} מול ${v}`).toBeGreaterThan(0.97); expect(u / v, `${x}: ${u} מול ${v}`).toBeLessThan(1.06); }
+  });
+  it('בקצה הברך ואחריה המומנט מלא, ולפניו לעולם לא יותר מהמומנט בפועל', () => {
+    const e = eased(s, q, line, s.Wply, fy, fy); expect(at(e, 2740).My).toBe(298e6); expect(at(e, 8000).My).toBe(-300e6); for (const p of line) expect(Math.abs(at(e, p.x).My)).toBeLessThanOrEqual(Math.abs(p.My));
+    const off = eased(s, q, [St(0, 400e6, -50e3), St(9000, 0, -50e3)], s.Wply, fy, fy), tip = at(off, 2740); expect(tip.My).toBeCloseTo(400e6 * (1 - 2740 / 9000), 0); expect(tip.N).toBe(-50e3);
+  });
+  it('בתוך העמוד נלקח המומנט בתחילת הברך. ברך זעירה כמעט אינה מקלה, וסימן הפוך נשאר הפוך', () => {
+    const e = eased(s, { ...q, x0: 280, x1: 3020 }, line, s.Wply, fy, fy); expect(at(e, 0).My).toBe(at(e, 280).My);
+    const t = eased(s, { ...q, h: 15, alpha: 0.005 }, [St(0, 500e6), St(8000, 500e6)], s.Wply, fy, fy); near(at(t, 0).My, 500e6, 0.02); const r = eased(s, q, line.map((p) => ({ ...p, My: -p.My })), s.Wply, fy, fy); expect(at(r, 0).My).toBeCloseTo(-at(eased(s, q, line, s.Wply, fy, fy), 0).My, 0);
+  });
 });
 describe('הברך בסככה', () => {
   const p = proj('shed'), id = 'S1/F2.RL0', bent = (q: Project, M: number): Project => { const r = resultsFor(q); for (const k of Object.keys(r.members)) if (k.includes('.R')) for (const c of Object.keys(r.members[k]!.f)) r.members[k]!.f[c]!.forEach((_, i, a) => { a[i] = i % 6 === 4 ? M : 0; }); return { ...q, forces: { ...parseForces(JSON.stringify(r)), at: '' } }; };

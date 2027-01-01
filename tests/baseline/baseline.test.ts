@@ -5,6 +5,7 @@ import { captureLibrary, captureProject, NOW } from './capture';
 /*
  * שער שלב 0: פרויקטי הדוגמה נפתחים עם אותן תוצאות בדיוק כמו ב-KAYAN STEEL ONE 26.0.
  * הקובץ baseline-26.0.0.json נוצר מהקוד המקורי של 26.0 כפי שנמסר, לפני המיזוג עם שלב 0.
+ * עודכן פעם אחת: shed5, פירוט תכן קורות הגג בקטע הברך (docs/decisions.md, A50.4 ו-A50.5).
  * רק שינוי מכוון ומאושר בתוצאות מצדיק עדכון: BASELINE_WRITE=1 npx vitest run tests/baseline
  */
 const FILE = 'tests/baseline/baseline-26.0.0.json', write = process.env.BASELINE_WRITE === '1';
