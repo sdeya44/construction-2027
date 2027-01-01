@@ -17,8 +17,11 @@ describe('ברך של מסגרת', () => {
     expect(soft.length).toBeGreaterThan(0); for (const j of soft) expect(m.issues.some((i) => i.code === 'FIXITY' && i.severity === 'error' && i.jointId === j.id && i.message.includes('פרקי'))).toBe(true);
   }, 60000);
   it('ברך שלא נכנסה והוחלפה בפלטת קצה קשיחה: אזהרה עם הסיבה, ורק בצומת שהוחלף', () => {
-    // אולם 30 מ' לפי הדוגמה של Steel Buildings in Europe: מוט התמיכה נוגע בבורג של הברך ב-1.5 מ"מ, רק בשתי מסגרות
-    const { m, k } = knees(shed({ ...defaultParams(generatorOf('shed')), span: 30000, bays: Array(10).fill(7200), height: 6226, slope: 100 * Math.tan((5 * Math.PI) / 180), column: 'IPE500', rafter: 'IPE450', purlinStep: 1700, girtStep: 1900, fly: 1, flyCol: 2 })), odd = k.filter((j) => j.type?.key !== 'haunch').map((j) => j.id).sort();
+    // אולם 30 מ' לפי הדוגמה של Steel Buildings in Europe. מוט התמיכה נגע כאן בבורג של הברך, עד שהמחולל הפסיק לשים תמיכות בגובה הברך
+    const hall = { ...defaultParams(generatorOf('shed')), span: 30000, bays: Array(3).fill(7200), height: 6226, slope: 100 * Math.tan((5 * Math.PI) / 180), column: 'IPE500', rafter: 'IPE450', purlinStep: 1700, girtStep: 1900, fly: 1, flyCol: 2 };
+    const clean = knees(shed(hall)); expect(clean.k.every((j) => j.type?.key === 'haunch')).toBe(true); expect(clean.m.issues.filter((i) => i.code === 'FIXITY')).toEqual([]);
+    // צינור שנוגע בבורג של הברך, במסגרת אחת
+    const x: Elem = { id: 'X1', role: 'beam', profile: 'SHS40x4', a: { x: 300, y: 7230, z: 5700 }, b: { x: 300, y: 7700, z: 5700 } }, { m, k } = knees(shed(hall, [x])), odd = k.filter((j) => j.type?.key !== 'haunch').map((j) => j.id).sort();
     expect(odd.length).toBeGreaterThan(0); expect(odd.length).toBeLessThan(k.length); const w = m.issues.filter((i) => i.code === 'FIXITY'); expect(w.map((i) => i.jointId).sort()).toEqual(odd); for (const i of w) { expect(i.severity).toBe('warning'); expect(i.message).toContain('נכנס לבורג'); }
   }, 60000);
   it('פרט שנקבע בכלל לכל הצמתים ואינו נכנס: נאמר שהוחלף', () => {

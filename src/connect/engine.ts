@@ -21,7 +21,7 @@ import { allVars } from './comps';
 import { gaps, problems as basisProblems, type Design, type Gap } from '../basis';
 import { exceeded, head, PART_NAME, perL, ratio, sagOf } from '../checks/service';
 import { memberReports, type MemberReport } from '../checks/member/members';
-import { purlinReports } from '../checks/member/purlins';
+import { purlinReports, twinsOf } from '../checks/member/purlins';
 import { design, withBasis } from '../checks/code';
 import { matchForces, type ForcesStatus } from '../analysis/contract';
 import { tryBuild, type Source } from '../analysis/model';
@@ -488,7 +488,7 @@ function compute(p: Project, trustForces: boolean): Model {
     const js = new Map([...sel].map(([k, x]) => [k, x.st] as const));
     try { memberChecks = memberReports(st.members, js, p.forces.members, design().gamma, p.settings.steel, new Map(elems.flatMap((e) => (e.buckling ? [[e.id, e.buckling] as const] : [])))); }
     catch (e) { issues.push({ code: 'MEMBER', severity: 'error', message: `תכן האלמנטים לא הושלם: ${(e as Error).message}` }); }
-    try { memberChecks = new Map([...memberChecks, ...purlinReports(st.members, js, p.forces.members, design(), p.settings.steel, memberChecks)]); } catch (e) { issues.push({ code: 'THIN', severity: 'error', message: `תכן הפטות לא הושלם: ${(e as Error).message}` }); }
+    try { memberChecks = new Map([...memberChecks, ...purlinReports(st.members, js, p.forces.members, design(), p.settings.steel, memberChecks, twinsOf(p.forces.report?.combos))]); } catch (e) { issues.push({ code: 'THIN', severity: 'error', message: `תכן הפטות לא הושלם: ${(e as Error).message}` }); }
     for (const r of memberChecks.values()) if (r.status === 'fail') { const q = st.byId.get(r.id)!, w = r.rows[0]!; issues.push({ code: secOf(q.profile).cold ? 'THIN' : 'MEMBER', severity: 'error', elementId: r.id, message: Number.isFinite(r.util) ? `${q.label} ${q.profile}: ניצול ${r.util > 9.99 ? 'מעל 1000' : (r.util * 100).toFixed(0)}% (${w.name}, ${w.combo})` : `${q.label} ${q.profile}: אין חישוב שמראה שהאלמנט עומד (${w.name}, ${w.combo})${r.open.find((x) => x.includes('מחלקה 4')) ? '. ' + r.open.find((x) => x.includes('מחלקה 4')) + '. יש לבחור פרופיל עבה יותר או דרגת פלדה נמוכה יותר' : ''}` }); }
   }
   for (const x of softened) issues.push({ code: 'FIXITY', severity: 'error', jointId: x.id, elementId: x.elem, message: `${FAMILY_NAME[x.family]}: הפרט "${x.was}" לא נכנס, ונבחר הפרט הפרקי "${x.now}". המסגרת מאבדת קשיחות${x.why ? `. הסיבה: ${x.why}` : ''}` });

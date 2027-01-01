@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { asked } from '../src/analysis/contract';
 import { buildAnalysisModel } from '../src/analysis/model';
+import { parabola, twinsOf } from '../src/checks/member/purlins';
 import { derive } from '../src/connect/engine';
 import { newProject } from '../src/model/defaults';
 import type { Project } from '../src/model/types';
@@ -28,4 +29,26 @@ describe('קווי הקשירה של הפטות בשלד', () => {
     const q: Project = { ...p, basis: { ...p.basis, set: { ...p.basis.set, ties: { value: 'yes', source: 'החלטת המתכנן' } } } }, b = buildAnalysisModel(q, derive(q)).model; expect(b.tied!.length).toBeGreaterThan(50); expect(b.tied!.every((k) => /\/HR/.test(k))).toBe(true); expect(b.elements.some((e) => e.role === 'line' && !b.tied!.includes(e.member))).toBe(true); expect(b.inputKey).not.toBe(a.inputKey);
     const n = shed({ lines: 0 }); n.basis = q.basis; expect('tied' in buildAnalysisModel(n, derive(n)).model).toBe(false);
   });
+});
+describe('קשירה במפתח השני, תמיכות וקווי תלייה באולם גדול', () => {
+  const big = { span: 30000, bays: Array(6).fill(7200), height: 6226, slope: 8.75, column: 'HEA500', rafter: 'IPE600', purlin: 'Z300350', purlinStep: 1700, girt: 'Z300300', girtStep: 1400, girtTop: true, post: 'HEA240', eave: 'HEA160', strut: 'HEA180', braced: 'second', fly: 1, flyCol: 1, flyP: 'L70x9', hangP: 'L60x8', tiers: 2, lines: 2 };
+  const m = derive(shed(big)), ids = (q: typeof m, k: RegExp) => q.elems.filter((e) => k.test(e.id)).map((e) => e.id);
+  it('האלכסונים במפתח השני מכל קצה, ומוט לחיצה בגג מעביר אליהם את הרוח מהחזית', () => {
+    expect(new Set(ids(m, /\/BW/).map((i) => i.split('.')[1]))).toEqual(new Set(['1', '4'])); expect(new Set(ids(m, /\/BR[LR]0?/).map((i) => i.split('.')[1]))).toEqual(new Set(['1', '4']));
+    expect(new Set(ids(m, /\/STL/).map((i) => i.split('.')[2]))).toEqual(new Set(['0', '1', '4', '5']));
+  });
+  it('אין התנגשות: התמיכות לא נכנסות לברך, והתלייה עוקפת אותן', () => {
+    expect(m.issues.filter((i) => i.severity === 'error').map((i) => i.message)).toEqual([]);
+    const taller = derive(shed({ ...big, girt: 'Z260x67x24x3', girtStep: 1900 })); expect(taller.issues.filter((i) => i.code === 'CLASH').map((i) => i.message)).toEqual([]);
+  }, 60000);
+  it('עמודי החזית: התמיכה היא בחירה נפרדת', () => { expect(ids(m, /\/FP/).length).toBeGreaterThan(0); const n = derive(shed({ ...big, flyPost: 'no' })); expect(ids(n, /\/FP/)).toEqual([]); expect(ids(n, /\/FC/).length).toBe(ids(m, /\/FC/).length); }, 60000);
+});
+describe('הצירוף המקביל ללחץ המקומי', () => {
+  const W = 'רוח X−, סימני גג +−, לחץ פנימי -0.3', L = 'רוח X−, לחץ מקומי לפי השטח העמוס, סימני גג +−, לחץ פנימי -0.3', c = (id: string, text: string, kind = 'uls') => ({ id, kind, text });
+  const t = twinsOf([c('U2X+', '1.35G + 1.5 שלג. סטיית עמודים X+'), c('U2kX+', '1.35G + 1.5 שלג. כוחות בקווי הקשירה של הפטות'), c('U44', `1.35G + 1.5S + 0.9W. ${W}. סטיית עמודים X−`), c('U43', `1.35G + 1.5W + 0.75S. ${W}. סטיית עמודים X−`), c('U104', `1.35G + 1.5S + 0.9W. ${L}, לפטות בלבד`), c('U44k', `1.35G + 1.5S + 0.9W. ${W}. כוחות בקווי הקשירה של הפטות`), c('S9', `G + W. ${W}`, 'sls')]);
+  it('אותם מקדמים ואותו מצב רוח בלבד', () => { expect(t.get('U104')).toEqual(['U44', 'U104', 'U44k']); expect(t.get('U43')).toEqual(['U43']); expect(t.get('U2X+')).toEqual(['U2X+', 'U2kX+']); expect(t.has('S9')).toBe(false); expect(twinsOf(undefined).size).toBe(0); });
+});
+describe('העומס על הפטה מתוך המומנטים', () => {
+  const at = (x: number, My: number) => ({ x, N: 0, Vy: 0, Vz: 0, Mx: 0, My: My * 1e6, Mz: 0 });
+  it('רכיב רגיל נותן את העומס, ורכיב של מילימטרים אינו נותן עומס מדומה', () => { expect(parabola([at(690, -1.874), at(1110, -3.793), at(1530, -5.286)]).q).toBeCloseTo(2.41, 1); expect(parabola([at(6510, 10.103), at(6519, 10.183), at(6528, 10.265)])).toEqual({ q: 0, peak: null }); });
 });

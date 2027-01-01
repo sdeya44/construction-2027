@@ -32,7 +32,7 @@ export const cellKey=(axis:number,a:string,b:string)=>axis+':'+bayKey(a,b);
 export const colKey=(axis:number,f:string)=>axis+':'+f;
 export const kneeKey=(axis:number,f:string,side:number)=>axis+':'+f+':'+(side<0?'L':'R');
 export const layoutActive=(l:ShedLayout)=>!!l.widths?.length||l.customBracing||l.left>0||l.right>0||l.front!==null||l.back!==null||l.stock!==null||l.purlins.L.mode!=='legacy'||l.purlins.R.mode!=='legacy'||Object.values(l.knees).some(Boolean)||Object.keys(l.roofTrusses).length>0||Object.keys(l.omit).length>0;
-export function oldBraced(mode:string,n:number):number[]{return mode==='none'?[]:mode==='first'?[0]:[...new Set([0,n-1])]}
+export function oldBraced(mode:string,n:number):number[]{return mode==='none'?[]:mode==='first'?[0]:mode==='second'&&n>3?[1,n-2]:[...new Set([0,n-1])]}
 export function purlinDistances(spec:PurlinSpec,length:number,cos:number,minGap:number):{stations:number[];error?:string}{
  const L=spec.measure==='horizontal'?length*cos:length;
  const f=spec.first,last=L-spec.last;let s:number[];

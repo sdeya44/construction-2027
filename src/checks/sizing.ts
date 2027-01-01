@@ -6,7 +6,7 @@ import { sec } from '../profiles/sec';
 import { generatorOf } from '../structures';
 import { withBasis } from './code';
 import { memberReports } from './member/members';
-import { purlinReports } from './member/purlins';
+import { purlinReports, twinsOf } from './member/purlins';
 import { sagKind, sagOf } from './service';
 
 /*
@@ -61,7 +61,7 @@ function tryOne(p: Project, m: Model, g: Group, to: string): State | null {
   const mine = new Set(g.members), swap = (q: Member): Member => (mine.has(q.id) ? { ...q, profile: to } : q), members = m.members.map(swap), byId = new Map(members.map((q) => [q.id, q])), f = p.forces!.members!, elems = m.elems;
   const joints = new Map([...m.joints].map(([k, j]) => { const s = j.site; return [k, [s.sec, s.main, s.sec2].some((x) => x && mine.has(x.id)) ? { ...j, site: { ...s, sec: byId.get(s.sec.id) ?? s.sec, ...(s.main ? { main: byId.get(s.main.id) ?? s.main } : {}), ...(s.sec2 ? { sec2: byId.get(s.sec2.id) ?? s.sec2 } : {}) } } : j]; })) as typeof m.joints;
   const thin = m.members.some((q) => mine.has(q.id) && (['hang', 'fly', 'purlin', 'girt'].includes(q.role ?? '') || sec(q.profile).cold)), own = new Map(elems.flatMap((e) => (e.buckling ? [[e.id, e.buckling] as const] : []))), D = m.design;
-  const l = withBasis(p.basis, () => { const a = memberReports(members, joints, f, D.gamma, p.settings.steel, own), all = thin ? new Map([...a, ...purlinReports(members, joints, f, D, p.settings.steel, a)]) : a; return g.members.flatMap((id) => all.get(id) ?? []); }); if (!l.length) return null;
+  const l = withBasis(p.basis, () => { const a = memberReports(members, joints, f, D.gamma, p.settings.steel, own), all = thin ? new Map([...a, ...purlinReports(members, joints, f, D, p.settings.steel, a, twinsOf(p.forces!.report?.combos))]) : a; return g.members.flatMap((id) => all.get(id) ?? []); }); if (!l.length) return null;
   const A = getProfile(g.profile).props, B = getProfile(to).props, s = serviceOf(p, m, g.members, B.Iy / A.Iy, B.Iz / A.Iz), top = l.reduce((a, r) => Math.max(a, r.util), 0), w = l.reduce((a, r) => (rank(r.status, r.util) > rank(a.status, a.util) ? r : a));
   return { util: Math.max(top, s.util), why: s.util > top ? s.why : w.rows[0]?.name ?? '', state: l.some((r) => r.status === 'fail') || Math.max(top, s.util) > 1 ? 'fail' : l.some((r) => r.status === 'none') ? 'open' : 'ok' };
 }

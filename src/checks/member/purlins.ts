@@ -22,9 +22,10 @@ import { freeCheck, kh, modes, shearNeed, strongAxis, thinGeo, thinSection, weak
 const NAME = { bend: 'חתך אפקטיבי: כפיפה וכוח צירי', two: 'חתך אפקטיבי: כפיפה בשני הצירים', V: 'גזירת הגוף', y: 'קריסה בציר החזק עם כפיפה', free: 'קריסת האגף החופשי', prop: 'כוח התמיכה מהמוט לאגף הקורה' }, HOLD = 'קשירת האגף החופשי: הכוח מכל הפטות בקו והמשקל';
 const kN = (x: number) => (x / 1e3).toFixed(1), kNm = (x: number) => (x / 1e6).toFixed(2);
 
-/** שלוש תחנות במרווח שווה: העומס המפוזר (סימנו כסימן העקמומיות של המומנט), והמומנט המרבי כשהוא נופל ביניהן. המנוע מוסר רק התחלה, אמצע וסוף של כל רכיב */
-function parabola(l: Station[]): { q: number; peak: Station | null } {
-  const [a, b, c] = l as [Station, Station, Station], d = b.x - a.x; if (!(d > 1) || Math.abs(c.x - b.x - d) > 1) return { q: 0, peak: null };
+/** שלוש תחנות במרווח שווה: העומס המפוזר (סימנו כסימן העקמומיות של המומנט), והמומנט המרבי כשהוא נופל ביניהן. המנוע מוסר רק התחלה, אמצע וסוף של כל רכיב.
+ * המומנט מעוגל ל-0.001 kNm, ולכן ברכיב קצר ההפרש השני הוא עיגול ולא עומס: ב-9 מ"מ יצאו 25 kN/m במקום 2.4. מתחת ל-200 מ"מ לתחנה השגיאה עולה על 0.05 kN/m, והעומס נלקח מהרכיבים הארוכים של אותו מפתח */
+export function parabola(l: Station[]): { q: number; peak: Station | null } {
+  const [a, b, c] = l as [Station, Station, Station], d = b.x - a.x; if (!(d >= 200) || Math.abs(c.x - b.x - d) > 1) return { q: 0, peak: null };
   const k = (a.My - 2 * b.My + c.My) / (d * d), s = k ? d - (c.My - a.My) / (2 * d * k) : -1;
   return { q: k, peak: s > 0 && s < 2 * d ? { ...b, x: a.x + s, My: a.My + (s * (4 * b.My - 3 * a.My - c.My)) / (2 * d) + (k * s * s) / 2, Vz: 0 } : null };
 }
@@ -35,7 +36,17 @@ function spread(q: Member, all: Member[]): { s: number; broof: number } | null {
   return near.length ? { s: near.reduce((a, b) => a + b, 0) / near.length, broof: Math.max(...at) - Math.min(...at) } : null;
 }
 
-type Args = [members: Member[], joints: Map<string, JointState>, f: NonNullable<ForceSet['members']>, D: Design, defSteel: string, main: Map<string, MemberReport>];
+type Args = [members: Member[], joints: Map<string, JointState>, f: NonNullable<ForceSet['members']>, D: Design, defSteel: string, main: Map<string, MemberReport>, twins: Twins];
+/** צירוף → הצירופים עם אותם עומסים ואותו מצב רוח */
+export type Twins = Map<string, string[]>;
+/**
+ * הלחץ המקומי נמסר לפטות בלבד, והמוטות שלהן מקבלים כוחות בצירוף המקביל בלי הלחץ המקומי. ההתאמה לפי נוסח הצירוף בדוח המנוע.
+ * צירוף שלא נמצא לו מקביל אינו ברשימה, ואז נלקח הכוח המרבי מכל הצירופים.
+ */
+export function twinsOf(combos: { id: string; kind: string; text: string }[] = []): Twins {
+  const key = (t: string) => t.split('. ').slice(0, t.includes('. רוח') ? 2 : 1).join('. ').replace(', לחץ מקומי לפי השטח העמוס', '').replace(', לפטות בלבד', ''), by = new Map<string, string[]>(), l = combos.filter((c) => c.kind === 'uls' && c.text);
+  for (const c of l) (by.get(key(c.text)) ?? by.set(key(c.text), []).get(key(c.text))!).push(c.id); return new Map(l.map((c) => [c.id, by.get(key(c.text))!]));
+}
 export function purlinReports(...a: Args): Map<string, MemberReport> {
   const first = reports(...a, new Set()), weak = new Set([...first.values()].filter((r) => r.restraint && r.status === 'fail').map((r) => r.id)); if (!weak.size) return first;
   // קו שמוט שלו נכשל אינו תומך: הפטות נבדקות שוב בלעדיו, והדוח של המוט נשאר עם הכשל
@@ -43,7 +54,7 @@ export function purlinReports(...a: Args): Map<string, MemberReport> {
 }
 /** הכוח שקו אחד מקבל מהפטות שלו בצירוף אחד. F: לאורך הקו. N: לחיצה באגפים. a: המרווח הקטן בין תמיכות */
 interface Pull { F: number; N: number; a: number }
-function reports(members: Member[], joints: Map<string, JointState>, f: NonNullable<ForceSet['members']>, D: Design, defSteel: string, main: Map<string, MemberReport>, weak: Set<string>): Map<string, MemberReport> {
+function reports(members: Member[], joints: Map<string, JointState>, f: NonNullable<ForceSet['members']>, D: Design, defSteel: string, main: Map<string, MemberReport>, twins: Twins, weak: Set<string>): Map<string, MemberReport> {
   const out = new Map<string, MemberReport>(), g = D.gamma, seats = new Map<string, { t: number; cleat: boolean; side: 1 | -1 }[]>(), legs: { id: string; pur: Member; t: number }[] = [], hung = new Set<string>(), byId = new Map(members.map((q) => [q.id, q]));
   for (const J of joints.values()) {
     const s = J.site; if (!J.type || J.error) continue;
@@ -88,16 +99,18 @@ function reports(members: Member[], joints: Map<string, JointState>, f: NonNulla
     open.push(st.every((s) => s.cleat) ? 'מעיכת הגוף בסמך אינה נדרשת: התגובה עוברת בתושבת שמוברגת לגוף ונבדקת לכולה, 6.1.7.1(3)' : 'מעיכת הגוף בסמך לא נבדקה', 'לא נבדקו: ההברגה של החיפוי, מסירת הכוח במישור החיפוי לסמכים, שקיעת הפטה, החלשה בקדחים', `הנחות: fy=${fy} לפי דרגת הפלדה של האלמנט, רדיוס כיפוף ${D.thin.bendR}t, והעובי ${S.tw} מ"מ הוא של הפלדה בלי הציפוי`);
     end(!no);
   }
-  for (const [line, by] of pulls) hold(line, by, out, main, byId, D, defSteel); return out;
+  for (const [line, by] of pulls) hold(line, by, out, main, byId, f, twins, D, defSteel); return out;
 }
 /** בדיקת המוטות של קו אחד. כל מוט נבדק לכוח המצטבר של הקו כולו, לצד הבטוח */
-function hold(line: HoldLine, by: Map<string, Pull>, out: Map<string, MemberReport>, main: Map<string, MemberReport>, byId: Map<string, Member>, D: Design, defSteel: string): void {
-  let combo = '', most = 0; for (const [c, x] of by) if (x.F > most) { most = x.F; combo = c; } if (!most) return;
+function hold(line: HoldLine, by: Map<string, Pull>, out: Map<string, MemberReport>, main: Map<string, MemberReport>, byId: Map<string, Member>, f: NonNullable<ForceSet['members']>, twins: Twins, D: Design, defSteel: string): void {
+  if (![...by.values()].some((x) => x.F > 0)) return;
+  /** הכוח מהאנליזה במוט, N, באותו צירוף. כשאין לו תוצאה: בצירופים המקבילים, ובלעדיהם המרבי מכולם */
+  const ownOf = (id: string): ((c: string) => number) => { const at = new Map(Object.entries(f[id]?.f ?? {}).map(([c, a]) => [c, 1e3 * Math.max(0, ...a.filter((_, i) => i % 6 === 0).map(Math.abs))])), all = Math.max(0, ...at.values()); return (c) => { const o = at.get(c), l = (twins.get(c) ?? []).flatMap((k) => at.get(k) ?? []); return o ?? (l.length ? Math.max(...l) : all); }; };
   // קשיחות: 4N/a מחזיקה שורת תמיכות אידיאלית (סטטיקה, Winter). נדרש פי שניים
   const need = Math.max(...[...by.values()].map((x) => (8 * x.N) / x.a)), k = lineStiffness(line), bars = new Map<string, Bar>(line.bars.map((b) => [b.id, b]));
   for (const b of bars.values()) {
-    const q = byId.get(b.id), r: MemberReport = main.get(b.id) ?? { id: b.id, status: 'partial', util: 0, rows: [], cls: 1, L: null, open: [] }; if (!q) continue; const S = sec(b.profile), fy = steel(q.material || defSteel, S.tw).fy, own = Math.max(0, ...r.rows.map((x) => Math.abs(Number(/N=(-?[\d.]+) kN/.exec(x.detail)?.[1] ?? 0)) * 1e3)), N = most / b.sin + own, u = b.straight ? angleStrut(b.profile, fy, D.gamma, b.L, N, 2)?.util ?? Infinity : N / ((b.area * fy) / D.gamma.M0), soft = need / k, util = Math.max(u, soft);
+    const q = byId.get(b.id), r: MemberReport = main.get(b.id) ?? { id: b.id, status: 'partial', util: 0, rows: [], cls: 1, L: null, open: [] }; if (!q) continue; const S = sec(b.profile), fy = steel(q.material || defSteel, S.tw).fy, own = ownOf(b.id); let combo = '', N = 0; for (const [c, x] of by) { const n = x.F > 0 ? x.F / b.sin + own(c) : 0; if (n > N) { N = n; combo = c; } } const u = b.straight ? angleStrut(b.profile, fy, D.gamma, b.L, N, 2)?.util ?? Infinity : N / ((b.area * fy) / D.gamma.M0), soft = need / k, util = Math.max(u, soft);
     const row: MemberRow = { name: soft > u ? 'קשיחות קו הקשירה' : HOLD, ref: soft > u ? 'סטטיקה: פי שניים מהקשיחות האידיאלית' : b.straight ? 'EN 1993-1-3 10.1.4.1, EN 1993-1-1 BB.1.2(2)' : 'EN 1993-1-3 10.1.4.1, EN 1993-1-1 6.2.3', util, combo, detail: `N=${kN(N)} kN, L=${(b.L / 1e3).toFixed(2)} m, ${line.nodes.length} פטות. קשיחות הקו ${(k / 1e3).toFixed(1)} מול ${(need / 1e3).toFixed(1)} kN/mm` };
-    out.set(b.id, { ...r, rows: [...r.rows, row].sort((x, y) => y.util - x.util), util: Math.max(r.util, util), status: util > 1 + 1e-9 ? 'fail' : r.status, open: [...new Set([...r.open, 'כל מוט בקו נבדק לכוח של כל הפטות יחד, ומצורף אליו הכוח המרבי מהאנליזה'])], restraint: { N, combo, ...(b.straight ? {} : { pull: true }) } });
+    out.set(b.id, { ...r, rows: [...r.rows, row].sort((x, y) => y.util - x.util), util: Math.max(r.util, util), status: util > 1 + 1e-9 ? 'fail' : r.status, open: [...new Set([...r.open, 'כל מוט בקו נבדק לכוח של כל הפטות יחד, ומצורף אליו הכוח מהאנליזה באותו צירוף'])], restraint: { N, combo, ...(b.straight ? {} : { pull: true }) } });
   }
 }
