@@ -3,6 +3,7 @@ Run with Python playwright and Chromium; requires the local CAD adapter for K27_
 """
 import json,os,pathlib,subprocess,sys,tempfile,urllib.request
 from playwright.sync_api import sync_playwright
+from studio_helper import open_direct
 root=pathlib.Path.cwd()
 fixture={'schemaVersion':2,'app':'construction-2027','id':'recipe-test','meta':{'name':'בדיקת מחולל'},'elements':[
  {'id':'c0','role':'column','profile':'HEB300','a':{'x':0,'y':0,'z':0},'b':{'x':0,'y':0,'z':4000}}],
@@ -27,7 +28,7 @@ with tempfile.TemporaryDirectory() as td:
    fc.value.set_files(str(fp));page.wait_for_timeout(900)
    page.get_by_role('button',name='מחברים',exact=True).click()
    page.locator('.panel .list button').filter(has_text='פלטת בסיס').first.click()
-   page.locator('.recipe-workbench').wait_for()
+   open_direct(page)
    page.get_by_role('group',name='מחולל פרמטרי').get_by_role('button',name='משוואות').click()
    page.get_by_label('מידה להנעה',exact=True).select_option('t')
    page.get_by_label('משוואה',exact=True).fill('r5(sec.h/20)')
@@ -58,18 +59,17 @@ with tempfile.TemporaryDirectory() as td:
    page.get_by_role('group',name='מחולל פרמטרי').get_by_role('button',name='משוואות').click();page.get_by_label('מידה להנעה',exact=True).select_option('t')
    if os.environ.get('K27_SCREENSHOT'):page.screenshot(path=os.environ['K27_SCREENSHOT'])
    if proc:
-    page.get_by_role('button',name='כל המחברים').click()
-    page.get_by_role('button',name='מרכז מחברים PRO').click()
-    page.get_by_role('button',name='קטלוג מחברים').click()
-    page.get_by_role('searchbox',name='חיפוש במרכז מחברים').fill('base-plain')
-    page.locator('.cc-card').get_by_role('button',name='בחר צמתי יעד').click()
+    page.locator('.ph.back > button').click()
+    page.locator('.panel .cs-entry button').filter(has_text='ניהול מחברים').click()
+    page.locator('.cc-group').first.click()
+    page.locator('.cc-source select').select_option(label='בסיס עמוד בלי מקשחים · CAD')
     # explicit manual selection because this joint already has a user definition
     page.locator('.cc-table tbody tr').first.locator('input[type=checkbox]').check()
     page.get_by_role('button',name='בדיקה מקדימה').click()
     page.get_by_role('button',name='אשר החלה על 1 צמתים').wait_for(timeout=90000)
     page.get_by_role('button',name='אשר החלה על 1 צמתים').click();page.wait_for_timeout(700)
     page.get_by_role('button',name='סגור מרכז מחברים').click()
-    page.locator('.panel .list button').filter(has_text='בסיס עמוד בלי מקשחים').first.click()
+    page.locator('.panel .list button').filter(has_text='בסיס עמוד בלי מקשחים').first.click();open_direct(page)
     page.get_by_role('button',name='מבנה מתקדם').wait_for(timeout=45000)
     page.get_by_role('button',name='מבנה מתקדם').click()
     fr=page.frame_locator('.rw-cad-dialog iframe')

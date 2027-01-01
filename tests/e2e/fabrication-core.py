@@ -2,6 +2,7 @@
    restricted false flattening, tube inspection and stale revision protection."""
 import pathlib,os,tempfile,zipfile,json
 from playwright.sync_api import sync_playwright,expect
+from studio_helper import open_studio
 root=pathlib.Path.cwd()
 out=root/'docs/fabrication-core/screens'
 def btn(page,name):return page.get_by_role('button',name=name,exact=True)
@@ -14,10 +15,7 @@ def load(page,filename):
     fc.value.set_files(str(root/'examples'/filename))
     page.wait_for_timeout(400)
 def architect(page):
-    btn(page,'מחברים').click()
-    page.locator('.panel .list button').filter(has_text='RHS80x80x4').first.click()
-    page.get_by_role('button',name='KAYAN Architect',exact=False).click()
-    d=page.get_by_role('dialog',name='KAYAN Architect')
+    d=open_studio(page,'RHS80x80x4')
     expect(d.locator('.ap-shell')).to_be_visible()
     expect(d.locator('.ap-badge')).to_contain_text('גאומטריה עברה שער')
     btn(d,'תיק חלק מעובד').click()
@@ -38,7 +36,7 @@ with sync_playwright() as pw:
     page.keyboard.press('Escape');expect(d).not_to_be_visible()
     btn(page,'ייצור').click();expect(page.locator('.cr-panel')).to_be_visible()
     with tempfile.TemporaryDirectory() as td:
-        with page.expect_download() as dl:btn(page,'תיק ביקורת ZIP').click()
+        with page.expect_download() as dl:btn(page,'תיק פרויקט לביקורת ZIP').click()
         path=pathlib.Path(td)/'p.zip';dl.value.save_as(str(path))
         with zipfile.ZipFile(path) as z:
             assert z.testzip() is None

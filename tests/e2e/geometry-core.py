@@ -1,6 +1,7 @@
 """Real Chromium: slot generation, evidence, actual edit, contradiction, library export."""
 import os,pathlib,json,tempfile
 from playwright.sync_api import sync_playwright,expect
+from studio_helper import open_studio
 from profile_helper import choose_profile
 root=pathlib.Path.cwd()
 out=root/'docs/core/screens';out.mkdir(exist_ok=True)
@@ -16,11 +17,8 @@ with sync_playwright() as pw:
     page.goto((root/'dist-single/index.html').as_uri(),wait_until='load',timeout=90000)
     with page.expect_file_chooser() as fc:btn(page,'פתיחה').click()
     fc.value.set_files(str(root/'examples/geometry-core-start.k27'))
-    page.wait_for_timeout(500);btn(page,'מחברים').click()
-    page.locator('.panel .list button').filter(has_text='RHS80x80x4').first.click()
-    page.get_by_role('button',name='KAYAN Architect',exact=False).click()
-    d=page.get_by_role('dialog',name='KAYAN Architect')
-    btn(d,'Assembly PRO').click()
+    page.wait_for_timeout(500);d=open_studio(page,'RHS80x80x4')
+    btn(d,'הרכבה וקשרים').click()
     expect(d.locator('.ap-shell')).to_be_visible()
     d.get_by_role('button',name='דוגמת חריץ',exact=False).click()
     expect(d.locator('.ap-badge')).to_contain_text('גאומטריה עברה שער')
@@ -53,7 +51,7 @@ with sync_playwright() as pw:
     shot(page,'KAYAN-6.0-04-conflict.jpg')
     btn(d,'בטל עריכת טיוטה').click()
     expect(d.locator('.ap-badge')).to_contain_text('גאומטריה עברה שער')
-    btn(d,'עיבוד חומר').click()
+    btn(d.locator('.core-tabs'),'עיבוד חומר').click()
     choose_profile(d,'חתך מבחן מחובר','RHS100x100x5')
     btn(d,'בדוק שינוי חתך').click()
     expect(d.locator('.ap-trialbar')).to_be_visible()

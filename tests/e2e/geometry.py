@@ -1,6 +1,7 @@
 """Real browser integration test for unified 4-view workspace, run from repo root."""
 import pathlib, os, json, tempfile
 from playwright.sync_api import sync_playwright,expect
+from studio_helper import open_studio,open_study,load_source,advanced_drawing
 root=pathlib.Path.cwd()
 out=pathlib.Path(os.environ.get('KAYAN_SCREEN_DIR',str(root.parent.parent/'deliverables')))
 out.mkdir(exist_ok=True,parents=True)
@@ -15,11 +16,8 @@ with sync_playwright() as pw:
     page.goto((root/'dist-single/index.html').as_uri(),wait_until='load',timeout=90000)
     with page.expect_file_chooser() as fc:btn(page,'פתיחה').click()
     fc.value.set_files(str(root/'examples/architect.k27'));page.wait_for_timeout(500)
-    btn(page,'מחברים').click();page.locator('.panel .list button').filter(has_text='IPE300').first.click()
-    page.get_by_role('button',name='KAYAN Architect',exact=False).click()
-    d=page.get_by_role('dialog',name='KAYAN Architect');expect(d.locator('.gw-grid')).to_be_visible(timeout=30000)
-    btn(d,'מקורות וספרייה').click()
-    d.locator('.arc-catalog button').filter(has_text='פלטות אגף ופלטת גוף').filter(has_text='מתכון פרמטרי').first.click()
+    d=open_studio(page,'IPE300')
+    load_source(d,'tpl:flangePlates');btn(d,'4 מבטים').click();expect(d.locator('.gw-grid')).to_be_visible(timeout=30000)
     expect(d.locator('.arc-status')).to_contain_text('טיוטה עברה שער בנייה',timeout=30000)
     expect(d.locator('.gw-projection')).to_have_count(3)
     expect(d.locator('.gw-3d canvas')).to_be_visible(timeout=30000)
@@ -53,10 +51,10 @@ with sync_playwright() as pw:
         page.mouse.move(bb['x']+bb['width']/2,bb['y']+bb['height']/2);page.mouse.down();page.mouse.move(bb['x']+bb['width']/2+30,bb['y']+bb['height']/2+35,steps=8);page.mouse.up()
     shot(page,'KAYAN-1.2-03-constraint-result.jpg')
     # Confirm existing dimensions/equation editor remains available.
-    btn(d,'מידות ועריכה').click();expect(d.locator('.vs-svg')).to_be_visible()
+    advanced_drawing(d)
     expect(d.locator('.vs-fields')).to_contain_text('עובי פלטה')
     btn(d,'4 מבטים').click()
-    btn(d,'חיפוש ותיקון').click();btn(d,'בדוק רק את הטיוטה').click()
+    open_study(d);btn(d,'בדוק רק את הטיוטה').click()
     expect(d.locator('.arc-content')).to_contain_text('1 מתוך 1 עברו',timeout=90000)
     print('PASS',d.locator('.arc-kpis').all_text_contents(),flush=True)
     with tempfile.TemporaryDirectory() as td:

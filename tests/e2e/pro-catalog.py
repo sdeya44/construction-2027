@@ -1,4 +1,4 @@
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright,expect
 from pathlib import Path
 import os
 with sync_playwright() as p:
@@ -13,19 +13,24 @@ with sync_playwright() as p:
  buttons=page.get_by_role('button',name='מחברים',exact=True)
  print('joints nav:',buttons.count(),flush=True)
  if buttons.count(): buttons.first.click()
- page.get_by_role('button',name='מרכז מחברים PRO').click(timeout=12000)
- page.get_by_role('button',name='קטלוג מחברים').click()
- print('catalog cards:',page.locator('.cc-card').count(),flush=True)
- assert page.locator('.cc-card').count()==133
- page.get_by_role('checkbox',name='בעלי מסלול שילוב במודל').check()
- assert page.locator('.cc-card').count()==50
- page.get_by_role('searchbox',name='חיפוש במרכז מחברים').fill('bc-ep-both')
- assert page.locator('.cc-card').count()==1
+ page.locator('.panel .cs-entry button').filter(has_text='ניהול מחברים').click(timeout=12000)
+ center=page.get_by_role('dialog',name='מרכז מחברים');expect(center).to_be_visible()
+ # An empty project still opens management, and leads to the one library.
+ expect(center.locator('.cc-groups')).to_contain_text('לא נמצאו קבוצות')
+ center.get_by_role('button',name='ספריית מחברים',exact=True).click();expect(center).not_to_be_visible()
+ lib=page.get_by_role('region',name='ספריית המחברים');expect(lib).to_be_visible()
+ source=lib.get_by_label('מקור המחבר');count=lib.locator('.cs-catalog-count');cards=lib.locator('.cs-catalog-card')
+ # The library opens on a sample junction, showing what fits it. The whole collection is one choice away.
+ lib.get_by_label('התאמה למפגש').select_option('all')
+ source.select_option('cad');expect(count).to_contain_text('143 מחברים')
+ more=lib.get_by_role('button',name='הצג עוד')
+ while more.count():more.click()
+ expect(cards).to_have_count(143)
+ lib.get_by_label('חיפוש מחבר מאוחד').fill('bc-ep-both');expect(cards).to_have_count(1)
  print('catalog filter works',flush=True)
- page.get_by_role('button',name='פרטי חברה').click()
- assert page.get_by_text('עדיין אין סטנדרטים שמורים').is_visible()
- page.get_by_role('button',name='סגור מרכז מחברים').click()
- assert not page.get_by_role('dialog',name='מרכז מחברים').count()
+ lib.get_by_label('חיפוש מחבר מאוחד').fill('')
+ source.select_option('company');expect(cards).to_have_count(0);expect(count).to_contain_text('0 מחברים')
+ lib.get_by_role('button',name='סגירה',exact=True).click();expect(lib).not_to_be_visible()
  print('errors',errors,flush=True)
  assert not errors
  b.close()

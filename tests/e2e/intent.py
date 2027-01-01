@@ -2,6 +2,7 @@
 finite scenario search, real rendered candidate, accepted definition and saved library."""
 import os,pathlib,json,tempfile,re
 from playwright.sync_api import sync_playwright,expect
+from studio_helper import open_studio,open_study,four_views
 from profile_helper import choose_profile
 root=pathlib.Path.cwd()
 out=root/'docs/intent/screens';out.mkdir(exist_ok=True)
@@ -17,10 +18,8 @@ with sync_playwright() as pw:
     page.goto((root/'dist-single/index.html').as_uri(),wait_until='load',timeout=90000)
     with page.expect_file_chooser() as fc:btn(page,'פתיחה').click()
     fc.value.set_files(str(root/'examples/design-intent.k27'))
-    page.wait_for_timeout(500);btn(page,'מחברים').click();page.locator('.panel .list button').filter(has_text='IPE300').first.click()
-    page.get_by_role('button',name='KAYAN Architect',exact=False).click()
-    d=page.get_by_role('dialog',name='KAYAN Architect')
-    btn(d,'יצירה מכוונת תכנון').click()
+    page.wait_for_timeout(500);d=open_studio(page,'IPE300')
+    btn(d,'התאמה חכמה').click();btn(d,'צור לפי דרישות תכנון').click()
     txt=d.get_by_role('textbox',name='תיאור כוונת המחבר')
     original=txt.input_value();txt.fill(original+'; חריץ אלכסון')
     btn(d,'פענח דרישות').click();expect(d.get_by_role('alert')).to_contain_text('דרישה שאינה נתמכת')
@@ -58,9 +57,9 @@ with sync_playwright() as pw:
         choice=next(q['candidate']['choice'] for q in report['rows'] if q['candidate']['stiff'] and q['candidate']['rows']==3 and q['ok']);assert choice['endFits'] and any(q.get('relation') for q in choice['constraints'])
         btn(d,'פתח כטיוטה פרמטרית').click()
         expect(d.locator('.arc-status')).to_contain_text('טיוטה עברה שער בנייה',timeout=60000)
-        expect(d.locator('.gw-projection')).to_have_count(3)
+        four_views(d);expect(d.locator('.gw-projection')).to_have_count(3)
         shot(page,'KAYAN-3.0-04-in-editor.jpg')
-        btn(d,'חיפוש ותיקון').click();btn(d,'בדוק רק את הטיוטה').click()
+        open_study(d);btn(d,'בדוק רק את הטיוטה').click()
         expect(d.locator('.arc-content')).to_contain_text('1 מתוך 1 עברו',timeout=60000)
         with page.expect_download() as dl2:btn(d,'ייצא פרט').click()
         path2=pathlib.Path(td)/'intent.k27lib';dl2.value.save_as(str(path2));data=json.loads(path2.read_text())['items'][0]

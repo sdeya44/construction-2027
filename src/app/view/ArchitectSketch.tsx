@@ -89,7 +89,7 @@ export function ArchitectSketch({model,j,draft,scope,component,selectedPhysical,
  const compPlate=component?.k==='plate'?plates.find(p=>owns(component,p.key)):component?.k==='bolts'?plates.find(p=>component.on===p.key+'+'||component.on===p.key+'-'):undefined;
  const physical=plates.find(p=>p.id===selectedPhysical||p.key===selectedPhysical);
  const p=compPlate??physical??plates.find(q=>q.id===selectedId)??plates[0],owner=ownerOfPlate(p,draft),plateComp=owner?.k==='plate'?owner:undefined,boltComp=component?.k==='bolts'?component:undefined;
- useEffect(()=>{setNoteId('');setPending(undefined);setSourcePath(undefined);setActiveId('')},[component?.id,p?.key]);
+ useEffect(()=>{setNoteId('');setPending(undefined);setSourcePath(undefined);/* אחרי הוספת אילוץ נבחר האילוץ, והמידה שעליה הוא חל נשארת מוצגת */setActiveId(id=>!component&&p&&id.startsWith(p.key+':')?id:'')},[component?.id,p?.key]);
  const f=useMemo(()=>frameFor(j,p),[j,p]);
  const bounds=p&&plateBounds(p),sView=view(j.site.sec);
  const half=Math.max(1,bounds?bounds.x1-bounds.x0:150,bounds?bounds.y1-bounds.y0:150);

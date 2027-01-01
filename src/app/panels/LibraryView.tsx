@@ -47,6 +47,8 @@ export function LibraryView({v}:{v:LibView}){
  const entries=useMemo(()=>connectionCatalog(company),[company]);
  const cur=entries.find(e=>e.key===picked),j=base.joint,choice=cur&&j?cur.choiceAt(j.site):null,archived=!!cur&&isArchived(prefs,cur.key);
  const context=useMemo(()=>base.id&&j?{local:base.local,id:base.id,site:j.site}:undefined,[base,j]);
+ /* הפרט שכבר מוחל בצומת: לפי שם ההגדרה, ואם אין לה שם לפי הסוג */
+ const inUse=j?.type?(j.choice?.label&&entries.find(e=>e.name===j.choice!.label)?.key)||'type:'+j.type.key:undefined;
  const remove=()=>{if(!cur||cur.source!=='company')return;if(!window.confirm('למחוק את פרט החברה מהספרייה ומהפרויקט הנוכחי? הגדרות שכבר הוחלו בצמתים ועותקים בקובצי פרויקט קודמים לא יימחקו.'))return;updateCatalogPrefs(changeCuration(prefs,cur.key,'archive'),'הפרט הוסר מהספרייה');deleteLibrary(cur.key.slice(4));P('')};
  const duplicate=()=>{if(!cur||archived)return;const own=cur.source==='company'?company.find(x=>x.id===cur.key.slice(4)):undefined;if(own){const copy={...structuredClone(own),id:uid('lib'),name:own.name+' (עותק)'};saveDetail(copy);P('lib:'+copy.id);return}if(choice){open({...structuredClone(choice),label:cur.name+' (עותק)'})}};
  const backupPrefs=()=>exportCuration(prefs);
@@ -66,7 +68,8 @@ export function LibraryView({v}:{v:LibView}){
  <div className="cs-company-tools"><h3>פרטי החברה</h3><Btn small disabled={!company.length} onClick={()=>exportLibrary(company)}>ייצוא ספרייה</Btn><Btn small onClick={()=>void importLibrary().then(a=>{if(a)toast('נוספו '+a.n+' הגדרות · נפסלו '+a.bad)}).catch(e=>E(e.message))}>ייבוא ספרייה</Btn><details><summary>גיבוי העדפות הספרייה</summary><div><Btn small onClick={backupPrefs}>ייצוא העדפות</Btn><Btn small onClick={()=>void restorePrefs()}>ייבוא העדפות</Btn></div><p className="note">העדפות נפרדות מהגדרות המחברים.</p></details><details><summary>ייבוא מהשירות הישן</summary><Btn small disabled={loading} onClick={()=>void loadPersonal()}>{loading?'טוען…':'טען פרטי משתמש'}</Btn>{own.map(o=><div key={o.id}><span>{o.name}</span><Btn small disabled={!connType('s.lib.'+o.base)} onClick={()=>void importOwn(o)}>ייבא</Btn></div>)}</details>{error&&<p className="bad-t">{error}</p>}</div>
  </aside>
  <main className="lib-m"><header className="cs-library-head"><div><h2>{KIND_LABEL[r.a]} אל {KIND_LABEL[r.b]}</h2><p>{r.name} · {v.jointId?'צומת בפרויקט':'סביבת ניסיון עצמאית, אינה משנה את הפרויקט'}</p></div><Btn kind="main" disabled={!j} onClick={()=>open({type:'custom',label:'מחבר חדש',params:{gap:10}})}>+ מחבר חדש</Btn></header>
- <CatalogBrowser manage key={v.rel+'|'+v.pa+'|'+v.pb+'|'+v.jointId} company={company} site={j?.site} preview={context} selected={picked} onPick={e=>P(e.key)}/>
+ {j?<CatalogBrowser manage key={v.rel+'|'+v.pa+'|'+v.pb+'|'+v.jointId} company={company} site={j.site} preview={context} current={v.jointId?inUse:undefined} selected={picked} onPick={e=>P(e.key)}/>
+ :<div className="alert" role="status"><b>אין עדיין פרט מוכן לסידור הזה</b><p>התוכנה אינה מזהה צומת בין האלמנטים האלה בפרופילים שנבחרו, ולכן אין למה להתאים מחבר. בחר סידור או פרופילים אחרים.</p></div>}
  </main>
  <aside className="lib-d"><div className="lib-b"><CatalogDetail entry={cur} context={context} choice={choice??null} onLoad={()=>{if(cur&&choice)open(choice,cur.source==='company'?cur.key.slice(4):undefined)}} onDuplicate={duplicate} onDelete={remove}/></div></aside>
  </section>

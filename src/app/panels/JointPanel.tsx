@@ -96,7 +96,6 @@ function DetailTab({ j }: { j: JointState }) {
   const prefs=useCuration(),own = useStore((s) => s.p.joints[j.id]), s = j.site, types = typesFor(j.family).filter((t) => t.key !== 'custom' && !isStudio(t.key)&&!isArchived(prefs,'type:'+t.key)), free = typesFor(j.family).find((t) => t.key === 'custom'), tpls = TEMPLATES.filter((t) => t.families.includes(j.family)&&!isArchived(prefs,'tpl:'+t.key)), lib = useLibrary().filter((x) => x.family === j.family&&!isArchived(prefs,'lib:'+x.id)), edited = A.current(j.id);
   const fit = <T extends { fits: (x: typeof s) => string | null }>(l: T[]) => l.filter((t) => !t.fits(s)), unfit = [...types, ...tpls].filter((t) => t.fits(s));
   return <>
-    <Composition j={j} edited={edited} />
     {j.type && !isStudio(j.type.key) && <Section title="מידות">
       {j.tuned && <p className="note">התוכנה שינתה {Object.keys(j.tuned).map((k) => j.type!.params.find((d) => d.key === k)?.label ?? k).join(', ')} כדי למנוע התנגשות.</p>}
       <ParamFields j={j} ed={A.jointEditor(j.id)} own={own} />

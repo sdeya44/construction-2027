@@ -35,11 +35,9 @@ with tempfile.TemporaryDirectory() as td:
     with page.expect_file_chooser() as fc:page.get_by_role('button',name='פתיחה',exact=True).click()
     fc.value.set_files(str(fixture_file));page.wait_for_timeout(1100)
     page.get_by_role('button',name='מחברים',exact=True).click()
-    page.get_by_role('button',name='מרכז מחברים PRO').click()
-    page.get_by_role('button',name='קטלוג מחברים').click()
-    page.get_by_role('searchbox',name='חיפוש במרכז מחברים').fill('base-plain')
-    card=page.locator('.cc-card');assert card.count()==1
-    card.get_by_role('button',name='בחר צמתי יעד').click()
+    page.locator('.panel .cs-entry button').filter(has_text='ניהול מחברים').click()
+    page.locator('.cc-group').first.click()
+    page.locator('.cc-source select').select_option(label='בסיס עמוד בלי מקשחים · CAD')
     page.get_by_role('checkbox',name='כל הצמתים המתאימים בפרויקט, גם בפרופילים שונים').check()
     page.get_by_role('button',name='בחר ללא עריכה פרטנית').click()
     assert page.get_by_text('3 נבחרו',exact=True).is_visible()
@@ -51,7 +49,7 @@ with tempfile.TemporaryDirectory() as td:
     assert 'צלעות' in page.locator('.cc-table tbody tr').filter(has_text='c3:a').inner_text()
     page.get_by_role('button',name='סגור מרכז מחברים').click()
     page.get_by_role('button',name='ביטול',exact=True).first.click();page.wait_for_timeout(850)
-    page.get_by_role('button',name='מרכז מחברים PRO').click();page.locator('.cc-group').first.click()
+    page.locator('.panel .cs-entry button').filter(has_text='ניהול מחברים').click();page.locator('.cc-group').first.click()
     assert 'בסיס עמוד בלי מקשחים' not in page.locator('.cc-table tbody tr').filter(has_text='c0:a').inner_text()
     assert not errors, errors
     print('PASS: actual CAD, preview, multi-profile, exception, undo',flush=True)

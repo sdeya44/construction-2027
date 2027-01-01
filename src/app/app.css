@@ -527,7 +527,7 @@ dialog:has(.sl-workspace){width:min(1390px,96vw);max-width:96vw}
 .cs-archive-note{background:#f1f5f8;border:1px solid #d4e2e9;color:#355b70;border-radius:7px;padding:10px 12px;font-size:13px}
 .cs-star{color:#af7800!important;font-size:15px!important;float:inline-end}
 .cs-state-archive{color:#836229;font-weight:600}
-.cs-state-manual{color:#23698d;font-weight:600}
+.cs-state-manual,.cs-state-current{color:#23698d;font-weight:600}
 .cs-curation-box{display:grid;gap:8px;padding-top:10px;border-top:1px solid var(--line);margin-top:10px}
 .cs-curation-box>.btn{width:100%}
 .cs-curation-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}

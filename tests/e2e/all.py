@@ -7,7 +7,7 @@ import argparse, concurrent.futures as cf, os, pathlib, subprocess, sys, tempfil
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CAD = {'connector.mjs', 'pro-cad.py'}
-NOT_TESTS = {'all.py', 'profile_helper.py', 'shell.mjs'}
+NOT_TESTS = {'all.py', 'profile_helper.py', 'studio_helper.py', 'shell.mjs'}
 
 
 def chromium():
@@ -31,7 +31,8 @@ def run(f, env, logs):
 def main():
     a = argparse.ArgumentParser(); a.add_argument('-j', type=int, default=3); a.add_argument('--logs'); a.add_argument('names', nargs='*'); a = a.parse_args()
     logs = pathlib.Path(a.logs or tempfile.mkdtemp(prefix='k27-e2e-')).resolve(); logs.mkdir(parents=True, exist_ok=True); chrome = chromium()
-    env = dict({'PY': sys.executable}, **os.environ, CHROMIUM_EXECUTABLE=chrome, KAYAN_CHROMIUM=chrome, LC_ALL='C.UTF-8', PYTHONIOENCODING='utf-8'); cad = (ROOT / 'engine/connector').is_dir()
+    env = {'PY': sys.executable, **os.environ, 'CHROMIUM_EXECUTABLE': chrome, 'KAYAN_CHROMIUM': chrome, 'LC_ALL': 'C.UTF-8', 'PYTHONIOENCODING': 'utf-8'}; cad = (ROOT / 'engine/connector').is_dir()
+    if cad: env.setdefault('K27_CAD', '1')  # החלק של pro-recipes שעובר דרך המחולל
     files = sorted((f for f in pathlib.Path(__file__).parent.iterdir() if f.suffix in ('.py', '.mjs') and f.name not in NOT_TESTS and (not a.names or any(n in f.name for n in a.names))), key=lambda f: -f.stat().st_size)
     skip = [f for f in files if f.name in CAD and not cad]; bad = []
     for f in skip: print(f'SKIP {f.name}: engine/connector אינו מותקן', flush=True)

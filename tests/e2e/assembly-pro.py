@@ -2,6 +2,7 @@
 geometry relation creation, undo, checked export, library and project application."""
 import os,pathlib,json,tempfile,re
 from playwright.sync_api import sync_playwright,expect
+from studio_helper import open_studio
 from profile_helper import choose_profile
 root=pathlib.Path.cwd()
 out=root/'docs/assembly/screens';out.mkdir(exist_ok=True)
@@ -17,10 +18,8 @@ with sync_playwright() as pw:
     page.goto((root/'dist-single/index.html').as_uri(),wait_until='load',timeout=90000)
     with page.expect_file_chooser() as fc:btn(page,'פתיחה').click()
     fc.value.set_files(str(root/'examples/assembly-pro-start.k27'))
-    page.wait_for_timeout(500);btn(page,'מחברים').click();page.locator('.panel .list button').filter(has_text='IPE300').first.click()
-    page.get_by_role('button',name='KAYAN Architect',exact=False).click()
-    d=page.get_by_role('dialog',name='KAYAN Architect')
-    btn(d,'Assembly PRO').click()
+    page.wait_for_timeout(500);d=open_studio(page,'IPE300')
+    btn(d,'הרכבה וקשרים').click()
     expect(d.locator('.ap-shell')).to_be_visible()
     shot(page,'KAYAN-4.0-01-workspace.jpg')
     d.get_by_role('button',name='דוגמת אגפים',exact=False).click()
@@ -29,7 +28,7 @@ with sync_playwright() as pw:
     expect(d.locator('.ap-stat').nth(0).locator('b')).to_have_text('7')
     expect(d.locator('.ap-stat').nth(1).locator('b')).to_have_text('16')
     assert not errors,errors
-    d.locator('.ap-relationbar button').nth(2).click()
+    d.locator('.ap-relationbar [data-relation-status]').nth(2).click()
     expect(d.locator('.gw-projection')).to_have_count(3)
     expect(d.locator('.gw-projection [data-ref]').first).to_be_visible()
     shot(page,'KAYAN-4.0-02-coupled.jpg')
@@ -44,27 +43,37 @@ with sync_playwright() as pw:
     shot(page,'KAYAN-4.0-03-relation.jpg')
     btn(d,'צור קשר').click();expect(btn(d,'החל קשר')).to_be_enabled(timeout=90000);btn(d,'החל קשר').click()
     expect(d.locator('.ap-badge')).to_contain_text('גאומטריה עברה שער')
-    expect(d.locator('.ap-relationbar button')).to_have_count(7)
+    expect(d.locator('.ap-relationbar [data-relation-status]')).to_have_count(7)
     # Profile scenario is actually rebuilt and original draft stays intact.
     choose_profile(d,'חתך מבחן מחובר','IPE330')
     btn(d,'בדוק שינוי חתך').click()
     expect(d.locator('.ap-trialbar')).to_be_visible()
     expect(d.locator('.ap-badge')).to_contain_text('גאומטריה עברה שער')
     expect(d.locator('.ap-solver b')).to_have_text('6 / 6')
-    d.locator('.ap-relationbar button').nth(2).click()
+    d.locator('.ap-relationbar [data-relation-status]').nth(2).click()
     expect(d.get_by_text('330 / 330 mm',exact=True).first).to_be_visible()
     shot(page,'KAYAN-4.0-04-profile.jpg')
     btn(d,'חזור לצומת האמיתי').click()
-    # Alter reciprocal requirement, force a known contradiction, and undo.
-    # Select pair rule and use its edit action from the geometry list.
+    # Alter reciprocal requirement to a known contradiction. It is tried on a copy, and the draft stays solved.
+    revision=d.locator('.arc-revision').inner_text()
     pair=d.locator('.gw-rule').filter(has_text='מרווח פלטות לפי גובה הקורה').first
     pair.get_by_role('button',name='ערוך',exact=True).click()
-    eq=d.get_by_role('textbox',name='משוואת היסט חתום',exact=True)
-    eq.fill('h+40');eq.press('Enter')
-    expect(d.locator('.ap-badge')).to_contain_text('טיוטה חסומה')
-    expect(d.locator('.ap-solver b')).to_have_text('חסום')
+    editor=d.get_by_role('region',name='עורך קשר חזותי');expect(editor).to_be_visible()
+    btn(editor,'ערוך משוואת היעד').click()
+    editor.get_by_label('היסט גאומטרי',exact=True).fill('h+40')
+    btn(editor,'צור קשר').click()
+    expect(editor.locator('.vc-trial.bad')).to_contain_text('הטיוטה לא שונתה',timeout=90000)
+    expect(btn(editor,'החל קשר')).to_have_count(0)
     shot(page,'KAYAN-4.0-05-conflict.jpg')
+    btn(editor,'סגור ללא שינוי').click()
+    expect(d.locator('.arc-revision')).to_have_text(revision)
+    expect(d.locator('.ap-solver b')).to_have_text('6 / 6')
+    expect(d.locator('.ap-badge')).to_contain_text('גאומטריה עברה שער')
+    # Undo and redo of the accepted relation.
     d.get_by_role('button',name='בטל עריכת טיוטה').click()
+    expect(d.locator('.ap-relationbar [data-relation-status]')).to_have_count(6)
+    d.get_by_role('button',name='חזור על עריכה').click()
+    expect(d.locator('.ap-relationbar [data-relation-status]')).to_have_count(7)
     expect(d.locator('.ap-badge')).to_contain_text('גאומטריה עברה שער')
     # Save via existing checked path.
     btn(d,'בדוק לשמירה בספרייה').click()

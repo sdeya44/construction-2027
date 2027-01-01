@@ -2,6 +2,7 @@
 blocked holdout, evidence export, application, persistent domain predicates."""
 import json,os,pathlib,tempfile
 from playwright.sync_api import sync_playwright,expect
+from studio_helper import open_studio,open_direct,open_lab,check_and_apply
 from profile_helper import choose_profile
 root=pathlib.Path.cwd()
 with tempfile.TemporaryDirectory() as td,sync_playwright() as pw:
@@ -12,11 +13,8 @@ with tempfile.TemporaryDirectory() as td,sync_playwright() as pw:
  page.goto((root/'dist-single/index.html').as_uri(),wait_until='load',timeout=90000);page.wait_for_timeout(800)
  with page.expect_file_chooser() as fc:page.get_by_role('button',name='פתיחה',exact=True).click()
  fc.value.set_files(str(root/'examples/rule-foundry.k27'));page.wait_for_timeout(700)
- page.get_by_role('button',name='מחברים',exact=True).click()
- page.locator('.panel .list button').filter(has_text='פלטת בסיס').first.click()
- page.locator('.recipe-workbench').wait_for()
- page.get_by_role('button',name='גילוי חוק פרמטרי').click()
- dlg=page.get_by_role('dialog',name='גילוי חוק פרמטרי')
+ d=open_studio(page,'פלטת בסיס')
+ dlg=open_lab(d,'גלה משוואה למידה','גילוי חוק פרמטרי')
  expect(dlg).to_be_visible()
  dlg.get_by_role('button',name='טען הדגמת למידה').click()
  expect(dlg.locator('.sl-summary > div').first).to_contain_text('33')
@@ -25,7 +23,7 @@ with tempfile.TemporaryDirectory() as td,sync_playwright() as pw:
  expect(dlg.locator('.rf-formula h3')).to_have_text('sec.h+200')
  expect(dlg.locator('.sl-summary > div').nth(2)).to_contain_text('3 / 3')
  expect(dlg.locator('.rf-replays tbody tr')).to_have_count(6)
- expect(dlg.get_by_role('button',name='החל חוק מאומת')).to_be_enabled()
+ expect(dlg.get_by_role('button',name='קבל לטיוטה')).to_be_enabled()
  dlg.get_by_role('button',name='בחר אימות HEB450').click()
  expect(dlg.locator('.rf-replays tbody tr.selected')).to_contain_text('650')
  if os.environ.get('K27_SCREENSHOT'):page.screenshot(path=os.environ['K27_SCREENSHOT'])
@@ -41,7 +39,7 @@ with tempfile.TemporaryDirectory() as td,sync_playwright() as pw:
  choose_profile(dlg,'חתך אימות 3','HEB500')
  dlg.get_by_role('button',name='גלה ואמת חוק').click()
  expect(dlg.get_by_text('החוק לא אושר',exact=True)).to_be_visible(timeout=90000)
- expect(dlg.get_by_role('button',name='החל חוק מאומת')).to_be_disabled()
+ expect(dlg.get_by_role('button',name='קבל לטיוטה')).to_be_disabled()
  second=evidence('fail')
  assert second['fit']['best']['expression']==first['fit']['best']['expression']
  assert not second['applicable'] and not second['replays'][-1]['ok'] and 'definition' not in second
@@ -50,8 +48,10 @@ with tempfile.TemporaryDirectory() as td,sync_playwright() as pw:
  dlg.get_by_role('button',name='טען הדגמת למידה').click()
  dlg.get_by_role('button',name='גלה ואמת חוק').click()
  expect(dlg.get_by_text('החוק עבר אימות גאומטרי',exact=True)).to_be_visible(timeout=90000)
- dlg.get_by_role('button',name='החל חוק מאומת').click()
+ dlg.get_by_role('button',name='קבל לטיוטה').click()
  expect(dlg).not_to_be_visible(timeout=90000)
+ # Accepted into the draft only; the project changes through the studio's own gate.
+ check_and_apply(d);open_direct(page)
  page.wait_for_timeout(700)
  page.get_by_role('group',name='מחולל פרמטרי').get_by_role('button',name='אילוצים').click()
  expect(page.locator('.rw-constraint')).to_have_count(6)

@@ -1,6 +1,7 @@
 """Author a fourth hole via actual visual operation form, verify, screenshot."""
 import pathlib,os
 from playwright.sync_api import sync_playwright,expect
+from studio_helper import open_studio
 root=pathlib.Path.cwd()
 def btn(q,n):return q.get_by_role('button',name=n,exact=True)
 with sync_playwright() as pw:
@@ -11,8 +12,7 @@ with sync_playwright() as pw:
  page.goto((root/'dist-single/index.html').as_uri(),wait_until='load',timeout=90000)
  with page.expect_file_chooser() as fc:btn(page,'פתיחה').click()
  fc.value.set_files(str(root/'examples/geometry-core-plate.k27'))
- page.wait_for_timeout(500);btn(page,'מחברים').click();page.locator('.panel .list button').filter(has_text='RHS80x80x4').first.click();page.get_by_role('button',name='KAYAN Architect',exact=False).click()
- d=page.get_by_role('dialog',name='KAYAN Architect');expect(d.locator('.ap-shell')).to_be_visible()
+ page.wait_for_timeout(500);d=open_studio(page,'RHS80x80x4');expect(d.locator('.ap-shell')).to_be_visible()
  expect(d.locator('.ap-badge')).to_contain_text('גאומטריה עברה שער')
  btn(d,'+ פעולה').click()
  d.get_by_role('combobox',name='סוג פעולת חיתוך').select_option('round')

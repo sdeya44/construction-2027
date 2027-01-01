@@ -1,6 +1,7 @@
 """Acceptance test of the actual browser interface, no mocked geometry."""
 import os,json,pathlib,tempfile
 from playwright.sync_api import sync_playwright, expect
+from studio_helper import open_studio,open_direct,open_lab,check_and_apply
 root=pathlib.Path.cwd()
 with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_EXECUTABLE'),headless=True,args=['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
@@ -13,11 +14,8 @@ with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
  page.wait_for_timeout(900)
  with page.expect_file_chooser() as fc:page.get_by_role('button',name='פתיחה',exact=True).click()
  fc.value.set_files(str(root/'examples/geometry-lab.k27'));page.wait_for_timeout(700)
- page.get_by_role('button',name='מחברים',exact=True).click()
- page.locator('.panel .list button').filter(has_text='פלטת בסיס').first.click()
- page.locator('.recipe-workbench').wait_for()
- page.get_by_role('button',name='מעבדת מחברים חכמה').click()
- lab=page.get_by_role('dialog',name='מעבדת מחברים חכמה')
+ d=open_studio(page,'פלטת בסיס')
+ lab=open_lab(d,'התאם מידות לדרישות','מעבדת מחברים חכמה')
  expect(lab).to_be_visible()
  lab.get_by_role('button',name='טען דוגמת עבודה').click()
  expect(lab.locator('.sl-summary')).to_contain_text('18')
@@ -39,10 +37,12 @@ with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
  if os.environ.get('K27_EVIDENCE'):pathlib.Path(os.environ['K27_EVIDENCE']).write_text(json.dumps(report,indent=2,ensure_ascii=False))
  print('PASS actual browser: 9 alternatives, 18 builds, 2 feasible, winner 8, actual HEB400 evidence, JSON export',flush=True)
  lab.get_by_role('button',name='בחר חלופה 1',exact=True).click()
- expect(lab.get_by_role('button',name='החל חלופה נבחרת')).to_be_disabled()
+ expect(lab.get_by_role('button',name='קבל לטיוטה')).to_be_disabled()
  lab.get_by_role('button',name='בחר חלופה 8',exact=True).click()
- lab.get_by_role('button',name='החל חלופה נבחרת').click()
+ lab.get_by_role('button',name='קבל לטיוטה').click()
  expect(lab).not_to_be_visible(timeout=90000)
+ # Accepted into the draft only; the project changes through the studio's own gate.
+ check_and_apply(d);open_direct(page)
  page.wait_for_timeout(800)
  page.get_by_role('group',name='מחולל פרמטרי').get_by_role('button',name='אילוצים').click()
  expect(page.locator('.rw-constraint')).to_have_count(3)

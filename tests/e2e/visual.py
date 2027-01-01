@@ -1,6 +1,7 @@
 """Actual offline UI: visual source selection, dimension links, edge constraint, save/apply."""
 import json,os,pathlib,tempfile
 from playwright.sync_api import sync_playwright,expect
+from studio_helper import open_studio,open_study,advanced_drawing
 from profile_helper import choose_profile
 root=pathlib.Path.cwd()
 out=pathlib.Path(os.environ.get('K27_SCREENSHOTS','docs/visual'));out.mkdir(parents=True,exist_ok=True)
@@ -31,9 +32,7 @@ with tempfile.TemporaryDirectory() as td,sync_playwright() as pw:
  page.goto((root/'dist-single/index.html').as_uri(),wait_until='load',timeout=90000)
  with page.expect_file_chooser() as fc:btn(page,'פתיחה').click()
  fc.value.set_files(str(root/'examples/architect.k27'));page.wait_for_timeout(500)
- btn(page,'מחברים').click();page.locator('.panel .list button').filter(has_text='IPE300').first.click()
- page.get_by_role('button',name='KAYAN Architect',exact=False).click()
- d=page.get_by_role('dialog',name='KAYAN Architect');btn(d,'שרטוט וקשרים').click();expect(d.locator('.vs-svg')).to_be_visible(timeout=30000)
+ d=open_studio(page,'IPE300');advanced_drawing(d)
  shot(page,'01-direct-drawing')
  btn(d,'+ מחבר חדש').click();expect(d.locator('.arc-object')).to_contain_text('מחבר חופשי חדש')
  name=d.get_by_label('שם הטיוטה',exact=True);name.fill('KAYAN | מחבר מתוך השרטוט');name.press('Tab')
@@ -72,7 +71,7 @@ with tempfile.TemporaryDirectory() as td,sync_playwright() as pw:
  expect(d.get_by_label('שנה מינימום מרחק שפה',exact=True)).to_have_value('25')
  shot(page,'04-edge-constraint')
  # Same recipe, two real joints and one profile scenario.
- btn(d,'חיפוש ותיקון').click();d.locator('.arc-targets label').filter(has_text='B2:a').locator('input').check()
+ open_study(d);d.locator('.arc-targets label').filter(has_text='B2:a').locator('input').check()
  d.locator('.arc-inspector .arc-panel-title').filter(has_text='חתכי מבחן').get_by_role('button',name='+',exact=True).click()
  choose_profile(d,'חתך מחובר 1','IPE240')
  btn(d,'בדוק רק את הטיוטה').click()

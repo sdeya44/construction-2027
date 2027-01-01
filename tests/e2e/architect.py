@@ -1,6 +1,7 @@
 """Browser acceptance of Architect on a two-joint project, offline HTML."""
 import json,os,pathlib,tempfile
 from playwright.sync_api import sync_playwright,expect
+from studio_helper import open_studio,open_study,open_lab,btn,write_formula
 from profile_helper import choose_profile
 root=pathlib.Path.cwd()
 with tempfile.TemporaryDirectory() as td,sync_playwright() as pw:
@@ -10,16 +11,15 @@ with tempfile.TemporaryDirectory() as td,sync_playwright() as pw:
  page.goto((root/'dist-single/index.html').as_uri(),wait_until='load',timeout=90000);page.wait_for_timeout(700)
  with page.expect_file_chooser() as fc:page.get_by_role('button',name='פתיחה',exact=True).click()
  fc.value.set_files(str(root/'examples/architect.k27'));page.wait_for_timeout(600)
- page.get_by_role('button',name='מחברים',exact=True).click()
- page.locator('.panel .list button').filter(has_text='IPE300').first.click()
- page.get_by_role('button',name='KAYAN Architect',exact=False).click()
- dlg=page.get_by_role('dialog',name='KAYAN Architect');expect(dlg).to_be_visible(timeout=30000)
+ dlg=open_studio(page,'IPE300');expect(dlg).to_be_visible(timeout=30000)
  dlg.locator('.vs-view-toggle').get_by_role('button',name='תלת־ממד',exact=True).click()
  expect(dlg.locator('.arc-canvas canvas')).to_be_visible(timeout=30000)
- dlg.get_by_role('button',name='מקורות וספרייה',exact=True).click()
- card=dlg.locator('.arc-catalog button').filter(has_text='GEN · זוג פלטות גוף · 8 / 2')
- expect(card).to_have_count(1)
- card.click()
+ lab=open_lab(dlg,'צור חלופות להרכב','מעבדת טופולוגיה')
+ lab.get_by_role('button',name='צור ובדוק חלופות').click()
+ row=lab.locator('.topo-table tbody tr').filter(has_text='זוג פלטות גוף').filter(has_text='8 / 2')
+ expect(row).to_have_count(1,timeout=90000);row.get_by_role('button').first.click()
+ lab.get_by_role('button',name='קבל לטיוטה').click();expect(lab).not_to_be_visible(timeout=60000)
+ btn(dlg,'עריכת המחבר').click()
  expect(dlg.locator('.arc-object')).to_contain_text('GEN · זוג פלטות גוף')
  expect(dlg.locator('.arc-status')).to_contain_text('טיוטה עברה שער בנייה',timeout=30000)
  dlg.locator('.arc-tree-list button').filter(has_text='tp').first.click()
@@ -32,9 +32,9 @@ with tempfile.TemporaryDirectory() as td,sync_playwright() as pw:
  expect(inp).to_have_value('8')
  dlg.get_by_role('button',name='חזור על עריכה',exact=True).click()
  expect(inp).to_have_value('12')
- dlg.get_by_role('button',name='מפת קשרים',exact=True).click()
+ dlg.get_by_role('button',name='מפת תלות',exact=True).click()
  expect(dlg.locator('.arc-graph-diagram svg path').first).to_be_visible()
- dlg.get_by_role('button',name='הרכבה ועיצוב',exact=True).click()
+ dlg.get_by_role('button',name='שרטוט ורכיבים',exact=True).click()
  dlg.locator('.vs-view-toggle').get_by_role('button',name='תלת־ממד',exact=True).click()
  dlg.get_by_role('button',name='שקיפות',exact=True).click()
  expect(dlg.get_by_role('button',name='שקיפות',exact=True)).to_have_attribute('aria-pressed','true')
@@ -48,12 +48,12 @@ with tempfile.TemporaryDirectory() as td,sync_playwright() as pw:
  if os.environ.get('K27_SCREENSHOT'):page.screenshot(path=os.environ['K27_SCREENSHOT'])
  print('PASS interactive actual 3D, library-loaded editable custom, live graph, draft variable edit and undo/redo',flush=True)
  # Select two actual targets and one scenario, then test an impossible shared goal.
- dlg.get_by_role('button',name='חיפוש ותיקון',exact=True).click()
+ open_study(dlg)
  dlg.locator('.arc-targets label').filter(has_text='B2:a').locator('input').check()
  dlg.locator('.arc-inspector .arc-panel-title').filter(has_text='חתכי מבחן').get_by_role('button',name='+',exact=True).click()
  choose_profile(dlg,'חתך מחובר 1','IPE240')
  dlg.locator('.arc-inspector .arc-panel-title').filter(has_text='דרישות משותפות').get_by_role('button',name='+',exact=True).click()
- inp=dlg.get_by_role('textbox',name='מדד 1',exact=True);inp.fill('plate.grossKg');inp.press('Tab')
+ write_formula(dlg,'מדד 1','plate.grossKg')
  dlg.get_by_label('יחס 1',exact=True).select_option('<=')
  inp=dlg.get_by_role('textbox',name='יעד 1',exact=True);inp.fill('0.1');inp.press('Tab')
  dlg.get_by_role('button',name='בדוק רק את הטיוטה',exact=True).click()
