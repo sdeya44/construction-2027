@@ -42,6 +42,10 @@ describe('קשירה במפתח השני, תמיכות וקווי תלייה ב�
     const taller = derive(shed({ ...big, girt: 'Z260x67x24x3', girtStep: 1900 })); expect(taller.issues.filter((i) => i.code === 'CLASH').map((i) => i.message)).toEqual([]);
   }, 60000);
   it('עמודי החזית: התמיכה היא בחירה נפרדת', () => { expect(ids(m, /\/FP/).length).toBeGreaterThan(0); const n = derive(shed({ ...big, flyPost: 'no' })); expect(ids(n, /\/FP/)).toEqual([]); expect(ids(n, /\/FC/).length).toBe(ids(m, /\/FC/).length); }, 60000);
+  it('מוט לחיצה גבוה בקיר מתרחק ממוט התמיכה של העמוד. עד 180 מ"מ המקום לא השתנה', () => {
+    const run = (strut: string) => { const m = derive(shed({ ...big, strut })), bs = m.elems.filter((e) => e.id.includes('/BS')); return { z: bs[0]!.a.z, hits: m.issues.filter((i) => i.code === 'CLASH' && bs.some((e) => i.message.includes(e.profile)) && i.message.includes('תמיכה')) }; };
+    const a = run('HEA180'), b = run('HEB180'), c = run('HEB200'); expect(b.z).toBe(a.z); expect(a.z - c.z).toBeCloseTo(10, 3); expect(c.hits).toEqual([]);
+  });
 });
 describe('הצירוף המקביל ללחץ המקומי', () => {
   const W = 'רוח X−, סימני גג +−, לחץ פנימי -0.3', L = 'רוח X−, לחץ מקומי לפי השטח העמוס, סימני גג +−, לחץ פנימי -0.3', c = (id: string, text: string, kind = 'uls') => ({ id, kind, text });

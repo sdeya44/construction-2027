@@ -52,7 +52,7 @@ export interface AnalysisModel {
   /** רצועת העמסה לכל רכיב. n: ניצב החוצה. loc: מערכת המבנה, לחלוקה לאזורי רוח. */
   areas: { surface: string; side: string; kind: 'roof' | 'wall'; element: string; object: string; n: Axis; width: number; from: Axis; to: Axis }[];
   /** צורות שיש להן אזורי רוח בתקן */
-  shapes: { object: string; shape: 'gable'; span: number; length: number; ridge: number; eave: number; slope: number; ax: Axis; ay: Axis; /** פתחים שקובעים את הלחץ הפנימי, 7.2.9 */ open?: Openings; /** גג פתוח, 7.3 */ canopy?: Canopy }[];
+  shapes: { object: string; shape: 'gable'; span: number; length: number; ridge: number; eave: number; slope: number; ax: Axis; ay: Axis; /** פתחים שקובעים את הלחץ הפנימי, 7.2.9 */ open?: Openings; /** חיכוך הרוח במבנה סגור, רק כשהתקן דורש אותו */ cfr?: number; /** גג פתוח, 7.3 */ canopy?: Canopy }[];
   noWind: string[];
   /** ax, ay: צירי המבנה שהעמוד שייך לו. סטיית העמודים פועלת בכיווני המבנה ולא בצירי העולם. */
   columns: { member: string; top: string; bottom: string; height: number; ax: Axis; ay: Axis }[];
@@ -62,6 +62,11 @@ export interface Canopy { kind: 'duo' | 'mono'; plan: [number, number, number, n
 export interface Built { model: AnalysisModel; problems: string[]; notes: string[] }
 
 const v3 = (q: Vec3): Axis => [q.x, q.y, q.z];
+/** האם חיכוך הרוח נדרש במבנה סגור: EN 1991-1-4 5.3(4), השטח המקביל לרוח גדול מפי 4 מהניצב, ו-7.5(3), יש שטח מעבר ל-2b או 4h. אותו תנאי נמצא ב-dragged שב-engine/loads.py */
+export function rubs(s: { span: number; length: number; eave: number; ridge: number; slope: number }): boolean {
+  const sides = 2 * s.length * s.eave, gables = s.span * (s.eave + s.ridge), roof = (s.length * s.span) / Math.cos((s.slope * Math.PI) / 180), on = (par: number, perp: number, b: number, d: number) => par > 4 * perp && Math.min(2 * b, 4 * s.ridge) < d;
+  return on(gables + roof, sides, s.length, s.span) || on(sides + roof, gables, s.span, s.length);
+}
 /** זיז ארוך יותר אינו "קצר", ולא מוזנח המומנט שלו */
 const STUB = 400;
 
@@ -204,7 +209,7 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
     if (o.gen !== 'shed' && !cano) return no(); if (E.kind === 'none') return no(E.why);
     const mono = cano || R.str('roof') === 'mono', n = cano ? 1 : R.num('nspan'), S = cano ? R.num('front') + R.num('back') : transverse(R.num('span'),mono?n:1,parseLayout(o.params.layout).layout).reduce((s,v)=>s+v,0), sl = R.num('slope') / 100, slope = (Math.atan(sl) * 180) / Math.PI, h = R.num('height') - (cano ? R.num('back') * sl : 0);
     const base = { object: o.id, shape: 'gable' as const, span: S, length: R.spans('bays').reduce((a, b) => a + b, 0), eave: h, ridge: h + (mono ? S : S / 2) * sl, slope, ax, ay };
-    if (E.kind === 'closed') { if (mono || n !== 1) return no(); shapes.push({ ...base, ...(E.open ? { open: E.open } : {}) }); if (E.note) notes.push(`${o.name}: ${E.note}`); return; }
+    if (E.kind === 'closed') { if (mono || n !== 1) return no(); shapes.push({ ...base, ...(E.open ? { open: E.open } : {}), ...(rubs(base) ? { cfr: D.open.cfr } : {}) }); if (E.note) notes.push(`${o.name}: ${E.note}`); return; }
     if (!mono && n !== 1) return no('גג פתוח בכמה מפתחים אינו נתמך'); if (slope > 30) return no('גג פתוח בשיפוע מעל 30°: אין מקדמים בתקן'); if (D.open.phi === null) return no('חסר ערך: חסימה מתחת לגג פתוח, φ. קובעים אותו בהגדרות הנדסיות, רוח ושלג');
     const q = all.filter((s) => s.kind === 'roof').flatMap((s) => s.q.map(loc)), x = q.map((v) => v[0]), y = q.map((v) => v[1]);
     open.push({ ...base, canopy: { kind: mono ? 'mono' : 'duo', plan: [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)], phi: D.open.phi, cfr: D.open.cfr, cfm: D.open.cfm, walls: E.walls, bare: [] } });

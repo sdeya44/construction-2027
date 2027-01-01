@@ -55,6 +55,20 @@ def cpe(pair, area):
     return c10 if area >= 10 else c1 if area <= 1 else c1 - (c1 - c10) * math.log10(area)
 
 
+def friction_start(par, perp, b, d, h):
+    """המרחק מהקצה שמול הרוח שממנו פועל חיכוך, או None. EN 1991-1-4 5.3(4): מזניחים כשהשטח המקביל לרוח עד פי 4 מהניצב. 7.5(3): מעבר ל-2b או 4h, הקטן"""
+    x = min(2 * b, 4 * h)
+    return x if par > 4 * perp and x < d else None
+
+
+def dragged(s):
+    """{ציר הרוח: מאיפה פועל החיכוך, מטרים} במבנה סגור. s: צורה במ"מ. אותו תנאי נמצא ב-src/analysis/model.ts"""
+    S, Ln, e, h = (s[k] / 1e3 for k in ('span', 'length', 'eave', 'ridge'))
+    sides, gables, roof = 2 * Ln * e, S * (e + h), Ln * S / math.cos(math.radians(s['slope']))
+    X = friction_start(gables + roof, sides, Ln, S, h), friction_start(sides + roof, gables, S, Ln, h)
+    return {k: x for k, x in zip('XY', X) if x is not None}
+
+
 def _roof(shape, axis):
     """[(תיאור, פונקציה (s, t) → (cpe10, cpe1))] לכל מערך סימנים. s לאורך הרוח מהקצה הפונה אליה, t לרוחב. מטרים."""
     S, Ln, h, al = shape['B'], shape['L'], shape['ridge'], shape['slope']
@@ -87,7 +101,9 @@ def wind_cases(M, q, cpi):
         mine = [a for a in areas if a['object'] == s['object']]
         lo = [min(min(a['from'][k], a['to'][k]) for a in mine) / 1e3 for k in (0, 1)]
         hi = [max(max(a['from'][k], a['to'][k]) for a in mine) / 1e3 for k in (0, 1)]
-        shapes[s['object']] = dict(slope=s['slope'], ridge=s['ridge'] / 1e3, x0=lo[0], y0=lo[1], B=hi[0] - lo[0], L=hi[1] - lo[1], open=s.get('open'))
+        shapes[s['object']] = dict(slope=s['slope'], ridge=s['ridge'] / 1e3, x0=lo[0], y0=lo[1], B=hi[0] - lo[0], L=hi[1] - lo[1], open=s.get('open'), ax=s['ax'], ay=s['ay'], cfr=s.get('cfr'), drag=dragged(s))
+        if shapes[s['object']]['drag'] and not isinstance(s.get('cfr'), (int, float)):
+            raise LoadError('חסר מקדם חיכוך רוח למבנה הסגור. יש לייצא את המודל מחדש מהתוכנה')
     out, label = {}, {}
 
     def place(s, axis, sign, p):
@@ -134,10 +150,20 @@ def wind_cases(M, q, cpi):
         inner = {k: OW.internal(s, lambda o: along_line(o, lambda p: wall_at(T[k], o['side'], axis, sign, place(s, axis, sign, p)[0])[0]), s['ridge'] / (s['B'] if axis == 'X' else s['L']), cpi) for k, s in shapes.items()}
         return ext, inner, name
 
-    def closed(ext, inner, end):
+    def drag(a, axis, sign):
+        """חיכוך על משטח מקביל לרוח, בכיוון הרוח ובמישור המשטח. EN 1991-1-4 7.5"""
+        s = shapes[a['object']]
+        if axis not in s['drag'] or (a['kind'] == 'wall' and (a['side'] in 'LR') == (axis == 'X')):
+            return 0.0
+        part = along_line(a, lambda p: float(place(s, axis, sign, p)[0] > s['drag'][axis]), s if a['kind'] == 'roof' else None)
+        n, d = np.array(a['n'], float), np.array(s['ax' if axis == 'X' else 'ay'], float) * sign
+        g = d - n * (n @ d)
+        return g / np.linalg.norm(g) * s['cfr'] * part * q * 1e-3 * a['width']
+
+    def closed(ext, inner, end, axis, sign):
         W = {}
         for a in areas:
-            w = -np.array(a['n']) * (ext[a['surface'], a['element']] - inner[a['object']][end]) * q * 1e-3 * a['width']
+            w = -np.array(a['n']) * (ext[a['surface'], a['element']] - inner[a['object']][end]) * q * 1e-3 * a['width'] + drag(a, axis, sign)
             W[a['element']] = W.get(a['element'], 0) + w
         return W
 
@@ -158,18 +184,18 @@ def wind_cases(M, q, cpi):
             for vi, (ext, inner, name) in enumerate(states):
                 for end, tag in enumerate('ps'):
                     c = f'{head}{vi + 1}{tag}'
-                    out[c] = join(closed(ext, inner, end), *canopies(2 * vi + end))
+                    out[c] = join(closed(ext, inner, end, axis, sign), *canopies(2 * vi + end))
                     ci = sorted({round(v[end], 3) for v in inner.values()})
                     label[c] = dict(text=f'רוח {axis}{"+" if sign > 0 else "−"}, סימני גג {name}, לחץ פנימי {" / ".join(("+" if x >= 0 else "-") + num(abs(x)) for x in ci)}', axis=axis, sign=sign)
             if not opened:
                 continue
             for i, (sides, up) in enumerate(max(kinds, key=len)):
                 c = f'{head}{i + 1}n'
-                out[c] = join({}, *canopies(i), *([closed(*states[i % n_var][:2], i % 2)] if states else []))
+                out[c] = join({}, *canopies(i), *([closed(*states[i % n_var][:2], i % 2, axis, sign)] if states else []))
                 label[c] = dict(text=f'רוח {axis}{"+" if sign > 0 else "−"}, גג פתוח, {("מטה", "מעלה")[up]}{OW.SIDES[sides]}', axis=axis, sign=sign)
             for i in (0, 1):
                 c = f'{head}{i + 1}c'
-                out[c] = join({}, *canopies(i, True), *([closed(*states[i % n_var][:2], i)] if states else []))
+                out[c] = join({}, *canopies(i, True), *([closed(*states[i % n_var][:2], i, axis, sign)] if states else []))
                 label[c] = dict(text=f'רוח {axis}{"+" if sign > 0 else "−"}, לחץ מקומי {("מטה", "מעלה")[i]}, לפטות בלבד', axis=axis, sign=sign, only='purlin')
     # מבנה סגור: הלחץ המקומי לפי השטח העמוס, לפטות הגג והקיר ולתושבות שלהן. אחרי כל המצבים הכלליים, כדי שהשמות הקיימים לא ישתנו
     for axis in 'XY' if shapes else '':
@@ -178,7 +204,7 @@ def wind_cases(M, q, cpi):
                 (ext, inner, name), near = outside(axis, sign, vi, 1.0), outside(axis, sign, vi, 0.5)[0]
                 for end, tag in enumerate('ps'):
                     c = f'W{axis}{"+" if sign > 0 else "−"}{vi + 1}{tag}l'
-                    out[c], out[c + 'r'] = closed(ext, inner, end), closed(near, inner, end)
+                    out[c], out[c + 'r'] = closed(ext, inner, end, axis, sign), closed(near, inner, end, axis, sign)
                     ci = sorted({round(v[end], 3) for v in inner.values()})
                     label[c] = dict(text=f'רוח {axis}{"+" if sign > 0 else "−"}, לחץ מקומי לפי השטח העמוס, סימני גג {name}, לחץ פנימי {" / ".join(("+" if x >= 0 else "-") + num(abs(x)) for x in ci)}, לפטות בלבד', axis=axis, sign=sign, only='clad')
     return out, label
@@ -224,6 +250,8 @@ def build(M):
             notes.append('הסתרה והשפעה הדדית בין מבנים לא נכללו')
         z = max(s['ridge'] for s in M['shapes']) / 1e3
         q = peak_pressure(A['vb'] * g['cdir'] * g['cseason'], A['terrain'], z, g['rho'])
+        if z >= 15:
+            notes.append(f'מקדם המבנה cscd נלקח 1.0. EN 1991-1-4 6.2(1) מתיר זאת עד גובה 15 מ׳, והמבנה בגובה {z:.1f} מ׳. יש לבדוק אותו בנפרד')
         w, label = wind_cases(M, q, (g['cpiP'], g['cpiS']))
         cases.update(w)
         head, closed, opened = f'רוח: vb={A["vb"]} m/s, שטח {A["terrain"]}, גובה {z:.2f} מ׳, לחץ שיא {q:.3f} kN/m²', [s for s in M['shapes'] if not s.get('canopy')], [s for s in M['shapes'] if s.get('canopy')]
@@ -232,7 +260,10 @@ def build(M):
             holes = [o for s in closed if s.get('open') for o in s['open']['list']]
             if holes:
                 facts.append(f'פתחים: {sum(o["area"] for o in holes) / 1e6:.1f} m² ב-{len(holes)} מקומות. הלחץ הפנימי לפי EN 1991-1-4 7.2.9, בכל כיוון רוח, והוא רשום בשם הצירוף')
-            notes.append('חיכוך הרוח וחוסר מתאם בין הקירות לא נכללו' if holes else 'חיכוך הרוח, פתחים דומיננטיים וחוסר מתאם בין הקירות לא נכללו')
+            for s in closed:
+                for k, x in dragged(s).items():
+                    facts.append(f'חיכוך ברוח {k}: cfr={num(s["cfr"])}, מ-{x:.1f} מ׳ מהקצה שמול הרוח (EN 1991-1-4 5.3(4), 7.5)')
+            notes.append('ההקלה על חוסר מתאם בין הקירות לא נלקחה, לצד הבטוח' if holes else 'פתחים דומיננטיים לא נכללו. ההקלה על חוסר מתאם בין הקירות לא נלקחה, לצד הבטוח')
         for s in opened:
             c = s['canopy']
             v = OW.coef(c['kind'], s['slope'], c['phi'])['cf']

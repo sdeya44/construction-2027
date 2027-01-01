@@ -8,6 +8,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import adapters as A  # noqa: E402
+import loads as LD  # noqa: E402
 
 ENGINES = {'OpenSees': A.opensees, 'PyNite': A.pynite}
 H, S, T = 13100.0, 30000.0, math.radians(6)
@@ -121,6 +122,63 @@ class P397(unittest.TestCase):
         for m in out:
             self.assertGreater(m, 1101 / 1.12)
             self.assertLess(m, 1101 * 1.005)
+
+
+class Wind(unittest.TestCase):
+    """רוח על מבנה סגור: Steel Buildings in Europe, Single-Storey Part 3 נספח B, ו-Multi-Storey Part 3 נספח A. מהמקור מועתקים קלט ותוצאות בלבד.
+    במקור שני גגות של 16 מ' זה ליד זה, 14 מעלות, במקדמים של 15. כאן גג אחד של 32 מ' ב-15 מעלות: אותם b, d, h, e. נשווים המקומות שבהם המקדמים אינם תלויים במפתח השני"""
+
+    def test_peak(self):
+        self.assertAlmostEqual(LD.peak_pressure(26, 'III', 8, 1.25), .659, delta=.004)
+        for z, q in ((10, .72), (15, .84), (20, .92), (25, 1.00), (35, 1.09)):
+            self.assertAlmostEqual(LD.peak_pressure(26, 'III', z, 1.25), q, delta=.011)
+
+    def net(self, case, at, cfr=.01):
+        """הלחץ הניצב נטו בנקודה, kN/m2, והכוח במישור המשטח. at: (צד, x, y) במטרים"""
+        c, s = math.cos(math.radians(15)), math.sin(math.radians(15))
+        N = {'L': [-1, 0, 0], 'R': [1, 0, 0], 'F': [0, -1, 0], 'B': [0, 1, 0], 'r1': [-s, 0, c], 'r2': [s, 0, c]}
+        area = lambda i, side, a, b: dict(surface=side, side=side, kind='roof' if side[0] == 'r' else 'wall', element=i, object='S', n=N[side], width=10., **{'from': [v * 1e3 for v in a], 'to': [v * 1e3 for v in b]})  # noqa: E731
+        side, x, y = at
+        run = (0, .01) if side[0] in 'LRr' else (.01, 0)
+        # רצועות מלאות קובעות את מידות המבנה, והנקודה היא רצועה קצרה וצרה
+        A_ = [area('a', 'L', (0, 0, 2), (0, 60, 2)), area('b', 'R', (32, 0, 2), (32, 60, 2)), area('p', side, (x, y, 2), (x + run[0], y + run[1], 2))]
+        M = dict(areas=A_, shapes=[dict(object='S', slope=15, span=32e3, length=60e3, ridge=8e3, eave=8e3 - 16e3 * math.tan(math.radians(15)), cfr=cfr, ax=[1, 0, 0], ay=[0, 1, 0])])
+        w, n = LD.wind_cases(M, .66, (.2, -.3))[0][case]['p'] / .01, np.array(N[side])
+        return -float(w @ n), w - n * (w @ n)
+
+    def test_gable_wind(self):
+        """איורים B.6 ו-B.7"""
+        for at, hi, lo in ((('F', 16, 0), .33, .66), (('B', 16, 60), -.33, 0), (('L', 0, 1), -.92, -.59), (('L', 0, 8), -.66, -.33), (('R', 32, 40), -.46, -.13),
+                           (('r1', 1, .8), -.99, -.66), (('r1', 14, .8), -.99, -.66), (('r2', 20, 5), -.53, -.20), (('r2', 20, 30), -.46, -.13)):
+            for tag, want in (('p', hi), ('s', lo)):
+                self.assertAlmostEqual(self.net(f'WY+1{tag}', at)[0], want, delta=.006, msg=f'{at} {tag}')
+
+    def test_side_wind(self):
+        """איורים B.8 ו-B.9. שני מערכי הסימנים של המדרון שמול הרוח"""
+        for at, hi, lo in ((('L', 0, 30), .33, .66), (('R', 32, 30), -.33, 0), (('F', 1, 0), -.92, -.59), (('F', 8, 0), -.66, -.33), (('B', 28, 60), -.46, -.13),
+                           (('r1', .8, 2), -.73, -.40), (('r1', .8, 30), -.66, -.33), (('r1', 8, 30), -.33, 0)):
+            for tag, want in (('p', hi), ('s', lo)):
+                self.assertAlmostEqual(self.net(f'WX+1{tag}', at)[0], want, delta=.006, msg=f'{at} {tag}')
+        for at in (('r1', .8, 2), ('r1', .8, 30), ('r1', 8, 30)):
+            self.assertAlmostEqual(self.net('WX+3p', at)[0], 0, delta=.006)
+            self.assertAlmostEqual(self.net('WX+3s', at)[0], .33, delta=.006)
+
+    def test_friction(self):
+        """סעיף 4: 2700 m2 מקבילים מול 448 ניצבים, חיכוך מ-32 מ' ועד 60, 8.316 kN. ברוח לרוחב אין"""
+        x0 = LD.friction_start(2700, 448, 32, 60, 8)
+        self.assertEqual(x0, 32)
+        self.assertAlmostEqual(.01 * .66 * (60 - x0) * 2 * (6 + 8.25 * 2), 8.316, delta=.001)
+        self.assertIsNone(LD.friction_start(448 + 1980, 720, 60, 32, 8))
+        for at, on in ((('L', 0, 31), 0), (('L', 0, 33), 1), (('r2', 20, 31), 0), (('r2', 20, 33), 1)):
+            np.testing.assert_allclose(self.net('WY+1p', at)[1], [0, .01 * .66 * on, 0], atol=1e-9)
+            np.testing.assert_allclose(self.net('WY-1p'.replace('-', '−'), at)[1], [0, 0 if at[2] > 28 else -.01 * .66, 0], atol=1e-9)
+        np.testing.assert_allclose(self.net('WY+1p', ('F', 16, 0))[1], 0, atol=1e-9)
+        # אותו תנאי בתוכנה: tests/openwind.test.ts
+        for (S, L, e, h), want in zip(((32, 60, 3.713, 8), (30, 72, 6.226, 7.538), (18, 24, 6, 6.9), (10, 20, 8, 8.5), (60, 60, 4, 5)), (True, True, False, False, True)):
+            s = dict(span=S * 1e3, length=L * 1e3, eave=e * 1e3, ridge=h * 1e3, slope=math.degrees(math.atan((h - e) / (S / 2))))
+            self.assertEqual(bool(LD.dragged(s)), want, (S, L))
+        with self.assertRaisesRegex(LD.LoadError, 'חיכוך'):
+            self.net('WY+1p', ('L', 0, 33), None)
 
 
 if __name__ == '__main__':

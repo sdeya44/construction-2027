@@ -26,6 +26,8 @@
 | פיתול עם עיוות מלוכד, I ו-H | SCI P385 דוגמה 1, ופתרון סגור לפיתול מפורס | עד 2% | `torsion.test.ts` |
 | כוח צידי, מרכז גזירה ועיוות מלוכד, C ו-Z | סיבים ונוסחאות סגורות | עד 0.5% | `test_thin`, `thin.test.ts` |
 | גג חד-שיפועי פתוח, cf ו-cp,net | דוגמה מלאה של structville.com, 7.59° | זהה עד 0.001. הכוח הכולל עד 0.03 kN | `test_published_carport` |
+| רוח על מבנה סגור: לחץ שיא, אזורים, לחץ נטו על קירות וגג בשני הכיוונים, חיכוך | Steel Buildings in Europe, Single-Storey Part 3 נספח B | עד 0.006 kN/m² | `test_published.Wind` |
+| לחץ שיא בגובה 10 עד 35 מ' | Steel Buildings in Europe, Multi-Storey Part 3 נספח A | עד 0.01 kN/m² | `test_published.Wind` |
 | לחץ שיא וכוח על גג פתוח, φ=0 ו-φ=1 | מסמך האימות של eurocodeapplied.com | עד 0.001 kN/m² | `test_published_verification` |
 | גג עם גיא, 5- מעלות | dlubal.com, KB 001542 | זהה | `test_published_trough` |
 | עוגן: חרוט של עוגן בודד | InFaSo Design Manual II, 196.8 kN | זהה | `anchor.test.ts` |

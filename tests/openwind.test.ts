@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { buildAnalysisModel } from '../src/analysis/model';
+import { buildAnalysisModel, rubs } from '../src/analysis/model';
 import { matchForces } from '../src/analysis/contract';
 import { analysisInput } from '../src/app/analysis';
 import type { Value } from '../src/basis';
@@ -70,4 +70,15 @@ describe('פתחים בקירות, EN 1991-1-4 7.2.9', () => {
   it('שערים גדולים בשני צדדים, פתוחים בסערה: שני מצבים שונים, סירוב', () => { const g = gate('door', 16000, 5000); expect(run(walls(shed({}, { ...PHI, doors: 'open' }), { L: g, R: g })).problems.join()).toMatch(/שני צדדים/); });
   it('גג בלי חיפוי: אין חישוב רוח', () => { const p = shed(), q = { ...p, surfaces: { 'S1/roof.L0': off } }; expect(run(q).problems.join()).toMatch(/הגג אינו מחופה/); });
   it('חד-שיפועי סגור עדיין אינו נתמך', () => expect(run(shed({ roof: 'mono' })).problems.join()).toMatch(/אין עדיין חישוב רוח/));
+});
+
+describe('חיכוך הרוח במבנה סגור, EN 1991-1-4 5.3(4) ו-7.5', () => {
+  // אותם מבנים נבדקים גם ב-engine/tests/test_published.py
+  const b = (span: number, length: number, eave: number, ridge: number) => ({ span, length, eave, ridge, slope: (Math.atan((ridge - eave) / (span / 2)) * 180) / Math.PI });
+  it('התנאי זהה לזה שבמנוע', () => { expect([b(32e3, 60e3, 3713, 8e3), b(30e3, 72e3, 6226, 7538), b(18e3, 24e3, 6e3, 6.9e3), b(10e3, 20e3, 8e3, 8.5e3), b(60e3, 60e3, 4e3, 5e3)].map(rubs)).toEqual([true, true, false, false, true]); });
+  it('נדרש בסככה ארוכה בלבד. המקדם נמסר למנוע ופוסל אנליזה ישנה', () => {
+    const long = (v = {}) => run(shed({ bays: Array(12).fill(6000) }, v)).model!, short = (v = {}) => run(shed({}, v)).model!;
+    expect(long().shapes[0]!.cfr).toBe(0.04); expect(long({ cfr: 0.01 }).inputKey).not.toBe(long().inputKey);
+    expect(short().shapes[0]!.cfr).toBeUndefined(); expect(short({ cfr: 0.01 }).inputKey).toBe(short().inputKey);
+  });
 });

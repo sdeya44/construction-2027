@@ -245,8 +245,9 @@ export const shed: Generator = {
       if(mode==='X'){
         const T=p.num('tiers'),m=T||Math.max(1,Math.round((z1-z0)/(y1-y0)));
         if(!T&&m>1)b.problem('BRACE_TIERS','קשירת הקיר גבוהה ומחולקת ל-'+m+' קומות בלי מוט לחיצה ביניהן: האלכסונים מכופפים את העמודים. אפשר לבחור "קומות בקשירת הקיר": '+m,'warning');
-        // הצמתים ליד פטות הקיר הקרובות לחלוקה שווה, כדי שכוח הייצוב ייכנס לקשירה ולא יכופף את העמוד. מתחת לפטה, כי בגובה שלה עובר מוט התמיכה לאגף הפנימי
-        const near=(z:number)=>{const l=wz[i?1:0].filter(q=>q-z0>900&&z1-q>900);return l.length?l.reduce((c,q)=>Math.abs(q-z)<Math.abs(c-z)?q:c)-170:z;};
+        // הצמתים ליד פטות הקיר הקרובות לחלוקה שווה, כדי שכוח הייצוב ייכנס לקשירה ולא יכופף את העמוד. מתחת לפטה, כי בגובה שלה עובר מוט התמיכה לאגף הפנימי, ורחוק יותר כשמוט הלחיצה גבוה
+        const under=Math.max(170,80+sec(p.str('strut')).h/2);
+        const near=(z:number)=>{const l=wz[i?1:0].filter(q=>q-z0>900&&z1-q>900);return l.length?l.reduce((c,q)=>Math.abs(q-z)<Math.abs(c-z)?q:c)-under:z;};
         const cuts=[z0,...(T?[...new Set(Array.from({length:m-1},(_,k)=>near(z0+(z1-z0)*(k+1)/m)))]:Array.from({length:m-1},(_,k)=>z0+(z1-z0)*(k+1)/m)),z1],gap=T?230:160,up=T?400:160,last=cuts.length-2;
         const bk=b.ids(key,cuts.slice(1).map((c,k)=>(c+cuts[k]!)/2),'none');
         for(let k=0;k<=last;k++){const a=cuts[k]!+(k?up:0),c=cuts[k+1]!-(k<last?gap:0);b.cross(key+'.'+bk[k]!,prof,v3(x,y0,a),v3(x,y1,c),v3(x,y0,c),v3(x,y1,a));}
