@@ -39,7 +39,11 @@ describe('הערכים מגיעים לחישוב רק מבסיס התכן', () =
     const off = Object.fromEntries(['L', 'R', 'F', 'B'].map((k) => [`S1/wall.${k}`, { on: false }])), hole = (kind: 'door' | 'opening') => ({ 'S1/wall.F': { openings: [{ id: 'a', kind, x: 1000, z: 0, w: 4000, h: 4000 }] } }), q = { ...p, surfaces: id === 'doors' ? hole('door') : id === 'leak' ? hole('opening') : off }, mq = derive(q), at = (b: typeof p.basis) => buildAnalysisModel({ ...q, basis: b }, mq).model.inputKey;
     const b0 = withValues(base, { phi: 0.2 }), b = withValues(b0, { [id]: id === 'doors' ? 'open' : id === 'phi' ? 1 : other(i) }); expect(at(b)).not.toBe(at(b0)); expect(key(b)).toBe(k1); expect(i.ref).toContain('EN 1991-1-4'); expect(gaps(b0).map((g) => g.id)).not.toContain(id);
   });
-  it.each(ITEMS.filter((i) => !i.fixed && !i.only).map((i) => [i.id, i] as const))('%s: השינוי מגיע לחישוב, ופוסל רק את מה שתלוי בו', (id, i) => {
+  it('ties: מגיע רק לגג שיש בו קווי קשירה', () => {
+    const o = p.objects[0]!, q = { ...p, objects: [{ ...o, params: { ...o.params, lines: 2 } }] }, mq = derive(q), at = (b: typeof p.basis) => buildAnalysisModel({ ...q, basis: b }, mq).model.inputKey, b = withValues(base, { ties: 'yes' });
+    expect(at(b)).not.toBe(at(base)); expect(key(b)).toBe(k1); expect(contentKey({ ...q, basis: b })).not.toBe(contentKey({ ...q, basis: base }));
+  });
+  it.each(ITEMS.filter((i) => !i.fixed && !i.only && i.id !== 'ties').map((i) => [i.id, i] as const))('%s: השינוי מגיע לחישוב, ופוסל רק את מה שתלוי בו', (id, i) => {
     const pile = id === 'swell' || id.startsWith('pile'), base = withValues(p.basis, { snow: 0.4, ...(pile ? { footKind: 'pile', baseKind: 'pinned' } : {}) }), k1 = pile ? buildAnalysisModel({ ...p, basis: base }, derive({ ...p, basis: base })).model.inputKey : k0s;
     const b = withValues(base, { [id]: id === 'snow' ? 0.6 : id === 'baseKind' ? 'pinned' : id === 'footKind' ? 'pile' : other(i) }), D = resolve(b), D0 = resolve(base);
     if (i.affects !== 'none') expect(D).not.toEqual(D0); const seen = i.group === 'ground' ? buildAnalysisModel({ ...p, basis: b }, derive({ ...p, basis: b })).model.inputKey : key(b); expect(seen !== k1).toBe(i.affects === 'analysis' || id === 'snowOn' && valueOf(b, id) === 'no');

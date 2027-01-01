@@ -990,6 +990,22 @@ class Lines(unittest.TestCase):
         self.assertEqual({e['combo'] for e in R['ends'] if e['member'] not in lone}, {'U2'})
         self.assertGreater(max(abs(e['N']) for e in R['ends'] if e['member'] in lone), 1)
 
+    def test_tied(self):
+        """החלטת המתכנן לספור את הקווים: הם בשלד בצירופי ההרס ומקבלים משם כוח. ההיסט עדיין נמדד בלעדיהם"""
+        M = saved('knee')
+        lone = {e['member'] for e in M['elements'] if e['role'] == 'line'}
+        cases, combos, _, _ = LD.build(M)
+        jobs = [j for j in solve.expand(combos) if j[0] in ('U2', 'S2')]
+        self.assertEqual(len(jobs), 2)
+        roof = {e[k] for e in M['elements'] if e['role'] == 'purlin' for k in 'ij'}
+        tied = {e['member'] for e in M['elements'] if e['role'] == 'line' and {e['i'], e['j']} & roof}
+        self.assertTrue(tied and lone - tied)
+        out = {t: solve.cases_of({**M, 'tied': sorted(tied) if t else []}, cases, jobs, A.opensees, A.pynite) for t in (False, True)}
+        for t, (rows, ends, status, _, _) in out.items():
+            self.assertEqual(status, 'ok', rows)
+            self.assertEqual(lone & {e['member'] for e in ends if e['combo'] == 'U2'}, tied if t else set())
+        self.assertEqual(*[next(r['drift'] for r in out[t][0] if r['id'] == 'S2') for t in out])
+
 
 class Split(unittest.TestCase):
     """חלוקה לליבות אינה משנה דבר בתוצאה"""

@@ -15,7 +15,8 @@ export function localRoles(M: Pick<AnalysisModel, 'elements'>): [string, string]
 /** האם הצירוף המקומי נדרש לאלמנט מהתפקיד הזה. clad: פטות הגג והקיר, התלייה ומוטות התמיכה שנשענים עליהן */
 export type Local = 'purlin' | 'clad' | 'line';
 /** האם צירוף נדרש לאלמנט. line: מוטות שמחזיקים את האגף החופשי, שאינם נספרים בשלד */
-export const asked = (only: Local | undefined, role: string | undefined) => (role === 'line' || only === 'line' ? role === only : !only || asksLocal(only, role));
+/** tied: קווי הקשירה נספרים בשלד, ולכן הם מקבלים גם את צירופי השלד */
+export const asked = (only: Local | undefined, role: string | undefined, tied = false) => (role === 'line' || only === 'line' ? role === only || (tied && !only) : !only || asksLocal(only, role));
 export const asksLocal = (only: Local, role: string | undefined) => (only === 'purlin' ? role === 'purlin' : role === 'purlin' || role === 'girt' || role === 'hang');
 export interface Combo { id: string; kind: 'uls' | 'sls'; factors: Record<string, number>; /** הלחץ המקומי בצירוף תקף לתפקיד הזה בלבד. תוצאות של אלמנטים אחרים אינן נמסרות */ only?: Local; /** הבסיסים בקשיחות המחושבת שלהם במקום פרק */ base?: true }
 type Shape = AnalysisModel['shapes'][number];
@@ -68,7 +69,7 @@ export function matchForces(f: Omit<ForceSet, 'at'> | null, b: Built, allowed: M
   if (!f) return { state: 'none', reasons: [], rows: 0, need: null };
   const M = b.model, ids = M.combos?.map((c) => c.id) ?? null, full = M.combos?.filter((c) => c.kind === 'uls') ?? null, uls = full?.map((c) => c.id) ?? null, only = new Map(full?.flatMap((c) => (c.only ? [[c.id, c.only] as const] : [])));
   /** הצירופים שנדרשים לאלמנט: צירוף של לחץ מקומי נדרש רק לתפקיד שלו */
-  const roles = new Map(only.size ? localRoles(M) : []), asks = (c: string, member: string) => asked(only.get(c), roles.get(member)), ulsOf = (member: string) => (only.size ? uls!.filter((c) => asks(c, member)) : uls!), need = uls && !b.problems.length ? M.ends.reduce((a, e) => a + ulsOf(e.member).length, 0) : null;
+  const tied = new Set(M.tied), roles = new Map(only.size ? localRoles(M) : []), asks = (c: string, member: string) => asked(only.get(c), roles.get(member), tied.has(member)), ulsOf = (member: string) => (only.size ? uls!.filter((c) => asks(c, member)) : uls!), need = uls && !b.problems.length ? M.ends.reduce((a, e) => a + ulsOf(e.member).length, 0) : null;
   let rows = 0; const end = (state: ForcesState, ...reasons: string[]): ForcesStatus => ({ state, reasons, rows, need });
 
   const seen = new Map<string, Set<string>>(), combos = new Set<string>(), lostJ = new Set<string>(), lostM = new Set<string>(), outside = new Set<string>(); let broken = 0, twice = 0;

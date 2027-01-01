@@ -104,6 +104,7 @@ export const ITEMS = [
 
   { id: 'phi0', group: 'stability', label: 'סטיית עמודים התחלתית φ0', unit: '1 /', value: 200, min: 100, max: 400, step: 10, ref: 'EN 1993-1-1 5.3.2(3)', evidence: 'memory', affects: 'analysis', strict: true },
   { id: 'am', group: 'stability', label: 'מקדם מספר העמודים αm', unit: '', value: 1, min: 0.7, max: 1, step: 0.05, ref: 'EN 1993-1-1 5.3.2(3). 1 הוא הערך המחמיר', evidence: 'software', affects: 'analysis', strict: true },
+  { id: 'ties', group: 'stability', label: 'קווי הקשירה של פטות הגג מייצבים את השלד', unit: '', value: 'no', options: [{ v: 'no', label: 'לא' }, { v: 'yes', label: 'כן, ברגים דרוכים' }], ref: 'החלטת המתכנן', hint: 'כן: פטות הגג נתמכות לצד בזוויתנים שביניהן, ולא בחיפוי. דורש ברגים דרוכים בקווים ובאלכסוני העיגון, כדי שלא תהיה החלקה בקדחים. התוכנה אינה בודקת את כוח החיכוך', evidence: 'software', affects: 'analysis' },
   { id: 'minor', group: 'stability', label: 'סף לכוח משני שמותר להזניח', unit: '%', value: 5, min: 0, max: 10, step: 1, ref: 'הנחת תוכנה, בדומה ל-EN 1993-1-8 6.2.7.1. אינו סעיף בתקן', evidence: 'software', affects: 'joints', strict: true },
 
   { id: 'clash', group: 'tolerance', label: 'חדירה שאינה התנגשות', unit: 'מ״מ', value: 0.8, min: 0.2, max: 2, step: 0.1, ref: 'סף תוכנה', evidence: 'software', affects: 'geometry', strict: true },

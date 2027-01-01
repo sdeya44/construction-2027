@@ -2,7 +2,7 @@ import { flangeAt } from '../connect/types/hang';
 import { add, cross, norm, scale, sub, v3, type Vec3 } from '../core/vec';
 import { localFrame } from '../geometry/frame';
 import { freeSide, sec, type Sec } from '../profiles/sec';
-import { between, cum, divide, mids, type Generator } from './kit';
+import { between, cum, divide, type Generator } from './kit';
 import { transverse,parseLayout, layoutActive, bayKey, cellKey, colKey, kneeKey, oldBraced, purlinDistances, trussLine } from './shed-layout';
 
 const I = ['IPE', 'HEA', 'HEB', 'HEM', 'INP'] as const, H = ['RHS', 'SHS', 'CHS'] as const;
@@ -36,6 +36,7 @@ export const shed: Generator = {
     { key: 'braced', label: 'קשירות', kind: 'select', def: 'ends', options: [{ v: 'none', label: 'ללא' }, { v: 'first', label: 'מפתח ראשון' }, { v: 'ends', label: 'שני מפתחי הקצה' }], group: 'ייצוב' },
     { key: 'brace', label: 'אלכסון', kind: 'profile', def: 'L70x7', families: ['L', 'RHS', 'SHS', 'CHS'], group: 'ייצוב', when: (p) => p.braced !== 'none' },
     { key: 'braceTop', label: 'ראש אלכסון הקיר', kind: 'select', def: 'below', options: [{ v: 'below', label: 'על העמוד, מתחת לקורה' }, { v: 'corner', label: 'בפינת העמוד והקורה' }], group: 'ייצוב', when: (p) => p.braced !== 'none' },
+    { key: 'tiers', label: 'קומות בקשירת הקיר', kind: 'int', def: 0, min: 0, max: 6, group: 'ייצוב', when: (p) => p.braced !== 'none', hint: '2 ומעלה: בין הקומות עובר מוט לחיצה לכל אורך המבנה, בגובה פטת קיר. שם נכנס לקשירה הכוח שמייצב את העמודים, EN 1993-1-1 5.3.3. החיפוי אינו נחשב כמייצב. 0: לפי גובה המפתח, בלי מוט ביניים' },
     { key: 'strut', label: 'מוט לחיצה בגג', kind: 'profile', def: 'HEA140', families: [...I, ...H], group: 'ייצוב', when: (p) => p.braced !== 'none', hint: 'ממשיך את עמודי החזית אל קשירת הגג' },
     { key: 'fly', label: 'תמיכה לאגף הפנימי בקורת הגג, כל כמה פטות', kind: 'int', def: 2, old: 0, min: 0, max: 12, group: 'ייצוב', hint: '0: ללא. מוט אלכסוני מהפטה לאגף הפנימי. דורש פטות C או Z וקורה מסוג I', when: (p) => cold(p.purlin ?? 'Z260') },
     { key: 'flyCol', label: 'תמיכה לאגף הפנימי בעמודים, כל כמה פטות קיר', kind: 'int', def: 0, min: 0, max: 12, group: 'ייצוב', hint: '0: ללא. גם בעמודי החזית. המוט מעביר לחיצה לפטת הקיר, ופטה חלשה כמו C150x50 אינה עומדת בה', when: (p) => p.girts !== false && cold(p.girt ?? 'C200') },
@@ -191,12 +192,13 @@ export const shed: Generator = {
       }
     }
     // פטות קיר
+    const wz: [number[], number[]] = [[], []];
     if (p.bool('girts')) {
       const nf = p.num('flyCol'), step = p.num('girtStep'), g = p.str('girt'), zMax = Math.max(...xs.map(top), mono ? 0 : Hh + Math.max(...widths)*sl/2);
             const levels = (lim: number) => { const l: number[] = []; for (let z = Math.min(step, 1200); z < lim; z += step) l.push(z); return l; };
       for (const [e, x, out] of [[0, 0, -1], [1, W, 1]] as const) {
         const xf = x + out * (sc.h / 2 + sg.h / 2);
-        const lim = top(x) - drop - sr.h / 2 - 150, zs = levels(lim); if (p.bool('girtTop') && lim - (zs[zs.length - 1] ?? 0) > 400) zs.push(lim); const wk = b.ids(`W${e}`, zs, 'start');
+        const lim = top(x) - drop - sr.h / 2 - 150, zs = levels(lim); if (p.bool('girtTop') && lim - (zs[zs.length - 1] ?? 0) > 400) zs.push(lim); wz[e as 0 | 1] = zs; const wk = b.ids(`W${e}`, zs, 'start');
         zs.forEach((z, k) => {
           const sf=ys.map((_,f)=>f).filter(f=>!gone(e===0?0:n,f));
           b.line(`W${e}.${wk[k]!}`, 'girt', g, sf.map(f=>v3(xf,ys[f]!,z)), v3(out,0,0),over,sf.map(f=>fk[f]!),sf.length!==ys.length?{start:over,end:over,stock:b.stock}:undefined);
@@ -223,15 +225,21 @@ export const shed: Generator = {
       }
     }
     // קשירות: קיר בין עמודים חיצוניים, וגג בין קורות
-    const br = p.str('braced'), prof=p.str('brace');
+    const br = p.str('braced'), prof=p.str('brace'), mid: [Set<number>, Set<number>] = [new Set(), new Set()];
     for(let f=0;f<L;f++)for(const [i,x] of [[0,0],[n,W]] as const){
       const mode=wallMode(i,f);if(mode==='none')continue;
       if(gone(i,f)||gone(i,f+1)){b.problem('SHED_LAYOUT','קשירת קיר במפתח '+(f+1)+' בציר '+(i+1)+' נשענת על עמוד מבוטל. שנה את הבחירה');continue;}
       const y0=ys[f]!,y1=ys[f+1]!,z0=350,z1=p.str('braceTop')==='corner'?top(x)-drop:top(x)-drop-sr.h/2-knee(x);
       const key=`BW${i}.${fk[f]!}`;
       if(mode==='X'){
-        const m=Math.max(1,Math.round((z1-z0)/(y1-y0))),bk=b.ids(key,mids(z0,z1,m),'none');
-        for(let k=0;k<m;k++){const a=z0+(z1-z0)*k/m+(k?160:0),c=z0+(z1-z0)*(k+1)/m-(k<m-1?160:0);b.cross(key+'.'+bk[k]!,prof,v3(x,y0,a),v3(x,y1,c),v3(x,y0,c),v3(x,y1,a));}
+        const T=p.num('tiers'),m=T||Math.max(1,Math.round((z1-z0)/(y1-y0)));
+        if(!T&&m>1)b.problem('BRACE_TIERS','קשירת הקיר גבוהה ומחולקת ל-'+m+' קומות בלי מוט לחיצה ביניהן: האלכסונים מכופפים את העמודים. אפשר לבחור "קומות בקשירת הקיר": '+m,'warning');
+        // הצמתים ליד פטות הקיר הקרובות לחלוקה שווה, כדי שכוח הייצוב ייכנס לקשירה ולא יכופף את העמוד. מתחת לפטה, כי בגובה שלה עובר מוט התמיכה לאגף הפנימי
+        const near=(z:number)=>{const l=wz[i?1:0].filter(q=>q-z0>900&&z1-q>900);return l.length?l.reduce((c,q)=>Math.abs(q-z)<Math.abs(c-z)?q:c)-170:z;};
+        const cuts=[z0,...(T?[...new Set(Array.from({length:m-1},(_,k)=>near(z0+(z1-z0)*(k+1)/m)))]:Array.from({length:m-1},(_,k)=>z0+(z1-z0)*(k+1)/m)),z1],gap=T?230:160,up=T?400:160,last=cuts.length-2;
+        const bk=b.ids(key,cuts.slice(1).map((c,k)=>(c+cuts[k]!)/2),'none');
+        for(let k=0;k<=last;k++){const a=cuts[k]!+(k?up:0),c=cuts[k+1]!-(k<last?gap:0);b.cross(key+'.'+bk[k]!,prof,v3(x,y0,a),v3(x,y1,c),v3(x,y0,c),v3(x,y1,a));}
+        if(T)for(const z of cuts.slice(1,-1))mid[i?1:0].add(z);
       }else if(mode==='B'){
         const bh=sec(cfg.bBeam).h,z=top(x)-drop-sr.h/2-cfg.bGap-bh/2,run=cfg.bDrop/Math.tan(cfg.bAngle*Math.PI/180);
         if(2*run+300>=y1-y0||z-cfg.bDrop<500){b.problem('SHED_LAYOUT','אגד B אינו נכנס במפתח '+(f+1));continue;}
@@ -244,6 +252,8 @@ export const shed: Generator = {
         trussLine(b,{key:key+'.T',a:v3(x,y0,0),b:v3(x,y1,0),top:()=>z,bottom:()=>z-cfg.wallTruss.depth,topProfile:cfg.bBeam,spec:cfg.wallTruss});
       }
     }
+    // מוט הלחיצה ממשיך בכל המפתחים, כמו קורת הקשר שבראש העמודים: כך כל עמוד נתמך בצירו ולא רק דרך הפטה
+    for(const [k,i,x] of [[0,0,0],[1,n,W]] as const){const zs=[...mid[k]].sort((a,c)=>a-c),zk=b.ids(`BS${i}`,zs,'none');zs.forEach((z,j)=>{for(let f=0;f<L;f++)if(!gone(i,f)&&!gone(i,f+1))b.el(`BS${i}.${zk[j]!}.${fk[f]!}`,'beam',p.str('strut'),v3(x,ys[f]!,z),v3(x,ys[f+1]!,z));});}
     const bays=ys.slice(0,-1).map((_,f)=>f).filter(isRoof);
     if(bays.length){
       // קשירת גג: צומת בכל עמוד חזית, כדי שהרוח על החזית תעבור ישר לקשירה ולא תכופף ותפתל את קורת הגג

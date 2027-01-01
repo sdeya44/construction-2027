@@ -26,9 +26,9 @@ def stub_points(M, W):
     return P
 
 
-def without_lines(M):
-    """השלד בלי המוטות שמחזיקים רק את האגף החופשי של הפטות. המשקל שלהם עובר לצמתים."""
-    L = {e['id']: e for e in M['elements'] if e['role'] == 'line'}
+def without_lines(M, keep=()):
+    """השלד בלי המוטות שמחזיקים רק את האגף החופשי של הפטות. המשקל שלהם עובר לצמתים. keep: אלמנטים שנשארים."""
+    L = {e['id']: e for e in M['elements'] if e['role'] == 'line' and e['member'] not in keep}
     if not L:
         return M
     out = {e['member'] for e in L.values()}
@@ -311,7 +311,8 @@ def check_plan(M, jobs):
 def cases_of(M, cases, jobs, main, second, tick=lambda: None):
     """פתרון של רשימת צירופים. אינו תלוי בצירופים אחרים, ולכן אפשר לחלק אותם בין ליבות."""
     rows, ends, status, mem, defl = [], [], 'ok', {}, {}
-    full, whole, parts = M, without_lines(M), {}
+    full, bare, parts = M, without_lines(M), {}
+    whole = without_lines(M, set(M['tied'])) if M.get('tied') else bare  # החלטת המתכנן: קווי הקשירה בגג, בברגים דרוכים
     rocked = stiff_bases(whole) if M.get('bases') else None
     for name, c, d in jobs:
         tick()
@@ -320,11 +321,12 @@ def cases_of(M, cases, jobs, main, second, tick=lambda: None):
             row['only'] = c['only']
         rows.append(row)
         W = factored(cases, c['factors'])
-        M = rocked if c['base'] else whole
+        # היסט ושקיעה נמדדים תמיד בלי הקווים: איתם השלד קשיח יותר, וזה לצד הלא בטוח
+        M = rocked if c['base'] else whole if c['kind'] == 'uls' else bare
         if c['only'] == 'line':
             M = full
         elif c['only']:
-            M = parts[c['only']] = parts.get(c['only']) or part(whole, c['only'])
+            M = parts[c['only']] = parts.get(c['only']) or part(bare, c['only'])
             W = {e['id']: W[e['id']] for e in M['elements'] if e['id'] in W}
         P = nodal(M, W)
         W = {e['id']: W[e['id']] for e in M['elements'] if e['id'] in W}

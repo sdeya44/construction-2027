@@ -33,6 +33,7 @@ export interface AnalysisModel {
   /** הצירופים שחייבים להתקבל. null: אי אפשר לקבוע. */ combos: Combo[] | null;
   actions: Design['actions'];
   /** המקדמים מבסיס התכן. המנוע אינו מכיל מקדם משלו. */ factors: Design['factors'];
+  /** קווי הקשירה של פטות הגג, כשהמתכנן החליט לספור אותם בשלד. בקיר לא: שם הם יוצרים עם הפטות מסבך שמעמיס על התושבות */ tied?: string[];
   nodes: Record<string, Axis>;
   sections: Record<string, { A: number; Iy: number; Iz: number; It: number }>;
   /** web: כיוון גובה החתך. rel: מומנטים משוחררים בכל קצה. kind: truss נושא כוח צירי בלבד, tie רק מתיחה. */
@@ -237,8 +238,10 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
   else { const bare = p.objects.filter((o) => !areas.some((a) => a.object === o.id)).map((o) => o.name); if (bare.length || p.elements.length) notes.push(`משקל עצמי בלבד, בלי עומס שימושי: ${[...bare, ...(p.elements.length ? ['אלמנטים חופשיים'] : [])].join(', ')}`); }
   const columns = mem.filter((q) => q.role === 'column' && Math.abs(F.get(q.id)!.ex.z) > 0.9 && supports.some((s) => cuts.get(q.id)!.some((c) => find(c.node) === find(s.node)))).map((q) => { const l = of.get(q.id)!, a = nodes.get(l[0]!.i)!, b = nodes.get(l[l.length - 1]!.j)!, flip = a.z > b.z; return { member: q.id, top: find(flip ? l[0]!.i : l[l.length - 1]!.j), bottom: find(flip ? l[l.length - 1]!.j : l[0]!.i), height: Math.abs(a.z - b.z), ...(dirs.get(q.objId ?? '') ?? { ax: [1, 0, 0] as Axis, ay: [0, 1, 0] as Axis }) }; });
   const used = new Set([...elements, ...links].flatMap((e) => [find(e.i), find(e.j)]));
+  const roof = new Set(elements.filter((e) => e.role === 'purlin').flatMap((e) => [find(e.i), find(e.j)])), tied = [...new Set(elements.filter((e) => e.role === 'line' && (roof.has(find(e.i)) || roof.has(find(e.j)))).map((e) => e.member))];
   const M: Omit<AnalysisModel, 'inputKey'> = {
     format: 'k27-model/5', units: { length: 'mm', force: 'N' }, modelKey: m.analysisKey, loadsKey: loadsKey(p), combos: plan(D.actions, D.factors, shapes, noWind, bases.length > 0, elements.some((e) => e.role === 'line')), actions: D.actions, factors: D.factors,
+    ...(D.ties && tied.length ? { tied } : {}),
     nodes: Object.fromEntries([...nodes].filter(([k]) => used.has(k)).map(([k, q]) => [k, v3(q)])), sections,
     elements: elements.map((e) => ({ ...e, i: find(e.i), j: find(e.j) })), links: links.map((l) => ({ ...l, i: find(l.i), j: find(l.j) })), supports: supports.map((s) => ({ ...s, node: find(s.node) })), bases: bases.map((x) => ({ ...x, node: find(x.node) })),
     ends: ends.map(({ end, ...e }) => { if (e.link) return e; const l = of.get(e.member)!; return { ...e, element: (end === 'a' ? l[0]! : l[l.length - 1]!).id }; }),
