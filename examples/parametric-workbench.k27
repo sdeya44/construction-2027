@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 2,
+  "app": "construction-2027",
+  "id": "demo-parametric-014",
+  "meta": {
+    "name": "DEMO - מחולל מחברים פרמטרי"
+  },
+  "elements": [
+    {
+      "id": "col1",
+      "role": "column",
+      "profile": "HEB300",
+      "a": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "b": {
+        "x": 0,
+        "y": 0,
+        "z": 4000
+      }
+    },
+    {
+      "id": "col2",
+      "role": "column",
+      "profile": "HEB400",
+      "a": {
+        "x": 5500,
+        "y": 0,
+        "z": 0
+      },
+      "b": {
+        "x": 5500,
+        "y": 0,
+        "z": 4000
+      }
+    }
+  ],
+  "joints": {
+    "col1:a": {
+      "type": "base4",
+      "label": "בסיס פרמטרי לדוגמה",
+      "drives": {
+        "t": {
+          "expr": "r5(sec.h/20)",
+          "min": 10,
+          "max": 40
+        },
+        "m": {
+          "expr": "max(50,r5(sec.h/10))",
+          "min": 40,
+          "max": 100
+        }
+      },
+      "featureDrives": [
+        {
+          "kind": "plate",
+          "key": "bp",
+          "field": "width",
+          "drive": {
+            "expr": "raw+40",
+            "min": "sec.h"
+          }
+        }
+      ],
+      "constraints": [
+        {
+          "id": "min-width",
+          "label": "פלטה רחבה מהפרופיל ב-50 מ״מ לפחות",
+          "expr": "plate.fbp.width>=sec.h+50"
+        }
+      ]
+    },
+    "col2:a": {
+      "type": "base4",
+      "label": "בסיס פרמטרי לדוגמה",
+      "drives": {
+        "t": {
+          "expr": "r5(sec.h/20)",
+          "min": 10,
+          "max": 40
+        },
+        "m": {
+          "expr": "max(50,r5(sec.h/10))",
+          "min": 40,
+          "max": 100
+        }
+      },
+      "featureDrives": [
+        {
+          "kind": "plate",
+          "key": "bp",
+          "field": "width",
+          "drive": {
+            "expr": "raw+40",
+            "min": "sec.h"
+          }
+        }
+      ],
+      "constraints": [
+        {
+          "id": "min-width",
+          "label": "פלטה רחבה מהפרופיל ב-50 מ״מ לפחות",
+          "expr": "plate.fbp.width>=sec.h+50"
+        }
+      ]
+    }
+  },
+  "loads": {}
+}

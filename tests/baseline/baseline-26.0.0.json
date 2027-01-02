@@ -1,0 +1,1255 @@
+{
+ "examples/5x10.k27": {
+  "elements": 24,
+  "members": 422,
+  "joints": 44,
+  "connections": {
+   "base4": 4,
+   "cap": 4,
+   "cleatPlate": 18,
+   "fin": 4,
+   "gussetTongue": 12,
+   "platePair": 2
+  },
+  "issues": {
+   "info:NOLOAD": 1,
+   "warning:LENGTH": 2,
+   "warning:SHED_REVIEW": 1
+  },
+  "checks": {
+   "basis": "partial",
+   "geometry": "not-run",
+   "analysis": "not-run",
+   "stability": "not-run",
+   "members": "not-run",
+   "thin": "not-run",
+   "connections": "not-run",
+   "deflection": "not-run",
+   "fabrication": "not-run"
+  },
+  "weight": 2610.2919901001746,
+  "parts": 82,
+  "marks": 20,
+  "assemblies": 12,
+  "sheets": {
+   "assembly": 9,
+   "erection": 6,
+   "joint": 11,
+   "part": 20
+  },
+  "hash": {
+   "project": "4e7bbf4a5a8e3ab71da683479bc8ec43",
+   "elems": "40b2121572fdf94297a10b8e14178287",
+   "members": "b40968b65c8cb1d279eb684d77a07d01",
+   "joints": "5a1c6eac5319ecac87924091a12f0158",
+   "issues": "ba72d07dce1d053b84aa972abb32741a",
+   "model": "a6e348286332f9712484cb89aa6391ae",
+   "envelope": "0b97bb02fa92d6c6e17fa4cb50ef9084",
+   "analysis": "ddb4bab466df417d373196fc6d43e0a8",
+   "fabrication": "a6f7da683ec05fb8a2c07788beefa56b",
+   "bom": "c7d6fc3c5b33f6ce8f39e9bd10165f2d",
+   "nesting": "1f075f6bd9ea4bea4fefd35b918b6530",
+   "tables": "54484bf45d2a21abab7222334664ddf2",
+   "sheets": "818ef8452743d549078f2db7866ac59c"
+  }
+ },
+ "examples/Campus26-wide.k27": {
+  "elements": 433,
+  "members": 433,
+  "joints": 0,
+  "connections": {},
+  "issues": {
+   "error:CLASH": 301,
+   "warning:NOCONN": 1
+  },
+  "checks": {
+   "basis": "partial",
+   "geometry": "not-run",
+   "analysis": "not-run",
+   "stability": "not-run",
+   "members": "not-run",
+   "thin": "not-run",
+   "connections": "not-run",
+   "deflection": "not-run",
+   "fabrication": "not-run"
+  },
+  "weight": 29140.9535278209,
+  "parts": 433,
+  "marks": 50,
+  "assemblies": 50,
+  "sheets": {
+   "erection": 15,
+   "part": 50
+  },
+  "hash": {
+   "project": "518b63bb56ec8a5ec551d5ded741fba1",
+   "elems": "e555a2c2b2711e57f833e418c04d2f03",
+   "members": "87e7a5d66c299dfff96ea45e09876e74",
+   "joints": "68e7e989c162e25b54fb1a2f9d118a74",
+   "issues": "188da1e437b13fee39b6936a1aecbd4e",
+   "model": "28edac028fca48a885af3de6013d60a7",
+   "envelope": "f4bb7bfd88a405e213bff9e688556cb0",
+   "analysis": "08021626a617a8b90bc1ff609021ca1a",
+   "fabrication": "609dddc43cfdb7db9482ea011a5d6365",
+   "bom": "bf022823437d604aa700fe30df516d45",
+   "nesting": "a44545b34cf7a32a0928a650716f31f5",
+   "tables": "33c39e5d59e9013e81de4dfe116916af",
+   "sheets": "b8e17391725774a440d19c113925fbf8"
+  }
+ },
+ "examples/Campus26.k27": {
+  "elements": 403,
+  "members": 403,
+  "joints": 0,
+  "connections": {},
+  "issues": {
+   "error:CLASH": 297,
+   "warning:NOCONN": 1
+  },
+  "checks": {
+   "basis": "partial",
+   "geometry": "not-run",
+   "analysis": "not-run",
+   "stability": "not-run",
+   "members": "not-run",
+   "thin": "not-run",
+   "connections": "not-run",
+   "deflection": "not-run",
+   "fabrication": "not-run"
+  },
+  "weight": 26864.718917644863,
+  "parts": 403,
+  "marks": 46,
+  "assemblies": 46,
+  "sheets": {
+   "erection": 15,
+   "part": 46
+  },
+  "hash": {
+   "project": "18fd026f7a95246da544de1ae2e563a0",
+   "elems": "7741175dfb3924404df10f345a4bba9f",
+   "members": "0f37d079f147b85d752a25bc36747269",
+   "joints": "68e7e989c162e25b54fb1a2f9d118a74",
+   "issues": "ce52dd69f5472c2b05458596090c3800",
+   "model": "9f42ec8cf788119b8fe9851fbd0e09a4",
+   "envelope": "402fc5b414624db3efd65f8d2a152b56",
+   "analysis": "03cf49d1f1bba74e8a87e5d59c6d82fa",
+   "fabrication": "751dadc389797ec95d1d6a9059415167",
+   "bom": "7933cfdedbf7d8ba96bc89bf42f20f20",
+   "nesting": "a44545b34cf7a32a0928a650716f31f5",
+   "tables": "598c33e467b51ac6ddce272df382763a",
+   "sheets": "a92356a01d501ed4f65f0f56b4c8d149"
+  }
+ },
+ "examples/Cardington-L4-200.k27": {
+  "elements": 858,
+  "members": 858,
+  "joints": 0,
+  "connections": {},
+  "issues": {
+   "error:CLASH": 1778,
+   "warning:NOCONN": 1
+  },
+  "checks": {
+   "basis": "partial",
+   "geometry": "not-run",
+   "analysis": "not-run",
+   "stability": "not-run",
+   "members": "not-run",
+   "connections": "not-run",
+   "deflection": "not-run",
+   "fabrication": "not-run"
+  },
+  "weight": 391908.6399999998,
+  "parts": 858,
+  "marks": 20,
+  "assemblies": 20,
+  "sheets": {
+   "erection": 18,
+   "part": 20
+  },
+  "hash": {
+   "project": "a6d8585f84067905a4d748d32b6bba99",
+   "elems": "d87541932d76478d29ec560a618ee03c",
+   "members": "6d98609f70bd662ce720428c157c2d1d",
+   "joints": "68e7e989c162e25b54fb1a2f9d118a74",
+   "issues": "94f198ade955dfaece94802674f22c5c",
+   "model": "8fc2da756a4cb9d4a9ea860ce0862acf",
+   "envelope": "4fa802d758bb3338c7989c1046e90242",
+   "analysis": "9f000cf0684e020ed35bac6f70b5935a",
+   "fabrication": "bf1abca03bf6bf7aea7dacb41e2ccb80",
+   "bom": "eca9adc894853a7bd0b6bc3b8a0f679e",
+   "nesting": "a44545b34cf7a32a0928a650716f31f5",
+   "tables": "e6ea431333e8f4b8997319e0f2058e1e",
+   "sheets": "2c3fa59fed437f85914ab641dcea3aaf"
+  }
+ },
+ "examples/Cardington24.k27": {
+  "elements": 858,
+  "members": 858,
+  "joints": 0,
+  "connections": {},
+  "issues": {
+   "error:CLASH": 1778,
+   "warning:NOCONN": 1
+  },
+  "checks": {
+   "basis": "partial",
+   "geometry": "not-run",
+   "analysis": "not-run",
+   "stability": "not-run",
+   "members": "not-run",
+   "connections": "not-run",
+   "deflection": "not-run",
+   "fabrication": "not-run"
+  },
+  "weight": 391097.6399999998,
+  "parts": 858,
+  "marks": 20,
+  "assemblies": 20,
+  "sheets": {
+   "erection": 18,
+   "part": 20
+  },
+  "hash": {
+   "project": "8417b7fa8ed7264a1adfcc06f52f9b8b",
+   "elems": "a9ce75e2a972d878428f3f8dc6c6dda4",
+   "members": "f61f958ad28565f163215c50c6812a5f",
+   "joints": "68e7e989c162e25b54fb1a2f9d118a74",
+   "issues": "94f198ade955dfaece94802674f22c5c",
+   "model": "e1170512c1ba875159260d2d64903072",
+   "envelope": "4fa802d758bb3338c7989c1046e90242",
+   "analysis": "f6d193eb152747bb53044fcb97fb241c",
+   "fabrication": "b1432323ff17888af3c7e1dc98bb0489",
+   "bom": "1eb8116d0c6aba66a9a023c6c27cfa0c",
+   "nesting": "a44545b34cf7a32a0928a650716f31f5",
+   "tables": "a42948b6f2bb0741c80bb6b30d1abd4c",
+   "sheets": "208c37292b63a5ebf2024f9548ad896b"
+  }
+ },
+ "examples/Multi235.k27": {
+  "elements": 32,
+  "members": 556,
+  "joints": 56,
+  "connections": {
+   "base4": 8,
+   "cleatPlate": 28,
+   "fin": 16,
+   "platePair": 4
+  },
+  "issues": {
+   "error:CLASH": 2,
+   "error:GEOMETRY": 2,
+   "info:NOLOAD": 1,
+   "warning:SHED_REVIEW": 1
+  },
+  "checks": {
+   "basis": "partial",
+   "geometry": "not-run",
+   "analysis": "not-run",
+   "stability": "not-run",
+   "members": "not-run",
+   "thin": "not-run",
+   "connections": "not-run",
+   "deflection": "not-run",
+   "fabrication": "not-run"
+  },
+  "weight": 4512.802665920218,
+  "parts": 92,
+  "marks": 16,
+  "assemblies": 14,
+  "sheets": {
+   "assembly": 11,
+   "erection": 8,
+   "joint": 7,
+   "part": 16
+  },
+  "hash": {
+   "project": "c0cc1284111a37d05548d8d8204ffb19",
+   "elems": "ba151124da045ce32007437e339d0749",
+   "members": "4654a3f4ec86162243021768417caded",
+   "joints": "1ec66e8d2f290e7557f3a60c5620de7b",
+   "issues": "ce0a6d8225b330d9a75511d2ae63068c",
+   "model": "07775e23ab68e4e146e689da30e93ddc",
+   "envelope": "8ffba397745eec1692545fd61d5b6d63",
+   "analysis": "4bc696729150f8ac070d5c1649fca476",
+   "fabrication": "af37d0fe258286246a287e2bf39729a0",
+   "bom": "b17a87836a3a18ec579660ab482a8c2c",
+   "nesting": "b18fe07680b08d0c391df2bcaf84f24c",
+   "tables": "f87ad40f1d93834d0a37550d897aa06c",
+   "sheets": "1b6c1d9e1ad6e20c1d5e33a0338216b1"
+  }
+ },
+ "examples/Shaft25.k27": {
+  "elements": 172,
+  "members": 3282,
+  "joints": 290,
+  "connections": {
+   "basePin": 20,
+   "cover": 1,
+   "fin": 236,
+   "miter": 33
+  },
+  "issues": {
+   "info:NOLOAD": 1
+  },
+  "checks": {
+   "basis": "partial",
+   "geometry": "not-run",
+   "analysis": "not-run",
+   "stability": "not-run",
+   "members": "not-run",
+   "connections": "not-run",
+   "deflection": "not-run",
+   "fabrication": "not-run"
+  },
+  "weight": 60803.31691550005,
+  "parts": 452,
+  "marks": 22,
+  "assemblies": 45,
+  "sheets": {
+   "assembly": 38,
+   "erection": 14,
+   "joint": 7,
+   "part": 22
+  },
+  "hash": {
+   "project": "752b408f50f2fad7cfff26a63302fcb5",
+   "elems": "1e1a34fb8056abf6355742f22a3f6582",
+   "members": "c3e6eb61e09aebee80540fd29116e70b",
+   "joints": "0f18f338a0a182244626fc868afa4193",
+   "issues": "d03481e02c5d949cb15a19ee2c50f523",
+   "model": "1f4e8d21db4a00c4232c72f1e94bdf92",
+   "envelope": "4fa802d758bb3338c7989c1046e90242",
+   "analysis": "b6083d42d9a60fae6978a3a3c8c8802f",
+   "fabrication": "c1bd366e3f984947e4c4e2ecba0f42bc",
+   "bom": "c4e70c6829b0d340048078119d8063d9",
+   "nesting": "f8a684660fedb64d3527653fa1deee01",
+   "tables": "d13c77a680f9956a3a6a29b59ef31fa5",
+   "sheets": "d51371ccc32398f663d84abd1ddb0956"
+  }
+ },
+ "examples/Stepped24.k27": {
+  "elements": 154,
+  "members": 2834,
+  "joints": 256,
+  "connections": {
+   "basePin": 19,
+   "fin": 204,
+   "miter": 33
+  },
+  "issues": {
+   "info:NOLOAD": 1
+  },
+  "checks": {
+   "basis": "partial",
+   "geometry": "not-run",
+   "analysis": "not-run",
+   "stability": "not-run",
+   "members": "not-run",
+   "connections": "not-run",
+   "deflection": "not-run",
+   "fabrication": "not-run"
+  },
+  "weight": 57948.53725800004,
+  "parts": 396,
+  "marks": 14,
+  "assemblies": 33,
+  "sheets": {
+   "assembly": 29,
+   "erection": 14,
+   "joint": 4,
+   "part": 14
+  },
+  "hash": {
+   "project": "e67580af4dfe9dc58fe7fe5539b8de9e",
+   "elems": "db76ab75a68c29de5ac07a721e70d69f",
+   "members": "ee701927809235b5841bfc5c21d0d5f5",
+   "joints": "09241d6f4cd66cdfe15283bd374572e2",
+   "issues": "66ef360b714354988d673bc7d5e6e31f",
+   "model": "8abd5c899a4cf5aaa9ed1c632dc95b1b",
+   "envelope": "4fa802d758bb3338c7989c1046e90242",
+   "analysis": "9e2e85e7763dd69655a325c8d74dc018",
+   "fabrication": "fa5f8b50fc94d48b1f970ea4f9c3570b",
+   "bom": "dfbc73ddf9d6bdc9c29427162cc258d6",
+   "nesting": "9f4af47a84ddfd700dc53175bdfcfcc2",
+   "tables": "0d80aceedb9d08d8179d8afedb80665f",
+   "sheets": "a64bd7ddf076368f9ba28b1254376546"
+  }
+ },
+ "examples/architect.k27": {
+  "elements": 4,
+  "members": 44,
+  "joints": 4,
+  "connections": {
+   "basePin": 2,
+   "fin": 2
+  },
+  "issues": {
+   "info:NOLOAD": 1
+  },
+  "checks": {
+   "basis": "partial",
+   "geometry": "not-run",
+   "analysis": "not-run",
+   "stability": "not-run",
+   "members": "not-run",
+   "connections": "not-run",
+   "deflection": "not-run",
+   "fabrication": "not-run"
+  },
+  "weight": 1594.18485,
+  "parts": 10,
+  "marks": 6,
+  "assemblies": 4,
+  "sheets": {
+   "assembly": 2,
+   "erection": 2,
+   "joint": 3,
+   "part": 6
+  },
+  "hash": {
+   "project": "1567103cf5ab03276966e69482e9e2ba",
+   "elems": "ab99628d6e4be613404b935f0ad5f405",
+   "members": "93d094359732a23219a3f483512e60fa",
+   "joints": "c8f3e87b934aa0f09466bc8da08c498b",
+   "issues": "7c94bdb86b641d8560021551470a2554",
+   "model": "0da91c313ed3b937712a8c7d41340037",
+   "envelope": "4fa802d758bb3338c7989c1046e90242",
+   "analysis": "ddaee388c60d470077f14c94f1784176",
+   "fabrication": "f32c0001ab45895c715f8ddca199c798",
+   "bom": "9dcfb18eb496d1a2d60431cf69c9eaf8",
+   "nesting": "069cc55ee3ab2c3ed6cdb27fb5285830",
+   "tables": "37f14b61c05551214ab8db83ddf125ed",
+   "sheets": "1dd5948829d17175287e3986481e3816"
+  }
+ },
+ "examples/assembly-pro-start.k27": {
+  "elements": 2,
+  "members": 22,
+  "joints": 2,
+  "connections": {
+   "basePin": 1,
+   "fin": 1
+  },
+  "issues": {
+   "info:NOLOAD": 1
+  },
+  "checks": {
+   "basis": "partial",
+   "geometry": "not-run",
+   "analysis": "not-run",
+   "stability": "not-run",
+   "members": "not-run",
+   "connections": "not-run",
+   "deflection": "not-run",
+   "fabrication": "not-run"
+  },
+  "weight": 790.7544250000001,
+  "parts": 5,
+  "marks": 5,
+  "assemblies": 2,
+  "sheets": {
+   "assembly": 1,
+   "erection": 2,
+   "joint": 2,
+   "part": 5
+  },
+  "hash": {
+   "project": "8bea037ff289c8f5d0f96a6349953a9a",
+   "elems": "e95618795ba04a4b46edeb0b61d5b84a",
+   "members": "a017cc96bedd4a6f480cb0b33df78843",
+   "joints": "7f4e9bef0c2fde49b88879cbcac4ad46",
+   "issues": "a870147efda89442efe9d89d2f388974",
+   "model": "528a7b9cd9dbe8ca0ff57c5e58f3ccec",
+   "envelope": "4fa802d758bb3338c7989c1046e90242",
+   "analysis": "228e8bf05ee0809ff255c9637b624929",
+   "fabrication": "2568b64e67fa956f301019d26defbca1",
+   "bom": "4e66ab1181313777de74f000cf4025a3",
+   "nesting": "616c7e26dcfe2c2a5aa88b34aa380658",
+   "tables": "1f713cd12b8ec6e187289da87b56b7d2",
+   "sheets": "c1267f818140f551d336f6b756d77672"
+  }
+ },
+ "examples/assembly-pro.k27": {
+  "elements": 2,
+  "members": 67,
+  "joints": 2,
+  "connections": {
+   "basePin": 1,
+   "custom": 1
+  },
+  "issues": {
+   "info:NOLOAD": 1
+  },
+  "checks": {
+   "basis": "partial",
+   "geometry": "not-run",
+   "analysis": "not-run",
+   "stability": "not-run",
+   "members": "not-run",
+   "connections": "not-run",
+   "deflection": "not-run",
+   "fabrication": "not-run"
+  },
+  "weight": 811.6628766,
+  "parts": 11,
+  "marks": 7,
+  "assemblies": 2,
+  "sheets": {
+   "assembly": 1,
+   "erection": 2,
+   "joint": 2,
+   "part": 7
+  },
+  "hash": {
+   "project": "0e5eb0c9279d6b233fd069c61a2c3edb",
+   "elems": "e95618795ba04a4b46edeb0b61d5b84a",
+   "members": "52946b14d43ee1be52c15ecbc621b19b",
+   "joints": "36a97fb9f7955f7a532cf51bd64610a6",
+   "issues": "a870147efda89442efe9d89d2f388974",
+   "model": "372f552a47197db46690b0cd8c78fc84",
+   "envelope": "4fa802d758bb3338c7989c1046e90242",
+   "analysis": "273a84e35fd41080196b1ad7d2457e66",
+   "fabrication": "09eb19914bcad5936a125584fee21d3d",
+   "bom": "65be10f6d962e09abd3f7b2e7a1d6b51",
+   "nesting": "505836134306d593a674b868c158433e",
+   "tables": "1ad3376b23bf187fdaccb8001c8f8a8e",
+   "sheets": "2d4a011c9af1e762a436b0b736c312bd"
+  }
+ },
+ "examples/coupled-foundry.k27": {
+  "elements": 1,
+  "members": 18,
+  "joints": 1,
+  "connections": {
+   "base4": 1
+  },
+  "issues": {
+   "info:NOLOAD": 1
+  },
+  "checks": {
+   "basis": "partial",
+   "geometry": "not-run",
+   "analysis": "not-run",
+   "stability": "not-run",
+   "members": "not-run",
+   "connections": "not-run",
+   "deflection": "not-run",
+   "fabrication": "not-run"
+  },
+  "weight": 494.5419375,
+  "parts": 2,
+  "marks": 2,
+  "assemblies": 1,
+  "sheets": {
+   "assembly": 1,
+   "erection": 2,
+   "joint": 1,
+   "part": 2
+  },
+  "hash": {
+   "project": "79e1875f9d97998ef40c172c7fee37e7",
+   "elems": "ebc79684b340f6721d0fe9237ee544c6",
+   "members": "31b5dc8dc35c94e8bc6799c0e0258bf3",
+   "joints": "042d9cd660b1cbdb8608189651b96c14",
+   "issues": "fc4ea67ad29e71c48a27ae96c3b0dd5d",
+   "model": "4ffd7e7ac6b3c1c4cc51790e2348fe17",
+   "envelope": "4fa802d758bb3338c7989c1046e90242",
+   "analysis": "4ce20da7607c0ff8ea275d8c9d402e12",
+   "fabrication": "88d70225fe7af9c472330b3cd1de7549",
+   "bom": "c8b81a7b988f242b80a9227d3bc982b2",
+   "nesting": "05fd58b1a4b8c6b398e160ef3fc113d0",
+   "tables": "c5e94d3db57247ef9d705fe320a3e946",
+   "sheets": "b89546a9de5ab46c54b638102607b6f1"
+  }
+ },
+ "examples/design-intent-built.k27": {
+  "elements": 6,
+  "members": 81,
+  "joints": 6,
+  "connections": {
+   "basePin": 3,
+   "custom": 3
+  },
+  "issues": {
+   "info:NOLOAD": 1
+  },
+  "checks": {
+   "basis": "partial",
+   "geometry": "not-run",
+   "analysis": "not-run",
+   "stability": "not-run",
+   "members": "not-run",
+   "connections": "not-run",
+   "deflection": "not-run",
+   "fabrication": "not-run"
+  },
+  "weight": 2871.3137001698574,
+  "parts": 30,
+  "marks": 13,
+  "assemblies": 6,
+  "sheets": {
+   "assembly": 3,
+   "erection": 2,
+   "joint": 5,
+   "part": 13
+  },
+  "hash": {
+   "project": "51f7cd41fed6c7c6e4c70a54cacfd981",
+   "elems": "5e076f75760c0e45a86ed036656ff0b6",
+   "members": "0509cfaaece80be10f13e714319a74dd",
+   "joints": "81c9fe4352abf989cdb6fea37c5a75f4",
+   "issues": "8eadec02a1c16fbd0a03652a18f0ac84",
+   "model": "b199a80d3b0ff4aad543d861db8e88f5",
+   "envelope": "4fa802d758bb3338c7989c1046e90242",
+   "analysis": "24b16b0a5a77bb3c8b1bc16c7ff28d4d",
+   "fabrication": "961466af992165ba013f24360c4bfd0f",
+   "bom": "5512c2040f3c7fc8adcdbd985e186a30",
+   "nesting": "8ccfd5c297d8bfd238af520694edcaf5",
+   "tables": "6613fce2f19c8414fd3092bef537fb39",
+   "sheets": "92d7c4557db933f5a68cc827177cbe9a"
+  }
+ },
+ "examples/design-intent.k27": {
+  "elements": 2,
+  "members": 22,
+  "joints": 2,
+  "connections": {
+   "basePin": 1,
+   "fin": 1
+  },
+  "issues": {
+   "info:NOLOAD": 1
+  },
+  "checks": {
+   "basis": "partial",
+   "geometry": "not-run",
+   "analysis": "not-run",
+   "stability": "not-run",
+   "members": "not-run",
+   "connections": "not-run",
+   "deflection": "not-run",
+   "fabrication": "not-run"
+  },
+  "weight": 907.7544250000001,
+  "parts": 5,
+  "marks": 5,
+  "assemblies": 2,
+  "sheets": {
+   "assembly": 1,
+   "erection": 2,
+   "joint": 2,
+   "part": 5
+  },
+  "hash": {
+   "project": "78225b634053e895b66a2cd3e34949f3",
+   "elems": "afa6b4da11dfc2b104ac65effc1c6e7a",
+   "members": "9afe263509252ab4d743ef12075183d5",
+   "joints": "ae52b351bdc7007fad0342a72b5d1674",
+   "issues": "a870147efda89442efe9d89d2f388974",
+   "model": "88d08239be14e998a5699bae9d180a85",
+   "envelope": "4fa802d758bb3338c7989c1046e90242",
+   "analysis": "6bfc0e09a89d8825506809fd12353fd4",
+   "fabrication": "711db1df9503ad2dce803dc1fa34ad9e",
+   "bom": "01c20600c91b8117f48022ecc08519b8",
+   "nesting": "616c7e26dcfe2c2a5aa88b34aa380658",
+   "tables": "c84740aa5392f6850b2659848ce82a8c",
+   "sheets": "de47685421fe911b0aab01bf60aeb32a"
+  }
+ },
+ "examples/fabrication-core-blind.k27": {
+  "elements": 2,
+  "members": 13,
+  "joints": 2,
+  "connections": {
+   "basePin": 1,
+   "custom": 1
+  },
+  "issues": {
+   "info:NOLOAD": 1
+  },
+  "checks": {
+   "basis": "partial",
+   "geometry": "not-run",
+   "analysis": "not-run",
+   "stability": "not-run",
+   "members": "not-run",
+   "connections": "not-run",
+   "deflection": "not-run",
+   "fabrication": "not-run"
+  },
+  "weight": 639.1436936823619,
+  "parts": 5,
+  "marks": 5,
+  "assemblies": 3,
+  "sheets": {
+   "assembly": 1,
+   "erection": 2,
+   "joint": 1,
+   "part": 5
+  },
+  "hash": {
+   "project": "72b48e373654463aa8d7eb9895df6a3e",
+   "elems": "fb18d4519a2a6a9b64f142c8117f171e",
+   "members": "0857debbc6907af72fa7c68120ef0157",
+   "joints": "96d9cb7de41aabc6d71b576d465f222f",
+   "issues": "a870147efda89442efe9d89d2f388974",
+   "model": "74d8da046cb175dda5ec88117b3cc851",
+   "envelope": "4fa802d758bb3338c7989c1046e90242",
+   "analysis": "f3e318b4792689d7f3082feb3c16a06a",
+   "fabrication": "001c48a30c56217ee0fcba54d50ee7b8",
+   "bom": "10a9792fa28b2afc72eda2dfa634dee9",
+   "nesting": "8f996fa90e4f48081ae3a0917e976202",
+   "tables": "8669c4ee37455b9913e266183d2bf964",
+   "sheets": "e4d1df7cb4f492b0971039318ff8c98a"
+  }
+ },
+ "examples/geometry-core-plate.k27": {
+  "elements": 2,
+  "members": 13,
+  "joints": 2,
+  "connections": {
+   "basePin": 1,
+   "custom": 1
+  },
+  "issues": {
+   "info:NOLOAD": 1
+  },
+  "checks": {
+   "basis": "partial",
+   "geometry": "not-run",
+   "analysis": "not-run",
+   "stability": "not-run",
+   "members": "not-run",
+   "connections": "not-run",
+   "deflection": "not-run",
+   "fabrication": "not-run"
+  },
+  "weight": 639.1452008823619,
+  "parts": 5,
+  "marks": 5,
+  "assemblies": 3,
+  "sheets": {
+   "assembly": 1,
+   "erection": 2,
+   "joint": 1,
+   "part": 5
+  },
+  "hash": {
+   "project": "457c9cbdb0c030bc62a6681d48e4ee3c",
+   "elems": "fb18d4519a2a6a9b64f142c8117f171e",
+   "members": "fe6491711544323b4734a5888389e47d",
+   "joints": "8ae19bc218a3eed96ae2580adb272c61",
+   "issues": "a870147efda89442efe9d89d2f388974",
+   "model": "f38769895f10e55594d5c686bbcca0ca",
+   "envelope": "4fa802d758bb3338c7989c1046e90242",
+   "analysis": "f3e318b4792689d7f3082feb3c16a06a",
+   "fabrication": "a7e58d5e0a940246b0cca2e65bdb8fe9",
+   "bom": "4a82fa38d02751dd4265bb14f0deac6b",
+   "nesting": "4a35c63af7017a99607769aa37e5ff5a",
+   "tables": "8669c4ee37455b9913e266183d2bf964",
+   "sheets": "452e23a90943768ed4fd22bdfd17d10a"
+  }
+ },
+ "examples/geometry-core-slot.k27": {
+  "elements": 2,
+  "members": 13,
+  "joints": 2,
+  "connections": {
+   "basePin": 1,
+   "custom": 1
+  },
+  "issues": {
+   "info:NOLOAD": 1
+  },
+  "checks": {
+   "basis": "partial",
+   "geometry": "not-run",
+   "analysis": "not-run",
+   "stability": "not-run",
+   "members": "not-run",
+   "connections": "not-run",
+   "deflection": "not-run",
+   "fabrication": "not-run"
+  },
+  "weight": 644.0134966255595,
+  "parts": 5,
+  "marks": 5,
+  "assemblies": 3,
+  "sheets": {
+   "assembly": 1,
+   "erection": 2,
+   "joint": 1,
+   "part": 5
+  },
+  "hash": {
+   "project": "0b58e2333948b8966e53f281eb2f5778",
+   "elems": "fb18d4519a2a6a9b64f142c8117f171e",
+   "members": "6d6bf93bb1d7b8d10b2196172b0229b2",
+   "joints": "01211918ecf0f31a4789631f14db13d8",
+   "issues": "a870147efda89442efe9d89d2f388974",
+   "model": "3e8549bcba19ab2645097561b77d3432",
+   "envelope": "4fa802d758bb3338c7989c1046e90242",
+   "analysis": "f3e318b4792689d7f3082feb3c16a06a",
+   "fabrication": "16f252462b141369650e97312380494e",
+   "bom": "24e06ee97b012b08e42abb33d35d8548",
+   "nesting": "0b0f0a6af525a1826b7029210f985e20",
+   "tables": "1b88e78e6192e550f04bd808b93143e0",
+   "sheets": "ccbea6fba2689a00d070a4ced1fd6576"
+  }
+ },
+ "examples/geometry-core-start.k27": {
+  "elements": 2,
+  "members": 12,
+  "joints": 2,
+  "connections": {
+   "basePin": 1,
+   "custom": 1
+  },
+  "issues": {
+   "info:NOLOAD": 1
+  },
+  "checks": {
+   "basis": "partial",
+   "geometry": "not-run",
+   "analysis": "not-run",
+   "stability": "not-run",
+   "members": "not-run",
+   "connections": "not-run",
+   "deflection": "not-run",
+   "fabrication": "not-run"
+  },
+  "weight": 638.4067554582115,
+  "parts": 4,
+  "marks": 4,
+  "assemblies": 2,
+  "sheets": {
+   "assembly": 1,
+   "erection": 2,
+   "joint": 1,
+   "part": 4
+  },
+  "hash": {
+   "project": "8e21046f1ebef4fbb62197d93d3d57c0",
+   "elems": "fb18d4519a2a6a9b64f142c8117f171e",
+   "members": "965de187ba83a5fb7a19c22895cddf4f",
+   "joints": "eb161ac640dbfb7e2b353d4ed3868c2c",
+   "issues": "a870147efda89442efe9d89d2f388974",
+   "model": "9c7f6eb1362719b13f09c3384f32d34b",
+   "envelope": "4fa802d758bb3338c7989c1046e90242",
+   "analysis": "f3e318b4792689d7f3082feb3c16a06a",
+   "fabrication": "ec9e0714714f9ed9198255a8d132f05f",
+   "bom": "189bc7f9957736ebc338d5f79a8bd8ce",
+   "nesting": "b320bd9069e77fdb9a94629323f2a16f",
+   "tables": "8b8bbecd985a46339c6743677526ef36",
+   "sheets": "2c824588fd108811420510a4374d5885"
+  }
+ },
+ "examples/geometry-lab.k27": {
+  "elements": 1,
+  "members": 18,
+  "joints": 1,
+  "connections": {
+   "base4": 1
+  },
+  "issues": {
+   "info:NOLOAD": 1
+  },
+  "checks": {
+   "basis": "partial",
+   "geometry": "not-run",
+   "analysis": "not-run",
+   "stability": "not-run",
+   "members": "not-run",
+   "connections": "not-run",
+   "deflection": "not-run",
+   "fabrication": "not-run"
+  },
+  "weight": 494.5419375,
+  "parts": 2,
+  "marks": 2,
+  "assemblies": 1,
+  "sheets": {
+   "assembly": 1,
+   "erection": 2,
+   "joint": 1,
+   "part": 2
+  },
+  "hash": {
+   "project": "4d15d37d0bfdc00c2f46712d8a906380",
+   "elems": "ebc79684b340f6721d0fe9237ee544c6",
+   "members": "31b5dc8dc35c94e8bc6799c0e0258bf3",
+   "joints": "042d9cd660b1cbdb8608189651b96c14",
+   "issues": "fc4ea67ad29e71c48a27ae96c3b0dd5d",
+   "model": "4ffd7e7ac6b3c1c4cc51790e2348fe17",
+   "envelope": "4fa802d758bb3338c7989c1046e90242",
+   "analysis": "4ce20da7607c0ff8ea275d8c9d402e12",
+   "fabrication": "88d70225fe7af9c472330b3cd1de7549",
+   "bom": "c8b81a7b988f242b80a9227d3bc982b2",
+   "nesting": "05fd58b1a4b8c6b398e160ef3fc113d0",
+   "tables": "c5e94d3db57247ef9d705fe320a3e946",
+   "sheets": "0e1ace6ecac97b890dec7953c125368c"
+  }
+ },
+ "examples/intelligent.k27": {
+  "elements": 4,
+  "members": 134,
+  "joints": 4,
+  "connections": {
+   "basePin": 2,
+   "custom": 2
+  },
+  "issues": {
+   "info:NOLOAD": 1
+  },
+  "checks": {
+   "basis": "partial",
+   "geometry": "not-run",
+   "analysis": "not-run",
+   "stability": "not-run",
+   "members": "not-run",
+   "connections": "not-run",
+   "deflection": "not-run",
+   "fabrication": "not-run"
+  },
+  "weight": 1699.3229282000002,
+  "parts": 22,
+  "marks": 9,
+  "assemblies": 4,
+  "sheets": {
+   "assembly": 2,
+   "erection": 2,
+   "joint": 3,
+   "part": 9
+  },
+  "hash": {
+   "project": "2fbb60149ebb7387086f819a80091b45",
+   "elems": "a6aa40badc1b672e1404f6a9ddcabce3",
+   "members": "fecc4ebca71817922bb4207020cb3e57",
+   "joints": "8eda4e0a94b2577f62f7cb7cb680fa77",
+   "issues": "7c94bdb86b641d8560021551470a2554",
+   "model": "85b3fc055599d077ea6a0fa1fa56447d",
+   "envelope": "4fa802d758bb3338c7989c1046e90242",
+   "analysis": "eae7b5aaf3292d284f2ffa58d56cc074",
+   "fabrication": "8f88666bbab5d089484d85f7d386ca60",
+   "bom": "d34779369689b2b19647b76e0b52bffb",
+   "nesting": "a20f1263bdf9e029b8398901da8c6bfa",
+   "tables": "5277e4727ef7c6d39239f727bb954ba0",
+   "sheets": "9e4baf01860192f5269b3d8d503ec195"
+  }
+ },
+ "examples/parametric-workbench.k27": {
+  "elements": 2,
+  "members": 36,
+  "joints": 2,
+  "connections": {
+   "base4": 2
+  },
+  "issues": {
+   "info:NOLOAD": 1
+  },
+  "checks": {
+   "basis": "partial",
+   "geometry": "not-run",
+   "analysis": "not-run",
+   "stability": "not-run",
+   "members": "not-run",
+   "connections": "not-run",
+   "deflection": "not-run",
+   "fabrication": "not-run"
+  },
+  "weight": 1145.0815,
+  "parts": 4,
+  "marks": 4,
+  "assemblies": 2,
+  "sheets": {
+   "assembly": 2,
+   "erection": 2,
+   "joint": 2,
+   "part": 4
+  },
+  "hash": {
+   "project": "3788a6c43e5a50266dabfa553d1db2cc",
+   "elems": "b53618d381cedc7611515ef9e27a254d",
+   "members": "54203aac1df9fd14cf6e53e8b30a9a1c",
+   "joints": "f6c05ffa957126a9d932f8179ce77c3b",
+   "issues": "a870147efda89442efe9d89d2f388974",
+   "model": "5b724ec267b168f9be28c8947d29e331",
+   "envelope": "4fa802d758bb3338c7989c1046e90242",
+   "analysis": "102c35279d1be2b6356e4397283274f4",
+   "fabrication": "189ae7d7c3bdb99d55d8bf2af7cb428c",
+   "bom": "4eccc8e294b6a9b12c86a7da58b44d24",
+   "nesting": "520145f3f5a8578c499337944894cf26",
+   "tables": "81483af48d6d0cc9838a671e5ade38f3",
+   "sheets": "9ebc74fc57c21cc52f1323930ae8fb0f"
+  }
+ },
+ "examples/rule-foundry.k27": {
+  "elements": 1,
+  "members": 18,
+  "joints": 1,
+  "connections": {
+   "base4": 1
+  },
+  "issues": {
+   "info:NOLOAD": 1
+  },
+  "checks": {
+   "basis": "partial",
+   "geometry": "not-run",
+   "analysis": "not-run",
+   "stability": "not-run",
+   "members": "not-run",
+   "connections": "not-run",
+   "deflection": "not-run",
+   "fabrication": "not-run"
+  },
+  "weight": 494.5419375,
+  "parts": 2,
+  "marks": 2,
+  "assemblies": 1,
+  "sheets": {
+   "assembly": 1,
+   "erection": 2,
+   "joint": 1,
+   "part": 2
+  },
+  "hash": {
+   "project": "593ab45cebff4fa6ebde53d4e73e4e4e",
+   "elems": "ebc79684b340f6721d0fe9237ee544c6",
+   "members": "31b5dc8dc35c94e8bc6799c0e0258bf3",
+   "joints": "042d9cd660b1cbdb8608189651b96c14",
+   "issues": "fc4ea67ad29e71c48a27ae96c3b0dd5d",
+   "model": "4ffd7e7ac6b3c1c4cc51790e2348fe17",
+   "envelope": "4fa802d758bb3338c7989c1046e90242",
+   "analysis": "4ce20da7607c0ff8ea275d8c9d402e12",
+   "fabrication": "88d70225fe7af9c472330b3cd1de7549",
+   "bom": "c8b81a7b988f242b80a9227d3bc982b2",
+   "nesting": "05fd58b1a4b8c6b398e160ef3fc113d0",
+   "tables": "c5e94d3db57247ef9d705fe320a3e946",
+   "sheets": "7680052eaaa1e49d64a2adcdd6b3d567"
+  }
+ },
+ "examples/structure-restore-demo.k27": {
+  "elements": 81,
+  "members": 883,
+  "joints": 151,
+  "connections": {
+   "apexPlate": 3,
+   "basePin": 7,
+   "cap": 4,
+   "cleatPlate": 44,
+   "crossBolt": 2,
+   "fin": 14,
+   "gussetBolt": 8,
+   "gussetTongue": 7,
+   "miter": 2,
+   "weld": 60
+  },
+  "issues": {
+   "error:CLASH": 14,
+   "error:GEOMETRY": 3,
+   "info:NOLOAD": 1,
+   "warning:FIXITY": 1,
+   "warning:SHED_REVIEW": 1
+  },
+  "checks": {
+   "basis": "partial",
+   "geometry": "not-run",
+   "analysis": "not-run",
+   "stability": "not-run",
+   "members": "not-run",
+   "thin": "not-run",
+   "connections": "not-run",
+   "deflection": "not-run",
+   "fabrication": "not-run"
+  },
+  "weight": 8476.038976665122,
+  "parts": 203,
+  "marks": 46,
+  "assemblies": 15,
+  "sheets": {
+   "assembly": 7,
+   "erection": 8,
+   "joint": 14,
+   "part": 46
+  },
+  "hash": {
+   "project": "2e1701864132ffe42cc06f007cfd3fb7",
+   "elems": "2e09936ff67e1984dc1cfb8cf5717904",
+   "members": "bcd15bb15ae076b3725e75e65e39e59f",
+   "joints": "b513f65d08f2699503a221c6563aa8e9",
+   "issues": "8171cefa12cb4b1f3ab25eef9b35d0b4",
+   "model": "ecde6f28a27f87d8098c5c8691a05921",
+   "envelope": "3832a1aef54f12120c0e5ea68fb78796",
+   "analysis": "4db4ba336c9afc72595d17f26d04e669",
+   "fabrication": "43bc112fa7991deac97a14211af64dfd",
+   "bom": "9e7a26b243e25a76e21f101bcddbe72e",
+   "nesting": "113059c4cf14d7a42c86937f4f5c9021",
+   "tables": "5c3e62f8d9cd12c6076d492b8962280f",
+   "sheets": "0cf2a909cdb0e5b823f128e051b26025"
+  }
+ },
+ "examples/structure-restore-start.k27": {
+  "elements": 42,
+  "members": 742,
+  "joints": 72,
+  "connections": {
+   "apexPlate": 4,
+   "basePin": 8,
+   "cleatPlate": 40,
+   "haunch": 8,
+   "weld": 12
+  },
+  "issues": {
+   "info:NOLOAD": 1
+  },
+  "checks": {
+   "basis": "partial",
+   "geometry": "not-run",
+   "analysis": "not-run",
+   "stability": "not-run",
+   "members": "not-run",
+   "thin": "not-run",
+   "connections": "not-run",
+   "deflection": "not-run",
+   "fabrication": "not-run"
+  },
+  "weight": 6509.758802583505,
+  "parts": 162,
+  "marks": 17,
+  "assemblies": 8,
+  "sheets": {
+   "assembly": 6,
+   "erection": 8,
+   "joint": 5,
+   "part": 17
+  },
+  "hash": {
+   "project": "455c9ce7090bba20a24fac3fb412650b",
+   "elems": "1a7acc3977fccff167cd3a70823059ca",
+   "members": "82cdaa7ed47ad783a17f6913c3b41064",
+   "joints": "c9fddaca26625476cb740b83414de900",
+   "issues": "7b1e8e7f79972c96f21aa8c18c713d7c",
+   "model": "1bbb1421f2d7cbc6bb27ebf1e4a74dc7",
+   "envelope": "829abea6f82bd4b149660eaa335044bc",
+   "analysis": "70b893cb00455984ecf35168f66fbfa4",
+   "fabrication": "65d420cf6098015380713ecbe218bde2",
+   "bom": "6acff8962fd9ee10cf9fff23dbc2e51e",
+   "nesting": "d4a7babe30de64a5e0e144f821c9b92f",
+   "tables": "f0c12cd2107867d00db93ba8c7249dc0",
+   "sheets": "13125a6e7849e08c751d2da2d5abcaf7"
+  }
+ },
+ "examples/topology-lab.k27": {
+  "elements": 2,
+  "members": 22,
+  "joints": 2,
+  "connections": {
+   "basePin": 1,
+   "fin": 1
+  },
+  "issues": {
+   "info:NOLOAD": 1
+  },
+  "checks": {
+   "basis": "partial",
+   "geometry": "not-run",
+   "analysis": "not-run",
+   "stability": "not-run",
+   "members": "not-run",
+   "connections": "not-run",
+   "deflection": "not-run",
+   "fabrication": "not-run"
+  },
+  "weight": 811.854425,
+  "parts": 5,
+  "marks": 5,
+  "assemblies": 2,
+  "sheets": {
+   "assembly": 1,
+   "erection": 2,
+   "joint": 2,
+   "part": 5
+  },
+  "hash": {
+   "project": "64d886adb7cc5280820915a592f52eb3",
+   "elems": "5c43cab1b3cc3d9d6f7cc34ae66fc562",
+   "members": "fa4eb876e0509d196f23b4c6e6a1dce1",
+   "joints": "6b103ae3bbb523d47c9ba89c52a627d1",
+   "issues": "a870147efda89442efe9d89d2f388974",
+   "model": "69d72650c1d14b7b1f4f97634827913c",
+   "envelope": "4fa802d758bb3338c7989c1046e90242",
+   "analysis": "98a8b6ebb7ddffc6847a5c1fb148fb9a",
+   "fabrication": "47ad7f7efa55b00b9cc75ed5d7c4d35f",
+   "bom": "9580d16fb518436e706fd84f16119e73",
+   "nesting": "616c7e26dcfe2c2a5aa88b34aa380658",
+   "tables": "6c4c6f8246ac7c8e8f0baedd514ba3d0",
+   "sheets": "9f5418b3de181736e9840340aa24639b"
+  }
+ },
+ "tests/fixtures/shed5.json": {
+  "elements": 20,
+  "members": 280,
+  "joints": 36,
+  "connections": {
+   "basePin": 4,
+   "fin": 6,
+   "gussetTongue": 12,
+   "haunch": 4,
+   "seatWeld": 10
+  },
+  "issues": {},
+  "checks": {
+   "basis": "partial",
+   "geometry": "not-run",
+   "analysis": "pass",
+   "stability": "partial",
+   "members": "not-run",
+   "connections": "not-run",
+   "deflection": "not-run",
+   "fabrication": "not-run"
+  },
+  "weight": 1484.7775625318382,
+  "parts": 86,
+  "marks": 22,
+  "assemblies": 10,
+  "sheets": {
+   "assembly": 8,
+   "erection": 6,
+   "joint": 8,
+   "part": 22
+  },
+  "hash": {
+   "project": "1a750b7645a224970fd4f21fd3ade514",
+   "elems": "9b295d5b1a0b34e50680a75cf545666f",
+   "members": "7b9f57a7830cedbd5d03c970d28268ef",
+   "joints": "82b13045c759d5ee1fa5aada4f1d1d7f",
+   "issues": "643d5437104296e21d906ecb15b2c96a",
+   "model": "e11ebd40aacc78e2939a29e507be7f36",
+   "envelope": "24ad910f0e75efcb6e81dfff6c1382a1",
+   "analysis": "a652df5feef682849156f53b804e1653",
+   "fabrication": "04a1620e25c2b9a25e35a2d76457e898",
+   "bom": "99c939deba594e163b4f62adb130e35b",
+   "nesting": "a46a703e397212ec06d663702232c944",
+   "tables": "7dd31827ca9e1e1dfbddad80ca8b309d",
+   "sheets": "17d9721c8e0bf1da1ba2a16ae2090b2f"
+  }
+ },
+ "examples/assembly-pro.k27lib": {
+  "items": 1,
+  "bad": 0,
+  "hash": "d47aa6b3bb21b240368137a9b47df4ed"
+ },
+ "examples/design-intent.k27lib": {
+  "items": 4,
+  "bad": 0,
+  "hash": "22c8d84c8ef69ca3607f252933f9c239"
+ },
+ "examples/geometry-core.k27lib": {
+  "items": 1,
+  "bad": 0,
+  "hash": "e1913f59c42c4b131548c5f45112d736"
+ }
+}

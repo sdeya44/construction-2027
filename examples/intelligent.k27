@@ -1,0 +1,561 @@
+{
+  "schemaVersion": 2,
+  "app": "construction-2027",
+  "id": "prj-my5lpyjqv8r8v71",
+  "meta": {
+    "name": "KAYAN 2.0 | מחבר חכם - IPE300 ו-IPE330",
+    "number": "",
+    "client": "",
+    "address": "",
+    "designer": "",
+    "drawnBy": ""
+  },
+  "settings": {
+    "steel": "S275",
+    "boltGrade": "8.8",
+    "stockLength": 12000,
+    "stockLengths": [
+      6000,
+      12000
+    ],
+    "kerf": 4,
+    "markTol": 0,
+    "sheetW": 3000,
+    "sheetH": 1500,
+    "nestMargin": 10,
+    "checkedBy": "",
+    "approvedBy": "",
+    "execClass": "EXC2",
+    "finish": "גלוון חם",
+    "paper": "A3",
+    "gutter": {
+      "width": 160,
+      "back": 180,
+      "front": 140,
+      "lip": 15,
+      "t": 1.5,
+      "pieceLength": 3000,
+      "overlap": 50,
+      "downD": 110,
+      "areaPerDown": 120,
+      "hangerStep": 1000
+    },
+    "plant": {
+      "name": "",
+      "details": ""
+    }
+  },
+  "grid": {
+    "x": [],
+    "y": [],
+    "levels": []
+  },
+  "objects": [],
+  "elements": [
+    {
+      "id": "C",
+      "role": "column",
+      "profile": "HEB300",
+      "a": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "b": {
+        "x": 0,
+        "y": 0,
+        "z": 5000
+      }
+    },
+    {
+      "id": "B",
+      "role": "beam",
+      "profile": "IPE300",
+      "a": {
+        "x": 0,
+        "y": 0,
+        "z": 2500
+      },
+      "b": {
+        "x": 5000,
+        "y": 0,
+        "z": 2500
+      }
+    },
+    {
+      "id": "C2",
+      "role": "column",
+      "profile": "HEB300",
+      "a": {
+        "x": 0,
+        "y": 7000,
+        "z": 0
+      },
+      "b": {
+        "x": 0,
+        "y": 7000,
+        "z": 5000
+      }
+    },
+    {
+      "id": "B2",
+      "role": "beam",
+      "profile": "IPE330",
+      "a": {
+        "x": 0,
+        "y": 7000,
+        "z": 2500
+      },
+      "b": {
+        "x": 5000,
+        "y": 7000,
+        "z": 2500
+      }
+    }
+  ],
+  "overrides": {},
+  "autoConnect": true,
+  "rules": {},
+  "joints": {
+    "B:a": {
+      "type": "custom",
+      "params": {
+        "gap": 15,
+        "d": 16
+      },
+      "vars": [
+        {
+          "name": "e",
+          "label": "מרחק בורג מהקצה",
+          "expr": "r5(1.5*d0)"
+        },
+        {
+          "name": "p",
+          "label": "מרווח בין שורות",
+          "expr": "r5(3*d0)"
+        },
+        {
+          "name": "nf",
+          "label": "שורות ברגים בכל אגף",
+          "expr": 3
+        },
+        {
+          "name": "g",
+          "label": "מרחק בין טורי הברגים באגף",
+          "expr": "min(b-2.5*d0,max(tw+2*r+2.2*d,0.55*b))"
+        },
+        {
+          "name": "nw",
+          "label": "שורות ברגים בגוף",
+          "expr": "max(1,min(4,floor((h-2*tf-2*r-2*e)/p)+1))"
+        },
+        {
+          "name": "t",
+          "label": "עובי פלטות האגף",
+          "expr": "max(10,r5(tf*1.2))"
+        },
+        {
+          "name": "tg",
+          "label": "עובי פלטת הגוף",
+          "expr": 8
+        }
+      ],
+      "comps": [
+        {
+          "id": "P1",
+          "name": "פלטת אגף עליון",
+          "k": "plate",
+          "on": "main.near",
+          "mode": "stand",
+          "shape": "rect",
+          "x": "h/2+t/2",
+          "y": 0,
+          "w": "b",
+          "h": "gap+2*e+(nf-1)*p",
+          "t": "t",
+          "rot": 90,
+          "a": "ceil(0.6*t)"
+        },
+        {
+          "id": "P2",
+          "name": "פלטת אגף תחתון",
+          "k": "plate",
+          "on": "main.near",
+          "mode": "stand",
+          "shape": "rect",
+          "x": "-h/2-t/2",
+          "y": 0,
+          "w": "b",
+          "h": "gap+2*e+(nf-1)*p",
+          "t": "t",
+          "rot": 90,
+          "a": "ceil(0.6*t)"
+        },
+        {
+          "id": "P3",
+          "name": "פלטת גוף",
+          "k": "plate",
+          "on": "main.near",
+          "mode": "stand",
+          "shape": "rect",
+          "x": 0,
+          "y": "tw/2+tg/2",
+          "w": "(nw-1)*p+2*e",
+          "h": "gap+2*e",
+          "t": "tg",
+          "rot": 0,
+          "a": "max(3,ceil(0.5*tg))"
+        },
+        {
+          "id": "B1",
+          "name": "ברגים באגפים",
+          "k": "bolts",
+          "on": "sec.top",
+          "both": true,
+          "x": "gap+e+(nf-1)*p/2",
+          "y": 0,
+          "nx": "nf",
+          "ny": 2,
+          "px": "p",
+          "py": "g",
+          "d": "d",
+          "loc": "site"
+        },
+        {
+          "id": "B2",
+          "name": "ברגים בגוף",
+          "k": "bolts",
+          "on": "P3+",
+          "x": 0,
+          "y": "gap+e",
+          "nx": "nw",
+          "ny": 1,
+          "px": "p",
+          "py": 0,
+          "d": "d",
+          "loc": "site"
+        },
+        {
+          "id": "S1",
+          "name": "צלע מול אגף עליון",
+          "k": "stiff",
+          "on": "main",
+          "x": "h/2+t/2",
+          "t": "max(8,t-2)",
+          "a": 4,
+          "sides": "both"
+        },
+        {
+          "id": "S2",
+          "name": "צלע מול אגף תחתון",
+          "k": "stiff",
+          "on": "main",
+          "x": "-h/2-t/2",
+          "t": "max(8,t-2)",
+          "a": 4,
+          "sides": "both"
+        }
+      ],
+      "label": "KAYAN 2.0 | פלטות אגף וגוף חכמות",
+      "endFits": [
+        {
+          "id": "EndFit",
+          "owner": "sec",
+          "source": {
+            "kind": "surface",
+            "key": "main.near",
+            "signature": "HEB|הנושא: אגף בצד החיבור"
+          },
+          "offset": "gap"
+        }
+      ],
+      "constraints": [
+        {
+          "id": "PlateTop",
+          "label": "פלטת אגף עליון צמודה לאגף הקורה",
+          "expr": "grel2.rPlateTop.ok",
+          "relation": {
+            "a": {
+              "kind": "surface",
+              "key": "P1+"
+            },
+            "b": {
+              "kind": "surface",
+              "key": "sec.top",
+              "signature": "IPE|האלמנט המחובר: אגף עליון"
+            },
+            "type": "coincident",
+            "offset": 0,
+            "linearTol": 0.1,
+            "angleTol": 0.1,
+            "drive": "P1",
+            "motion": "mounted"
+          }
+        },
+        {
+          "id": "BoltGroup",
+          "label": "מרכז קבוצת ברגים במרחק משפת פלטת הגוף",
+          "expr": "grel2.rBoltGroup.ok",
+          "relation": {
+            "a": {
+              "kind": "framePoint",
+              "key": "B2"
+            },
+            "b": {
+              "kind": "plateEdge",
+              "key": "P3",
+              "index": 1,
+              "vertices": 4
+            },
+            "type": "offset",
+            "offset": -112.5,
+            "linearTol": 0.1,
+            "angleTol": 0.1,
+            "drive": "B2",
+            "motion": "mounted"
+          }
+        },
+        {
+          "id": "EndFit",
+          "label": "חיתוך קצה לפי פאת העמוד ומרווח",
+          "expr": "fit2.EndFit.ok"
+        }
+      ]
+    },
+    "B2:a": {
+      "type": "custom",
+      "params": {
+        "gap": 15,
+        "d": 16
+      },
+      "vars": [
+        {
+          "name": "e",
+          "label": "מרחק בורג מהקצה",
+          "expr": "r5(1.5*d0)"
+        },
+        {
+          "name": "p",
+          "label": "מרווח בין שורות",
+          "expr": "r5(3*d0)"
+        },
+        {
+          "name": "nf",
+          "label": "שורות ברגים בכל אגף",
+          "expr": 3
+        },
+        {
+          "name": "g",
+          "label": "מרחק בין טורי הברגים באגף",
+          "expr": "min(b-2.5*d0,max(tw+2*r+2.2*d,0.55*b))"
+        },
+        {
+          "name": "nw",
+          "label": "שורות ברגים בגוף",
+          "expr": "max(1,min(4,floor((h-2*tf-2*r-2*e)/p)+1))"
+        },
+        {
+          "name": "t",
+          "label": "עובי פלטות האגף",
+          "expr": "max(10,r5(tf*1.2))"
+        },
+        {
+          "name": "tg",
+          "label": "עובי פלטת הגוף",
+          "expr": 8
+        }
+      ],
+      "comps": [
+        {
+          "id": "P1",
+          "name": "פלטת אגף עליון",
+          "k": "plate",
+          "on": "main.near",
+          "mode": "stand",
+          "shape": "rect",
+          "x": "h/2+t/2",
+          "y": 0,
+          "w": "b",
+          "h": "gap+2*e+(nf-1)*p",
+          "t": "t",
+          "rot": 90,
+          "a": "ceil(0.6*t)"
+        },
+        {
+          "id": "P2",
+          "name": "פלטת אגף תחתון",
+          "k": "plate",
+          "on": "main.near",
+          "mode": "stand",
+          "shape": "rect",
+          "x": "-h/2-t/2",
+          "y": 0,
+          "w": "b",
+          "h": "gap+2*e+(nf-1)*p",
+          "t": "t",
+          "rot": 90,
+          "a": "ceil(0.6*t)"
+        },
+        {
+          "id": "P3",
+          "name": "פלטת גוף",
+          "k": "plate",
+          "on": "main.near",
+          "mode": "stand",
+          "shape": "rect",
+          "x": 0,
+          "y": "tw/2+tg/2",
+          "w": "(nw-1)*p+2*e",
+          "h": "gap+2*e",
+          "t": "tg",
+          "rot": 0,
+          "a": "max(3,ceil(0.5*tg))"
+        },
+        {
+          "id": "B1",
+          "name": "ברגים באגפים",
+          "k": "bolts",
+          "on": "sec.top",
+          "both": true,
+          "x": "gap+e+(nf-1)*p/2",
+          "y": 0,
+          "nx": "nf",
+          "ny": 2,
+          "px": "p",
+          "py": "g",
+          "d": "d",
+          "loc": "site"
+        },
+        {
+          "id": "B2",
+          "name": "ברגים בגוף",
+          "k": "bolts",
+          "on": "P3+",
+          "x": 0,
+          "y": "gap+e",
+          "nx": "nw",
+          "ny": 1,
+          "px": "p",
+          "py": 0,
+          "d": "d",
+          "loc": "site"
+        },
+        {
+          "id": "S1",
+          "name": "צלע מול אגף עליון",
+          "k": "stiff",
+          "on": "main",
+          "x": "h/2+t/2",
+          "t": "max(8,t-2)",
+          "a": 4,
+          "sides": "both"
+        },
+        {
+          "id": "S2",
+          "name": "צלע מול אגף תחתון",
+          "k": "stiff",
+          "on": "main",
+          "x": "-h/2-t/2",
+          "t": "max(8,t-2)",
+          "a": 4,
+          "sides": "both"
+        }
+      ],
+      "label": "KAYAN 2.0 | פלטות אגף וגוף חכמות",
+      "endFits": [
+        {
+          "id": "EndFit",
+          "owner": "sec",
+          "source": {
+            "kind": "surface",
+            "key": "main.near",
+            "signature": "HEB|הנושא: אגף בצד החיבור"
+          },
+          "offset": "gap"
+        }
+      ],
+      "constraints": [
+        {
+          "id": "PlateTop",
+          "label": "פלטת אגף עליון צמודה לאגף הקורה",
+          "expr": "grel2.rPlateTop.ok",
+          "relation": {
+            "a": {
+              "kind": "surface",
+              "key": "P1+"
+            },
+            "b": {
+              "kind": "surface",
+              "key": "sec.top",
+              "signature": "IPE|האלמנט המחובר: אגף עליון"
+            },
+            "type": "coincident",
+            "offset": 0,
+            "linearTol": 0.1,
+            "angleTol": 0.1,
+            "drive": "P1",
+            "motion": "mounted"
+          }
+        },
+        {
+          "id": "BoltGroup",
+          "label": "מרכז קבוצת ברגים במרחק משפת פלטת הגוף",
+          "expr": "grel2.rBoltGroup.ok",
+          "relation": {
+            "a": {
+              "kind": "framePoint",
+              "key": "B2"
+            },
+            "b": {
+              "kind": "plateEdge",
+              "key": "P3",
+              "index": 1,
+              "vertices": 4
+            },
+            "type": "offset",
+            "offset": -112.5,
+            "linearTol": 0.1,
+            "angleTol": 0.1,
+            "drive": "B2",
+            "motion": "mounted"
+          }
+        },
+        {
+          "id": "EndFit",
+          "label": "חיתוך קצה לפי פאת העמוד ומרווח",
+          "expr": "fit2.EndFit.ok"
+        }
+      ]
+    }
+  },
+  "loads": {},
+  "forces": null,
+  "basis": {
+    "annex": "",
+    "set": {},
+    "log": []
+  },
+  "fixity": {},
+  "library": [],
+  "surfaces": {},
+  "splices": {},
+  "marks": {
+    "parts": {},
+    "assemblies": {},
+    "counters": {},
+    "lastByPart": {},
+    "history": []
+  },
+  "revision": {
+    "current": "A",
+    "locked": false,
+    "log": []
+  },
+  "dismissed": [],
+  "approval": null,
+  "external": [],
+  "checks": {
+    "runs": {},
+    "defer": {}
+  }
+}

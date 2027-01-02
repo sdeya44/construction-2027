@@ -1,0 +1,15 @@
+node_modules
+dist
+dist-single
+test-results
+*.log
+.venv
+__pycache__
+.pytest_cache
+engine/connector/
+dist-desktop
+
+# פלט של בדיקות היחידה
+verify/one142/
+verify/ui23/
+verify/ui235/

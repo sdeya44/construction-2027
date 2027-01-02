@@ -1,0 +1,10 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+ RUN  v4.1.12 /workspace/scratch/bf10f9789567/merge/KAYAN-2027-PRO-0.12.0/KAYAN-2027-source-0.11.0
+
+
+ Test Files  2 passed (2)
+      Tests  161 passed (161)
+   Start at  20:24:59
+   Duration  92.38s (transform 6.54s, setup 1.24s, import 7.82s, tests 86.92s, environment 0ms)
+

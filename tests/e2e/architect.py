@@ -1,0 +1,96 @@
+"""Browser acceptance of Architect on a two-joint project, offline HTML."""
+import json,os,pathlib,tempfile
+from playwright.sync_api import sync_playwright,expect
+from studio_helper import open_studio,open_study,open_lab,btn,write_formula
+from profile_helper import choose_profile
+root=pathlib.Path.cwd()
+with tempfile.TemporaryDirectory() as td,sync_playwright() as pw:
+ browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_EXECUTABLE'),headless=True,args=['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
+ page=browser.new_page(viewport={'width':1536,'height':960},accept_downloads=True)
+ errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:d.accept());page.add_init_script('delete window.showOpenFilePicker;delete window.showSaveFilePicker;')
+ page.goto((root/'dist-single/index.html').as_uri(),wait_until='load',timeout=90000);page.wait_for_timeout(700)
+ with page.expect_file_chooser() as fc:page.get_by_role('button',name='פתיחה',exact=True).click()
+ fc.value.set_files(str(root/'examples/architect.k27'));page.wait_for_timeout(600)
+ dlg=open_studio(page,'IPE300');expect(dlg).to_be_visible(timeout=30000)
+ dlg.locator('.vs-view-toggle').get_by_role('button',name='תלת־ממד',exact=True).click()
+ expect(dlg.locator('.arc-canvas canvas')).to_be_visible(timeout=30000)
+ lab=open_lab(dlg,'צור חלופות להרכב','מעבדת טופולוגיה')
+ lab.get_by_role('button',name='צור ובדוק חלופות').click()
+ row=lab.locator('.topo-table tbody tr').filter(has_text='זוג פלטות גוף').filter(has_text='8 / 2')
+ expect(row).to_have_count(1,timeout=90000);row.get_by_role('button').first.click()
+ lab.get_by_role('button',name='קבל לטיוטה').click();expect(lab).not_to_be_visible(timeout=60000)
+ btn(dlg,'עריכת המחבר').click()
+ expect(dlg.locator('.arc-object')).to_contain_text('GEN · זוג פלטות גוף')
+ expect(dlg.locator('.arc-status')).to_contain_text('טיוטה עברה שער בנייה',timeout=30000)
+ dlg.locator('.arc-tree-list button').filter(has_text='tp').first.click()
+ inp=dlg.get_by_role('textbox',name='משוואת משתנה',exact=True);expect(inp).to_have_value('8')
+ inp.fill('12');inp.press('Tab')
+ expect(dlg.locator('.arc-revision')).to_contain_text('3/3')
+ expect(dlg.locator('.arc-status')).to_contain_text('טיוטה עברה שער בנייה',timeout=30000)
+ expect(dlg.locator('.arc-impact')).to_contain_text('פלטת גוף')
+ dlg.get_by_role('button',name='בטל עריכת טיוטה',exact=True).click()
+ expect(inp).to_have_value('8')
+ dlg.get_by_role('button',name='חזור על עריכה',exact=True).click()
+ expect(inp).to_have_value('12')
+ dlg.get_by_role('button',name='מפת תלות',exact=True).click()
+ expect(dlg.locator('.arc-graph-diagram svg path').first).to_be_visible()
+ dlg.get_by_role('button',name='שרטוט ורכיבים',exact=True).click()
+ dlg.locator('.vs-view-toggle').get_by_role('button',name='תלת־ממד',exact=True).click()
+ dlg.get_by_role('button',name='שקיפות',exact=True).click()
+ expect(dlg.get_by_role('button',name='שקיפות',exact=True)).to_have_attribute('aria-pressed','true')
+ dlg.get_by_role('button',name='חזית',exact=True).click()
+ expect(dlg.get_by_role('button',name='חזית',exact=True)).to_have_attribute('aria-pressed','true')
+ dlg.locator('.arc-tree-list button').filter(has_text='FW1').first.click()
+ expect(dlg.get_by_role('button',name='בחר משטח מהמודל')).to_be_enabled(timeout=30000)
+ dlg.get_by_role('button',name='בחר משטח מהמודל').click()
+ expect(dlg.locator('.arc-placement')).to_contain_text('בחר במודל פאה')
+ dlg.locator('.arc-placement').get_by_role('button',name='ביטול',exact=True).click()
+ if os.environ.get('K27_SCREENSHOT'):page.screenshot(path=os.environ['K27_SCREENSHOT'])
+ print('PASS interactive actual 3D, library-loaded editable custom, live graph, draft variable edit and undo/redo',flush=True)
+ # Select two actual targets and one scenario, then test an impossible shared goal.
+ open_study(dlg)
+ dlg.locator('.arc-targets label').filter(has_text='B2:a').locator('input').check()
+ dlg.locator('.arc-inspector .arc-panel-title').filter(has_text='חתכי מבחן').get_by_role('button',name='+',exact=True).click()
+ choose_profile(dlg,'חתך מחובר 1','IPE240')
+ dlg.locator('.arc-inspector .arc-panel-title').filter(has_text='דרישות משותפות').get_by_role('button',name='+',exact=True).click()
+ write_formula(dlg,'מדד 1','plate.grossKg')
+ dlg.get_by_label('יחס 1',exact=True).select_option('<=')
+ inp=dlg.get_by_role('textbox',name='יעד 1',exact=True);inp.fill('0.1');inp.press('Tab')
+ dlg.get_by_role('button',name='בדוק רק את הטיוטה',exact=True).click()
+ expect(dlg.locator('.arc-content')).to_contain_text('0 מתוך 1 עברו',timeout=90000)
+ expect(dlg.get_by_role('button',name='החל על 2 צמתים',exact=True)).to_be_disabled()
+ expect(dlg.locator('.arc-evidence')).to_contain_text('מדידות אבחון בלבד')
+ expect(dlg.locator('.arc-evidence')).to_contain_text('שאריות דרישה')
+ print('PASS blocked impossible mass constraint with measured residuals; no project commit',flush=True)
+ inp=dlg.get_by_role('textbox',name='יעד 1',exact=True);inp.fill('100');inp.press('Tab')
+ dlg.get_by_role('button',name='חפש בכל המקורות ובכל הצירופים',exact=True).click()
+ expect(dlg.locator('.arc-content .arc-result')).to_be_visible(timeout=90000)
+ # all real sources + generated choices; exact selected current draft and test target
+ expect(dlg.get_by_role('button',name='החל על 2 צמתים',exact=True)).to_be_enabled(timeout=30000)
+ with page.expect_download() as dl:dlg.get_by_role('button',name='ייצא ראיות',exact=True).click()
+ f=pathlib.Path(td)/'portfolio.json';dl.value.save_as(str(f));r=json.loads(f.read_text())
+ assert r['complete'] and r['done']==len(r['rows'])*3
+ assert len({q['proposal']['source'] for q in r['rows']})>=3
+ assert sum(q['ok'] for q in r['rows'])>=8
+ d=next(q for q in r['rows'] if q['proposal']['id']=='draft')
+ assert d['ok'] and len(d['trials'])==3 and all(q['ok'] for q in d['trials'])
+ assert any(len(b['measured'])==3 for b in d['trials'][0]['interfaces']['bolts'])
+ if os.environ.get('K27_EVIDENCE'):pathlib.Path(os.environ['K27_EVIDENCE']).write_text(json.dumps(r,indent=2,ensure_ascii=False))
+ if os.environ.get('K27_STUDY_SCREENSHOT'):page.screenshot(path=os.environ['K27_STUDY_SCREENSHOT'])
+ print('PASS portfolio',len(r['rows']),'candidates',r['done'],'evaluations',sum(q['ok'] for q in r['rows']),'passing',flush=True)
+ with page.expect_download() as dl:dlg.get_by_role('button',name='ייצא פרט',exact=True).click()
+ f=pathlib.Path(td)/'detail.k27lib';dl.value.save_as(str(f));definition=json.loads(f.read_text())['items'][0]
+ assert definition['type']=='custom' and definition['constraints'][-1]['expr']=='(plate.grossKg)<=(100)'
+ dlg.get_by_role('button',name='שמור בספרייה',exact=True).click()
+ assert page.evaluate('JSON.parse(localStorage.getItem("k27-library")).some(x=>x.type==="custom"&&x.constraints.length>=20)')
+ dlg.get_by_role('button',name='החל על 2 צמתים',exact=True).click()
+ expect(dlg).not_to_be_visible(timeout=30000);page.wait_for_timeout(500)
+ # The actual project is changed once, and both target choices persist.
+ with page.expect_download() as dl:page.keyboard.press('Control+Shift+s')
+ f=pathlib.Path(td)/'result.k27';dl.value.save_as(str(f));actual=json.loads(f.read_text())
+ assert actual['joints']['B:a']['type']=='custom' and actual['joints']['B2:a']['type']=='custom'
+ assert actual['joints']['B:a']['vars'][0]['name']=='tp'
+ assert actual['joints']['B:a']['vars'][0]['expr']==12
+ assert not errors,errors
+ print('PASS exported recipe and local library, atomic two-joint apply, verified saved project, no page errors',flush=True)
+ browser.close()

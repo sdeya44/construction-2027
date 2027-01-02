@@ -1,0 +1,22 @@
+{
+  "KAYAN-2027-PRO-6.0.0-GEOMETRY-CORE.html": {
+    "sha256": "5d7968bf9915168d5c7ab545e360dccd78f817f00a9bd8ee89774573803331e0",
+    "bytes": 7785697
+  },
+  "KAYAN-6.0-core-start.k27": {
+    "sha256": "3e69e4fa25ebd3b8db89323a3dbb3fab817d4191d58994baecbc4449dfee2d8d",
+    "bytes": 2122
+  },
+  "KAYAN-6.0-slot-demo.k27": {
+    "sha256": "3f68b821b187329135cc4f76e0654f4a5f0c9a71f9ed04dbe664d3be35866758",
+    "bytes": 3931
+  },
+  "KAYAN-6.0-plate-demo.k27": {
+    "sha256": "7f71249dccfb01f7011473cc43a75bec665e4f1efe03824a74536f3b51084d09",
+    "bytes": 4024
+  },
+  "KAYAN-6.0-connection-library.k27lib": {
+    "sha256": "d600be8b4b5de81bae05c0d76c03f2407bf5dd19b37a3a0581f923a6b1ec043d",
+    "bytes": 2118
+  }
+}

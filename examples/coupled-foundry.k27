@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 2,
+  "app": "construction-2027",
+  "id": "demo-coupled-foundry-017",
+  "meta": {"name": "DEMO - גילוי מערכת חוקים"},
+  "elements": [
+    {"id": "c", "role": "column", "profile": "HEB300", "a": {"x":0,"y":0,"z":0}, "b":{"x":0,"y":0,"z":4000}}
+  ],
+  "joints": {"c:a":{"type":"base4"}}
+}

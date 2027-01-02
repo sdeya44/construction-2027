@@ -1,0 +1,2298 @@
+{
+  "format": "kayan-geometry-search/1",
+  "project": "demo-geometry-lab-015",
+  "joint": "c:a",
+  "scope": "Geometry-only, finite search, no design approval",
+  "spec": {
+    "adjustments": [
+      {
+        "target": {
+          "kind": "parameter",
+          "key": "m"
+        },
+        "pattern": "?",
+        "min": 60,
+        "max": 100,
+        "step": 20
+      },
+      {
+        "target": {
+          "kind": "parameter",
+          "key": "g"
+        },
+        "pattern": "r5(sec.b*0.75+?)",
+        "min": -20,
+        "max": 20,
+        "step": 20
+      }
+    ],
+    "goals": [
+      {
+        "id": "goal-my4x0ei10mwati4",
+        "label": "רוחב כולל לפי חתך",
+        "left": "plate.fbp.width",
+        "relation": ">=",
+        "right": "sec.h+160",
+        "tolerance": 0.1
+      },
+      {
+        "id": "goal-my4x0ei1vjxkr15",
+        "label": "מרחק מרכז קדח לשפה",
+        "left": "plate.fbp.edgeMin",
+        "relation": ">=",
+        "right": "50",
+        "tolerance": 0.1
+      },
+      {
+        "id": "goal-my4x0ei1rlf0j46",
+        "label": "מרחק בין קדחים",
+        "left": "plate.fbp.pitchMin",
+        "relation": ">=",
+        "right": "sec.b*0.75",
+        "tolerance": 0.1
+      }
+    ],
+    "scenarios": [
+      {
+        "sec": "HEB300",
+        "main": ""
+      },
+      {
+        "sec": "HEB400",
+        "main": ""
+      }
+    ],
+    "objective": "sum"
+  },
+  "tested": 18,
+  "total": 18,
+  "complete": true,
+  "winner": 8,
+  "rows": [
+    {
+      "id": 1,
+      "values": [
+        60,
+        -20
+      ],
+      "choice": {
+        "type": "base4",
+        "drives": {
+          "m": {
+            "expr": 60
+          },
+          "g": {
+            "expr": "r5(sec.b*0.75+(-20))"
+          }
+        },
+        "constraints": [
+          {
+            "id": "goal-my4x0ei10mwati4",
+            "label": "רוחב כולל לפי חתך",
+            "expr": "(plate.fbp.width)>=(sec.h+160)"
+          },
+          {
+            "id": "goal-my4x0ei1vjxkr15",
+            "label": "מרחק מרכז קדח לשפה",
+            "expr": "(plate.fbp.edgeMin)>=(50)"
+          },
+          {
+            "id": "goal-my4x0ei1rlf0j46",
+            "label": "מרחק בין קדחים",
+            "expr": "(plate.fbp.pitchMin)>=(sec.b*0.75)"
+          }
+        ]
+      },
+      "trials": [
+        {
+          "scenario": {
+            "sec": "HEB300",
+            "main": ""
+          },
+          "ok": false,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4x0ei10mwati4",
+              "label": "רוחב כולל לפי חתך",
+              "ok": false,
+              "actual": 455,
+              "required": 460,
+              "relation": ">=",
+              "margin": -5
+            },
+            {
+              "id": "goal-my4x0ei1vjxkr15",
+              "label": "מרחק מרכז קדח לשפה",
+              "ok": false,
+              "actual": 41.5,
+              "required": 50,
+              "relation": ">=",
+              "margin": -8.5
+            },
+            {
+              "id": "goal-my4x0ei1rlf0j46",
+              "label": "מרחק בין קדחים",
+              "ok": false,
+              "actual": 205,
+              "required": 225,
+              "relation": ">=",
+              "margin": -20
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 25,
+              "contour": [
+                [
+                  -227.5,
+                  -210
+                ],
+                [
+                  227.5,
+                  -210
+                ],
+                [
+                  227.5,
+                  210
+                ],
+                [
+                  -227.5,
+                  210
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 186,
+                  "y": 102.5,
+                  "d": 26
+                },
+                {
+                  "x": 186,
+                  "y": -102.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": 102.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": -102.5,
+                  "d": 26
+                }
+              ],
+              "width": 455,
+              "height": 420,
+              "grossKg": 37.503375,
+              "edgeMin": 41.5,
+              "pitchMin": 205
+            }
+          ],
+          "params": {
+            "d": 20,
+            "n": 4,
+            "t": 25,
+            "g": 205,
+            "m": 60,
+            "emb": 200,
+            "a": 10,
+            "ribH": 180,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 37.503375
+        },
+        {
+          "scenario": {
+            "sec": "HEB400",
+            "main": ""
+          },
+          "ok": false,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4x0ei10mwati4",
+              "label": "רוחב כולל לפי חתך",
+              "ok": true,
+              "actual": 575,
+              "required": 560,
+              "relation": ">=",
+              "margin": 15
+            },
+            {
+              "id": "goal-my4x0ei1vjxkr15",
+              "label": "מרחק מרכז קדח לשפה",
+              "ok": false,
+              "actual": 46.5,
+              "required": 50,
+              "relation": ">=",
+              "margin": -3.5
+            },
+            {
+              "id": "goal-my4x0ei1rlf0j46",
+              "label": "מרחק בין קדחים",
+              "ok": false,
+              "actual": 205,
+              "required": 225,
+              "relation": ">=",
+              "margin": -20
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 30,
+              "contour": [
+                [
+                  -287.5,
+                  -210
+                ],
+                [
+                  287.5,
+                  -210
+                ],
+                [
+                  287.5,
+                  210
+                ],
+                [
+                  -287.5,
+                  210
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 241,
+                  "y": 102.5,
+                  "d": 30
+                },
+                {
+                  "x": 241,
+                  "y": -102.5,
+                  "d": 30
+                },
+                {
+                  "x": -241,
+                  "y": 102.5,
+                  "d": 30
+                },
+                {
+                  "x": -241,
+                  "y": -102.5,
+                  "d": 30
+                }
+              ],
+              "width": 575,
+              "height": 420,
+              "grossKg": 56.87325,
+              "edgeMin": 46.5,
+              "pitchMin": 205
+            }
+          ],
+          "params": {
+            "d": 24,
+            "n": 4,
+            "t": 30,
+            "g": 205,
+            "m": 60,
+            "emb": 240,
+            "a": 10,
+            "ribH": 240,
+            "dh": 75,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 56.87325
+        }
+      ],
+      "ok": false,
+      "failures": 5
+    },
+    {
+      "id": 2,
+      "values": [
+        60,
+        0
+      ],
+      "choice": {
+        "type": "base4",
+        "drives": {
+          "m": {
+            "expr": 60
+          },
+          "g": {
+            "expr": "r5(sec.b*0.75+(0))"
+          }
+        },
+        "constraints": [
+          {
+            "id": "goal-my4x0ei10mwati4",
+            "label": "רוחב כולל לפי חתך",
+            "expr": "(plate.fbp.width)>=(sec.h+160)"
+          },
+          {
+            "id": "goal-my4x0ei1vjxkr15",
+            "label": "מרחק מרכז קדח לשפה",
+            "expr": "(plate.fbp.edgeMin)>=(50)"
+          },
+          {
+            "id": "goal-my4x0ei1rlf0j46",
+            "label": "מרחק בין קדחים",
+            "expr": "(plate.fbp.pitchMin)>=(sec.b*0.75)"
+          }
+        ]
+      },
+      "trials": [
+        {
+          "scenario": {
+            "sec": "HEB300",
+            "main": ""
+          },
+          "ok": false,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4x0ei10mwati4",
+              "label": "רוחב כולל לפי חתך",
+              "ok": false,
+              "actual": 455,
+              "required": 460,
+              "relation": ">=",
+              "margin": -5
+            },
+            {
+              "id": "goal-my4x0ei1vjxkr15",
+              "label": "מרחק מרכז קדח לשפה",
+              "ok": false,
+              "actual": 41.5,
+              "required": 50,
+              "relation": ">=",
+              "margin": -8.5
+            },
+            {
+              "id": "goal-my4x0ei1rlf0j46",
+              "label": "מרחק בין קדחים",
+              "ok": true,
+              "actual": 225,
+              "required": 225,
+              "relation": ">=",
+              "margin": 0
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 25,
+              "contour": [
+                [
+                  -227.5,
+                  -210
+                ],
+                [
+                  227.5,
+                  -210
+                ],
+                [
+                  227.5,
+                  210
+                ],
+                [
+                  -227.5,
+                  210
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 186,
+                  "y": 112.5,
+                  "d": 26
+                },
+                {
+                  "x": 186,
+                  "y": -112.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": 112.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": -112.5,
+                  "d": 26
+                }
+              ],
+              "width": 455,
+              "height": 420,
+              "grossKg": 37.503375,
+              "edgeMin": 41.5,
+              "pitchMin": 225
+            }
+          ],
+          "params": {
+            "d": 20,
+            "n": 4,
+            "t": 25,
+            "g": 225,
+            "m": 60,
+            "emb": 200,
+            "a": 10,
+            "ribH": 180,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 37.503375
+        },
+        {
+          "scenario": {
+            "sec": "HEB400",
+            "main": ""
+          },
+          "ok": false,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4x0ei10mwati4",
+              "label": "רוחב כולל לפי חתך",
+              "ok": true,
+              "actual": 575,
+              "required": 560,
+              "relation": ">=",
+              "margin": 15
+            },
+            {
+              "id": "goal-my4x0ei1vjxkr15",
+              "label": "מרחק מרכז קדח לשפה",
+              "ok": false,
+              "actual": 46.5,
+              "required": 50,
+              "relation": ">=",
+              "margin": -3.5
+            },
+            {
+              "id": "goal-my4x0ei1rlf0j46",
+              "label": "מרחק בין קדחים",
+              "ok": true,
+              "actual": 225,
+              "required": 225,
+              "relation": ">=",
+              "margin": 0
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 30,
+              "contour": [
+                [
+                  -287.5,
+                  -210
+                ],
+                [
+                  287.5,
+                  -210
+                ],
+                [
+                  287.5,
+                  210
+                ],
+                [
+                  -287.5,
+                  210
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 241,
+                  "y": 112.5,
+                  "d": 30
+                },
+                {
+                  "x": 241,
+                  "y": -112.5,
+                  "d": 30
+                },
+                {
+                  "x": -241,
+                  "y": 112.5,
+                  "d": 30
+                },
+                {
+                  "x": -241,
+                  "y": -112.5,
+                  "d": 30
+                }
+              ],
+              "width": 575,
+              "height": 420,
+              "grossKg": 56.87325,
+              "edgeMin": 46.5,
+              "pitchMin": 225
+            }
+          ],
+          "params": {
+            "d": 24,
+            "n": 4,
+            "t": 30,
+            "g": 225,
+            "m": 60,
+            "emb": 240,
+            "a": 10,
+            "ribH": 240,
+            "dh": 75,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 56.87325
+        }
+      ],
+      "ok": false,
+      "failures": 3
+    },
+    {
+      "id": 3,
+      "values": [
+        60,
+        20
+      ],
+      "choice": {
+        "type": "base4",
+        "drives": {
+          "m": {
+            "expr": 60
+          },
+          "g": {
+            "expr": "r5(sec.b*0.75+(20))"
+          }
+        },
+        "constraints": [
+          {
+            "id": "goal-my4x0ei10mwati4",
+            "label": "רוחב כולל לפי חתך",
+            "expr": "(plate.fbp.width)>=(sec.h+160)"
+          },
+          {
+            "id": "goal-my4x0ei1vjxkr15",
+            "label": "מרחק מרכז קדח לשפה",
+            "expr": "(plate.fbp.edgeMin)>=(50)"
+          },
+          {
+            "id": "goal-my4x0ei1rlf0j46",
+            "label": "מרחק בין קדחים",
+            "expr": "(plate.fbp.pitchMin)>=(sec.b*0.75)"
+          }
+        ]
+      },
+      "trials": [
+        {
+          "scenario": {
+            "sec": "HEB300",
+            "main": ""
+          },
+          "ok": false,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4x0ei10mwati4",
+              "label": "רוחב כולל לפי חתך",
+              "ok": false,
+              "actual": 455,
+              "required": 460,
+              "relation": ">=",
+              "margin": -5
+            },
+            {
+              "id": "goal-my4x0ei1vjxkr15",
+              "label": "מרחק מרכז קדח לשפה",
+              "ok": false,
+              "actual": 41.5,
+              "required": 50,
+              "relation": ">=",
+              "margin": -8.5
+            },
+            {
+              "id": "goal-my4x0ei1rlf0j46",
+              "label": "מרחק בין קדחים",
+              "ok": true,
+              "actual": 245,
+              "required": 225,
+              "relation": ">=",
+              "margin": 20
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 25,
+              "contour": [
+                [
+                  -227.5,
+                  -210
+                ],
+                [
+                  227.5,
+                  -210
+                ],
+                [
+                  227.5,
+                  210
+                ],
+                [
+                  -227.5,
+                  210
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 186,
+                  "y": 122.5,
+                  "d": 26
+                },
+                {
+                  "x": 186,
+                  "y": -122.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": 122.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": -122.5,
+                  "d": 26
+                }
+              ],
+              "width": 455,
+              "height": 420,
+              "grossKg": 37.503375,
+              "edgeMin": 41.5,
+              "pitchMin": 245
+            }
+          ],
+          "params": {
+            "d": 20,
+            "n": 4,
+            "t": 25,
+            "g": 245,
+            "m": 60,
+            "emb": 200,
+            "a": 10,
+            "ribH": 180,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 37.503375
+        },
+        {
+          "scenario": {
+            "sec": "HEB400",
+            "main": ""
+          },
+          "ok": false,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4x0ei10mwati4",
+              "label": "רוחב כולל לפי חתך",
+              "ok": true,
+              "actual": 575,
+              "required": 560,
+              "relation": ">=",
+              "margin": 15
+            },
+            {
+              "id": "goal-my4x0ei1vjxkr15",
+              "label": "מרחק מרכז קדח לשפה",
+              "ok": false,
+              "actual": 46.5,
+              "required": 50,
+              "relation": ">=",
+              "margin": -3.5
+            },
+            {
+              "id": "goal-my4x0ei1rlf0j46",
+              "label": "מרחק בין קדחים",
+              "ok": true,
+              "actual": 245,
+              "required": 225,
+              "relation": ">=",
+              "margin": 20
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 30,
+              "contour": [
+                [
+                  -287.5,
+                  -210
+                ],
+                [
+                  287.5,
+                  -210
+                ],
+                [
+                  287.5,
+                  210
+                ],
+                [
+                  -287.5,
+                  210
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 241,
+                  "y": 122.5,
+                  "d": 30
+                },
+                {
+                  "x": 241,
+                  "y": -122.5,
+                  "d": 30
+                },
+                {
+                  "x": -241,
+                  "y": 122.5,
+                  "d": 30
+                },
+                {
+                  "x": -241,
+                  "y": -122.5,
+                  "d": 30
+                }
+              ],
+              "width": 575,
+              "height": 420,
+              "grossKg": 56.87325,
+              "edgeMin": 46.5,
+              "pitchMin": 245
+            }
+          ],
+          "params": {
+            "d": 24,
+            "n": 4,
+            "t": 30,
+            "g": 245,
+            "m": 60,
+            "emb": 240,
+            "a": 10,
+            "ribH": 240,
+            "dh": 75,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 56.87325
+        }
+      ],
+      "ok": false,
+      "failures": 3
+    },
+    {
+      "id": 4,
+      "values": [
+        80,
+        -20
+      ],
+      "choice": {
+        "type": "base4",
+        "drives": {
+          "m": {
+            "expr": 80
+          },
+          "g": {
+            "expr": "r5(sec.b*0.75+(-20))"
+          }
+        },
+        "constraints": [
+          {
+            "id": "goal-my4x0ei10mwati4",
+            "label": "רוחב כולל לפי חתך",
+            "expr": "(plate.fbp.width)>=(sec.h+160)"
+          },
+          {
+            "id": "goal-my4x0ei1vjxkr15",
+            "label": "מרחק מרכז קדח לשפה",
+            "expr": "(plate.fbp.edgeMin)>=(50)"
+          },
+          {
+            "id": "goal-my4x0ei1rlf0j46",
+            "label": "מרחק בין קדחים",
+            "expr": "(plate.fbp.pitchMin)>=(sec.b*0.75)"
+          }
+        ]
+      },
+      "trials": [
+        {
+          "scenario": {
+            "sec": "HEB300",
+            "main": ""
+          },
+          "ok": false,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4x0ei10mwati4",
+              "label": "רוחב כולל לפי חתך",
+              "ok": true,
+              "actual": 460,
+              "required": 460,
+              "relation": ">=",
+              "margin": 0
+            },
+            {
+              "id": "goal-my4x0ei1vjxkr15",
+              "label": "מרחק מרכז קדח לשפה",
+              "ok": false,
+              "actual": 44,
+              "required": 50,
+              "relation": ">=",
+              "margin": -6
+            },
+            {
+              "id": "goal-my4x0ei1rlf0j46",
+              "label": "מרחק בין קדחים",
+              "ok": false,
+              "actual": 205,
+              "required": 225,
+              "relation": ">=",
+              "margin": -20
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 25,
+              "contour": [
+                [
+                  -230,
+                  -230
+                ],
+                [
+                  230,
+                  -230
+                ],
+                [
+                  230,
+                  230
+                ],
+                [
+                  -230,
+                  230
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 186,
+                  "y": 102.5,
+                  "d": 26
+                },
+                {
+                  "x": 186,
+                  "y": -102.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": 102.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": -102.5,
+                  "d": 26
+                }
+              ],
+              "width": 460,
+              "height": 460,
+              "grossKg": 41.5265,
+              "edgeMin": 44,
+              "pitchMin": 205
+            }
+          ],
+          "params": {
+            "d": 20,
+            "n": 4,
+            "t": 25,
+            "g": 205,
+            "m": 80,
+            "emb": 200,
+            "a": 10,
+            "ribH": 180,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 41.5265
+        },
+        {
+          "scenario": {
+            "sec": "HEB400",
+            "main": ""
+          },
+          "ok": false,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4x0ei10mwati4",
+              "label": "רוחב כולל לפי חתך",
+              "ok": true,
+              "actual": 575,
+              "required": 560,
+              "relation": ">=",
+              "margin": 15
+            },
+            {
+              "id": "goal-my4x0ei1vjxkr15",
+              "label": "מרחק מרכז קדח לשפה",
+              "ok": false,
+              "actual": 46.5,
+              "required": 50,
+              "relation": ">=",
+              "margin": -3.5
+            },
+            {
+              "id": "goal-my4x0ei1rlf0j46",
+              "label": "מרחק בין קדחים",
+              "ok": false,
+              "actual": 205,
+              "required": 225,
+              "relation": ">=",
+              "margin": -20
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 30,
+              "contour": [
+                [
+                  -287.5,
+                  -230
+                ],
+                [
+                  287.5,
+                  -230
+                ],
+                [
+                  287.5,
+                  230
+                ],
+                [
+                  -287.5,
+                  230
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 241,
+                  "y": 102.5,
+                  "d": 30
+                },
+                {
+                  "x": 241,
+                  "y": -102.5,
+                  "d": 30
+                },
+                {
+                  "x": -241,
+                  "y": 102.5,
+                  "d": 30
+                },
+                {
+                  "x": -241,
+                  "y": -102.5,
+                  "d": 30
+                }
+              ],
+              "width": 575,
+              "height": 460,
+              "grossKg": 62.28975,
+              "edgeMin": 46.5,
+              "pitchMin": 205
+            }
+          ],
+          "params": {
+            "d": 24,
+            "n": 4,
+            "t": 30,
+            "g": 205,
+            "m": 80,
+            "emb": 240,
+            "a": 10,
+            "ribH": 240,
+            "dh": 75,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 62.28975
+        }
+      ],
+      "ok": false,
+      "failures": 4
+    },
+    {
+      "id": 5,
+      "values": [
+        80,
+        0
+      ],
+      "choice": {
+        "type": "base4",
+        "drives": {
+          "m": {
+            "expr": 80
+          },
+          "g": {
+            "expr": "r5(sec.b*0.75+(0))"
+          }
+        },
+        "constraints": [
+          {
+            "id": "goal-my4x0ei10mwati4",
+            "label": "רוחב כולל לפי חתך",
+            "expr": "(plate.fbp.width)>=(sec.h+160)"
+          },
+          {
+            "id": "goal-my4x0ei1vjxkr15",
+            "label": "מרחק מרכז קדח לשפה",
+            "expr": "(plate.fbp.edgeMin)>=(50)"
+          },
+          {
+            "id": "goal-my4x0ei1rlf0j46",
+            "label": "מרחק בין קדחים",
+            "expr": "(plate.fbp.pitchMin)>=(sec.b*0.75)"
+          }
+        ]
+      },
+      "trials": [
+        {
+          "scenario": {
+            "sec": "HEB300",
+            "main": ""
+          },
+          "ok": false,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4x0ei10mwati4",
+              "label": "רוחב כולל לפי חתך",
+              "ok": true,
+              "actual": 460,
+              "required": 460,
+              "relation": ">=",
+              "margin": 0
+            },
+            {
+              "id": "goal-my4x0ei1vjxkr15",
+              "label": "מרחק מרכז קדח לשפה",
+              "ok": false,
+              "actual": 44,
+              "required": 50,
+              "relation": ">=",
+              "margin": -6
+            },
+            {
+              "id": "goal-my4x0ei1rlf0j46",
+              "label": "מרחק בין קדחים",
+              "ok": true,
+              "actual": 225,
+              "required": 225,
+              "relation": ">=",
+              "margin": 0
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 25,
+              "contour": [
+                [
+                  -230,
+                  -230
+                ],
+                [
+                  230,
+                  -230
+                ],
+                [
+                  230,
+                  230
+                ],
+                [
+                  -230,
+                  230
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 186,
+                  "y": 112.5,
+                  "d": 26
+                },
+                {
+                  "x": 186,
+                  "y": -112.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": 112.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": -112.5,
+                  "d": 26
+                }
+              ],
+              "width": 460,
+              "height": 460,
+              "grossKg": 41.5265,
+              "edgeMin": 44,
+              "pitchMin": 225
+            }
+          ],
+          "params": {
+            "d": 20,
+            "n": 4,
+            "t": 25,
+            "g": 225,
+            "m": 80,
+            "emb": 200,
+            "a": 10,
+            "ribH": 180,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 41.5265
+        },
+        {
+          "scenario": {
+            "sec": "HEB400",
+            "main": ""
+          },
+          "ok": false,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4x0ei10mwati4",
+              "label": "רוחב כולל לפי חתך",
+              "ok": true,
+              "actual": 575,
+              "required": 560,
+              "relation": ">=",
+              "margin": 15
+            },
+            {
+              "id": "goal-my4x0ei1vjxkr15",
+              "label": "מרחק מרכז קדח לשפה",
+              "ok": false,
+              "actual": 46.5,
+              "required": 50,
+              "relation": ">=",
+              "margin": -3.5
+            },
+            {
+              "id": "goal-my4x0ei1rlf0j46",
+              "label": "מרחק בין קדחים",
+              "ok": true,
+              "actual": 225,
+              "required": 225,
+              "relation": ">=",
+              "margin": 0
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 30,
+              "contour": [
+                [
+                  -287.5,
+                  -230
+                ],
+                [
+                  287.5,
+                  -230
+                ],
+                [
+                  287.5,
+                  230
+                ],
+                [
+                  -287.5,
+                  230
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 241,
+                  "y": 112.5,
+                  "d": 30
+                },
+                {
+                  "x": 241,
+                  "y": -112.5,
+                  "d": 30
+                },
+                {
+                  "x": -241,
+                  "y": 112.5,
+                  "d": 30
+                },
+                {
+                  "x": -241,
+                  "y": -112.5,
+                  "d": 30
+                }
+              ],
+              "width": 575,
+              "height": 460,
+              "grossKg": 62.28975,
+              "edgeMin": 46.5,
+              "pitchMin": 225
+            }
+          ],
+          "params": {
+            "d": 24,
+            "n": 4,
+            "t": 30,
+            "g": 225,
+            "m": 80,
+            "emb": 240,
+            "a": 10,
+            "ribH": 240,
+            "dh": 75,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 62.28975
+        }
+      ],
+      "ok": false,
+      "failures": 2
+    },
+    {
+      "id": 6,
+      "values": [
+        80,
+        20
+      ],
+      "choice": {
+        "type": "base4",
+        "drives": {
+          "m": {
+            "expr": 80
+          },
+          "g": {
+            "expr": "r5(sec.b*0.75+(20))"
+          }
+        },
+        "constraints": [
+          {
+            "id": "goal-my4x0ei10mwati4",
+            "label": "רוחב כולל לפי חתך",
+            "expr": "(plate.fbp.width)>=(sec.h+160)"
+          },
+          {
+            "id": "goal-my4x0ei1vjxkr15",
+            "label": "מרחק מרכז קדח לשפה",
+            "expr": "(plate.fbp.edgeMin)>=(50)"
+          },
+          {
+            "id": "goal-my4x0ei1rlf0j46",
+            "label": "מרחק בין קדחים",
+            "expr": "(plate.fbp.pitchMin)>=(sec.b*0.75)"
+          }
+        ]
+      },
+      "trials": [
+        {
+          "scenario": {
+            "sec": "HEB300",
+            "main": ""
+          },
+          "ok": false,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4x0ei10mwati4",
+              "label": "רוחב כולל לפי חתך",
+              "ok": true,
+              "actual": 460,
+              "required": 460,
+              "relation": ">=",
+              "margin": 0
+            },
+            {
+              "id": "goal-my4x0ei1vjxkr15",
+              "label": "מרחק מרכז קדח לשפה",
+              "ok": false,
+              "actual": 44,
+              "required": 50,
+              "relation": ">=",
+              "margin": -6
+            },
+            {
+              "id": "goal-my4x0ei1rlf0j46",
+              "label": "מרחק בין קדחים",
+              "ok": true,
+              "actual": 245,
+              "required": 225,
+              "relation": ">=",
+              "margin": 20
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 25,
+              "contour": [
+                [
+                  -230,
+                  -230
+                ],
+                [
+                  230,
+                  -230
+                ],
+                [
+                  230,
+                  230
+                ],
+                [
+                  -230,
+                  230
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 186,
+                  "y": 122.5,
+                  "d": 26
+                },
+                {
+                  "x": 186,
+                  "y": -122.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": 122.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": -122.5,
+                  "d": 26
+                }
+              ],
+              "width": 460,
+              "height": 460,
+              "grossKg": 41.5265,
+              "edgeMin": 44,
+              "pitchMin": 245
+            }
+          ],
+          "params": {
+            "d": 20,
+            "n": 4,
+            "t": 25,
+            "g": 245,
+            "m": 80,
+            "emb": 200,
+            "a": 10,
+            "ribH": 180,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 41.5265
+        },
+        {
+          "scenario": {
+            "sec": "HEB400",
+            "main": ""
+          },
+          "ok": false,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4x0ei10mwati4",
+              "label": "רוחב כולל לפי חתך",
+              "ok": true,
+              "actual": 575,
+              "required": 560,
+              "relation": ">=",
+              "margin": 15
+            },
+            {
+              "id": "goal-my4x0ei1vjxkr15",
+              "label": "מרחק מרכז קדח לשפה",
+              "ok": false,
+              "actual": 46.5,
+              "required": 50,
+              "relation": ">=",
+              "margin": -3.5
+            },
+            {
+              "id": "goal-my4x0ei1rlf0j46",
+              "label": "מרחק בין קדחים",
+              "ok": true,
+              "actual": 245,
+              "required": 225,
+              "relation": ">=",
+              "margin": 20
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 30,
+              "contour": [
+                [
+                  -287.5,
+                  -230
+                ],
+                [
+                  287.5,
+                  -230
+                ],
+                [
+                  287.5,
+                  230
+                ],
+                [
+                  -287.5,
+                  230
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 241,
+                  "y": 122.5,
+                  "d": 30
+                },
+                {
+                  "x": 241,
+                  "y": -122.5,
+                  "d": 30
+                },
+                {
+                  "x": -241,
+                  "y": 122.5,
+                  "d": 30
+                },
+                {
+                  "x": -241,
+                  "y": -122.5,
+                  "d": 30
+                }
+              ],
+              "width": 575,
+              "height": 460,
+              "grossKg": 62.28975,
+              "edgeMin": 46.5,
+              "pitchMin": 245
+            }
+          ],
+          "params": {
+            "d": 24,
+            "n": 4,
+            "t": 30,
+            "g": 245,
+            "m": 80,
+            "emb": 240,
+            "a": 10,
+            "ribH": 240,
+            "dh": 75,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 62.28975
+        }
+      ],
+      "ok": false,
+      "failures": 2
+    },
+    {
+      "id": 7,
+      "values": [
+        100,
+        -20
+      ],
+      "choice": {
+        "type": "base4",
+        "drives": {
+          "m": {
+            "expr": 100
+          },
+          "g": {
+            "expr": "r5(sec.b*0.75+(-20))"
+          }
+        },
+        "constraints": [
+          {
+            "id": "goal-my4x0ei10mwati4",
+            "label": "רוחב כולל לפי חתך",
+            "expr": "(plate.fbp.width)>=(sec.h+160)"
+          },
+          {
+            "id": "goal-my4x0ei1vjxkr15",
+            "label": "מרחק מרכז קדח לשפה",
+            "expr": "(plate.fbp.edgeMin)>=(50)"
+          },
+          {
+            "id": "goal-my4x0ei1rlf0j46",
+            "label": "מרחק בין קדחים",
+            "expr": "(plate.fbp.pitchMin)>=(sec.b*0.75)"
+          }
+        ]
+      },
+      "trials": [
+        {
+          "scenario": {
+            "sec": "HEB300",
+            "main": ""
+          },
+          "ok": false,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4x0ei10mwati4",
+              "label": "רוחב כולל לפי חתך",
+              "ok": true,
+              "actual": 500,
+              "required": 460,
+              "relation": ">=",
+              "margin": 40
+            },
+            {
+              "id": "goal-my4x0ei1vjxkr15",
+              "label": "מרחק מרכז קדח לשפה",
+              "ok": true,
+              "actual": 64,
+              "required": 50,
+              "relation": ">=",
+              "margin": 14
+            },
+            {
+              "id": "goal-my4x0ei1rlf0j46",
+              "label": "מרחק בין קדחים",
+              "ok": false,
+              "actual": 205,
+              "required": 225,
+              "relation": ">=",
+              "margin": -20
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 25,
+              "contour": [
+                [
+                  -250,
+                  -250
+                ],
+                [
+                  250,
+                  -250
+                ],
+                [
+                  250,
+                  250
+                ],
+                [
+                  -250,
+                  250
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 186,
+                  "y": 102.5,
+                  "d": 26
+                },
+                {
+                  "x": 186,
+                  "y": -102.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": 102.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": -102.5,
+                  "d": 26
+                }
+              ],
+              "width": 500,
+              "height": 500,
+              "grossKg": 49.06249999999999,
+              "edgeMin": 64,
+              "pitchMin": 205
+            }
+          ],
+          "params": {
+            "d": 20,
+            "n": 4,
+            "t": 25,
+            "g": 205,
+            "m": 100,
+            "emb": 200,
+            "a": 10,
+            "ribH": 180,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 49.06249999999999
+        },
+        {
+          "scenario": {
+            "sec": "HEB400",
+            "main": ""
+          },
+          "ok": false,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4x0ei10mwati4",
+              "label": "רוחב כולל לפי חתך",
+              "ok": true,
+              "actual": 600,
+              "required": 560,
+              "relation": ">=",
+              "margin": 40
+            },
+            {
+              "id": "goal-my4x0ei1vjxkr15",
+              "label": "מרחק מרכז קדח לשפה",
+              "ok": true,
+              "actual": 59,
+              "required": 50,
+              "relation": ">=",
+              "margin": 9
+            },
+            {
+              "id": "goal-my4x0ei1rlf0j46",
+              "label": "מרחק בין קדחים",
+              "ok": false,
+              "actual": 205,
+              "required": 225,
+              "relation": ">=",
+              "margin": -20
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 30,
+              "contour": [
+                [
+                  -300,
+                  -250
+                ],
+                [
+                  300,
+                  -250
+                ],
+                [
+                  300,
+                  250
+                ],
+                [
+                  -300,
+                  250
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 241,
+                  "y": 102.5,
+                  "d": 30
+                },
+                {
+                  "x": 241,
+                  "y": -102.5,
+                  "d": 30
+                },
+                {
+                  "x": -241,
+                  "y": 102.5,
+                  "d": 30
+                },
+                {
+                  "x": -241,
+                  "y": -102.5,
+                  "d": 30
+                }
+              ],
+              "width": 600,
+              "height": 500,
+              "grossKg": 70.64999999999999,
+              "edgeMin": 59,
+              "pitchMin": 205
+            }
+          ],
+          "params": {
+            "d": 24,
+            "n": 4,
+            "t": 30,
+            "g": 205,
+            "m": 100,
+            "emb": 240,
+            "a": 10,
+            "ribH": 240,
+            "dh": 75,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 70.64999999999999
+        }
+      ],
+      "ok": false,
+      "failures": 2
+    },
+    {
+      "id": 8,
+      "values": [
+        100,
+        0
+      ],
+      "choice": {
+        "type": "base4",
+        "drives": {
+          "m": {
+            "expr": 100
+          },
+          "g": {
+            "expr": "r5(sec.b*0.75+(0))"
+          }
+        },
+        "constraints": [
+          {
+            "id": "goal-my4x0ei10mwati4",
+            "label": "רוחב כולל לפי חתך",
+            "expr": "(plate.fbp.width)>=(sec.h+160)"
+          },
+          {
+            "id": "goal-my4x0ei1vjxkr15",
+            "label": "מרחק מרכז קדח לשפה",
+            "expr": "(plate.fbp.edgeMin)>=(50)"
+          },
+          {
+            "id": "goal-my4x0ei1rlf0j46",
+            "label": "מרחק בין קדחים",
+            "expr": "(plate.fbp.pitchMin)>=(sec.b*0.75)"
+          }
+        ]
+      },
+      "trials": [
+        {
+          "scenario": {
+            "sec": "HEB300",
+            "main": ""
+          },
+          "ok": true,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4x0ei10mwati4",
+              "label": "רוחב כולל לפי חתך",
+              "ok": true,
+              "actual": 500,
+              "required": 460,
+              "relation": ">=",
+              "margin": 40
+            },
+            {
+              "id": "goal-my4x0ei1vjxkr15",
+              "label": "מרחק מרכז קדח לשפה",
+              "ok": true,
+              "actual": 64,
+              "required": 50,
+              "relation": ">=",
+              "margin": 14
+            },
+            {
+              "id": "goal-my4x0ei1rlf0j46",
+              "label": "מרחק בין קדחים",
+              "ok": true,
+              "actual": 225,
+              "required": 225,
+              "relation": ">=",
+              "margin": 0
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 25,
+              "contour": [
+                [
+                  -250,
+                  -250
+                ],
+                [
+                  250,
+                  -250
+                ],
+                [
+                  250,
+                  250
+                ],
+                [
+                  -250,
+                  250
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 186,
+                  "y": 112.5,
+                  "d": 26
+                },
+                {
+                  "x": 186,
+                  "y": -112.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": 112.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": -112.5,
+                  "d": 26
+                }
+              ],
+              "width": 500,
+              "height": 500,
+              "grossKg": 49.06249999999999,
+              "edgeMin": 64,
+              "pitchMin": 225
+            }
+          ],
+          "params": {
+            "d": 20,
+            "n": 4,
+            "t": 25,
+            "g": 225,
+            "m": 100,
+            "emb": 200,
+            "a": 10,
+            "ribH": 180,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 49.06249999999999
+        },
+        {
+          "scenario": {
+            "sec": "HEB400",
+            "main": ""
+          },
+          "ok": true,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4x0ei10mwati4",
+              "label": "רוחב כולל לפי חתך",
+              "ok": true,
+              "actual": 600,
+              "required": 560,
+              "relation": ">=",
+              "margin": 40
+            },
+            {
+              "id": "goal-my4x0ei1vjxkr15",
+              "label": "מרחק מרכז קדח לשפה",
+              "ok": true,
+              "actual": 59,
+              "required": 50,
+              "relation": ">=",
+              "margin": 9
+            },
+            {
+              "id": "goal-my4x0ei1rlf0j46",
+              "label": "מרחק בין קדחים",
+              "ok": true,
+              "actual": 225,
+              "required": 225,
+              "relation": ">=",
+              "margin": 0
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 30,
+              "contour": [
+                [
+                  -300,
+                  -250
+                ],
+                [
+                  300,
+                  -250
+                ],
+                [
+                  300,
+                  250
+                ],
+                [
+                  -300,
+                  250
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 241,
+                  "y": 112.5,
+                  "d": 30
+                },
+                {
+                  "x": 241,
+                  "y": -112.5,
+                  "d": 30
+                },
+                {
+                  "x": -241,
+                  "y": 112.5,
+                  "d": 30
+                },
+                {
+                  "x": -241,
+                  "y": -112.5,
+                  "d": 30
+                }
+              ],
+              "width": 600,
+              "height": 500,
+              "grossKg": 70.64999999999999,
+              "edgeMin": 59,
+              "pitchMin": 225
+            }
+          ],
+          "params": {
+            "d": 24,
+            "n": 4,
+            "t": 30,
+            "g": 225,
+            "m": 100,
+            "emb": 240,
+            "a": 10,
+            "ribH": 240,
+            "dh": 75,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 70.64999999999999
+        }
+      ],
+      "ok": true,
+      "score": 119.71249999999998,
+      "failures": 0
+    },
+    {
+      "id": 9,
+      "values": [
+        100,
+        20
+      ],
+      "choice": {
+        "type": "base4",
+        "drives": {
+          "m": {
+            "expr": 100
+          },
+          "g": {
+            "expr": "r5(sec.b*0.75+(20))"
+          }
+        },
+        "constraints": [
+          {
+            "id": "goal-my4x0ei10mwati4",
+            "label": "רוחב כולל לפי חתך",
+            "expr": "(plate.fbp.width)>=(sec.h+160)"
+          },
+          {
+            "id": "goal-my4x0ei1vjxkr15",
+            "label": "מרחק מרכז קדח לשפה",
+            "expr": "(plate.fbp.edgeMin)>=(50)"
+          },
+          {
+            "id": "goal-my4x0ei1rlf0j46",
+            "label": "מרחק בין קדחים",
+            "expr": "(plate.fbp.pitchMin)>=(sec.b*0.75)"
+          }
+        ]
+      },
+      "trials": [
+        {
+          "scenario": {
+            "sec": "HEB300",
+            "main": ""
+          },
+          "ok": true,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4x0ei10mwati4",
+              "label": "רוחב כולל לפי חתך",
+              "ok": true,
+              "actual": 500,
+              "required": 460,
+              "relation": ">=",
+              "margin": 40
+            },
+            {
+              "id": "goal-my4x0ei1vjxkr15",
+              "label": "מרחק מרכז קדח לשפה",
+              "ok": true,
+              "actual": 64,
+              "required": 50,
+              "relation": ">=",
+              "margin": 14
+            },
+            {
+              "id": "goal-my4x0ei1rlf0j46",
+              "label": "מרחק בין קדחים",
+              "ok": true,
+              "actual": 245,
+              "required": 225,
+              "relation": ">=",
+              "margin": 20
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 25,
+              "contour": [
+                [
+                  -250,
+                  -250
+                ],
+                [
+                  250,
+                  -250
+                ],
+                [
+                  250,
+                  250
+                ],
+                [
+                  -250,
+                  250
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 186,
+                  "y": 122.5,
+                  "d": 26
+                },
+                {
+                  "x": 186,
+                  "y": -122.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": 122.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": -122.5,
+                  "d": 26
+                }
+              ],
+              "width": 500,
+              "height": 500,
+              "grossKg": 49.06249999999999,
+              "edgeMin": 64,
+              "pitchMin": 245
+            }
+          ],
+          "params": {
+            "d": 20,
+            "n": 4,
+            "t": 25,
+            "g": 245,
+            "m": 100,
+            "emb": 200,
+            "a": 10,
+            "ribH": 180,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 49.06249999999999
+        },
+        {
+          "scenario": {
+            "sec": "HEB400",
+            "main": ""
+          },
+          "ok": true,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4x0ei10mwati4",
+              "label": "רוחב כולל לפי חתך",
+              "ok": true,
+              "actual": 600,
+              "required": 560,
+              "relation": ">=",
+              "margin": 40
+            },
+            {
+              "id": "goal-my4x0ei1vjxkr15",
+              "label": "מרחק מרכז קדח לשפה",
+              "ok": true,
+              "actual": 59,
+              "required": 50,
+              "relation": ">=",
+              "margin": 9
+            },
+            {
+              "id": "goal-my4x0ei1rlf0j46",
+              "label": "מרחק בין קדחים",
+              "ok": true,
+              "actual": 245,
+              "required": 225,
+              "relation": ">=",
+              "margin": 20
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 30,
+              "contour": [
+                [
+                  -300,
+                  -250
+                ],
+                [
+                  300,
+                  -250
+                ],
+                [
+                  300,
+                  250
+                ],
+                [
+                  -300,
+                  250
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 241,
+                  "y": 122.5,
+                  "d": 30
+                },
+                {
+                  "x": 241,
+                  "y": -122.5,
+                  "d": 30
+                },
+                {
+                  "x": -241,
+                  "y": 122.5,
+                  "d": 30
+                },
+                {
+                  "x": -241,
+                  "y": -122.5,
+                  "d": 30
+                }
+              ],
+              "width": 600,
+              "height": 500,
+              "grossKg": 70.64999999999999,
+              "edgeMin": 59,
+              "pitchMin": 245
+            }
+          ],
+          "params": {
+            "d": 24,
+            "n": 4,
+            "t": 30,
+            "g": 245,
+            "m": 100,
+            "emb": 240,
+            "a": 10,
+            "ribH": 240,
+            "dh": 75,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 70.64999999999999
+        }
+      ],
+      "ok": true,
+      "score": 119.71249999999998,
+      "failures": 0
+    }
+  ]
+}

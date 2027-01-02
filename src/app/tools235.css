@@ -1,0 +1,18 @@
+.handles235,.handles235 svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4;overflow:hidden}
+.handles235 path{stroke:#f38118;stroke-width:4;stroke-dasharray:10 4;fill:none}
+.handles235 button{pointer-events:auto;position:absolute;top:0;left:0;width:26px;height:26px;border:2px solid white;color:white;background:#087c7b;border-radius:6px;font:bold 13px Arial;box-shadow:0 2px 8px #14355363;cursor:grab;touch-action:none;z-index:5}
+.handles235 button[data-point=mid]{background:#153855;border-radius:50%;width:34px;height:34px;font-size:21px}
+.handles235 button:hover,.handles235 button:active{background:#e57e19;cursor:grabbing}
+.stage .tool235{top:66px;max-height:calc(100% - 98px);width:320px}
+.modes235{display:flex;gap:4px;margin:6px 0}
+.tool235 .modes235 button{padding:8px;font-size:13px;justify-content:center;flex:1}
+.tool235 input[type=checkbox]{width:18px;flex-shrink:0}
+.tool235 select{width:152px}
+.tool235 .warn235{background:#fef0de;color:#854417;padding:9px;border-radius:6px;line-height:1.45;font-size:13px}
+.tool235 button[type=submit]{margin-top:12px;justify-content:center;width:100%}
+.tool235 button:disabled{opacity:.45}
+.stage .lens235{display:block;width:100%;height:144px;margin:10px 0;border-radius:6px;background:var(--soft)}
+.stage .inspect23 .joints23{max-height:230px;overflow:auto}
+.cad17 .edit20 .compare235{display:block;width:100%;font-size:13px;color:var(--ink);background:var(--tint);text-align:right;line-height:1.7;padding:8px}
+.cad17 .edit20 button.compare235{background:#0a6969;color:white;text-align:center}
+.cad17 .stage .tool235 .modes235 button{white-space:nowrap}

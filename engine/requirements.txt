@@ -1,0 +1,5 @@
+openseespy==3.8.0.0
+PyNiteFEA==3.3.0
+eurocodepy @ https://github.com/pcachim/eurocodepy/archive/50eafdce6777eb9591ce19b9e36c477835cf580d.zip
+numpy>=2
+scipy>=1.14

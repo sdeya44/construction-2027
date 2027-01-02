@@ -1,0 +1,5791 @@
+{
+  "format": "kayan-rule-discovery/1",
+  "scope": "Geometric finite search, independent held-out profile replay. Not structural approval.",
+  "project": "demo-rule-foundry-016",
+  "joint": "c:a",
+  "spec": {
+    "target": {
+      "kind": "feature",
+      "key": "bp",
+      "field": "width"
+    },
+    "min": 400,
+    "max": 650,
+    "step": 25,
+    "goals": [
+      {
+        "id": "goal-my4xkot0792iyd4",
+        "label": "רוחב לפי גובה המחובר",
+        "left": "plate.fbp.width",
+        "relation": ">=",
+        "right": "sec.h+200",
+        "tolerance": 0.1
+      }
+    ],
+    "training": [
+      {
+        "sec": "HEB300",
+        "main": ""
+      },
+      {
+        "sec": "HEB200",
+        "main": ""
+      },
+      {
+        "sec": "HEB400",
+        "main": ""
+      }
+    ],
+    "validation": [
+      {
+        "sec": "HEB240",
+        "main": ""
+      },
+      {
+        "sec": "HEB340",
+        "main": ""
+      },
+      {
+        "sec": "HEB450",
+        "main": ""
+      }
+    ],
+    "reference": "auto",
+    "objective": "sum"
+  },
+  "done": 39,
+  "total": 39,
+  "complete": true,
+  "applicable": true,
+  "fit": {
+    "tested": 3607,
+    "accepted": 1247,
+    "best": {
+      "expression": "ceil((sec.h+200)/25-0.000000001)*25",
+      "explain": "sec.h+200",
+      "reference": "sec.h",
+      "coefficient": 1,
+      "offset": 200,
+      "rounding": "ceil",
+      "complexity": 2,
+      "values": [
+        500,
+        400,
+        600
+      ],
+      "score": 93.45425
+    },
+    "constant": {
+      "expression": 600,
+      "explain": "600",
+      "complexity": 0,
+      "values": [
+        600,
+        600,
+        600
+      ],
+      "score": 107.15249999999999
+    },
+    "ideal": 93.45425,
+    "alternatives": [
+      {
+        "expression": "ceil((sec.h+200)/25-0.000000001)*25",
+        "explain": "sec.h+200",
+        "reference": "sec.h",
+        "coefficient": 1,
+        "offset": 200,
+        "rounding": "ceil",
+        "complexity": 2,
+        "values": [
+          500,
+          400,
+          600
+        ],
+        "score": 93.45425
+      },
+      {
+        "expression": "floor(((0.875)*sec.h+250)/25+0.000000001)*25",
+        "explain": "(0.875)*sec.h+250",
+        "reference": "sec.h",
+        "coefficient": 0.875,
+        "offset": 250,
+        "rounding": "floor",
+        "complexity": 4.319999999999999,
+        "values": [
+          500,
+          425,
+          600
+        ],
+        "score": 94.357
+      },
+      {
+        "expression": "floor(((1.125)*sec.h+175)/25+0.000000001)*25",
+        "explain": "(1.125)*sec.h+175",
+        "reference": "sec.h",
+        "coefficient": 1.125,
+        "offset": 175,
+        "rounding": "floor",
+        "complexity": 4.319999999999999,
+        "values": [
+          500,
+          400,
+          625
+        ],
+        "score": 95.39712499999999
+      },
+      {
+        "expression": "ceil(((0.875)*sec.h+250)/25-0.000000001)*25",
+        "explain": "(0.875)*sec.h+250",
+        "reference": "sec.h",
+        "coefficient": 0.875,
+        "offset": 250,
+        "rounding": "ceil",
+        "complexity": 4.3,
+        "values": [
+          525,
+          425,
+          600
+        ],
+        "score": 95.9760625
+      },
+      {
+        "expression": "ceil(((0.75)*sec.h+300)/25-0.000000001)*25",
+        "explain": "(0.75)*sec.h+300",
+        "reference": "sec.h",
+        "coefficient": 0.75,
+        "offset": 300,
+        "rounding": "ceil",
+        "complexity": 4.2,
+        "values": [
+          525,
+          450,
+          600
+        ],
+        "score": 96.8788125
+      }
+    ]
+  },
+  "samples": [
+    {
+      "scenario": {
+        "sec": "HEB300",
+        "main": ""
+      },
+      "scope": {
+        "sec.h": 300,
+        "sec.b": 300,
+        "sec.tw": 11,
+        "sec.tf": 19
+      },
+      "feasible": [
+        {
+          "value": 500,
+          "kg": 32.381249999999994
+        },
+        {
+          "value": 525,
+          "kg": 34.0003125
+        },
+        {
+          "value": 550,
+          "kg": 35.619375
+        },
+        {
+          "value": 575,
+          "kg": 37.238437499999996
+        },
+        {
+          "value": 600,
+          "kg": 38.857499999999995
+        },
+        {
+          "value": 625,
+          "kg": 40.4765625
+        },
+        {
+          "value": 650,
+          "kg": 42.095625
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "sec": "HEB200",
+        "main": ""
+      },
+      "scope": {
+        "sec.h": 200,
+        "sec.b": 200,
+        "sec.tw": 9,
+        "sec.tf": 15
+      },
+      "feasible": [
+        {
+          "value": 400,
+          "kg": 14.443999999999999
+        },
+        {
+          "value": 425,
+          "kg": 15.346749999999998
+        },
+        {
+          "value": 450,
+          "kg": 16.249499999999998
+        },
+        {
+          "value": 475,
+          "kg": 17.15225
+        },
+        {
+          "value": 500,
+          "kg": 18.055
+        },
+        {
+          "value": 525,
+          "kg": 18.957749999999997
+        },
+        {
+          "value": 550,
+          "kg": 19.8605
+        },
+        {
+          "value": 575,
+          "kg": 20.76325
+        },
+        {
+          "value": 600,
+          "kg": 21.665999999999997
+        },
+        {
+          "value": 625,
+          "kg": 22.568749999999998
+        },
+        {
+          "value": 650,
+          "kg": 23.4715
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "sec": "HEB400",
+        "main": ""
+      },
+      "scope": {
+        "sec.h": 400,
+        "sec.b": 300,
+        "sec.tw": 13.5,
+        "sec.tf": 24
+      },
+      "feasible": [
+        {
+          "value": 600,
+          "kg": 46.629
+        },
+        {
+          "value": 625,
+          "kg": 48.571875
+        },
+        {
+          "value": 650,
+          "kg": 50.51475
+        }
+      ]
+    }
+  ],
+  "training": [
+    {
+      "value": 400,
+      "trials": [
+        {
+          "scenario": {
+            "sec": "HEB300",
+            "main": ""
+          },
+          "ok": false,
+          "problems": [
+            "c:a: פלטת בסיס: קדח במרחק 14 מ\"מ מהשפה, נדרש לפחות 31",
+            "בעיה חדשה במודל: בסיס עמוד, פלטת בסיס: פלטת בסיס: קדח במרחק 14 מ\"מ מהשפה, נדרש לפחות 31"
+          ],
+          "checks": [],
+          "plates": [],
+          "params": {}
+        },
+        {
+          "scenario": {
+            "sec": "HEB200",
+            "main": ""
+          },
+          "ok": true,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4xkot0792iyd4",
+              "label": "רוחב לפי גובה המחובר",
+              "ok": true,
+              "actual": 400,
+              "required": 400,
+              "relation": ">=",
+              "margin": 0
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 20,
+              "contour": [
+                [
+                  -200,
+                  -115
+                ],
+                [
+                  200,
+                  -115
+                ],
+                [
+                  200,
+                  115
+                ],
+                [
+                  -200,
+                  115
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 136,
+                  "y": 75,
+                  "d": 26
+                },
+                {
+                  "x": 136,
+                  "y": -75,
+                  "d": 26
+                },
+                {
+                  "x": -136,
+                  "y": 75,
+                  "d": 26
+                },
+                {
+                  "x": -136,
+                  "y": -75,
+                  "d": 26
+                }
+              ],
+              "width": 400,
+              "height": 230,
+              "grossKg": 14.443999999999999,
+              "edgeMin": 40,
+              "pitchMin": 150
+            }
+          ],
+          "params": {
+            "d": 20,
+            "n": 4,
+            "t": 20,
+            "g": 150,
+            "m": 15,
+            "emb": 200,
+            "a": 8,
+            "ribH": 120,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 14.443999999999999,
+          "scope": {
+            "h": 200,
+            "b": 200,
+            "tw": 9,
+            "tf": 15,
+            "r": 18,
+            "ang": 0,
+            "d": 20,
+            "n": 4,
+            "t": 20,
+            "g": 150,
+            "m": 15,
+            "emb": 200,
+            "a": 8,
+            "inside": 0,
+            "ribs": 0,
+            "ribH": 120,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0,
+            "rebar": 0,
+            "d0": 22,
+            "sec.h": 200,
+            "sec.b": 200,
+            "sec.tw": 9,
+            "sec.tf": 15,
+            "sec.r": 18,
+            "joint.angle": 0,
+            "p.d": 20,
+            "base.d": 20,
+            "p.n": 4,
+            "base.n": 4,
+            "p.t": 20,
+            "base.t": 20,
+            "p.g": 150,
+            "base.g": 150,
+            "p.m": 15,
+            "base.m": 15,
+            "p.emb": 200,
+            "base.emb": 200,
+            "p.a": 8,
+            "base.a": 8,
+            "p.ribH": 120,
+            "base.ribH": 120,
+            "p.dh": 60,
+            "base.dh": 60,
+            "p.fL": 0,
+            "base.fL": 0,
+            "p.fW": 0,
+            "base.fW": 0,
+            "p.fH": 0,
+            "base.fH": 0,
+            "plate.count": 1,
+            "bolt.count": 4,
+            "weld.count": 1,
+            "cut.count": 1,
+            "plate.fbp.width": 400,
+            "plate.fbp.height": 230,
+            "plate.fbp.t": 20,
+            "plate.fbp.holes": 4,
+            "plate.fbp.grossArea": 92000,
+            "plate.fbp.grossKg": 14.443999999999999,
+            "plate.fbp.edgeMin": 40,
+            "plate.fbp.clearMin": 27,
+            "plate.fbp.pitchMin": 150,
+            "plate.grossKg": 14.443999999999999,
+            "bolt.fA1.d": 20,
+            "bolt.fA1.grip": 20,
+            "bolt.fA1.length": 292,
+            "bolt.fA1.hole": 26,
+            "bolt.fA2.d": 20,
+            "bolt.fA2.grip": 20,
+            "bolt.fA2.length": 292,
+            "bolt.fA2.hole": 26,
+            "bolt.fA3.d": 20,
+            "bolt.fA3.grip": 20,
+            "bolt.fA3.length": 292,
+            "bolt.fA3.hole": 26,
+            "bolt.fA4.d": 20,
+            "bolt.fA4.grip": 20,
+            "bolt.fA4.length": 292,
+            "bolt.fA4.hole": 26,
+            "weld.fW1.throat": 8,
+            "weld.fW1.length": 1200
+          }
+        },
+        {
+          "scenario": {
+            "sec": "HEB400",
+            "main": ""
+          },
+          "ok": false,
+          "problems": [
+            "c:a: פלטת בסיס: קדח במרחק 41 מ\"מ מהשפה, נדרש לפחות 36; בורג לא עובר דרך פלטת בסיס PL30×330×400",
+            "בעיה חדשה במודל: בסיס עמוד, פלטת בסיס: פלטת בסיס: קדח במרחק 41 מ\"מ מהשפה, נדרש לפחות 36"
+          ],
+          "checks": [],
+          "plates": [],
+          "params": {}
+        }
+      ]
+    },
+    {
+      "value": 425,
+      "trials": [
+        {
+          "scenario": {
+            "sec": "HEB300",
+            "main": ""
+          },
+          "ok": false,
+          "problems": [
+            "c:a: פלטת בסיס: קדח במרחק 27 מ\"מ מהשפה, נדרש לפחות 31",
+            "בעיה חדשה במודל: בסיס עמוד, פלטת בסיס: פלטת בסיס: קדח במרחק 27 מ\"מ מהשפה, נדרש לפחות 31"
+          ],
+          "checks": [],
+          "plates": [],
+          "params": {}
+        },
+        {
+          "scenario": {
+            "sec": "HEB200",
+            "main": ""
+          },
+          "ok": true,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4xkot0792iyd4",
+              "label": "רוחב לפי גובה המחובר",
+              "ok": true,
+              "actual": 425,
+              "required": 400,
+              "relation": ">=",
+              "margin": 25
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 20,
+              "contour": [
+                [
+                  -212.5,
+                  -115
+                ],
+                [
+                  212.5,
+                  -115
+                ],
+                [
+                  212.5,
+                  115
+                ],
+                [
+                  -212.5,
+                  115
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 136,
+                  "y": 75,
+                  "d": 26
+                },
+                {
+                  "x": 136,
+                  "y": -75,
+                  "d": 26
+                },
+                {
+                  "x": -136,
+                  "y": 75,
+                  "d": 26
+                },
+                {
+                  "x": -136,
+                  "y": -75,
+                  "d": 26
+                }
+              ],
+              "width": 425,
+              "height": 230,
+              "grossKg": 15.346749999999998,
+              "edgeMin": 40,
+              "pitchMin": 150
+            }
+          ],
+          "params": {
+            "d": 20,
+            "n": 4,
+            "t": 20,
+            "g": 150,
+            "m": 15,
+            "emb": 200,
+            "a": 8,
+            "ribH": 120,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 15.346749999999998,
+          "scope": {
+            "h": 200,
+            "b": 200,
+            "tw": 9,
+            "tf": 15,
+            "r": 18,
+            "ang": 0,
+            "d": 20,
+            "n": 4,
+            "t": 20,
+            "g": 150,
+            "m": 15,
+            "emb": 200,
+            "a": 8,
+            "inside": 0,
+            "ribs": 0,
+            "ribH": 120,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0,
+            "rebar": 0,
+            "d0": 22,
+            "sec.h": 200,
+            "sec.b": 200,
+            "sec.tw": 9,
+            "sec.tf": 15,
+            "sec.r": 18,
+            "joint.angle": 0,
+            "p.d": 20,
+            "base.d": 20,
+            "p.n": 4,
+            "base.n": 4,
+            "p.t": 20,
+            "base.t": 20,
+            "p.g": 150,
+            "base.g": 150,
+            "p.m": 15,
+            "base.m": 15,
+            "p.emb": 200,
+            "base.emb": 200,
+            "p.a": 8,
+            "base.a": 8,
+            "p.ribH": 120,
+            "base.ribH": 120,
+            "p.dh": 60,
+            "base.dh": 60,
+            "p.fL": 0,
+            "base.fL": 0,
+            "p.fW": 0,
+            "base.fW": 0,
+            "p.fH": 0,
+            "base.fH": 0,
+            "plate.count": 1,
+            "bolt.count": 4,
+            "weld.count": 1,
+            "cut.count": 1,
+            "plate.fbp.width": 425,
+            "plate.fbp.height": 230,
+            "plate.fbp.t": 20,
+            "plate.fbp.holes": 4,
+            "plate.fbp.grossArea": 97750,
+            "plate.fbp.grossKg": 15.346749999999998,
+            "plate.fbp.edgeMin": 40,
+            "plate.fbp.clearMin": 27,
+            "plate.fbp.pitchMin": 150,
+            "plate.grossKg": 15.346749999999998,
+            "bolt.fA1.d": 20,
+            "bolt.fA1.grip": 20,
+            "bolt.fA1.length": 292,
+            "bolt.fA1.hole": 26,
+            "bolt.fA2.d": 20,
+            "bolt.fA2.grip": 20,
+            "bolt.fA2.length": 292,
+            "bolt.fA2.hole": 26,
+            "bolt.fA3.d": 20,
+            "bolt.fA3.grip": 20,
+            "bolt.fA3.length": 292,
+            "bolt.fA3.hole": 26,
+            "bolt.fA4.d": 20,
+            "bolt.fA4.grip": 20,
+            "bolt.fA4.length": 292,
+            "bolt.fA4.hole": 26,
+            "weld.fW1.throat": 8,
+            "weld.fW1.length": 1200
+          }
+        },
+        {
+          "scenario": {
+            "sec": "HEB400",
+            "main": ""
+          },
+          "ok": false,
+          "problems": [
+            "c:a: פלטת בסיס: קדח במרחק 29 מ\"מ מהשפה, נדרש לפחות 36; בורג לא עובר דרך פלטת בסיס PL30×330×425",
+            "בעיה חדשה במודל: בסיס עמוד, פלטת בסיס: פלטת בסיס: קדח במרחק 29 מ\"מ מהשפה, נדרש לפחות 36"
+          ],
+          "checks": [],
+          "plates": [],
+          "params": {}
+        }
+      ]
+    },
+    {
+      "value": 450,
+      "trials": [
+        {
+          "scenario": {
+            "sec": "HEB300",
+            "main": ""
+          },
+          "ok": false,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4xkot0792iyd4",
+              "label": "רוחב לפי גובה המחובר",
+              "ok": false,
+              "actual": 450,
+              "required": 500,
+              "relation": ">=",
+              "margin": -50
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 25,
+              "contour": [
+                [
+                  -225,
+                  -165
+                ],
+                [
+                  225,
+                  -165
+                ],
+                [
+                  225,
+                  165
+                ],
+                [
+                  -225,
+                  165
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 186,
+                  "y": 112.5,
+                  "d": 26
+                },
+                {
+                  "x": 186,
+                  "y": -112.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": 112.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": -112.5,
+                  "d": 26
+                }
+              ],
+              "width": 450,
+              "height": 330,
+              "grossKg": 29.143124999999998,
+              "edgeMin": 39,
+              "pitchMin": 225
+            }
+          ],
+          "params": {
+            "d": 20,
+            "n": 4,
+            "t": 25,
+            "g": 225,
+            "m": 15,
+            "emb": 200,
+            "a": 10,
+            "ribH": 180,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 29.143124999999998,
+          "scope": {
+            "h": 300,
+            "b": 300,
+            "tw": 11,
+            "tf": 19,
+            "r": 27,
+            "ang": 0,
+            "d": 20,
+            "n": 4,
+            "t": 25,
+            "g": 225,
+            "m": 15,
+            "emb": 200,
+            "a": 10,
+            "inside": 0,
+            "ribs": 0,
+            "ribH": 180,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0,
+            "rebar": 0,
+            "d0": 22,
+            "sec.h": 300,
+            "sec.b": 300,
+            "sec.tw": 11,
+            "sec.tf": 19,
+            "sec.r": 27,
+            "joint.angle": 0,
+            "p.d": 20,
+            "base.d": 20,
+            "p.n": 4,
+            "base.n": 4,
+            "p.t": 25,
+            "base.t": 25,
+            "p.g": 225,
+            "base.g": 225,
+            "p.m": 15,
+            "base.m": 15,
+            "p.emb": 200,
+            "base.emb": 200,
+            "p.a": 10,
+            "base.a": 10,
+            "p.ribH": 180,
+            "base.ribH": 180,
+            "p.dh": 60,
+            "base.dh": 60,
+            "p.fL": 0,
+            "base.fL": 0,
+            "p.fW": 0,
+            "base.fW": 0,
+            "p.fH": 0,
+            "base.fH": 0,
+            "plate.count": 1,
+            "bolt.count": 4,
+            "weld.count": 1,
+            "cut.count": 1,
+            "plate.fbp.width": 450,
+            "plate.fbp.height": 330,
+            "plate.fbp.t": 25,
+            "plate.fbp.holes": 4,
+            "plate.fbp.grossArea": 148500,
+            "plate.fbp.grossKg": 29.143124999999998,
+            "plate.fbp.edgeMin": 39,
+            "plate.fbp.clearMin": 26,
+            "plate.fbp.pitchMin": 225,
+            "plate.grossKg": 29.143124999999998,
+            "bolt.fA1.d": 20,
+            "bolt.fA1.grip": 25,
+            "bolt.fA1.length": 297,
+            "bolt.fA1.hole": 26,
+            "bolt.fA2.d": 20,
+            "bolt.fA2.grip": 25,
+            "bolt.fA2.length": 297,
+            "bolt.fA2.hole": 26,
+            "bolt.fA3.d": 20,
+            "bolt.fA3.grip": 25,
+            "bolt.fA3.length": 297,
+            "bolt.fA3.hole": 26,
+            "bolt.fA4.d": 20,
+            "bolt.fA4.grip": 25,
+            "bolt.fA4.length": 297,
+            "bolt.fA4.hole": 26,
+            "weld.fW1.throat": 10,
+            "weld.fW1.length": 1800
+          }
+        },
+        {
+          "scenario": {
+            "sec": "HEB200",
+            "main": ""
+          },
+          "ok": true,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4xkot0792iyd4",
+              "label": "רוחב לפי גובה המחובר",
+              "ok": true,
+              "actual": 450,
+              "required": 400,
+              "relation": ">=",
+              "margin": 50
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 20,
+              "contour": [
+                [
+                  -225,
+                  -115
+                ],
+                [
+                  225,
+                  -115
+                ],
+                [
+                  225,
+                  115
+                ],
+                [
+                  -225,
+                  115
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 136,
+                  "y": 75,
+                  "d": 26
+                },
+                {
+                  "x": 136,
+                  "y": -75,
+                  "d": 26
+                },
+                {
+                  "x": -136,
+                  "y": 75,
+                  "d": 26
+                },
+                {
+                  "x": -136,
+                  "y": -75,
+                  "d": 26
+                }
+              ],
+              "width": 450,
+              "height": 230,
+              "grossKg": 16.249499999999998,
+              "edgeMin": 40,
+              "pitchMin": 150
+            }
+          ],
+          "params": {
+            "d": 20,
+            "n": 4,
+            "t": 20,
+            "g": 150,
+            "m": 15,
+            "emb": 200,
+            "a": 8,
+            "ribH": 120,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 16.249499999999998,
+          "scope": {
+            "h": 200,
+            "b": 200,
+            "tw": 9,
+            "tf": 15,
+            "r": 18,
+            "ang": 0,
+            "d": 20,
+            "n": 4,
+            "t": 20,
+            "g": 150,
+            "m": 15,
+            "emb": 200,
+            "a": 8,
+            "inside": 0,
+            "ribs": 0,
+            "ribH": 120,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0,
+            "rebar": 0,
+            "d0": 22,
+            "sec.h": 200,
+            "sec.b": 200,
+            "sec.tw": 9,
+            "sec.tf": 15,
+            "sec.r": 18,
+            "joint.angle": 0,
+            "p.d": 20,
+            "base.d": 20,
+            "p.n": 4,
+            "base.n": 4,
+            "p.t": 20,
+            "base.t": 20,
+            "p.g": 150,
+            "base.g": 150,
+            "p.m": 15,
+            "base.m": 15,
+            "p.emb": 200,
+            "base.emb": 200,
+            "p.a": 8,
+            "base.a": 8,
+            "p.ribH": 120,
+            "base.ribH": 120,
+            "p.dh": 60,
+            "base.dh": 60,
+            "p.fL": 0,
+            "base.fL": 0,
+            "p.fW": 0,
+            "base.fW": 0,
+            "p.fH": 0,
+            "base.fH": 0,
+            "plate.count": 1,
+            "bolt.count": 4,
+            "weld.count": 1,
+            "cut.count": 1,
+            "plate.fbp.width": 450,
+            "plate.fbp.height": 230,
+            "plate.fbp.t": 20,
+            "plate.fbp.holes": 4,
+            "plate.fbp.grossArea": 103500,
+            "plate.fbp.grossKg": 16.249499999999998,
+            "plate.fbp.edgeMin": 40,
+            "plate.fbp.clearMin": 27,
+            "plate.fbp.pitchMin": 150,
+            "plate.grossKg": 16.249499999999998,
+            "bolt.fA1.d": 20,
+            "bolt.fA1.grip": 20,
+            "bolt.fA1.length": 292,
+            "bolt.fA1.hole": 26,
+            "bolt.fA2.d": 20,
+            "bolt.fA2.grip": 20,
+            "bolt.fA2.length": 292,
+            "bolt.fA2.hole": 26,
+            "bolt.fA3.d": 20,
+            "bolt.fA3.grip": 20,
+            "bolt.fA3.length": 292,
+            "bolt.fA3.hole": 26,
+            "bolt.fA4.d": 20,
+            "bolt.fA4.grip": 20,
+            "bolt.fA4.length": 292,
+            "bolt.fA4.hole": 26,
+            "weld.fW1.throat": 8,
+            "weld.fW1.length": 1200
+          }
+        },
+        {
+          "scenario": {
+            "sec": "HEB400",
+            "main": ""
+          },
+          "ok": false,
+          "problems": [
+            "c:a: פלטת בסיס: קדח במרחק 16 מ\"מ מהשפה, נדרש לפחות 36; בורג לא עובר דרך פלטת בסיס PL30×330×450",
+            "בעיה חדשה במודל: בסיס עמוד, פלטת בסיס: פלטת בסיס: קדח במרחק 16 מ\"מ מהשפה, נדרש לפחות 36"
+          ],
+          "checks": [],
+          "plates": [],
+          "params": {}
+        }
+      ]
+    },
+    {
+      "value": 475,
+      "trials": [
+        {
+          "scenario": {
+            "sec": "HEB300",
+            "main": ""
+          },
+          "ok": false,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4xkot0792iyd4",
+              "label": "רוחב לפי גובה המחובר",
+              "ok": false,
+              "actual": 475,
+              "required": 500,
+              "relation": ">=",
+              "margin": -25
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 25,
+              "contour": [
+                [
+                  -237.5,
+                  -165
+                ],
+                [
+                  237.5,
+                  -165
+                ],
+                [
+                  237.5,
+                  165
+                ],
+                [
+                  -237.5,
+                  165
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 186,
+                  "y": 112.5,
+                  "d": 26
+                },
+                {
+                  "x": 186,
+                  "y": -112.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": 112.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": -112.5,
+                  "d": 26
+                }
+              ],
+              "width": 475,
+              "height": 330,
+              "grossKg": 30.762187499999996,
+              "edgeMin": 51.5,
+              "pitchMin": 225
+            }
+          ],
+          "params": {
+            "d": 20,
+            "n": 4,
+            "t": 25,
+            "g": 225,
+            "m": 15,
+            "emb": 200,
+            "a": 10,
+            "ribH": 180,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 30.762187499999996,
+          "scope": {
+            "h": 300,
+            "b": 300,
+            "tw": 11,
+            "tf": 19,
+            "r": 27,
+            "ang": 0,
+            "d": 20,
+            "n": 4,
+            "t": 25,
+            "g": 225,
+            "m": 15,
+            "emb": 200,
+            "a": 10,
+            "inside": 0,
+            "ribs": 0,
+            "ribH": 180,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0,
+            "rebar": 0,
+            "d0": 22,
+            "sec.h": 300,
+            "sec.b": 300,
+            "sec.tw": 11,
+            "sec.tf": 19,
+            "sec.r": 27,
+            "joint.angle": 0,
+            "p.d": 20,
+            "base.d": 20,
+            "p.n": 4,
+            "base.n": 4,
+            "p.t": 25,
+            "base.t": 25,
+            "p.g": 225,
+            "base.g": 225,
+            "p.m": 15,
+            "base.m": 15,
+            "p.emb": 200,
+            "base.emb": 200,
+            "p.a": 10,
+            "base.a": 10,
+            "p.ribH": 180,
+            "base.ribH": 180,
+            "p.dh": 60,
+            "base.dh": 60,
+            "p.fL": 0,
+            "base.fL": 0,
+            "p.fW": 0,
+            "base.fW": 0,
+            "p.fH": 0,
+            "base.fH": 0,
+            "plate.count": 1,
+            "bolt.count": 4,
+            "weld.count": 1,
+            "cut.count": 1,
+            "plate.fbp.width": 475,
+            "plate.fbp.height": 330,
+            "plate.fbp.t": 25,
+            "plate.fbp.holes": 4,
+            "plate.fbp.grossArea": 156750,
+            "plate.fbp.grossKg": 30.762187499999996,
+            "plate.fbp.edgeMin": 51.5,
+            "plate.fbp.clearMin": 38.5,
+            "plate.fbp.pitchMin": 225,
+            "plate.grossKg": 30.762187499999996,
+            "bolt.fA1.d": 20,
+            "bolt.fA1.grip": 25,
+            "bolt.fA1.length": 297,
+            "bolt.fA1.hole": 26,
+            "bolt.fA2.d": 20,
+            "bolt.fA2.grip": 25,
+            "bolt.fA2.length": 297,
+            "bolt.fA2.hole": 26,
+            "bolt.fA3.d": 20,
+            "bolt.fA3.grip": 25,
+            "bolt.fA3.length": 297,
+            "bolt.fA3.hole": 26,
+            "bolt.fA4.d": 20,
+            "bolt.fA4.grip": 25,
+            "bolt.fA4.length": 297,
+            "bolt.fA4.hole": 26,
+            "weld.fW1.throat": 10,
+            "weld.fW1.length": 1800
+          }
+        },
+        {
+          "scenario": {
+            "sec": "HEB200",
+            "main": ""
+          },
+          "ok": true,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4xkot0792iyd4",
+              "label": "רוחב לפי גובה המחובר",
+              "ok": true,
+              "actual": 475,
+              "required": 400,
+              "relation": ">=",
+              "margin": 75
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 20,
+              "contour": [
+                [
+                  -237.5,
+                  -115
+                ],
+                [
+                  237.5,
+                  -115
+                ],
+                [
+                  237.5,
+                  115
+                ],
+                [
+                  -237.5,
+                  115
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 136,
+                  "y": 75,
+                  "d": 26
+                },
+                {
+                  "x": 136,
+                  "y": -75,
+                  "d": 26
+                },
+                {
+                  "x": -136,
+                  "y": 75,
+                  "d": 26
+                },
+                {
+                  "x": -136,
+                  "y": -75,
+                  "d": 26
+                }
+              ],
+              "width": 475,
+              "height": 230,
+              "grossKg": 17.15225,
+              "edgeMin": 40,
+              "pitchMin": 150
+            }
+          ],
+          "params": {
+            "d": 20,
+            "n": 4,
+            "t": 20,
+            "g": 150,
+            "m": 15,
+            "emb": 200,
+            "a": 8,
+            "ribH": 120,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 17.15225,
+          "scope": {
+            "h": 200,
+            "b": 200,
+            "tw": 9,
+            "tf": 15,
+            "r": 18,
+            "ang": 0,
+            "d": 20,
+            "n": 4,
+            "t": 20,
+            "g": 150,
+            "m": 15,
+            "emb": 200,
+            "a": 8,
+            "inside": 0,
+            "ribs": 0,
+            "ribH": 120,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0,
+            "rebar": 0,
+            "d0": 22,
+            "sec.h": 200,
+            "sec.b": 200,
+            "sec.tw": 9,
+            "sec.tf": 15,
+            "sec.r": 18,
+            "joint.angle": 0,
+            "p.d": 20,
+            "base.d": 20,
+            "p.n": 4,
+            "base.n": 4,
+            "p.t": 20,
+            "base.t": 20,
+            "p.g": 150,
+            "base.g": 150,
+            "p.m": 15,
+            "base.m": 15,
+            "p.emb": 200,
+            "base.emb": 200,
+            "p.a": 8,
+            "base.a": 8,
+            "p.ribH": 120,
+            "base.ribH": 120,
+            "p.dh": 60,
+            "base.dh": 60,
+            "p.fL": 0,
+            "base.fL": 0,
+            "p.fW": 0,
+            "base.fW": 0,
+            "p.fH": 0,
+            "base.fH": 0,
+            "plate.count": 1,
+            "bolt.count": 4,
+            "weld.count": 1,
+            "cut.count": 1,
+            "plate.fbp.width": 475,
+            "plate.fbp.height": 230,
+            "plate.fbp.t": 20,
+            "plate.fbp.holes": 4,
+            "plate.fbp.grossArea": 109250,
+            "plate.fbp.grossKg": 17.15225,
+            "plate.fbp.edgeMin": 40,
+            "plate.fbp.clearMin": 27,
+            "plate.fbp.pitchMin": 150,
+            "plate.grossKg": 17.15225,
+            "bolt.fA1.d": 20,
+            "bolt.fA1.grip": 20,
+            "bolt.fA1.length": 292,
+            "bolt.fA1.hole": 26,
+            "bolt.fA2.d": 20,
+            "bolt.fA2.grip": 20,
+            "bolt.fA2.length": 292,
+            "bolt.fA2.hole": 26,
+            "bolt.fA3.d": 20,
+            "bolt.fA3.grip": 20,
+            "bolt.fA3.length": 292,
+            "bolt.fA3.hole": 26,
+            "bolt.fA4.d": 20,
+            "bolt.fA4.grip": 20,
+            "bolt.fA4.length": 292,
+            "bolt.fA4.hole": 26,
+            "weld.fW1.throat": 8,
+            "weld.fW1.length": 1200
+          }
+        },
+        {
+          "scenario": {
+            "sec": "HEB400",
+            "main": ""
+          },
+          "ok": false,
+          "problems": [
+            "c:a: פלטת בסיס: קדח במרחק 4 מ\"מ מהשפה, נדרש לפחות 36; בורג לא עובר דרך פלטת בסיס PL30×330×475",
+            "בעיה חדשה במודל: בסיס עמוד, פלטת בסיס: פלטת בסיס: קדח במרחק 4 מ\"מ מהשפה, נדרש לפחות 36"
+          ],
+          "checks": [],
+          "plates": [],
+          "params": {}
+        }
+      ]
+    },
+    {
+      "value": 500,
+      "trials": [
+        {
+          "scenario": {
+            "sec": "HEB300",
+            "main": ""
+          },
+          "ok": true,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4xkot0792iyd4",
+              "label": "רוחב לפי גובה המחובר",
+              "ok": true,
+              "actual": 500,
+              "required": 500,
+              "relation": ">=",
+              "margin": 0
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 25,
+              "contour": [
+                [
+                  -250,
+                  -165
+                ],
+                [
+                  250,
+                  -165
+                ],
+                [
+                  250,
+                  165
+                ],
+                [
+                  -250,
+                  165
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 186,
+                  "y": 112.5,
+                  "d": 26
+                },
+                {
+                  "x": 186,
+                  "y": -112.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": 112.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": -112.5,
+                  "d": 26
+                }
+              ],
+              "width": 500,
+              "height": 330,
+              "grossKg": 32.381249999999994,
+              "edgeMin": 52.5,
+              "pitchMin": 225
+            }
+          ],
+          "params": {
+            "d": 20,
+            "n": 4,
+            "t": 25,
+            "g": 225,
+            "m": 15,
+            "emb": 200,
+            "a": 10,
+            "ribH": 180,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 32.381249999999994,
+          "scope": {
+            "h": 300,
+            "b": 300,
+            "tw": 11,
+            "tf": 19,
+            "r": 27,
+            "ang": 0,
+            "d": 20,
+            "n": 4,
+            "t": 25,
+            "g": 225,
+            "m": 15,
+            "emb": 200,
+            "a": 10,
+            "inside": 0,
+            "ribs": 0,
+            "ribH": 180,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0,
+            "rebar": 0,
+            "d0": 22,
+            "sec.h": 300,
+            "sec.b": 300,
+            "sec.tw": 11,
+            "sec.tf": 19,
+            "sec.r": 27,
+            "joint.angle": 0,
+            "p.d": 20,
+            "base.d": 20,
+            "p.n": 4,
+            "base.n": 4,
+            "p.t": 25,
+            "base.t": 25,
+            "p.g": 225,
+            "base.g": 225,
+            "p.m": 15,
+            "base.m": 15,
+            "p.emb": 200,
+            "base.emb": 200,
+            "p.a": 10,
+            "base.a": 10,
+            "p.ribH": 180,
+            "base.ribH": 180,
+            "p.dh": 60,
+            "base.dh": 60,
+            "p.fL": 0,
+            "base.fL": 0,
+            "p.fW": 0,
+            "base.fW": 0,
+            "p.fH": 0,
+            "base.fH": 0,
+            "plate.count": 1,
+            "bolt.count": 4,
+            "weld.count": 1,
+            "cut.count": 1,
+            "plate.fbp.width": 500,
+            "plate.fbp.height": 330,
+            "plate.fbp.t": 25,
+            "plate.fbp.holes": 4,
+            "plate.fbp.grossArea": 165000,
+            "plate.fbp.grossKg": 32.381249999999994,
+            "plate.fbp.edgeMin": 52.5,
+            "plate.fbp.clearMin": 39.5,
+            "plate.fbp.pitchMin": 225,
+            "plate.grossKg": 32.381249999999994,
+            "bolt.fA1.d": 20,
+            "bolt.fA1.grip": 25,
+            "bolt.fA1.length": 297,
+            "bolt.fA1.hole": 26,
+            "bolt.fA2.d": 20,
+            "bolt.fA2.grip": 25,
+            "bolt.fA2.length": 297,
+            "bolt.fA2.hole": 26,
+            "bolt.fA3.d": 20,
+            "bolt.fA3.grip": 25,
+            "bolt.fA3.length": 297,
+            "bolt.fA3.hole": 26,
+            "bolt.fA4.d": 20,
+            "bolt.fA4.grip": 25,
+            "bolt.fA4.length": 297,
+            "bolt.fA4.hole": 26,
+            "weld.fW1.throat": 10,
+            "weld.fW1.length": 1800
+          }
+        },
+        {
+          "scenario": {
+            "sec": "HEB200",
+            "main": ""
+          },
+          "ok": true,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4xkot0792iyd4",
+              "label": "רוחב לפי גובה המחובר",
+              "ok": true,
+              "actual": 500,
+              "required": 400,
+              "relation": ">=",
+              "margin": 100
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 20,
+              "contour": [
+                [
+                  -250,
+                  -115
+                ],
+                [
+                  250,
+                  -115
+                ],
+                [
+                  250,
+                  115
+                ],
+                [
+                  -250,
+                  115
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 136,
+                  "y": 75,
+                  "d": 26
+                },
+                {
+                  "x": 136,
+                  "y": -75,
+                  "d": 26
+                },
+                {
+                  "x": -136,
+                  "y": 75,
+                  "d": 26
+                },
+                {
+                  "x": -136,
+                  "y": -75,
+                  "d": 26
+                }
+              ],
+              "width": 500,
+              "height": 230,
+              "grossKg": 18.055,
+              "edgeMin": 40,
+              "pitchMin": 150
+            }
+          ],
+          "params": {
+            "d": 20,
+            "n": 4,
+            "t": 20,
+            "g": 150,
+            "m": 15,
+            "emb": 200,
+            "a": 8,
+            "ribH": 120,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 18.055,
+          "scope": {
+            "h": 200,
+            "b": 200,
+            "tw": 9,
+            "tf": 15,
+            "r": 18,
+            "ang": 0,
+            "d": 20,
+            "n": 4,
+            "t": 20,
+            "g": 150,
+            "m": 15,
+            "emb": 200,
+            "a": 8,
+            "inside": 0,
+            "ribs": 0,
+            "ribH": 120,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0,
+            "rebar": 0,
+            "d0": 22,
+            "sec.h": 200,
+            "sec.b": 200,
+            "sec.tw": 9,
+            "sec.tf": 15,
+            "sec.r": 18,
+            "joint.angle": 0,
+            "p.d": 20,
+            "base.d": 20,
+            "p.n": 4,
+            "base.n": 4,
+            "p.t": 20,
+            "base.t": 20,
+            "p.g": 150,
+            "base.g": 150,
+            "p.m": 15,
+            "base.m": 15,
+            "p.emb": 200,
+            "base.emb": 200,
+            "p.a": 8,
+            "base.a": 8,
+            "p.ribH": 120,
+            "base.ribH": 120,
+            "p.dh": 60,
+            "base.dh": 60,
+            "p.fL": 0,
+            "base.fL": 0,
+            "p.fW": 0,
+            "base.fW": 0,
+            "p.fH": 0,
+            "base.fH": 0,
+            "plate.count": 1,
+            "bolt.count": 4,
+            "weld.count": 1,
+            "cut.count": 1,
+            "plate.fbp.width": 500,
+            "plate.fbp.height": 230,
+            "plate.fbp.t": 20,
+            "plate.fbp.holes": 4,
+            "plate.fbp.grossArea": 115000,
+            "plate.fbp.grossKg": 18.055,
+            "plate.fbp.edgeMin": 40,
+            "plate.fbp.clearMin": 27,
+            "plate.fbp.pitchMin": 150,
+            "plate.grossKg": 18.055,
+            "bolt.fA1.d": 20,
+            "bolt.fA1.grip": 20,
+            "bolt.fA1.length": 292,
+            "bolt.fA1.hole": 26,
+            "bolt.fA2.d": 20,
+            "bolt.fA2.grip": 20,
+            "bolt.fA2.length": 292,
+            "bolt.fA2.hole": 26,
+            "bolt.fA3.d": 20,
+            "bolt.fA3.grip": 20,
+            "bolt.fA3.length": 292,
+            "bolt.fA3.hole": 26,
+            "bolt.fA4.d": 20,
+            "bolt.fA4.grip": 20,
+            "bolt.fA4.length": 292,
+            "bolt.fA4.hole": 26,
+            "weld.fW1.throat": 8,
+            "weld.fW1.length": 1200
+          }
+        },
+        {
+          "scenario": {
+            "sec": "HEB400",
+            "main": ""
+          },
+          "ok": false,
+          "problems": [
+            "c:a: פלטת בסיס: קדח במרחק 9 מ\"מ מהשפה, נדרש לפחות 36; בורג לא עובר דרך פלטת בסיס PL30×330×500",
+            "בעיה חדשה במודל: בסיס עמוד, פלטת בסיס: פלטת בסיס: קדח במרחק 9 מ\"מ מהשפה, נדרש לפחות 36"
+          ],
+          "checks": [],
+          "plates": [],
+          "params": {}
+        }
+      ]
+    },
+    {
+      "value": 525,
+      "trials": [
+        {
+          "scenario": {
+            "sec": "HEB300",
+            "main": ""
+          },
+          "ok": true,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4xkot0792iyd4",
+              "label": "רוחב לפי גובה המחובר",
+              "ok": true,
+              "actual": 525,
+              "required": 500,
+              "relation": ">=",
+              "margin": 25
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 25,
+              "contour": [
+                [
+                  -262.5,
+                  -165
+                ],
+                [
+                  262.5,
+                  -165
+                ],
+                [
+                  262.5,
+                  165
+                ],
+                [
+                  -262.5,
+                  165
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 186,
+                  "y": 112.5,
+                  "d": 26
+                },
+                {
+                  "x": 186,
+                  "y": -112.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": 112.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": -112.5,
+                  "d": 26
+                }
+              ],
+              "width": 525,
+              "height": 330,
+              "grossKg": 34.0003125,
+              "edgeMin": 52.5,
+              "pitchMin": 225
+            }
+          ],
+          "params": {
+            "d": 20,
+            "n": 4,
+            "t": 25,
+            "g": 225,
+            "m": 15,
+            "emb": 200,
+            "a": 10,
+            "ribH": 180,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 34.0003125,
+          "scope": {
+            "h": 300,
+            "b": 300,
+            "tw": 11,
+            "tf": 19,
+            "r": 27,
+            "ang": 0,
+            "d": 20,
+            "n": 4,
+            "t": 25,
+            "g": 225,
+            "m": 15,
+            "emb": 200,
+            "a": 10,
+            "inside": 0,
+            "ribs": 0,
+            "ribH": 180,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0,
+            "rebar": 0,
+            "d0": 22,
+            "sec.h": 300,
+            "sec.b": 300,
+            "sec.tw": 11,
+            "sec.tf": 19,
+            "sec.r": 27,
+            "joint.angle": 0,
+            "p.d": 20,
+            "base.d": 20,
+            "p.n": 4,
+            "base.n": 4,
+            "p.t": 25,
+            "base.t": 25,
+            "p.g": 225,
+            "base.g": 225,
+            "p.m": 15,
+            "base.m": 15,
+            "p.emb": 200,
+            "base.emb": 200,
+            "p.a": 10,
+            "base.a": 10,
+            "p.ribH": 180,
+            "base.ribH": 180,
+            "p.dh": 60,
+            "base.dh": 60,
+            "p.fL": 0,
+            "base.fL": 0,
+            "p.fW": 0,
+            "base.fW": 0,
+            "p.fH": 0,
+            "base.fH": 0,
+            "plate.count": 1,
+            "bolt.count": 4,
+            "weld.count": 1,
+            "cut.count": 1,
+            "plate.fbp.width": 525,
+            "plate.fbp.height": 330,
+            "plate.fbp.t": 25,
+            "plate.fbp.holes": 4,
+            "plate.fbp.grossArea": 173250,
+            "plate.fbp.grossKg": 34.0003125,
+            "plate.fbp.edgeMin": 52.5,
+            "plate.fbp.clearMin": 39.5,
+            "plate.fbp.pitchMin": 225,
+            "plate.grossKg": 34.0003125,
+            "bolt.fA1.d": 20,
+            "bolt.fA1.grip": 25,
+            "bolt.fA1.length": 297,
+            "bolt.fA1.hole": 26,
+            "bolt.fA2.d": 20,
+            "bolt.fA2.grip": 25,
+            "bolt.fA2.length": 297,
+            "bolt.fA2.hole": 26,
+            "bolt.fA3.d": 20,
+            "bolt.fA3.grip": 25,
+            "bolt.fA3.length": 297,
+            "bolt.fA3.hole": 26,
+            "bolt.fA4.d": 20,
+            "bolt.fA4.grip": 25,
+            "bolt.fA4.length": 297,
+            "bolt.fA4.hole": 26,
+            "weld.fW1.throat": 10,
+            "weld.fW1.length": 1800
+          }
+        },
+        {
+          "scenario": {
+            "sec": "HEB200",
+            "main": ""
+          },
+          "ok": true,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4xkot0792iyd4",
+              "label": "רוחב לפי גובה המחובר",
+              "ok": true,
+              "actual": 525,
+              "required": 400,
+              "relation": ">=",
+              "margin": 125
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 20,
+              "contour": [
+                [
+                  -262.5,
+                  -115
+                ],
+                [
+                  262.5,
+                  -115
+                ],
+                [
+                  262.5,
+                  115
+                ],
+                [
+                  -262.5,
+                  115
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 136,
+                  "y": 75,
+                  "d": 26
+                },
+                {
+                  "x": 136,
+                  "y": -75,
+                  "d": 26
+                },
+                {
+                  "x": -136,
+                  "y": 75,
+                  "d": 26
+                },
+                {
+                  "x": -136,
+                  "y": -75,
+                  "d": 26
+                }
+              ],
+              "width": 525,
+              "height": 230,
+              "grossKg": 18.957749999999997,
+              "edgeMin": 40,
+              "pitchMin": 150
+            }
+          ],
+          "params": {
+            "d": 20,
+            "n": 4,
+            "t": 20,
+            "g": 150,
+            "m": 15,
+            "emb": 200,
+            "a": 8,
+            "ribH": 120,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 18.957749999999997,
+          "scope": {
+            "h": 200,
+            "b": 200,
+            "tw": 9,
+            "tf": 15,
+            "r": 18,
+            "ang": 0,
+            "d": 20,
+            "n": 4,
+            "t": 20,
+            "g": 150,
+            "m": 15,
+            "emb": 200,
+            "a": 8,
+            "inside": 0,
+            "ribs": 0,
+            "ribH": 120,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0,
+            "rebar": 0,
+            "d0": 22,
+            "sec.h": 200,
+            "sec.b": 200,
+            "sec.tw": 9,
+            "sec.tf": 15,
+            "sec.r": 18,
+            "joint.angle": 0,
+            "p.d": 20,
+            "base.d": 20,
+            "p.n": 4,
+            "base.n": 4,
+            "p.t": 20,
+            "base.t": 20,
+            "p.g": 150,
+            "base.g": 150,
+            "p.m": 15,
+            "base.m": 15,
+            "p.emb": 200,
+            "base.emb": 200,
+            "p.a": 8,
+            "base.a": 8,
+            "p.ribH": 120,
+            "base.ribH": 120,
+            "p.dh": 60,
+            "base.dh": 60,
+            "p.fL": 0,
+            "base.fL": 0,
+            "p.fW": 0,
+            "base.fW": 0,
+            "p.fH": 0,
+            "base.fH": 0,
+            "plate.count": 1,
+            "bolt.count": 4,
+            "weld.count": 1,
+            "cut.count": 1,
+            "plate.fbp.width": 525,
+            "plate.fbp.height": 230,
+            "plate.fbp.t": 20,
+            "plate.fbp.holes": 4,
+            "plate.fbp.grossArea": 120750,
+            "plate.fbp.grossKg": 18.957749999999997,
+            "plate.fbp.edgeMin": 40,
+            "plate.fbp.clearMin": 27,
+            "plate.fbp.pitchMin": 150,
+            "plate.grossKg": 18.957749999999997,
+            "bolt.fA1.d": 20,
+            "bolt.fA1.grip": 20,
+            "bolt.fA1.length": 292,
+            "bolt.fA1.hole": 26,
+            "bolt.fA2.d": 20,
+            "bolt.fA2.grip": 20,
+            "bolt.fA2.length": 292,
+            "bolt.fA2.hole": 26,
+            "bolt.fA3.d": 20,
+            "bolt.fA3.grip": 20,
+            "bolt.fA3.length": 292,
+            "bolt.fA3.hole": 26,
+            "bolt.fA4.d": 20,
+            "bolt.fA4.grip": 20,
+            "bolt.fA4.length": 292,
+            "bolt.fA4.hole": 26,
+            "weld.fW1.throat": 8,
+            "weld.fW1.length": 1200
+          }
+        },
+        {
+          "scenario": {
+            "sec": "HEB400",
+            "main": ""
+          },
+          "ok": false,
+          "problems": [
+            "c:a: פלטת בסיס: קדח במרחק 22 מ\"מ מהשפה, נדרש לפחות 36",
+            "בעיה חדשה במודל: בסיס עמוד, פלטת בסיס: פלטת בסיס: קדח במרחק 22 מ\"מ מהשפה, נדרש לפחות 36"
+          ],
+          "checks": [],
+          "plates": [],
+          "params": {}
+        }
+      ]
+    },
+    {
+      "value": 550,
+      "trials": [
+        {
+          "scenario": {
+            "sec": "HEB300",
+            "main": ""
+          },
+          "ok": true,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4xkot0792iyd4",
+              "label": "רוחב לפי גובה המחובר",
+              "ok": true,
+              "actual": 550,
+              "required": 500,
+              "relation": ">=",
+              "margin": 50
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 25,
+              "contour": [
+                [
+                  -275,
+                  -165
+                ],
+                [
+                  275,
+                  -165
+                ],
+                [
+                  275,
+                  165
+                ],
+                [
+                  -275,
+                  165
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 186,
+                  "y": 112.5,
+                  "d": 26
+                },
+                {
+                  "x": 186,
+                  "y": -112.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": 112.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": -112.5,
+                  "d": 26
+                }
+              ],
+              "width": 550,
+              "height": 330,
+              "grossKg": 35.619375,
+              "edgeMin": 52.5,
+              "pitchMin": 225
+            }
+          ],
+          "params": {
+            "d": 20,
+            "n": 4,
+            "t": 25,
+            "g": 225,
+            "m": 15,
+            "emb": 200,
+            "a": 10,
+            "ribH": 180,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 35.619375,
+          "scope": {
+            "h": 300,
+            "b": 300,
+            "tw": 11,
+            "tf": 19,
+            "r": 27,
+            "ang": 0,
+            "d": 20,
+            "n": 4,
+            "t": 25,
+            "g": 225,
+            "m": 15,
+            "emb": 200,
+            "a": 10,
+            "inside": 0,
+            "ribs": 0,
+            "ribH": 180,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0,
+            "rebar": 0,
+            "d0": 22,
+            "sec.h": 300,
+            "sec.b": 300,
+            "sec.tw": 11,
+            "sec.tf": 19,
+            "sec.r": 27,
+            "joint.angle": 0,
+            "p.d": 20,
+            "base.d": 20,
+            "p.n": 4,
+            "base.n": 4,
+            "p.t": 25,
+            "base.t": 25,
+            "p.g": 225,
+            "base.g": 225,
+            "p.m": 15,
+            "base.m": 15,
+            "p.emb": 200,
+            "base.emb": 200,
+            "p.a": 10,
+            "base.a": 10,
+            "p.ribH": 180,
+            "base.ribH": 180,
+            "p.dh": 60,
+            "base.dh": 60,
+            "p.fL": 0,
+            "base.fL": 0,
+            "p.fW": 0,
+            "base.fW": 0,
+            "p.fH": 0,
+            "base.fH": 0,
+            "plate.count": 1,
+            "bolt.count": 4,
+            "weld.count": 1,
+            "cut.count": 1,
+            "plate.fbp.width": 550,
+            "plate.fbp.height": 330,
+            "plate.fbp.t": 25,
+            "plate.fbp.holes": 4,
+            "plate.fbp.grossArea": 181500,
+            "plate.fbp.grossKg": 35.619375,
+            "plate.fbp.edgeMin": 52.5,
+            "plate.fbp.clearMin": 39.5,
+            "plate.fbp.pitchMin": 225,
+            "plate.grossKg": 35.619375,
+            "bolt.fA1.d": 20,
+            "bolt.fA1.grip": 25,
+            "bolt.fA1.length": 297,
+            "bolt.fA1.hole": 26,
+            "bolt.fA2.d": 20,
+            "bolt.fA2.grip": 25,
+            "bolt.fA2.length": 297,
+            "bolt.fA2.hole": 26,
+            "bolt.fA3.d": 20,
+            "bolt.fA3.grip": 25,
+            "bolt.fA3.length": 297,
+            "bolt.fA3.hole": 26,
+            "bolt.fA4.d": 20,
+            "bolt.fA4.grip": 25,
+            "bolt.fA4.length": 297,
+            "bolt.fA4.hole": 26,
+            "weld.fW1.throat": 10,
+            "weld.fW1.length": 1800
+          }
+        },
+        {
+          "scenario": {
+            "sec": "HEB200",
+            "main": ""
+          },
+          "ok": true,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4xkot0792iyd4",
+              "label": "רוחב לפי גובה המחובר",
+              "ok": true,
+              "actual": 550,
+              "required": 400,
+              "relation": ">=",
+              "margin": 150
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 20,
+              "contour": [
+                [
+                  -275,
+                  -115
+                ],
+                [
+                  275,
+                  -115
+                ],
+                [
+                  275,
+                  115
+                ],
+                [
+                  -275,
+                  115
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 136,
+                  "y": 75,
+                  "d": 26
+                },
+                {
+                  "x": 136,
+                  "y": -75,
+                  "d": 26
+                },
+                {
+                  "x": -136,
+                  "y": 75,
+                  "d": 26
+                },
+                {
+                  "x": -136,
+                  "y": -75,
+                  "d": 26
+                }
+              ],
+              "width": 550,
+              "height": 230,
+              "grossKg": 19.8605,
+              "edgeMin": 40,
+              "pitchMin": 150
+            }
+          ],
+          "params": {
+            "d": 20,
+            "n": 4,
+            "t": 20,
+            "g": 150,
+            "m": 15,
+            "emb": 200,
+            "a": 8,
+            "ribH": 120,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 19.8605,
+          "scope": {
+            "h": 200,
+            "b": 200,
+            "tw": 9,
+            "tf": 15,
+            "r": 18,
+            "ang": 0,
+            "d": 20,
+            "n": 4,
+            "t": 20,
+            "g": 150,
+            "m": 15,
+            "emb": 200,
+            "a": 8,
+            "inside": 0,
+            "ribs": 0,
+            "ribH": 120,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0,
+            "rebar": 0,
+            "d0": 22,
+            "sec.h": 200,
+            "sec.b": 200,
+            "sec.tw": 9,
+            "sec.tf": 15,
+            "sec.r": 18,
+            "joint.angle": 0,
+            "p.d": 20,
+            "base.d": 20,
+            "p.n": 4,
+            "base.n": 4,
+            "p.t": 20,
+            "base.t": 20,
+            "p.g": 150,
+            "base.g": 150,
+            "p.m": 15,
+            "base.m": 15,
+            "p.emb": 200,
+            "base.emb": 200,
+            "p.a": 8,
+            "base.a": 8,
+            "p.ribH": 120,
+            "base.ribH": 120,
+            "p.dh": 60,
+            "base.dh": 60,
+            "p.fL": 0,
+            "base.fL": 0,
+            "p.fW": 0,
+            "base.fW": 0,
+            "p.fH": 0,
+            "base.fH": 0,
+            "plate.count": 1,
+            "bolt.count": 4,
+            "weld.count": 1,
+            "cut.count": 1,
+            "plate.fbp.width": 550,
+            "plate.fbp.height": 230,
+            "plate.fbp.t": 20,
+            "plate.fbp.holes": 4,
+            "plate.fbp.grossArea": 126500,
+            "plate.fbp.grossKg": 19.8605,
+            "plate.fbp.edgeMin": 40,
+            "plate.fbp.clearMin": 27,
+            "plate.fbp.pitchMin": 150,
+            "plate.grossKg": 19.8605,
+            "bolt.fA1.d": 20,
+            "bolt.fA1.grip": 20,
+            "bolt.fA1.length": 292,
+            "bolt.fA1.hole": 26,
+            "bolt.fA2.d": 20,
+            "bolt.fA2.grip": 20,
+            "bolt.fA2.length": 292,
+            "bolt.fA2.hole": 26,
+            "bolt.fA3.d": 20,
+            "bolt.fA3.grip": 20,
+            "bolt.fA3.length": 292,
+            "bolt.fA3.hole": 26,
+            "bolt.fA4.d": 20,
+            "bolt.fA4.grip": 20,
+            "bolt.fA4.length": 292,
+            "bolt.fA4.hole": 26,
+            "weld.fW1.throat": 8,
+            "weld.fW1.length": 1200
+          }
+        },
+        {
+          "scenario": {
+            "sec": "HEB400",
+            "main": ""
+          },
+          "ok": false,
+          "problems": [
+            "c:a: פלטת בסיס: קדח במרחק 34 מ\"מ מהשפה, נדרש לפחות 36",
+            "בעיה חדשה במודל: בסיס עמוד, פלטת בסיס: פלטת בסיס: קדח במרחק 34 מ\"מ מהשפה, נדרש לפחות 36"
+          ],
+          "checks": [],
+          "plates": [],
+          "params": {}
+        }
+      ]
+    },
+    {
+      "value": 575,
+      "trials": [
+        {
+          "scenario": {
+            "sec": "HEB300",
+            "main": ""
+          },
+          "ok": true,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4xkot0792iyd4",
+              "label": "רוחב לפי גובה המחובר",
+              "ok": true,
+              "actual": 575,
+              "required": 500,
+              "relation": ">=",
+              "margin": 75
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 25,
+              "contour": [
+                [
+                  -287.5,
+                  -165
+                ],
+                [
+                  287.5,
+                  -165
+                ],
+                [
+                  287.5,
+                  165
+                ],
+                [
+                  -287.5,
+                  165
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 186,
+                  "y": 112.5,
+                  "d": 26
+                },
+                {
+                  "x": 186,
+                  "y": -112.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": 112.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": -112.5,
+                  "d": 26
+                }
+              ],
+              "width": 575,
+              "height": 330,
+              "grossKg": 37.238437499999996,
+              "edgeMin": 52.5,
+              "pitchMin": 225
+            }
+          ],
+          "params": {
+            "d": 20,
+            "n": 4,
+            "t": 25,
+            "g": 225,
+            "m": 15,
+            "emb": 200,
+            "a": 10,
+            "ribH": 180,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 37.238437499999996,
+          "scope": {
+            "h": 300,
+            "b": 300,
+            "tw": 11,
+            "tf": 19,
+            "r": 27,
+            "ang": 0,
+            "d": 20,
+            "n": 4,
+            "t": 25,
+            "g": 225,
+            "m": 15,
+            "emb": 200,
+            "a": 10,
+            "inside": 0,
+            "ribs": 0,
+            "ribH": 180,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0,
+            "rebar": 0,
+            "d0": 22,
+            "sec.h": 300,
+            "sec.b": 300,
+            "sec.tw": 11,
+            "sec.tf": 19,
+            "sec.r": 27,
+            "joint.angle": 0,
+            "p.d": 20,
+            "base.d": 20,
+            "p.n": 4,
+            "base.n": 4,
+            "p.t": 25,
+            "base.t": 25,
+            "p.g": 225,
+            "base.g": 225,
+            "p.m": 15,
+            "base.m": 15,
+            "p.emb": 200,
+            "base.emb": 200,
+            "p.a": 10,
+            "base.a": 10,
+            "p.ribH": 180,
+            "base.ribH": 180,
+            "p.dh": 60,
+            "base.dh": 60,
+            "p.fL": 0,
+            "base.fL": 0,
+            "p.fW": 0,
+            "base.fW": 0,
+            "p.fH": 0,
+            "base.fH": 0,
+            "plate.count": 1,
+            "bolt.count": 4,
+            "weld.count": 1,
+            "cut.count": 1,
+            "plate.fbp.width": 575,
+            "plate.fbp.height": 330,
+            "plate.fbp.t": 25,
+            "plate.fbp.holes": 4,
+            "plate.fbp.grossArea": 189750,
+            "plate.fbp.grossKg": 37.238437499999996,
+            "plate.fbp.edgeMin": 52.5,
+            "plate.fbp.clearMin": 39.5,
+            "plate.fbp.pitchMin": 225,
+            "plate.grossKg": 37.238437499999996,
+            "bolt.fA1.d": 20,
+            "bolt.fA1.grip": 25,
+            "bolt.fA1.length": 297,
+            "bolt.fA1.hole": 26,
+            "bolt.fA2.d": 20,
+            "bolt.fA2.grip": 25,
+            "bolt.fA2.length": 297,
+            "bolt.fA2.hole": 26,
+            "bolt.fA3.d": 20,
+            "bolt.fA3.grip": 25,
+            "bolt.fA3.length": 297,
+            "bolt.fA3.hole": 26,
+            "bolt.fA4.d": 20,
+            "bolt.fA4.grip": 25,
+            "bolt.fA4.length": 297,
+            "bolt.fA4.hole": 26,
+            "weld.fW1.throat": 10,
+            "weld.fW1.length": 1800
+          }
+        },
+        {
+          "scenario": {
+            "sec": "HEB200",
+            "main": ""
+          },
+          "ok": true,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4xkot0792iyd4",
+              "label": "רוחב לפי גובה המחובר",
+              "ok": true,
+              "actual": 575,
+              "required": 400,
+              "relation": ">=",
+              "margin": 175
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 20,
+              "contour": [
+                [
+                  -287.5,
+                  -115
+                ],
+                [
+                  287.5,
+                  -115
+                ],
+                [
+                  287.5,
+                  115
+                ],
+                [
+                  -287.5,
+                  115
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 136,
+                  "y": 75,
+                  "d": 26
+                },
+                {
+                  "x": 136,
+                  "y": -75,
+                  "d": 26
+                },
+                {
+                  "x": -136,
+                  "y": 75,
+                  "d": 26
+                },
+                {
+                  "x": -136,
+                  "y": -75,
+                  "d": 26
+                }
+              ],
+              "width": 575,
+              "height": 230,
+              "grossKg": 20.76325,
+              "edgeMin": 40,
+              "pitchMin": 150
+            }
+          ],
+          "params": {
+            "d": 20,
+            "n": 4,
+            "t": 20,
+            "g": 150,
+            "m": 15,
+            "emb": 200,
+            "a": 8,
+            "ribH": 120,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 20.76325,
+          "scope": {
+            "h": 200,
+            "b": 200,
+            "tw": 9,
+            "tf": 15,
+            "r": 18,
+            "ang": 0,
+            "d": 20,
+            "n": 4,
+            "t": 20,
+            "g": 150,
+            "m": 15,
+            "emb": 200,
+            "a": 8,
+            "inside": 0,
+            "ribs": 0,
+            "ribH": 120,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0,
+            "rebar": 0,
+            "d0": 22,
+            "sec.h": 200,
+            "sec.b": 200,
+            "sec.tw": 9,
+            "sec.tf": 15,
+            "sec.r": 18,
+            "joint.angle": 0,
+            "p.d": 20,
+            "base.d": 20,
+            "p.n": 4,
+            "base.n": 4,
+            "p.t": 20,
+            "base.t": 20,
+            "p.g": 150,
+            "base.g": 150,
+            "p.m": 15,
+            "base.m": 15,
+            "p.emb": 200,
+            "base.emb": 200,
+            "p.a": 8,
+            "base.a": 8,
+            "p.ribH": 120,
+            "base.ribH": 120,
+            "p.dh": 60,
+            "base.dh": 60,
+            "p.fL": 0,
+            "base.fL": 0,
+            "p.fW": 0,
+            "base.fW": 0,
+            "p.fH": 0,
+            "base.fH": 0,
+            "plate.count": 1,
+            "bolt.count": 4,
+            "weld.count": 1,
+            "cut.count": 1,
+            "plate.fbp.width": 575,
+            "plate.fbp.height": 230,
+            "plate.fbp.t": 20,
+            "plate.fbp.holes": 4,
+            "plate.fbp.grossArea": 132250,
+            "plate.fbp.grossKg": 20.76325,
+            "plate.fbp.edgeMin": 40,
+            "plate.fbp.clearMin": 27,
+            "plate.fbp.pitchMin": 150,
+            "plate.grossKg": 20.76325,
+            "bolt.fA1.d": 20,
+            "bolt.fA1.grip": 20,
+            "bolt.fA1.length": 292,
+            "bolt.fA1.hole": 26,
+            "bolt.fA2.d": 20,
+            "bolt.fA2.grip": 20,
+            "bolt.fA2.length": 292,
+            "bolt.fA2.hole": 26,
+            "bolt.fA3.d": 20,
+            "bolt.fA3.grip": 20,
+            "bolt.fA3.length": 292,
+            "bolt.fA3.hole": 26,
+            "bolt.fA4.d": 20,
+            "bolt.fA4.grip": 20,
+            "bolt.fA4.length": 292,
+            "bolt.fA4.hole": 26,
+            "weld.fW1.throat": 8,
+            "weld.fW1.length": 1200
+          }
+        },
+        {
+          "scenario": {
+            "sec": "HEB400",
+            "main": ""
+          },
+          "ok": false,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4xkot0792iyd4",
+              "label": "רוחב לפי גובה המחובר",
+              "ok": false,
+              "actual": 575,
+              "required": 600,
+              "relation": ">=",
+              "margin": -25
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 30,
+              "contour": [
+                [
+                  -287.5,
+                  -165
+                ],
+                [
+                  287.5,
+                  -165
+                ],
+                [
+                  287.5,
+                  165
+                ],
+                [
+                  -287.5,
+                  165
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 241,
+                  "y": 112.5,
+                  "d": 30
+                },
+                {
+                  "x": 241,
+                  "y": -112.5,
+                  "d": 30
+                },
+                {
+                  "x": -241,
+                  "y": 112.5,
+                  "d": 30
+                },
+                {
+                  "x": -241,
+                  "y": -112.5,
+                  "d": 30
+                }
+              ],
+              "width": 575,
+              "height": 330,
+              "grossKg": 44.686125,
+              "edgeMin": 46.5,
+              "pitchMin": 225
+            }
+          ],
+          "params": {
+            "d": 24,
+            "n": 4,
+            "t": 30,
+            "g": 225,
+            "m": 15,
+            "emb": 240,
+            "a": 10,
+            "ribH": 240,
+            "dh": 75,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 44.686125,
+          "scope": {
+            "h": 400,
+            "b": 300,
+            "tw": 13.5,
+            "tf": 24,
+            "r": 27,
+            "ang": 0,
+            "d": 24,
+            "n": 4,
+            "t": 30,
+            "g": 225,
+            "m": 15,
+            "emb": 240,
+            "a": 10,
+            "inside": 0,
+            "ribs": 0,
+            "ribH": 240,
+            "dh": 75,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0,
+            "rebar": 0,
+            "d0": 26,
+            "sec.h": 400,
+            "sec.b": 300,
+            "sec.tw": 13.5,
+            "sec.tf": 24,
+            "sec.r": 27,
+            "joint.angle": 0,
+            "p.d": 24,
+            "base.d": 24,
+            "p.n": 4,
+            "base.n": 4,
+            "p.t": 30,
+            "base.t": 30,
+            "p.g": 225,
+            "base.g": 225,
+            "p.m": 15,
+            "base.m": 15,
+            "p.emb": 240,
+            "base.emb": 240,
+            "p.a": 10,
+            "base.a": 10,
+            "p.ribH": 240,
+            "base.ribH": 240,
+            "p.dh": 75,
+            "base.dh": 75,
+            "p.fL": 0,
+            "base.fL": 0,
+            "p.fW": 0,
+            "base.fW": 0,
+            "p.fH": 0,
+            "base.fH": 0,
+            "plate.count": 1,
+            "bolt.count": 4,
+            "weld.count": 1,
+            "cut.count": 1,
+            "plate.fbp.width": 575,
+            "plate.fbp.height": 330,
+            "plate.fbp.t": 30,
+            "plate.fbp.holes": 4,
+            "plate.fbp.grossArea": 189750,
+            "plate.fbp.grossKg": 44.686125,
+            "plate.fbp.edgeMin": 46.5,
+            "plate.fbp.clearMin": 31.5,
+            "plate.fbp.pitchMin": 225,
+            "plate.grossKg": 44.686125,
+            "bolt.fA1.d": 24,
+            "bolt.fA1.grip": 30,
+            "bolt.fA1.length": 351,
+            "bolt.fA1.hole": 30,
+            "bolt.fA2.d": 24,
+            "bolt.fA2.grip": 30,
+            "bolt.fA2.length": 351,
+            "bolt.fA2.hole": 30,
+            "bolt.fA3.d": 24,
+            "bolt.fA3.grip": 30,
+            "bolt.fA3.length": 351,
+            "bolt.fA3.hole": 30,
+            "bolt.fA4.d": 24,
+            "bolt.fA4.grip": 30,
+            "bolt.fA4.length": 351,
+            "bolt.fA4.hole": 30,
+            "weld.fW1.throat": 10,
+            "weld.fW1.length": 2000
+          }
+        }
+      ]
+    },
+    {
+      "value": 600,
+      "trials": [
+        {
+          "scenario": {
+            "sec": "HEB300",
+            "main": ""
+          },
+          "ok": true,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4xkot0792iyd4",
+              "label": "רוחב לפי גובה המחובר",
+              "ok": true,
+              "actual": 600,
+              "required": 500,
+              "relation": ">=",
+              "margin": 100
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 25,
+              "contour": [
+                [
+                  -300,
+                  -165
+                ],
+                [
+                  300,
+                  -165
+                ],
+                [
+                  300,
+                  165
+                ],
+                [
+                  -300,
+                  165
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 186,
+                  "y": 112.5,
+                  "d": 26
+                },
+                {
+                  "x": 186,
+                  "y": -112.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": 112.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": -112.5,
+                  "d": 26
+                }
+              ],
+              "width": 600,
+              "height": 330,
+              "grossKg": 38.857499999999995,
+              "edgeMin": 52.5,
+              "pitchMin": 225
+            }
+          ],
+          "params": {
+            "d": 20,
+            "n": 4,
+            "t": 25,
+            "g": 225,
+            "m": 15,
+            "emb": 200,
+            "a": 10,
+            "ribH": 180,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 38.857499999999995,
+          "scope": {
+            "h": 300,
+            "b": 300,
+            "tw": 11,
+            "tf": 19,
+            "r": 27,
+            "ang": 0,
+            "d": 20,
+            "n": 4,
+            "t": 25,
+            "g": 225,
+            "m": 15,
+            "emb": 200,
+            "a": 10,
+            "inside": 0,
+            "ribs": 0,
+            "ribH": 180,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0,
+            "rebar": 0,
+            "d0": 22,
+            "sec.h": 300,
+            "sec.b": 300,
+            "sec.tw": 11,
+            "sec.tf": 19,
+            "sec.r": 27,
+            "joint.angle": 0,
+            "p.d": 20,
+            "base.d": 20,
+            "p.n": 4,
+            "base.n": 4,
+            "p.t": 25,
+            "base.t": 25,
+            "p.g": 225,
+            "base.g": 225,
+            "p.m": 15,
+            "base.m": 15,
+            "p.emb": 200,
+            "base.emb": 200,
+            "p.a": 10,
+            "base.a": 10,
+            "p.ribH": 180,
+            "base.ribH": 180,
+            "p.dh": 60,
+            "base.dh": 60,
+            "p.fL": 0,
+            "base.fL": 0,
+            "p.fW": 0,
+            "base.fW": 0,
+            "p.fH": 0,
+            "base.fH": 0,
+            "plate.count": 1,
+            "bolt.count": 4,
+            "weld.count": 1,
+            "cut.count": 1,
+            "plate.fbp.width": 600,
+            "plate.fbp.height": 330,
+            "plate.fbp.t": 25,
+            "plate.fbp.holes": 4,
+            "plate.fbp.grossArea": 198000,
+            "plate.fbp.grossKg": 38.857499999999995,
+            "plate.fbp.edgeMin": 52.5,
+            "plate.fbp.clearMin": 39.5,
+            "plate.fbp.pitchMin": 225,
+            "plate.grossKg": 38.857499999999995,
+            "bolt.fA1.d": 20,
+            "bolt.fA1.grip": 25,
+            "bolt.fA1.length": 297,
+            "bolt.fA1.hole": 26,
+            "bolt.fA2.d": 20,
+            "bolt.fA2.grip": 25,
+            "bolt.fA2.length": 297,
+            "bolt.fA2.hole": 26,
+            "bolt.fA3.d": 20,
+            "bolt.fA3.grip": 25,
+            "bolt.fA3.length": 297,
+            "bolt.fA3.hole": 26,
+            "bolt.fA4.d": 20,
+            "bolt.fA4.grip": 25,
+            "bolt.fA4.length": 297,
+            "bolt.fA4.hole": 26,
+            "weld.fW1.throat": 10,
+            "weld.fW1.length": 1800
+          }
+        },
+        {
+          "scenario": {
+            "sec": "HEB200",
+            "main": ""
+          },
+          "ok": true,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4xkot0792iyd4",
+              "label": "רוחב לפי גובה המחובר",
+              "ok": true,
+              "actual": 600,
+              "required": 400,
+              "relation": ">=",
+              "margin": 200
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 20,
+              "contour": [
+                [
+                  -300,
+                  -115
+                ],
+                [
+                  300,
+                  -115
+                ],
+                [
+                  300,
+                  115
+                ],
+                [
+                  -300,
+                  115
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 136,
+                  "y": 75,
+                  "d": 26
+                },
+                {
+                  "x": 136,
+                  "y": -75,
+                  "d": 26
+                },
+                {
+                  "x": -136,
+                  "y": 75,
+                  "d": 26
+                },
+                {
+                  "x": -136,
+                  "y": -75,
+                  "d": 26
+                }
+              ],
+              "width": 600,
+              "height": 230,
+              "grossKg": 21.665999999999997,
+              "edgeMin": 40,
+              "pitchMin": 150
+            }
+          ],
+          "params": {
+            "d": 20,
+            "n": 4,
+            "t": 20,
+            "g": 150,
+            "m": 15,
+            "emb": 200,
+            "a": 8,
+            "ribH": 120,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 21.665999999999997,
+          "scope": {
+            "h": 200,
+            "b": 200,
+            "tw": 9,
+            "tf": 15,
+            "r": 18,
+            "ang": 0,
+            "d": 20,
+            "n": 4,
+            "t": 20,
+            "g": 150,
+            "m": 15,
+            "emb": 200,
+            "a": 8,
+            "inside": 0,
+            "ribs": 0,
+            "ribH": 120,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0,
+            "rebar": 0,
+            "d0": 22,
+            "sec.h": 200,
+            "sec.b": 200,
+            "sec.tw": 9,
+            "sec.tf": 15,
+            "sec.r": 18,
+            "joint.angle": 0,
+            "p.d": 20,
+            "base.d": 20,
+            "p.n": 4,
+            "base.n": 4,
+            "p.t": 20,
+            "base.t": 20,
+            "p.g": 150,
+            "base.g": 150,
+            "p.m": 15,
+            "base.m": 15,
+            "p.emb": 200,
+            "base.emb": 200,
+            "p.a": 8,
+            "base.a": 8,
+            "p.ribH": 120,
+            "base.ribH": 120,
+            "p.dh": 60,
+            "base.dh": 60,
+            "p.fL": 0,
+            "base.fL": 0,
+            "p.fW": 0,
+            "base.fW": 0,
+            "p.fH": 0,
+            "base.fH": 0,
+            "plate.count": 1,
+            "bolt.count": 4,
+            "weld.count": 1,
+            "cut.count": 1,
+            "plate.fbp.width": 600,
+            "plate.fbp.height": 230,
+            "plate.fbp.t": 20,
+            "plate.fbp.holes": 4,
+            "plate.fbp.grossArea": 138000,
+            "plate.fbp.grossKg": 21.665999999999997,
+            "plate.fbp.edgeMin": 40,
+            "plate.fbp.clearMin": 27,
+            "plate.fbp.pitchMin": 150,
+            "plate.grossKg": 21.665999999999997,
+            "bolt.fA1.d": 20,
+            "bolt.fA1.grip": 20,
+            "bolt.fA1.length": 292,
+            "bolt.fA1.hole": 26,
+            "bolt.fA2.d": 20,
+            "bolt.fA2.grip": 20,
+            "bolt.fA2.length": 292,
+            "bolt.fA2.hole": 26,
+            "bolt.fA3.d": 20,
+            "bolt.fA3.grip": 20,
+            "bolt.fA3.length": 292,
+            "bolt.fA3.hole": 26,
+            "bolt.fA4.d": 20,
+            "bolt.fA4.grip": 20,
+            "bolt.fA4.length": 292,
+            "bolt.fA4.hole": 26,
+            "weld.fW1.throat": 8,
+            "weld.fW1.length": 1200
+          }
+        },
+        {
+          "scenario": {
+            "sec": "HEB400",
+            "main": ""
+          },
+          "ok": true,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4xkot0792iyd4",
+              "label": "רוחב לפי גובה המחובר",
+              "ok": true,
+              "actual": 600,
+              "required": 600,
+              "relation": ">=",
+              "margin": 0
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 30,
+              "contour": [
+                [
+                  -300,
+                  -165
+                ],
+                [
+                  300,
+                  -165
+                ],
+                [
+                  300,
+                  165
+                ],
+                [
+                  -300,
+                  165
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 241,
+                  "y": 112.5,
+                  "d": 30
+                },
+                {
+                  "x": 241,
+                  "y": -112.5,
+                  "d": 30
+                },
+                {
+                  "x": -241,
+                  "y": 112.5,
+                  "d": 30
+                },
+                {
+                  "x": -241,
+                  "y": -112.5,
+                  "d": 30
+                }
+              ],
+              "width": 600,
+              "height": 330,
+              "grossKg": 46.629,
+              "edgeMin": 52.5,
+              "pitchMin": 225
+            }
+          ],
+          "params": {
+            "d": 24,
+            "n": 4,
+            "t": 30,
+            "g": 225,
+            "m": 15,
+            "emb": 240,
+            "a": 10,
+            "ribH": 240,
+            "dh": 75,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 46.629,
+          "scope": {
+            "h": 400,
+            "b": 300,
+            "tw": 13.5,
+            "tf": 24,
+            "r": 27,
+            "ang": 0,
+            "d": 24,
+            "n": 4,
+            "t": 30,
+            "g": 225,
+            "m": 15,
+            "emb": 240,
+            "a": 10,
+            "inside": 0,
+            "ribs": 0,
+            "ribH": 240,
+            "dh": 75,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0,
+            "rebar": 0,
+            "d0": 26,
+            "sec.h": 400,
+            "sec.b": 300,
+            "sec.tw": 13.5,
+            "sec.tf": 24,
+            "sec.r": 27,
+            "joint.angle": 0,
+            "p.d": 24,
+            "base.d": 24,
+            "p.n": 4,
+            "base.n": 4,
+            "p.t": 30,
+            "base.t": 30,
+            "p.g": 225,
+            "base.g": 225,
+            "p.m": 15,
+            "base.m": 15,
+            "p.emb": 240,
+            "base.emb": 240,
+            "p.a": 10,
+            "base.a": 10,
+            "p.ribH": 240,
+            "base.ribH": 240,
+            "p.dh": 75,
+            "base.dh": 75,
+            "p.fL": 0,
+            "base.fL": 0,
+            "p.fW": 0,
+            "base.fW": 0,
+            "p.fH": 0,
+            "base.fH": 0,
+            "plate.count": 1,
+            "bolt.count": 4,
+            "weld.count": 1,
+            "cut.count": 1,
+            "plate.fbp.width": 600,
+            "plate.fbp.height": 330,
+            "plate.fbp.t": 30,
+            "plate.fbp.holes": 4,
+            "plate.fbp.grossArea": 198000,
+            "plate.fbp.grossKg": 46.629,
+            "plate.fbp.edgeMin": 52.5,
+            "plate.fbp.clearMin": 37.5,
+            "plate.fbp.pitchMin": 225,
+            "plate.grossKg": 46.629,
+            "bolt.fA1.d": 24,
+            "bolt.fA1.grip": 30,
+            "bolt.fA1.length": 351,
+            "bolt.fA1.hole": 30,
+            "bolt.fA2.d": 24,
+            "bolt.fA2.grip": 30,
+            "bolt.fA2.length": 351,
+            "bolt.fA2.hole": 30,
+            "bolt.fA3.d": 24,
+            "bolt.fA3.grip": 30,
+            "bolt.fA3.length": 351,
+            "bolt.fA3.hole": 30,
+            "bolt.fA4.d": 24,
+            "bolt.fA4.grip": 30,
+            "bolt.fA4.length": 351,
+            "bolt.fA4.hole": 30,
+            "weld.fW1.throat": 10,
+            "weld.fW1.length": 2000
+          }
+        }
+      ]
+    },
+    {
+      "value": 625,
+      "trials": [
+        {
+          "scenario": {
+            "sec": "HEB300",
+            "main": ""
+          },
+          "ok": true,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4xkot0792iyd4",
+              "label": "רוחב לפי גובה המחובר",
+              "ok": true,
+              "actual": 625,
+              "required": 500,
+              "relation": ">=",
+              "margin": 125
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 25,
+              "contour": [
+                [
+                  -312.5,
+                  -165
+                ],
+                [
+                  312.5,
+                  -165
+                ],
+                [
+                  312.5,
+                  165
+                ],
+                [
+                  -312.5,
+                  165
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 186,
+                  "y": 112.5,
+                  "d": 26
+                },
+                {
+                  "x": 186,
+                  "y": -112.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": 112.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": -112.5,
+                  "d": 26
+                }
+              ],
+              "width": 625,
+              "height": 330,
+              "grossKg": 40.4765625,
+              "edgeMin": 52.5,
+              "pitchMin": 225
+            }
+          ],
+          "params": {
+            "d": 20,
+            "n": 4,
+            "t": 25,
+            "g": 225,
+            "m": 15,
+            "emb": 200,
+            "a": 10,
+            "ribH": 180,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 40.4765625,
+          "scope": {
+            "h": 300,
+            "b": 300,
+            "tw": 11,
+            "tf": 19,
+            "r": 27,
+            "ang": 0,
+            "d": 20,
+            "n": 4,
+            "t": 25,
+            "g": 225,
+            "m": 15,
+            "emb": 200,
+            "a": 10,
+            "inside": 0,
+            "ribs": 0,
+            "ribH": 180,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0,
+            "rebar": 0,
+            "d0": 22,
+            "sec.h": 300,
+            "sec.b": 300,
+            "sec.tw": 11,
+            "sec.tf": 19,
+            "sec.r": 27,
+            "joint.angle": 0,
+            "p.d": 20,
+            "base.d": 20,
+            "p.n": 4,
+            "base.n": 4,
+            "p.t": 25,
+            "base.t": 25,
+            "p.g": 225,
+            "base.g": 225,
+            "p.m": 15,
+            "base.m": 15,
+            "p.emb": 200,
+            "base.emb": 200,
+            "p.a": 10,
+            "base.a": 10,
+            "p.ribH": 180,
+            "base.ribH": 180,
+            "p.dh": 60,
+            "base.dh": 60,
+            "p.fL": 0,
+            "base.fL": 0,
+            "p.fW": 0,
+            "base.fW": 0,
+            "p.fH": 0,
+            "base.fH": 0,
+            "plate.count": 1,
+            "bolt.count": 4,
+            "weld.count": 1,
+            "cut.count": 1,
+            "plate.fbp.width": 625,
+            "plate.fbp.height": 330,
+            "plate.fbp.t": 25,
+            "plate.fbp.holes": 4,
+            "plate.fbp.grossArea": 206250,
+            "plate.fbp.grossKg": 40.4765625,
+            "plate.fbp.edgeMin": 52.5,
+            "plate.fbp.clearMin": 39.5,
+            "plate.fbp.pitchMin": 225,
+            "plate.grossKg": 40.4765625,
+            "bolt.fA1.d": 20,
+            "bolt.fA1.grip": 25,
+            "bolt.fA1.length": 297,
+            "bolt.fA1.hole": 26,
+            "bolt.fA2.d": 20,
+            "bolt.fA2.grip": 25,
+            "bolt.fA2.length": 297,
+            "bolt.fA2.hole": 26,
+            "bolt.fA3.d": 20,
+            "bolt.fA3.grip": 25,
+            "bolt.fA3.length": 297,
+            "bolt.fA3.hole": 26,
+            "bolt.fA4.d": 20,
+            "bolt.fA4.grip": 25,
+            "bolt.fA4.length": 297,
+            "bolt.fA4.hole": 26,
+            "weld.fW1.throat": 10,
+            "weld.fW1.length": 1800
+          }
+        },
+        {
+          "scenario": {
+            "sec": "HEB200",
+            "main": ""
+          },
+          "ok": true,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4xkot0792iyd4",
+              "label": "רוחב לפי גובה המחובר",
+              "ok": true,
+              "actual": 625,
+              "required": 400,
+              "relation": ">=",
+              "margin": 225
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 20,
+              "contour": [
+                [
+                  -312.5,
+                  -115
+                ],
+                [
+                  312.5,
+                  -115
+                ],
+                [
+                  312.5,
+                  115
+                ],
+                [
+                  -312.5,
+                  115
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 136,
+                  "y": 75,
+                  "d": 26
+                },
+                {
+                  "x": 136,
+                  "y": -75,
+                  "d": 26
+                },
+                {
+                  "x": -136,
+                  "y": 75,
+                  "d": 26
+                },
+                {
+                  "x": -136,
+                  "y": -75,
+                  "d": 26
+                }
+              ],
+              "width": 625,
+              "height": 230,
+              "grossKg": 22.568749999999998,
+              "edgeMin": 40,
+              "pitchMin": 150
+            }
+          ],
+          "params": {
+            "d": 20,
+            "n": 4,
+            "t": 20,
+            "g": 150,
+            "m": 15,
+            "emb": 200,
+            "a": 8,
+            "ribH": 120,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 22.568749999999998,
+          "scope": {
+            "h": 200,
+            "b": 200,
+            "tw": 9,
+            "tf": 15,
+            "r": 18,
+            "ang": 0,
+            "d": 20,
+            "n": 4,
+            "t": 20,
+            "g": 150,
+            "m": 15,
+            "emb": 200,
+            "a": 8,
+            "inside": 0,
+            "ribs": 0,
+            "ribH": 120,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0,
+            "rebar": 0,
+            "d0": 22,
+            "sec.h": 200,
+            "sec.b": 200,
+            "sec.tw": 9,
+            "sec.tf": 15,
+            "sec.r": 18,
+            "joint.angle": 0,
+            "p.d": 20,
+            "base.d": 20,
+            "p.n": 4,
+            "base.n": 4,
+            "p.t": 20,
+            "base.t": 20,
+            "p.g": 150,
+            "base.g": 150,
+            "p.m": 15,
+            "base.m": 15,
+            "p.emb": 200,
+            "base.emb": 200,
+            "p.a": 8,
+            "base.a": 8,
+            "p.ribH": 120,
+            "base.ribH": 120,
+            "p.dh": 60,
+            "base.dh": 60,
+            "p.fL": 0,
+            "base.fL": 0,
+            "p.fW": 0,
+            "base.fW": 0,
+            "p.fH": 0,
+            "base.fH": 0,
+            "plate.count": 1,
+            "bolt.count": 4,
+            "weld.count": 1,
+            "cut.count": 1,
+            "plate.fbp.width": 625,
+            "plate.fbp.height": 230,
+            "plate.fbp.t": 20,
+            "plate.fbp.holes": 4,
+            "plate.fbp.grossArea": 143750,
+            "plate.fbp.grossKg": 22.568749999999998,
+            "plate.fbp.edgeMin": 40,
+            "plate.fbp.clearMin": 27,
+            "plate.fbp.pitchMin": 150,
+            "plate.grossKg": 22.568749999999998,
+            "bolt.fA1.d": 20,
+            "bolt.fA1.grip": 20,
+            "bolt.fA1.length": 292,
+            "bolt.fA1.hole": 26,
+            "bolt.fA2.d": 20,
+            "bolt.fA2.grip": 20,
+            "bolt.fA2.length": 292,
+            "bolt.fA2.hole": 26,
+            "bolt.fA3.d": 20,
+            "bolt.fA3.grip": 20,
+            "bolt.fA3.length": 292,
+            "bolt.fA3.hole": 26,
+            "bolt.fA4.d": 20,
+            "bolt.fA4.grip": 20,
+            "bolt.fA4.length": 292,
+            "bolt.fA4.hole": 26,
+            "weld.fW1.throat": 8,
+            "weld.fW1.length": 1200
+          }
+        },
+        {
+          "scenario": {
+            "sec": "HEB400",
+            "main": ""
+          },
+          "ok": true,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4xkot0792iyd4",
+              "label": "רוחב לפי גובה המחובר",
+              "ok": true,
+              "actual": 625,
+              "required": 600,
+              "relation": ">=",
+              "margin": 25
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 30,
+              "contour": [
+                [
+                  -312.5,
+                  -165
+                ],
+                [
+                  312.5,
+                  -165
+                ],
+                [
+                  312.5,
+                  165
+                ],
+                [
+                  -312.5,
+                  165
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 241,
+                  "y": 112.5,
+                  "d": 30
+                },
+                {
+                  "x": 241,
+                  "y": -112.5,
+                  "d": 30
+                },
+                {
+                  "x": -241,
+                  "y": 112.5,
+                  "d": 30
+                },
+                {
+                  "x": -241,
+                  "y": -112.5,
+                  "d": 30
+                }
+              ],
+              "width": 625,
+              "height": 330,
+              "grossKg": 48.571875,
+              "edgeMin": 52.5,
+              "pitchMin": 225
+            }
+          ],
+          "params": {
+            "d": 24,
+            "n": 4,
+            "t": 30,
+            "g": 225,
+            "m": 15,
+            "emb": 240,
+            "a": 10,
+            "ribH": 240,
+            "dh": 75,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 48.571875,
+          "scope": {
+            "h": 400,
+            "b": 300,
+            "tw": 13.5,
+            "tf": 24,
+            "r": 27,
+            "ang": 0,
+            "d": 24,
+            "n": 4,
+            "t": 30,
+            "g": 225,
+            "m": 15,
+            "emb": 240,
+            "a": 10,
+            "inside": 0,
+            "ribs": 0,
+            "ribH": 240,
+            "dh": 75,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0,
+            "rebar": 0,
+            "d0": 26,
+            "sec.h": 400,
+            "sec.b": 300,
+            "sec.tw": 13.5,
+            "sec.tf": 24,
+            "sec.r": 27,
+            "joint.angle": 0,
+            "p.d": 24,
+            "base.d": 24,
+            "p.n": 4,
+            "base.n": 4,
+            "p.t": 30,
+            "base.t": 30,
+            "p.g": 225,
+            "base.g": 225,
+            "p.m": 15,
+            "base.m": 15,
+            "p.emb": 240,
+            "base.emb": 240,
+            "p.a": 10,
+            "base.a": 10,
+            "p.ribH": 240,
+            "base.ribH": 240,
+            "p.dh": 75,
+            "base.dh": 75,
+            "p.fL": 0,
+            "base.fL": 0,
+            "p.fW": 0,
+            "base.fW": 0,
+            "p.fH": 0,
+            "base.fH": 0,
+            "plate.count": 1,
+            "bolt.count": 4,
+            "weld.count": 1,
+            "cut.count": 1,
+            "plate.fbp.width": 625,
+            "plate.fbp.height": 330,
+            "plate.fbp.t": 30,
+            "plate.fbp.holes": 4,
+            "plate.fbp.grossArea": 206250,
+            "plate.fbp.grossKg": 48.571875,
+            "plate.fbp.edgeMin": 52.5,
+            "plate.fbp.clearMin": 37.5,
+            "plate.fbp.pitchMin": 225,
+            "plate.grossKg": 48.571875,
+            "bolt.fA1.d": 24,
+            "bolt.fA1.grip": 30,
+            "bolt.fA1.length": 351,
+            "bolt.fA1.hole": 30,
+            "bolt.fA2.d": 24,
+            "bolt.fA2.grip": 30,
+            "bolt.fA2.length": 351,
+            "bolt.fA2.hole": 30,
+            "bolt.fA3.d": 24,
+            "bolt.fA3.grip": 30,
+            "bolt.fA3.length": 351,
+            "bolt.fA3.hole": 30,
+            "bolt.fA4.d": 24,
+            "bolt.fA4.grip": 30,
+            "bolt.fA4.length": 351,
+            "bolt.fA4.hole": 30,
+            "weld.fW1.throat": 10,
+            "weld.fW1.length": 2000
+          }
+        }
+      ]
+    },
+    {
+      "value": 650,
+      "trials": [
+        {
+          "scenario": {
+            "sec": "HEB300",
+            "main": ""
+          },
+          "ok": true,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4xkot0792iyd4",
+              "label": "רוחב לפי גובה המחובר",
+              "ok": true,
+              "actual": 650,
+              "required": 500,
+              "relation": ">=",
+              "margin": 150
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 25,
+              "contour": [
+                [
+                  -325,
+                  -165
+                ],
+                [
+                  325,
+                  -165
+                ],
+                [
+                  325,
+                  165
+                ],
+                [
+                  -325,
+                  165
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 186,
+                  "y": 112.5,
+                  "d": 26
+                },
+                {
+                  "x": 186,
+                  "y": -112.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": 112.5,
+                  "d": 26
+                },
+                {
+                  "x": -186,
+                  "y": -112.5,
+                  "d": 26
+                }
+              ],
+              "width": 650,
+              "height": 330,
+              "grossKg": 42.095625,
+              "edgeMin": 52.5,
+              "pitchMin": 225
+            }
+          ],
+          "params": {
+            "d": 20,
+            "n": 4,
+            "t": 25,
+            "g": 225,
+            "m": 15,
+            "emb": 200,
+            "a": 10,
+            "ribH": 180,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 42.095625,
+          "scope": {
+            "h": 300,
+            "b": 300,
+            "tw": 11,
+            "tf": 19,
+            "r": 27,
+            "ang": 0,
+            "d": 20,
+            "n": 4,
+            "t": 25,
+            "g": 225,
+            "m": 15,
+            "emb": 200,
+            "a": 10,
+            "inside": 0,
+            "ribs": 0,
+            "ribH": 180,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0,
+            "rebar": 0,
+            "d0": 22,
+            "sec.h": 300,
+            "sec.b": 300,
+            "sec.tw": 11,
+            "sec.tf": 19,
+            "sec.r": 27,
+            "joint.angle": 0,
+            "p.d": 20,
+            "base.d": 20,
+            "p.n": 4,
+            "base.n": 4,
+            "p.t": 25,
+            "base.t": 25,
+            "p.g": 225,
+            "base.g": 225,
+            "p.m": 15,
+            "base.m": 15,
+            "p.emb": 200,
+            "base.emb": 200,
+            "p.a": 10,
+            "base.a": 10,
+            "p.ribH": 180,
+            "base.ribH": 180,
+            "p.dh": 60,
+            "base.dh": 60,
+            "p.fL": 0,
+            "base.fL": 0,
+            "p.fW": 0,
+            "base.fW": 0,
+            "p.fH": 0,
+            "base.fH": 0,
+            "plate.count": 1,
+            "bolt.count": 4,
+            "weld.count": 1,
+            "cut.count": 1,
+            "plate.fbp.width": 650,
+            "plate.fbp.height": 330,
+            "plate.fbp.t": 25,
+            "plate.fbp.holes": 4,
+            "plate.fbp.grossArea": 214500,
+            "plate.fbp.grossKg": 42.095625,
+            "plate.fbp.edgeMin": 52.5,
+            "plate.fbp.clearMin": 39.5,
+            "plate.fbp.pitchMin": 225,
+            "plate.grossKg": 42.095625,
+            "bolt.fA1.d": 20,
+            "bolt.fA1.grip": 25,
+            "bolt.fA1.length": 297,
+            "bolt.fA1.hole": 26,
+            "bolt.fA2.d": 20,
+            "bolt.fA2.grip": 25,
+            "bolt.fA2.length": 297,
+            "bolt.fA2.hole": 26,
+            "bolt.fA3.d": 20,
+            "bolt.fA3.grip": 25,
+            "bolt.fA3.length": 297,
+            "bolt.fA3.hole": 26,
+            "bolt.fA4.d": 20,
+            "bolt.fA4.grip": 25,
+            "bolt.fA4.length": 297,
+            "bolt.fA4.hole": 26,
+            "weld.fW1.throat": 10,
+            "weld.fW1.length": 1800
+          }
+        },
+        {
+          "scenario": {
+            "sec": "HEB200",
+            "main": ""
+          },
+          "ok": true,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4xkot0792iyd4",
+              "label": "רוחב לפי גובה המחובר",
+              "ok": true,
+              "actual": 650,
+              "required": 400,
+              "relation": ">=",
+              "margin": 250
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 20,
+              "contour": [
+                [
+                  -325,
+                  -115
+                ],
+                [
+                  325,
+                  -115
+                ],
+                [
+                  325,
+                  115
+                ],
+                [
+                  -325,
+                  115
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 136,
+                  "y": 75,
+                  "d": 26
+                },
+                {
+                  "x": 136,
+                  "y": -75,
+                  "d": 26
+                },
+                {
+                  "x": -136,
+                  "y": 75,
+                  "d": 26
+                },
+                {
+                  "x": -136,
+                  "y": -75,
+                  "d": 26
+                }
+              ],
+              "width": 650,
+              "height": 230,
+              "grossKg": 23.4715,
+              "edgeMin": 40,
+              "pitchMin": 150
+            }
+          ],
+          "params": {
+            "d": 20,
+            "n": 4,
+            "t": 20,
+            "g": 150,
+            "m": 15,
+            "emb": 200,
+            "a": 8,
+            "ribH": 120,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 23.4715,
+          "scope": {
+            "h": 200,
+            "b": 200,
+            "tw": 9,
+            "tf": 15,
+            "r": 18,
+            "ang": 0,
+            "d": 20,
+            "n": 4,
+            "t": 20,
+            "g": 150,
+            "m": 15,
+            "emb": 200,
+            "a": 8,
+            "inside": 0,
+            "ribs": 0,
+            "ribH": 120,
+            "dh": 60,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0,
+            "rebar": 0,
+            "d0": 22,
+            "sec.h": 200,
+            "sec.b": 200,
+            "sec.tw": 9,
+            "sec.tf": 15,
+            "sec.r": 18,
+            "joint.angle": 0,
+            "p.d": 20,
+            "base.d": 20,
+            "p.n": 4,
+            "base.n": 4,
+            "p.t": 20,
+            "base.t": 20,
+            "p.g": 150,
+            "base.g": 150,
+            "p.m": 15,
+            "base.m": 15,
+            "p.emb": 200,
+            "base.emb": 200,
+            "p.a": 8,
+            "base.a": 8,
+            "p.ribH": 120,
+            "base.ribH": 120,
+            "p.dh": 60,
+            "base.dh": 60,
+            "p.fL": 0,
+            "base.fL": 0,
+            "p.fW": 0,
+            "base.fW": 0,
+            "p.fH": 0,
+            "base.fH": 0,
+            "plate.count": 1,
+            "bolt.count": 4,
+            "weld.count": 1,
+            "cut.count": 1,
+            "plate.fbp.width": 650,
+            "plate.fbp.height": 230,
+            "plate.fbp.t": 20,
+            "plate.fbp.holes": 4,
+            "plate.fbp.grossArea": 149500,
+            "plate.fbp.grossKg": 23.4715,
+            "plate.fbp.edgeMin": 40,
+            "plate.fbp.clearMin": 27,
+            "plate.fbp.pitchMin": 150,
+            "plate.grossKg": 23.4715,
+            "bolt.fA1.d": 20,
+            "bolt.fA1.grip": 20,
+            "bolt.fA1.length": 292,
+            "bolt.fA1.hole": 26,
+            "bolt.fA2.d": 20,
+            "bolt.fA2.grip": 20,
+            "bolt.fA2.length": 292,
+            "bolt.fA2.hole": 26,
+            "bolt.fA3.d": 20,
+            "bolt.fA3.grip": 20,
+            "bolt.fA3.length": 292,
+            "bolt.fA3.hole": 26,
+            "bolt.fA4.d": 20,
+            "bolt.fA4.grip": 20,
+            "bolt.fA4.length": 292,
+            "bolt.fA4.hole": 26,
+            "weld.fW1.throat": 8,
+            "weld.fW1.length": 1200
+          }
+        },
+        {
+          "scenario": {
+            "sec": "HEB400",
+            "main": ""
+          },
+          "ok": true,
+          "problems": [],
+          "checks": [
+            {
+              "id": "goal-my4xkot0792iyd4",
+              "label": "רוחב לפי גובה המחובר",
+              "ok": true,
+              "actual": 650,
+              "required": 600,
+              "relation": ">=",
+              "margin": 50
+            }
+          ],
+          "plates": [
+            {
+              "key": "bp",
+              "desc": "פלטת בסיס",
+              "t": 30,
+              "contour": [
+                [
+                  -325,
+                  -165
+                ],
+                [
+                  325,
+                  -165
+                ],
+                [
+                  325,
+                  165
+                ],
+                [
+                  -325,
+                  165
+                ]
+              ],
+              "holes": [
+                {
+                  "x": 241,
+                  "y": 112.5,
+                  "d": 30
+                },
+                {
+                  "x": 241,
+                  "y": -112.5,
+                  "d": 30
+                },
+                {
+                  "x": -241,
+                  "y": 112.5,
+                  "d": 30
+                },
+                {
+                  "x": -241,
+                  "y": -112.5,
+                  "d": 30
+                }
+              ],
+              "width": 650,
+              "height": 330,
+              "grossKg": 50.51475,
+              "edgeMin": 52.5,
+              "pitchMin": 225
+            }
+          ],
+          "params": {
+            "d": 24,
+            "n": 4,
+            "t": 30,
+            "g": 225,
+            "m": 15,
+            "emb": 240,
+            "a": 10,
+            "ribH": 240,
+            "dh": 75,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0
+          },
+          "grossKg": 50.51475,
+          "scope": {
+            "h": 400,
+            "b": 300,
+            "tw": 13.5,
+            "tf": 24,
+            "r": 27,
+            "ang": 0,
+            "d": 24,
+            "n": 4,
+            "t": 30,
+            "g": 225,
+            "m": 15,
+            "emb": 240,
+            "a": 10,
+            "inside": 0,
+            "ribs": 0,
+            "ribH": 240,
+            "dh": 75,
+            "fL": 0,
+            "fW": 0,
+            "fH": 0,
+            "rebar": 0,
+            "d0": 26,
+            "sec.h": 400,
+            "sec.b": 300,
+            "sec.tw": 13.5,
+            "sec.tf": 24,
+            "sec.r": 27,
+            "joint.angle": 0,
+            "p.d": 24,
+            "base.d": 24,
+            "p.n": 4,
+            "base.n": 4,
+            "p.t": 30,
+            "base.t": 30,
+            "p.g": 225,
+            "base.g": 225,
+            "p.m": 15,
+            "base.m": 15,
+            "p.emb": 240,
+            "base.emb": 240,
+            "p.a": 10,
+            "base.a": 10,
+            "p.ribH": 240,
+            "base.ribH": 240,
+            "p.dh": 75,
+            "base.dh": 75,
+            "p.fL": 0,
+            "base.fL": 0,
+            "p.fW": 0,
+            "base.fW": 0,
+            "p.fH": 0,
+            "base.fH": 0,
+            "plate.count": 1,
+            "bolt.count": 4,
+            "weld.count": 1,
+            "cut.count": 1,
+            "plate.fbp.width": 650,
+            "plate.fbp.height": 330,
+            "plate.fbp.t": 30,
+            "plate.fbp.holes": 4,
+            "plate.fbp.grossArea": 214500,
+            "plate.fbp.grossKg": 50.51475,
+            "plate.fbp.edgeMin": 52.5,
+            "plate.fbp.clearMin": 37.5,
+            "plate.fbp.pitchMin": 225,
+            "plate.grossKg": 50.51475,
+            "bolt.fA1.d": 24,
+            "bolt.fA1.grip": 30,
+            "bolt.fA1.length": 351,
+            "bolt.fA1.hole": 30,
+            "bolt.fA2.d": 24,
+            "bolt.fA2.grip": 30,
+            "bolt.fA2.length": 351,
+            "bolt.fA2.hole": 30,
+            "bolt.fA3.d": 24,
+            "bolt.fA3.grip": 30,
+            "bolt.fA3.length": 351,
+            "bolt.fA3.hole": 30,
+            "bolt.fA4.d": 24,
+            "bolt.fA4.grip": 30,
+            "bolt.fA4.length": 351,
+            "bolt.fA4.hole": 30,
+            "weld.fW1.throat": 10,
+            "weld.fW1.length": 2000
+          }
+        }
+      ]
+    }
+  ],
+  "replays": [
+    {
+      "scenario": {
+        "sec": "HEB300",
+        "main": ""
+      },
+      "phase": "train",
+      "ok": true,
+      "predicted": 500,
+      "trial": {
+        "scenario": {
+          "sec": "HEB300",
+          "main": ""
+        },
+        "ok": true,
+        "problems": [],
+        "checks": [
+          {
+            "id": "goal-my4xkot0792iyd4",
+            "label": "רוחב לפי גובה המחובר",
+            "ok": true,
+            "actual": 500,
+            "required": 500,
+            "relation": ">=",
+            "margin": 0
+          }
+        ],
+        "plates": [
+          {
+            "key": "bp",
+            "desc": "פלטת בסיס",
+            "t": 25,
+            "contour": [
+              [
+                -250,
+                -165
+              ],
+              [
+                250,
+                -165
+              ],
+              [
+                250,
+                165
+              ],
+              [
+                -250,
+                165
+              ]
+            ],
+            "holes": [
+              {
+                "x": 186,
+                "y": 112.5,
+                "d": 26
+              },
+              {
+                "x": 186,
+                "y": -112.5,
+                "d": 26
+              },
+              {
+                "x": -186,
+                "y": 112.5,
+                "d": 26
+              },
+              {
+                "x": -186,
+                "y": -112.5,
+                "d": 26
+              }
+            ],
+            "width": 500,
+            "height": 330,
+            "grossKg": 32.381249999999994,
+            "edgeMin": 52.5,
+            "pitchMin": 225
+          }
+        ],
+        "params": {
+          "d": 20,
+          "n": 4,
+          "t": 25,
+          "g": 225,
+          "m": 15,
+          "emb": 200,
+          "a": 10,
+          "ribH": 180,
+          "dh": 60,
+          "fL": 0,
+          "fW": 0,
+          "fH": 0
+        },
+        "grossKg": 32.381249999999994,
+        "scope": {
+          "h": 300,
+          "b": 300,
+          "tw": 11,
+          "tf": 19,
+          "r": 27,
+          "ang": 0,
+          "d": 20,
+          "n": 4,
+          "t": 25,
+          "g": 225,
+          "m": 15,
+          "emb": 200,
+          "a": 10,
+          "inside": 0,
+          "ribs": 0,
+          "ribH": 180,
+          "dh": 60,
+          "fL": 0,
+          "fW": 0,
+          "fH": 0,
+          "rebar": 0,
+          "d0": 22,
+          "sec.h": 300,
+          "sec.b": 300,
+          "sec.tw": 11,
+          "sec.tf": 19,
+          "sec.r": 27,
+          "joint.angle": 0,
+          "p.d": 20,
+          "base.d": 20,
+          "p.n": 4,
+          "base.n": 4,
+          "p.t": 25,
+          "base.t": 25,
+          "p.g": 225,
+          "base.g": 225,
+          "p.m": 15,
+          "base.m": 15,
+          "p.emb": 200,
+          "base.emb": 200,
+          "p.a": 10,
+          "base.a": 10,
+          "p.ribH": 180,
+          "base.ribH": 180,
+          "p.dh": 60,
+          "base.dh": 60,
+          "p.fL": 0,
+          "base.fL": 0,
+          "p.fW": 0,
+          "base.fW": 0,
+          "p.fH": 0,
+          "base.fH": 0,
+          "plate.count": 1,
+          "bolt.count": 4,
+          "weld.count": 1,
+          "cut.count": 1,
+          "plate.fbp.width": 500,
+          "plate.fbp.height": 330,
+          "plate.fbp.t": 25,
+          "plate.fbp.holes": 4,
+          "plate.fbp.grossArea": 165000,
+          "plate.fbp.grossKg": 32.381249999999994,
+          "plate.fbp.edgeMin": 52.5,
+          "plate.fbp.clearMin": 39.5,
+          "plate.fbp.pitchMin": 225,
+          "plate.grossKg": 32.381249999999994,
+          "bolt.fA1.d": 20,
+          "bolt.fA1.grip": 25,
+          "bolt.fA1.length": 297,
+          "bolt.fA1.hole": 26,
+          "bolt.fA2.d": 20,
+          "bolt.fA2.grip": 25,
+          "bolt.fA2.length": 297,
+          "bolt.fA2.hole": 26,
+          "bolt.fA3.d": 20,
+          "bolt.fA3.grip": 25,
+          "bolt.fA3.length": 297,
+          "bolt.fA3.hole": 26,
+          "bolt.fA4.d": 20,
+          "bolt.fA4.grip": 25,
+          "bolt.fA4.length": 297,
+          "bolt.fA4.hole": 26,
+          "weld.fW1.throat": 10,
+          "weld.fW1.length": 1800
+        }
+      },
+      "measured": 500
+    },
+    {
+      "scenario": {
+        "sec": "HEB200",
+        "main": ""
+      },
+      "phase": "train",
+      "ok": true,
+      "predicted": 400,
+      "trial": {
+        "scenario": {
+          "sec": "HEB200",
+          "main": ""
+        },
+        "ok": true,
+        "problems": [],
+        "checks": [
+          {
+            "id": "goal-my4xkot0792iyd4",
+            "label": "רוחב לפי גובה המחובר",
+            "ok": true,
+            "actual": 400,
+            "required": 400,
+            "relation": ">=",
+            "margin": 0
+          }
+        ],
+        "plates": [
+          {
+            "key": "bp",
+            "desc": "פלטת בסיס",
+            "t": 20,
+            "contour": [
+              [
+                -200,
+                -115
+              ],
+              [
+                200,
+                -115
+              ],
+              [
+                200,
+                115
+              ],
+              [
+                -200,
+                115
+              ]
+            ],
+            "holes": [
+              {
+                "x": 136,
+                "y": 75,
+                "d": 26
+              },
+              {
+                "x": 136,
+                "y": -75,
+                "d": 26
+              },
+              {
+                "x": -136,
+                "y": 75,
+                "d": 26
+              },
+              {
+                "x": -136,
+                "y": -75,
+                "d": 26
+              }
+            ],
+            "width": 400,
+            "height": 230,
+            "grossKg": 14.443999999999999,
+            "edgeMin": 40,
+            "pitchMin": 150
+          }
+        ],
+        "params": {
+          "d": 20,
+          "n": 4,
+          "t": 20,
+          "g": 150,
+          "m": 15,
+          "emb": 200,
+          "a": 8,
+          "ribH": 120,
+          "dh": 60,
+          "fL": 0,
+          "fW": 0,
+          "fH": 0
+        },
+        "grossKg": 14.443999999999999,
+        "scope": {
+          "h": 200,
+          "b": 200,
+          "tw": 9,
+          "tf": 15,
+          "r": 18,
+          "ang": 0,
+          "d": 20,
+          "n": 4,
+          "t": 20,
+          "g": 150,
+          "m": 15,
+          "emb": 200,
+          "a": 8,
+          "inside": 0,
+          "ribs": 0,
+          "ribH": 120,
+          "dh": 60,
+          "fL": 0,
+          "fW": 0,
+          "fH": 0,
+          "rebar": 0,
+          "d0": 22,
+          "sec.h": 200,
+          "sec.b": 200,
+          "sec.tw": 9,
+          "sec.tf": 15,
+          "sec.r": 18,
+          "joint.angle": 0,
+          "p.d": 20,
+          "base.d": 20,
+          "p.n": 4,
+          "base.n": 4,
+          "p.t": 20,
+          "base.t": 20,
+          "p.g": 150,
+          "base.g": 150,
+          "p.m": 15,
+          "base.m": 15,
+          "p.emb": 200,
+          "base.emb": 200,
+          "p.a": 8,
+          "base.a": 8,
+          "p.ribH": 120,
+          "base.ribH": 120,
+          "p.dh": 60,
+          "base.dh": 60,
+          "p.fL": 0,
+          "base.fL": 0,
+          "p.fW": 0,
+          "base.fW": 0,
+          "p.fH": 0,
+          "base.fH": 0,
+          "plate.count": 1,
+          "bolt.count": 4,
+          "weld.count": 1,
+          "cut.count": 1,
+          "plate.fbp.width": 400,
+          "plate.fbp.height": 230,
+          "plate.fbp.t": 20,
+          "plate.fbp.holes": 4,
+          "plate.fbp.grossArea": 92000,
+          "plate.fbp.grossKg": 14.443999999999999,
+          "plate.fbp.edgeMin": 40,
+          "plate.fbp.clearMin": 27,
+          "plate.fbp.pitchMin": 150,
+          "plate.grossKg": 14.443999999999999,
+          "bolt.fA1.d": 20,
+          "bolt.fA1.grip": 20,
+          "bolt.fA1.length": 292,
+          "bolt.fA1.hole": 26,
+          "bolt.fA2.d": 20,
+          "bolt.fA2.grip": 20,
+          "bolt.fA2.length": 292,
+          "bolt.fA2.hole": 26,
+          "bolt.fA3.d": 20,
+          "bolt.fA3.grip": 20,
+          "bolt.fA3.length": 292,
+          "bolt.fA3.hole": 26,
+          "bolt.fA4.d": 20,
+          "bolt.fA4.grip": 20,
+          "bolt.fA4.length": 292,
+          "bolt.fA4.hole": 26,
+          "weld.fW1.throat": 8,
+          "weld.fW1.length": 1200
+        }
+      },
+      "measured": 400
+    },
+    {
+      "scenario": {
+        "sec": "HEB400",
+        "main": ""
+      },
+      "phase": "train",
+      "ok": true,
+      "predicted": 600,
+      "trial": {
+        "scenario": {
+          "sec": "HEB400",
+          "main": ""
+        },
+        "ok": true,
+        "problems": [],
+        "checks": [
+          {
+            "id": "goal-my4xkot0792iyd4",
+            "label": "רוחב לפי גובה המחובר",
+            "ok": true,
+            "actual": 600,
+            "required": 600,
+            "relation": ">=",
+            "margin": 0
+          }
+        ],
+        "plates": [
+          {
+            "key": "bp",
+            "desc": "פלטת בסיס",
+            "t": 30,
+            "contour": [
+              [
+                -300,
+                -165
+              ],
+              [
+                300,
+                -165
+              ],
+              [
+                300,
+                165
+              ],
+              [
+                -300,
+                165
+              ]
+            ],
+            "holes": [
+              {
+                "x": 241,
+                "y": 112.5,
+                "d": 30
+              },
+              {
+                "x": 241,
+                "y": -112.5,
+                "d": 30
+              },
+              {
+                "x": -241,
+                "y": 112.5,
+                "d": 30
+              },
+              {
+                "x": -241,
+                "y": -112.5,
+                "d": 30
+              }
+            ],
+            "width": 600,
+            "height": 330,
+            "grossKg": 46.629,
+            "edgeMin": 52.5,
+            "pitchMin": 225
+          }
+        ],
+        "params": {
+          "d": 24,
+          "n": 4,
+          "t": 30,
+          "g": 225,
+          "m": 15,
+          "emb": 240,
+          "a": 10,
+          "ribH": 240,
+          "dh": 75,
+          "fL": 0,
+          "fW": 0,
+          "fH": 0
+        },
+        "grossKg": 46.629,
+        "scope": {
+          "h": 400,
+          "b": 300,
+          "tw": 13.5,
+          "tf": 24,
+          "r": 27,
+          "ang": 0,
+          "d": 24,
+          "n": 4,
+          "t": 30,
+          "g": 225,
+          "m": 15,
+          "emb": 240,
+          "a": 10,
+          "inside": 0,
+          "ribs": 0,
+          "ribH": 240,
+          "dh": 75,
+          "fL": 0,
+          "fW": 0,
+          "fH": 0,
+          "rebar": 0,
+          "d0": 26,
+          "sec.h": 400,
+          "sec.b": 300,
+          "sec.tw": 13.5,
+          "sec.tf": 24,
+          "sec.r": 27,
+          "joint.angle": 0,
+          "p.d": 24,
+          "base.d": 24,
+          "p.n": 4,
+          "base.n": 4,
+          "p.t": 30,
+          "base.t": 30,
+          "p.g": 225,
+          "base.g": 225,
+          "p.m": 15,
+          "base.m": 15,
+          "p.emb": 240,
+          "base.emb": 240,
+          "p.a": 10,
+          "base.a": 10,
+          "p.ribH": 240,
+          "base.ribH": 240,
+          "p.dh": 75,
+          "base.dh": 75,
+          "p.fL": 0,
+          "base.fL": 0,
+          "p.fW": 0,
+          "base.fW": 0,
+          "p.fH": 0,
+          "base.fH": 0,
+          "plate.count": 1,
+          "bolt.count": 4,
+          "weld.count": 1,
+          "cut.count": 1,
+          "plate.fbp.width": 600,
+          "plate.fbp.height": 330,
+          "plate.fbp.t": 30,
+          "plate.fbp.holes": 4,
+          "plate.fbp.grossArea": 198000,
+          "plate.fbp.grossKg": 46.629,
+          "plate.fbp.edgeMin": 52.5,
+          "plate.fbp.clearMin": 37.5,
+          "plate.fbp.pitchMin": 225,
+          "plate.grossKg": 46.629,
+          "bolt.fA1.d": 24,
+          "bolt.fA1.grip": 30,
+          "bolt.fA1.length": 351,
+          "bolt.fA1.hole": 30,
+          "bolt.fA2.d": 24,
+          "bolt.fA2.grip": 30,
+          "bolt.fA2.length": 351,
+          "bolt.fA2.hole": 30,
+          "bolt.fA3.d": 24,
+          "bolt.fA3.grip": 30,
+          "bolt.fA3.length": 351,
+          "bolt.fA3.hole": 30,
+          "bolt.fA4.d": 24,
+          "bolt.fA4.grip": 30,
+          "bolt.fA4.length": 351,
+          "bolt.fA4.hole": 30,
+          "weld.fW1.throat": 10,
+          "weld.fW1.length": 2000
+        }
+      },
+      "measured": 600
+    },
+    {
+      "scenario": {
+        "sec": "HEB240",
+        "main": ""
+      },
+      "phase": "validation",
+      "ok": true,
+      "predicted": 450,
+      "trial": {
+        "scenario": {
+          "sec": "HEB240",
+          "main": ""
+        },
+        "ok": true,
+        "problems": [],
+        "checks": [
+          {
+            "id": "goal-my4xkot0792iyd4",
+            "label": "רוחב לפי גובה המחובר",
+            "ok": true,
+            "actual": 450,
+            "required": 440,
+            "relation": ">=",
+            "margin": 10
+          }
+        ],
+        "plates": [
+          {
+            "key": "bp",
+            "desc": "פלטת בסיס",
+            "t": 20,
+            "contour": [
+              [
+                -225,
+                -135
+              ],
+              [
+                225,
+                -135
+              ],
+              [
+                225,
+                135
+              ],
+              [
+                -225,
+                135
+              ]
+            ],
+            "holes": [
+              {
+                "x": 156,
+                "y": 90,
+                "d": 26
+              },
+              {
+                "x": 156,
+                "y": -90,
+                "d": 26
+              },
+              {
+                "x": -156,
+                "y": 90,
+                "d": 26
+              },
+              {
+                "x": -156,
+                "y": -90,
+                "d": 26
+              }
+            ],
+            "width": 450,
+            "height": 270,
+            "grossKg": 19.075499999999998,
+            "edgeMin": 45,
+            "pitchMin": 180
+          }
+        ],
+        "params": {
+          "d": 20,
+          "n": 4,
+          "t": 20,
+          "g": 180,
+          "m": 15,
+          "emb": 200,
+          "a": 9,
+          "ribH": 145,
+          "dh": 60,
+          "fL": 0,
+          "fW": 0,
+          "fH": 0
+        },
+        "grossKg": 19.075499999999998,
+        "scope": {
+          "h": 240,
+          "b": 240,
+          "tw": 10,
+          "tf": 17,
+          "r": 21,
+          "ang": 0,
+          "d": 20,
+          "n": 4,
+          "t": 20,
+          "g": 180,
+          "m": 15,
+          "emb": 200,
+          "a": 9,
+          "inside": 0,
+          "ribs": 0,
+          "ribH": 145,
+          "dh": 60,
+          "fL": 0,
+          "fW": 0,
+          "fH": 0,
+          "rebar": 0,
+          "d0": 22,
+          "sec.h": 240,
+          "sec.b": 240,
+          "sec.tw": 10,
+          "sec.tf": 17,
+          "sec.r": 21,
+          "joint.angle": 0,
+          "p.d": 20,
+          "base.d": 20,
+          "p.n": 4,
+          "base.n": 4,
+          "p.t": 20,
+          "base.t": 20,
+          "p.g": 180,
+          "base.g": 180,
+          "p.m": 15,
+          "base.m": 15,
+          "p.emb": 200,
+          "base.emb": 200,
+          "p.a": 9,
+          "base.a": 9,
+          "p.ribH": 145,
+          "base.ribH": 145,
+          "p.dh": 60,
+          "base.dh": 60,
+          "p.fL": 0,
+          "base.fL": 0,
+          "p.fW": 0,
+          "base.fW": 0,
+          "p.fH": 0,
+          "base.fH": 0,
+          "plate.count": 1,
+          "bolt.count": 4,
+          "weld.count": 1,
+          "cut.count": 1,
+          "plate.fbp.width": 450,
+          "plate.fbp.height": 270,
+          "plate.fbp.t": 20,
+          "plate.fbp.holes": 4,
+          "plate.fbp.grossArea": 121500,
+          "plate.fbp.grossKg": 19.075499999999998,
+          "plate.fbp.edgeMin": 45,
+          "plate.fbp.clearMin": 32,
+          "plate.fbp.pitchMin": 180,
+          "plate.grossKg": 19.075499999999998,
+          "bolt.fA1.d": 20,
+          "bolt.fA1.grip": 20,
+          "bolt.fA1.length": 292,
+          "bolt.fA1.hole": 26,
+          "bolt.fA2.d": 20,
+          "bolt.fA2.grip": 20,
+          "bolt.fA2.length": 292,
+          "bolt.fA2.hole": 26,
+          "bolt.fA3.d": 20,
+          "bolt.fA3.grip": 20,
+          "bolt.fA3.length": 292,
+          "bolt.fA3.hole": 26,
+          "bolt.fA4.d": 20,
+          "bolt.fA4.grip": 20,
+          "bolt.fA4.length": 292,
+          "bolt.fA4.hole": 26,
+          "weld.fW1.throat": 9,
+          "weld.fW1.length": 1440
+        }
+      },
+      "measured": 450
+    },
+    {
+      "scenario": {
+        "sec": "HEB340",
+        "main": ""
+      },
+      "phase": "validation",
+      "ok": true,
+      "predicted": 550,
+      "trial": {
+        "scenario": {
+          "sec": "HEB340",
+          "main": ""
+        },
+        "ok": true,
+        "problems": [],
+        "checks": [
+          {
+            "id": "goal-my4xkot0792iyd4",
+            "label": "רוחב לפי גובה המחובר",
+            "ok": true,
+            "actual": 550,
+            "required": 540,
+            "relation": ">=",
+            "margin": 10
+          }
+        ],
+        "plates": [
+          {
+            "key": "bp",
+            "desc": "פלטת בסיס",
+            "t": 25,
+            "contour": [
+              [
+                -275,
+                -165
+              ],
+              [
+                275,
+                -165
+              ],
+              [
+                275,
+                165
+              ],
+              [
+                -275,
+                165
+              ]
+            ],
+            "holes": [
+              {
+                "x": 211,
+                "y": 112.5,
+                "d": 30
+              },
+              {
+                "x": 211,
+                "y": -112.5,
+                "d": 30
+              },
+              {
+                "x": -211,
+                "y": 112.5,
+                "d": 30
+              },
+              {
+                "x": -211,
+                "y": -112.5,
+                "d": 30
+              }
+            ],
+            "width": 550,
+            "height": 330,
+            "grossKg": 35.619375,
+            "edgeMin": 52.5,
+            "pitchMin": 225
+          }
+        ],
+        "params": {
+          "d": 24,
+          "n": 4,
+          "t": 25,
+          "g": 225,
+          "m": 15,
+          "emb": 240,
+          "a": 10,
+          "ribH": 205,
+          "dh": 75,
+          "fL": 0,
+          "fW": 0,
+          "fH": 0
+        },
+        "grossKg": 35.619375,
+        "scope": {
+          "h": 340,
+          "b": 300,
+          "tw": 12,
+          "tf": 21.5,
+          "r": 27,
+          "ang": 0,
+          "d": 24,
+          "n": 4,
+          "t": 25,
+          "g": 225,
+          "m": 15,
+          "emb": 240,
+          "a": 10,
+          "inside": 0,
+          "ribs": 0,
+          "ribH": 205,
+          "dh": 75,
+          "fL": 0,
+          "fW": 0,
+          "fH": 0,
+          "rebar": 0,
+          "d0": 26,
+          "sec.h": 340,
+          "sec.b": 300,
+          "sec.tw": 12,
+          "sec.tf": 21.5,
+          "sec.r": 27,
+          "joint.angle": 0,
+          "p.d": 24,
+          "base.d": 24,
+          "p.n": 4,
+          "base.n": 4,
+          "p.t": 25,
+          "base.t": 25,
+          "p.g": 225,
+          "base.g": 225,
+          "p.m": 15,
+          "base.m": 15,
+          "p.emb": 240,
+          "base.emb": 240,
+          "p.a": 10,
+          "base.a": 10,
+          "p.ribH": 205,
+          "base.ribH": 205,
+          "p.dh": 75,
+          "base.dh": 75,
+          "p.fL": 0,
+          "base.fL": 0,
+          "p.fW": 0,
+          "base.fW": 0,
+          "p.fH": 0,
+          "base.fH": 0,
+          "plate.count": 1,
+          "bolt.count": 4,
+          "weld.count": 1,
+          "cut.count": 1,
+          "plate.fbp.width": 550,
+          "plate.fbp.height": 330,
+          "plate.fbp.t": 25,
+          "plate.fbp.holes": 4,
+          "plate.fbp.grossArea": 181500,
+          "plate.fbp.grossKg": 35.619375,
+          "plate.fbp.edgeMin": 52.5,
+          "plate.fbp.clearMin": 37.5,
+          "plate.fbp.pitchMin": 225,
+          "plate.grossKg": 35.619375,
+          "bolt.fA1.d": 24,
+          "bolt.fA1.grip": 25,
+          "bolt.fA1.length": 346,
+          "bolt.fA1.hole": 30,
+          "bolt.fA2.d": 24,
+          "bolt.fA2.grip": 25,
+          "bolt.fA2.length": 346,
+          "bolt.fA2.hole": 30,
+          "bolt.fA3.d": 24,
+          "bolt.fA3.grip": 25,
+          "bolt.fA3.length": 346,
+          "bolt.fA3.hole": 30,
+          "bolt.fA4.d": 24,
+          "bolt.fA4.grip": 25,
+          "bolt.fA4.length": 346,
+          "bolt.fA4.hole": 30,
+          "weld.fW1.throat": 10,
+          "weld.fW1.length": 1880
+        }
+      },
+      "measured": 550
+    },
+    {
+      "scenario": {
+        "sec": "HEB450",
+        "main": ""
+      },
+      "phase": "validation",
+      "ok": true,
+      "predicted": 650,
+      "trial": {
+        "scenario": {
+          "sec": "HEB450",
+          "main": ""
+        },
+        "ok": true,
+        "problems": [],
+        "checks": [
+          {
+            "id": "goal-my4xkot0792iyd4",
+            "label": "רוחב לפי גובה המחובר",
+            "ok": true,
+            "actual": 650,
+            "required": 650,
+            "relation": ">=",
+            "margin": 0
+          }
+        ],
+        "plates": [
+          {
+            "key": "bp",
+            "desc": "פלטת בסיס",
+            "t": 30,
+            "contour": [
+              [
+                -325,
+                -165
+              ],
+              [
+                325,
+                -165
+              ],
+              [
+                325,
+                165
+              ],
+              [
+                -325,
+                165
+              ]
+            ],
+            "holes": [
+              {
+                "x": 266,
+                "y": 112.5,
+                "d": 30
+              },
+              {
+                "x": 266,
+                "y": 0,
+                "d": 30
+              },
+              {
+                "x": 266,
+                "y": -112.5,
+                "d": 30
+              },
+              {
+                "x": -266,
+                "y": 112.5,
+                "d": 30
+              },
+              {
+                "x": -266,
+                "y": 0,
+                "d": 30
+              },
+              {
+                "x": -266,
+                "y": -112.5,
+                "d": 30
+              }
+            ],
+            "width": 650,
+            "height": 330,
+            "grossKg": 50.51475,
+            "edgeMin": 52.5,
+            "pitchMin": 112.5
+          }
+        ],
+        "params": {
+          "d": 24,
+          "n": 6,
+          "t": 30,
+          "g": 225,
+          "m": 15,
+          "emb": 240,
+          "a": 10,
+          "ribH": 270,
+          "dh": 75,
+          "fL": 0,
+          "fW": 0,
+          "fH": 0
+        },
+        "grossKg": 50.51475,
+        "scope": {
+          "h": 450,
+          "b": 300,
+          "tw": 14,
+          "tf": 26,
+          "r": 27,
+          "ang": 0,
+          "d": 24,
+          "n": 6,
+          "t": 30,
+          "g": 225,
+          "m": 15,
+          "emb": 240,
+          "a": 10,
+          "inside": 0,
+          "ribs": 0,
+          "ribH": 270,
+          "dh": 75,
+          "fL": 0,
+          "fW": 0,
+          "fH": 0,
+          "rebar": 0,
+          "d0": 26,
+          "sec.h": 450,
+          "sec.b": 300,
+          "sec.tw": 14,
+          "sec.tf": 26,
+          "sec.r": 27,
+          "joint.angle": 0,
+          "p.d": 24,
+          "base.d": 24,
+          "p.n": 6,
+          "base.n": 6,
+          "p.t": 30,
+          "base.t": 30,
+          "p.g": 225,
+          "base.g": 225,
+          "p.m": 15,
+          "base.m": 15,
+          "p.emb": 240,
+          "base.emb": 240,
+          "p.a": 10,
+          "base.a": 10,
+          "p.ribH": 270,
+          "base.ribH": 270,
+          "p.dh": 75,
+          "base.dh": 75,
+          "p.fL": 0,
+          "base.fL": 0,
+          "p.fW": 0,
+          "base.fW": 0,
+          "p.fH": 0,
+          "base.fH": 0,
+          "plate.count": 1,
+          "bolt.count": 6,
+          "weld.count": 1,
+          "cut.count": 1,
+          "plate.fbp.width": 650,
+          "plate.fbp.height": 330,
+          "plate.fbp.t": 30,
+          "plate.fbp.holes": 6,
+          "plate.fbp.grossArea": 214500,
+          "plate.fbp.grossKg": 50.51475,
+          "plate.fbp.edgeMin": 52.5,
+          "plate.fbp.clearMin": 37.5,
+          "plate.fbp.pitchMin": 112.5,
+          "plate.grossKg": 50.51475,
+          "bolt.fA1.d": 24,
+          "bolt.fA1.grip": 30,
+          "bolt.fA1.length": 351,
+          "bolt.fA1.hole": 30,
+          "bolt.fA2.d": 24,
+          "bolt.fA2.grip": 30,
+          "bolt.fA2.length": 351,
+          "bolt.fA2.hole": 30,
+          "bolt.fA3.d": 24,
+          "bolt.fA3.grip": 30,
+          "bolt.fA3.length": 351,
+          "bolt.fA3.hole": 30,
+          "bolt.fA4.d": 24,
+          "bolt.fA4.grip": 30,
+          "bolt.fA4.length": 351,
+          "bolt.fA4.hole": 30,
+          "bolt.fA5.d": 24,
+          "bolt.fA5.grip": 30,
+          "bolt.fA5.length": 351,
+          "bolt.fA5.hole": 30,
+          "bolt.fA6.d": 24,
+          "bolt.fA6.grip": 30,
+          "bolt.fA6.length": 351,
+          "bolt.fA6.hole": 30,
+          "weld.fW1.throat": 10,
+          "weld.fW1.length": 2100
+        }
+      },
+      "measured": 650
+    }
+  ],
+  "guards": [
+    {
+      "id": "domain-my4xkpf3sw8rxl1b",
+      "label": "תחום משתנה שנבדק: מינימום",
+      "expr": "plate.fbp.width>=400"
+    },
+    {
+      "id": "domain-my4xkpf36tm28u1c",
+      "label": "תחום משתנה שנבדק: מקסימום",
+      "expr": "plate.fbp.width<=650"
+    },
+    {
+      "id": "domain-my4xkpf3xympri1d",
+      "label": "צעד ייצור שנבדק",
+      "expr": "abs((plate.fbp.width-(400))/25-round((plate.fbp.width-(400))/25))<=0.000001"
+    },
+    {
+      "id": "domain-my4xkpf3hdxvp91e",
+      "label": "תחום מקור גאומטרי שנבדק: מינימום",
+      "expr": "sec.h>=200"
+    },
+    {
+      "id": "domain-my4xkpf3jrwdep1f",
+      "label": "תחום מקור גאומטרי שנבדק: מקסימום",
+      "expr": "sec.h<=450"
+    }
+  ],
+  "definition": {
+    "type": "base4",
+    "featureDrives": [
+      {
+        "kind": "plate",
+        "key": "bp",
+        "field": "width",
+        "drive": {
+          "expr": "ceil((sec.h+200)/25-0.000000001)*25"
+        }
+      }
+    ],
+    "constraints": [
+      {
+        "id": "goal-my4xkot0792iyd4",
+        "label": "רוחב לפי גובה המחובר",
+        "expr": "(plate.fbp.width)>=(sec.h+200)"
+      },
+      {
+        "id": "domain-my4xkpf3sw8rxl1b",
+        "label": "תחום משתנה שנבדק: מינימום",
+        "expr": "plate.fbp.width>=400"
+      },
+      {
+        "id": "domain-my4xkpf36tm28u1c",
+        "label": "תחום משתנה שנבדק: מקסימום",
+        "expr": "plate.fbp.width<=650"
+      },
+      {
+        "id": "domain-my4xkpf3xympri1d",
+        "label": "צעד ייצור שנבדק",
+        "expr": "abs((plate.fbp.width-(400))/25-round((plate.fbp.width-(400))/25))<=0.000001"
+      },
+      {
+        "id": "domain-my4xkpf3hdxvp91e",
+        "label": "תחום מקור גאומטרי שנבדק: מינימום",
+        "expr": "sec.h>=200"
+      },
+      {
+        "id": "domain-my4xkpf3jrwdep1f",
+        "label": "תחום מקור גאומטרי שנבדק: מקסימום",
+        "expr": "sec.h<=450"
+      }
+    ]
+  }
+}

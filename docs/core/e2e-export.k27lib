@@ -1,0 +1,95 @@
+{
+ "app": "construction-2027",
+ "kind": "library",
+ "version": 1,
+ "items": [
+  {
+   "type": "custom",
+   "label": "פלטה חודרת · חריץ מתוך מוצק",
+   "params": {
+    "gap": 75,
+    "square": false
+   },
+   "coreDimensions": {
+    "unknowns": [
+     {
+      "name": "reach",
+      "seed": 235,
+      "min": 100,
+      "max": 800
+     },
+     {
+      "name": "wing",
+      "seed": 260,
+      "min": 100,
+      "max": 1200
+     }
+    ],
+    "equations": [
+     {
+      "id": "budget",
+      "left": "reach+wing/5",
+      "right": "gap+3*h",
+      "tolerance": 0.001
+     },
+     {
+      "id": "span",
+      "left": "wing-abs(tan(ang))*reach",
+      "right": "2*h",
+      "tolerance": 0.001
+     }
+    ]
+   },
+   "vars": [
+    {
+     "name": "tongueT",
+     "label": "עובי פלטה לדוגמה",
+     "expr": 10
+    },
+    {
+     "name": "fitGap",
+     "label": "מרווח ניסוי לכל צד",
+     "expr": 1
+    }
+   ],
+   "comps": [
+    {
+     "id": "K1",
+     "k": "plate",
+     "name": "פלטה חודרת",
+     "on": "main.near",
+     "mode": "stand",
+     "shape": "rect",
+     "x": "tan(ang)*reach/2",
+     "y": 0,
+     "w": "wing",
+     "h": "reach",
+     "t": "tongueT",
+     "rot": 0,
+     "a": 0
+    }
+   ],
+   "coreCuts": [
+    {
+     "id": "slot1",
+     "label": "חריץ נגזר מהפלטה בשתי הדפנות",
+     "target": "sec",
+     "family": "RHS",
+     "datum": {
+      "kind": "plate",
+      "owner": "K1"
+     },
+     "shape": {
+      "kind": "fit",
+      "gap": 2,
+      "margin": 1
+     },
+     "pieces": 2
+    }
+   ],
+   "id": "lib-my69f83521ymq04",
+   "name": "פלטה חודרת · חריץ מתוך מוצק",
+   "family": "brace"
+  }
+ ]
+}

@@ -1,0 +1,66 @@
+"""Test offline app, real-model joint fit, holdout failure, export and atomic application."""
+import json,os,pathlib,tempfile
+from playwright.sync_api import sync_playwright,expect
+from studio_helper import open_studio,open_direct,open_lab,check_and_apply
+from profile_helper import choose_profile
+root=pathlib.Path.cwd()
+with tempfile.TemporaryDirectory() as td,sync_playwright() as pw:
+ browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_EXECUTABLE'),headless=True,args=['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
+ page=browser.new_page(viewport={'width':1440,'height':900},accept_downloads=True)
+ errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+ page.on('dialog',lambda d:d.accept());page.add_init_script('delete window.showOpenFilePicker;delete window.showSaveFilePicker;')
+ page.goto((root/'dist-single/index.html').as_uri(),wait_until='load',timeout=90000);page.wait_for_timeout(800)
+ with page.expect_file_chooser() as fc:page.get_by_role('button',name='פתיחה',exact=True).click()
+ fc.value.set_files(str(root/'examples/coupled-foundry.k27'));page.wait_for_timeout(700)
+ d=open_studio(page,'פלטת בסיס')
+ dlg=open_lab(d,'גלה משוואות משותפות','גילוי מערכת חוקים')
+ expect(dlg).to_be_visible()
+ dlg.get_by_role('button',name='טען הדגמה מצומדת').click()
+ expect(dlg.locator('.cf-axis')).to_have_count(2)
+ expect(dlg.locator('.sl-summary > div').first).to_contain_text('90')
+ dlg.get_by_role('button',name='גלה ואמת מערכת').click()
+ expect(dlg.get_by_text('מערכת החוקים עברה אימות גאומטרי',exact=True)).to_be_visible(timeout=90000)
+ expect(dlg.locator('.cf-equation')).to_have_count(2)
+ expect(dlg.locator('.cf-equation').first).to_have_text('sec.h+200')
+ expect(dlg.locator('.cf-equation').nth(1)).to_have_text('sec.b+150')
+ expect(dlg.locator('.sl-summary > div').nth(2)).to_contain_text('3 / 3')
+ expect(dlg.locator('.cf-replay tbody tr')).to_have_count(6)
+ expect(dlg.get_by_role('button',name='קבל לטיוטה')).to_be_enabled()
+ expect(dlg.locator('.cf-map .cf-chosen')).to_have_count(1)
+ dlg.get_by_label('חתך למפת הצירופים').select_option('1')
+ dlg.get_by_role('button',name='בחר אימות HEB450').click()
+ expect(dlg.locator('.cf-replay tbody tr.selected')).to_contain_text('650')
+ if os.environ.get('K27_SCREENSHOT'):page.screenshot(path=os.environ['K27_SCREENSHOT'])
+ def evidence(name):
+  with page.expect_download() as dl:dlg.get_by_role('button',name='ייצא ראיות',exact=True).click()
+  output=pathlib.Path(td)/(name+'.json');dl.value.save_as(str(output));return json.loads(output.read_text())
+ first=evidence('pass')
+ assert first['applicable'] is True and first['done']==96 and all(q['ok'] for q in first['replays'])
+ assert first['fit']['minCoordinateConflicts']==2 and len(first['guards'])==10
+ if os.environ.get('K27_EVIDENCE'):pathlib.Path(os.environ['K27_EVIDENCE']).write_text(json.dumps(first,indent=2,ensure_ascii=False))
+ print('PASS real joint law fit, 90 training attempts, 6 replays, coupled map, exported evidence',flush=True)
+ choose_profile(dlg,'חתך אימות 3','HEB500')
+ dlg.get_by_role('button',name='גלה ואמת מערכת').click()
+ expect(dlg.get_by_text('מערכת החוקים לא אושרה',exact=True)).to_be_visible(timeout=90000)
+ expect(dlg.get_by_role('button',name='קבל לטיוטה')).to_be_disabled()
+ second=evidence('fail')
+ assert [l['expression'] for l in second['fit']['best']['laws']]==[l['expression'] for l in first['fit']['best']['laws']]
+ assert not second['applicable'] and not second['replays'][-1]['ok'] and 'definition' not in second
+ if os.environ.get('K27_FAILURE_EVIDENCE'):pathlib.Path(os.environ['K27_FAILURE_EVIDENCE']).write_text(json.dumps(second,indent=2,ensure_ascii=False))
+ print('PASS failed HEB500 holdout blocked; both laws frozen',flush=True)
+ dlg.get_by_role('button',name='טען הדגמה מצומדת').click()
+ dlg.get_by_role('button',name='גלה ואמת מערכת').click()
+ expect(dlg.get_by_text('מערכת החוקים עברה אימות גאומטרי',exact=True)).to_be_visible(timeout=90000)
+ dlg.get_by_role('button',name='קבל לטיוטה').click()
+ expect(dlg).not_to_be_visible(timeout=90000)
+ # Accepted into the draft only; the project changes through the studio's own gate.
+ check_and_apply(d);open_direct(page)
+ page.wait_for_timeout(600)
+ page.get_by_role('group',name='מחולל פרמטרי').get_by_role('button',name='אילוצים').click()
+ expect(page.locator('.rw-constraint')).to_have_count(13)
+ expect(page.locator('.rw-constraint').filter(has_text='תקין')).to_have_count(13)
+ page.get_by_role('group',name='מחולל פרמטרי').get_by_role('button',name='רכיבים').click()
+ expect(page.locator('.rw-feature').filter(has_text='bp').first).to_contain_text('500 × 450')
+ assert not errors,errors
+ print('PASS application with all 13 predicates, actual 500 x 450 plate and no page errors',flush=True)
+ browser.close()

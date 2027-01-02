@@ -1,0 +1,206 @@
+{
+  "schemaVersion": 2,
+  "app": "construction-2027",
+  "id": "prj-mybdldggtmcyvs1",
+  "meta": {
+    "name": "KAYAN CORE | אלכסון חלול ופלטה חודרת",
+    "number": "",
+    "client": "",
+    "address": "",
+    "designer": "",
+    "drawnBy": ""
+  },
+  "settings": {
+    "steel": "S275",
+    "boltGrade": "8.8",
+    "stockLength": 12000,
+    "stockLengths": [
+      6000,
+      12000
+    ],
+    "kerf": 4,
+    "markTol": 0,
+    "sheetW": 3000,
+    "sheetH": 1500,
+    "nestMargin": 10,
+    "checkedBy": "",
+    "approvedBy": "",
+    "execClass": "EXC2",
+    "finish": "גלוון חם",
+    "paper": "A3",
+    "gutter": {
+      "width": 160,
+      "back": 180,
+      "front": 140,
+      "lip": 15,
+      "t": 1.5,
+      "pieceLength": 3000,
+      "overlap": 50,
+      "downD": 110,
+      "areaPerDown": 120,
+      "hangerStep": 1000
+    },
+    "plant": {
+      "name": "",
+      "details": ""
+    }
+  },
+  "grid": {
+    "x": [],
+    "y": [],
+    "levels": []
+  },
+  "objects": [],
+  "elements": [
+    {
+      "id": "C",
+      "role": "column",
+      "profile": "HEB300",
+      "a": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "b": {
+        "x": 0,
+        "y": 0,
+        "z": 5000
+      }
+    },
+    {
+      "id": "R",
+      "role": "brace",
+      "profile": "RHS80x80x4",
+      "a": {
+        "x": 0,
+        "y": 0,
+        "z": 1500
+      },
+      "b": {
+        "x": 3200,
+        "y": 0,
+        "z": 3400
+      }
+    }
+  ],
+  "overrides": {},
+  "autoConnect": true,
+  "rules": {},
+  "joints": {
+    "R:a": {
+      "type": "custom",
+      "label": "פלטה חודרת · חריץ מתוך מוצק",
+      "params": {
+        "gap": 75,
+        "square": false
+      },
+      "coreDimensions": {
+        "unknowns": [
+          {
+            "name": "reach",
+            "seed": 235,
+            "min": 100,
+            "max": 800
+          },
+          {
+            "name": "wing",
+            "seed": 260,
+            "min": 100,
+            "max": 1200
+          }
+        ],
+        "equations": [
+          {
+            "id": "budget",
+            "left": "reach+wing/5",
+            "right": "gap+3*h",
+            "tolerance": 0.001
+          },
+          {
+            "id": "span",
+            "left": "wing-abs(tan(ang))*reach",
+            "right": "2*h",
+            "tolerance": 0.001
+          }
+        ]
+      },
+      "vars": [
+        {
+          "name": "tongueT",
+          "label": "עובי פלטה לדוגמה",
+          "expr": 10
+        },
+        {
+          "name": "fitGap",
+          "label": "מרווח ניסוי לכל צד",
+          "expr": 1
+        }
+      ],
+      "comps": [
+        {
+          "id": "K1",
+          "k": "plate",
+          "name": "פלטה חודרת",
+          "on": "main.near",
+          "mode": "stand",
+          "shape": "rect",
+          "x": "tan(ang)*reach/2",
+          "y": 0,
+          "w": "wing",
+          "h": "reach",
+          "t": "tongueT",
+          "rot": 0,
+          "a": 0
+        }
+      ],
+      "coreCuts": [
+        {
+          "id": "slot1",
+          "label": "חריץ נגזר מהפלטה בשתי הדפנות",
+          "target": "sec",
+          "family": "RHS",
+          "datum": {
+            "kind": "plate",
+            "owner": "K1"
+          },
+          "shape": {
+            "kind": "fit",
+            "gap": "fitGap",
+            "margin": 1
+          },
+          "pieces": 2
+        }
+      ]
+    }
+  },
+  "loads": {},
+  "forces": null,
+  "basis": {
+    "annex": "",
+    "set": {},
+    "log": []
+  },
+  "fixity": {},
+  "library": [],
+  "surfaces": {},
+  "splices": {},
+  "marks": {
+    "parts": {},
+    "assemblies": {},
+    "counters": {},
+    "lastByPart": {},
+    "history": []
+  },
+  "revision": {
+    "current": "A",
+    "locked": false,
+    "log": []
+  },
+  "dismissed": [],
+  "approval": null,
+  "external": [],
+  "checks": {
+    "runs": {},
+    "defer": {}
+  }
+}

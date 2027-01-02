@@ -1,0 +1,10 @@
+SCREEN KAYAN-8.0-01-axis-dimensions.jpg
+SCREEN KAYAN-8.0-02-overhang.jpg
+SCREEN KAYAN-8.0-03-bracing.jpg
+SCREEN KAYAN-8.0-04-column-rafter-brace.jpg
+SCREEN KAYAN-8.0-05-truss.jpg
+SCREEN KAYAN-8.0-06-column-omission.jpg
+SCREEN KAYAN-8.0-07-purlins.jpg
+SCREEN KAYAN-8.0-08-restored-model.jpg
+SCREEN KAYAN-8.0-09-profile-picker.jpg
+PASS: actual shadow-free viewport and grid dimensions, 5 editor tabs, conflict block, project save/reopen, family picker, no page errors

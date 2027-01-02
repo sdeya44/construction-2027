@@ -1,0 +1,2 @@
+PASS family filter is strict, cross-family query rejected, envelope selects thickness variants, cancel preserves model, select updates actual model
+PASS unified library and embedded learned-rule scenario picker; original family restrictions hold; no page errors
