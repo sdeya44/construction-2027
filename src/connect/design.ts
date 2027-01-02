@@ -114,14 +114,36 @@ export function tried(p: Project, m: Model, j: JointState): { j: JointState; tri
   const x = withBasis(p.basis, () => derive(aroundJoint(p, j), true).joints.get(j.id)); return x?.report ? { j: { ...j, report: x.report }, trial: true } : { j, trial: false };
 }
 /** חיזוק: מגדיל ברגים, עובי וריתוך עד שכל מה שנבדק עובר ואין בעיה גאומטרית. מחליף סוג רק כשהנוכחי אינו מספיק. */
-export const strengthen = (p: Project, id: string, blocked:string[]=[]): Sized | null => withBasis(p.basis, () => strengthen0(p, id, blocked));
-function strengthen0(p0: Project, id: string, blocked:string[]): Sized | null {
-  const m = derive(p0), j0 = m.joints.get(id); if (!j0?.type || !hasForces(p0, id, usable(m, j0))) return null;
+export const strengthen = (p: Project, id: string, blocked:string[]=[]): Sized | null => withBasis(p.basis, () => strengthen0(p, derive(p), id, blocked));
+function strengthen0(p0: Project, m: Model, id: string, blocked:string[]): Sized | null {
+  const j0 = m.joints.get(id); if (!j0?.type || !hasForces(p0, id, usable(m, j0))) return null;
   const p = usable(m, j0) ? p0 : { ...p0, forces: null };
   const q = aroundJoint(p, j0), cur = j0.choice ?? { type: j0.type.key }, own = sizeChoice(q, j0, j0.type, { ...cur, type: j0.type.key, params: j0.params }, limitOf(j0.type, q, j0));
   if (own) return own;
-  for (const t of typesFor(j0.family)) if (t !== j0.type && !blocked.includes(t.key) && !isStudio(t.key) && t.check && !t.fits(j0.site)) { const r = sizeChoice(q, j0, t, onSite(j0, { type: t.key }), limitOf(t, q, j0)); if (r) return r; }
+  // סוג אחר שמשנה את הצומת מקשיח לפרקי, או שאין לו הגדרה, משנה את שלד החישוב. זו החלטה של המשתמש ולא חיזוק
+  const acts = (s: JointState) => (s.fixity === null ? 'none' : s.fixity === 'pinned' ? 'pin' : 'moment'), was = acts(j0);
+  for (const t of typesFor(j0.family)) if (t !== j0.type && !blocked.includes(t.key) && !isStudio(t.key) && t.check && !t.fits(j0.site)) { const r = sizeChoice(q, j0, t, onSite(j0, { type: t.key }), limitOf(t, q, j0)); if (r && (was === 'none' || acts(r.state) === was)) return r; }
   return null;
+}
+
+/** פרט שנמצא לצומת דומה: נבדק כאן על הכוחות והגאומטריה של הצומת הזה */
+function reuse(p0: Project, m: Model, id: string, c: ConnChoice): ConnChoice | null {
+  const j0 = m.joints.get(id)!; if (j0.choice && (handEdited(j0.choice) || Object.keys(j0.choice).some((k) => k !== 'type' && k !== 'params'))) return null;
+  const p = aroundJoint(usable(m, j0) ? p0 : { ...p0, forces: null }, j0), choice = onSite(j0, c), j = derive({ ...p, joints: { ...p.joints, [id]: choice } }, true).joints.get(id);
+  return j?.type && !j.problems.length && !j.error && holds(j.report) && inRange(p, id, j.type, j.report) ? choice : null;
+}
+/**
+ * חיזוק של כמה מחברים. מכל קבוצה של צמתים דומים מתחילים בעמוס ביותר, והפרט שלו נבדק באחרים לפני שמחפשים להם פרט משלהם.
+ * כך יוצאים מעט פרטים שונים לייצור, והחיפוש קצר. מחזיר רק את מי שנמצא לו פרט שעומד.
+ */
+export function* strengthenMany(p: Project, m: Model, ids: string[], blocked: string[] = []): Generator<number, Record<string, ConnChoice>> {
+  const got: Record<string, ConnChoice> = {}, found = new Map<string, ConnChoice[]>(), key = (id: string) => { const s = m.joints.get(id)!.site; return [m.joints.get(id)!.type?.key, s.sec.profile, s.main?.profile, !!s.sec2].join('|'); }, util = (id: string) => m.joints.get(id)?.report?.maxUtil ?? 0;
+  let n = 0; for (const id of ids.filter((x) => m.joints.get(x)?.type).sort((a, b) => util(b) - util(a))) {
+    yield n++; const k = key(id), l = found.get(k) ?? [];
+    const c = withBasis(p.basis, () => { for (const x of l) { const r = reuse(p, m, id, x); if (r) return r; } const own = strengthen0(p, m, id, blocked)?.choice ?? null; if (own && !handEdited(own) && Object.keys(own).every((q) => q === 'type' || q === 'params') && l.length < 3) found.set(k, [...l, own]); return own; });
+    if (c) got[id] = c;
+  }
+  return got;
 }
 
 export interface StudioSized { choice: ConnChoice; key: string; detail: StudioDetail; state: JointState; reply: unknown; ok: boolean; /** הקשיחות השתנתה, ולכן יש להריץ אנליזה מחדש */ rerun: boolean }

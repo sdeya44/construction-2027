@@ -9,7 +9,8 @@ import type { Family, Role } from '../model/types';
 import { dist } from '../core/vec';
 import * as A from './actions';
 import { analysisInput, runAnalysis, take } from './analysis';
-import { runChecks, strengthenAll } from './checks';
+import { runChecks } from './checks';
+import { runFinish, strengthenAll } from './finish';
 import { pickFile } from './files';
 import { importLibrary } from './library';
 import { openLibrary } from './panels/LibraryView';
@@ -51,7 +52,7 @@ export function commands(file: { save: (as?: boolean) => void; open: () => void;
 
   add('עומסים וחישוב', 'clad', 'חיפוי, פתחים ומזחלות', () => goto('envelope'), { top: true, words: 'פח גג קיר שער חלון מרזב ניקוז מעטפת' });
   for (const g of GROUPS) add('עומסים וחישוב', `basis-${g.id}`, g.name, basis(g.id), { top: g.id === 'wind' || g.id === 'actions', ...(WORDS[g.id] ? { words: `${WORDS[g.id]} הגדרות הנדסיות` } : { words: 'הגדרות הנדסיות' }) });
-  add('עומסים וחישוב', 'run', 'הרצת אנליזה', runNow, { top: true, off: empty, words: 'חישוב כוחות OpenSees' }); add('עומסים וחישוב', 'size', 'הצעת פרופילים', sizeNow, { top: true, off: forced, words: 'חיסכון משקל ניצול תכן' }); add('עומסים וחישוב', 'results', 'תוצאות האנליזה', () => goto('analysis'), { off: empty, words: 'כוחות צירופים היסט' });
+  add('עומסים וחישוב', 'run', 'הרצת אנליזה', runNow, { top: true, off: empty, words: 'חישוב כוחות OpenSees' }); add('עומסים וחישוב', 'finish', 'השלמת התכן', () => { goto('analysis'); void runFinish({ members: true, joints: true }); }, { off: empty, words: 'אוטומטי לולאה חיזוק התאמה עד שעומד' }); add('עומסים וחישוב', 'size', 'הצעת פרופילים', sizeNow, { top: true, off: forced, words: 'חיסכון משקל ניצול תכן' }); add('עומסים וחישוב', 'results', 'תוצאות האנליזה', () => goto('analysis'), { off: empty, words: 'כוחות צירופים היסט' });
   add('עומסים וחישוב', 'import', 'קליטת קובץ כוחות', () => void pickFile('.json,application/json').then(async (f) => f && take(await f.text())), { off: empty }); add('עומסים וחישוב', 'clear', 'מחיקת כוחות האנליזה', A.clearForces, { off: () => (get().p.forces ? null : 'אין כוחות שמורים') });
 
   add('מחברים', 'joints', 'רשימת המחברים', () => goto('joints'), { top: true, off: empty, words: 'צומת' }); add('מחברים', 'library', 'ספריית המחברים', () => openLibrary(), { top: true, words: 'פרט תמונות קטלוג' });

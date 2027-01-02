@@ -7,13 +7,15 @@ import { download, pickFile } from '../files';
 import { exportName } from '../name';
 import { goto, select, setUi, shownInput, useStore } from '../store';
 import { Btn, Section } from '../ui/kit';
+import { FinishPanel } from './FinishPanel';
 import { SizePanel } from './SizePanel';
+import { useFinish } from '../finish';
 
 
 export function AnalysisPanel() {
-  const p = useStore(shownInput), m = useStore((s) => s.m), busy = useStore((s) => s.busy), failed = useStore((s) => s.failed), run = useRun(), a = resolve(p.basis).actions, open = gaps(p.basis).filter((g) => ['actions', 'applies'].includes(itemOf(g.id)!.group)).length;
+  const p = useStore(shownInput), m = useStore((s) => s.m), busy = useStore((s) => s.busy), failed = useStore((s) => s.failed), run = useRun(), work = useFinish().on, a = resolve(p.basis).actions, open = gaps(p.basis).filter((g) => ['actions', 'applies'].includes(itemOf(g.id)!.group)).length;
   useEffect(() => { void probe(); }, []);
-  const b = useMemo(() => analysisInput(p, m), [p, m]), { problems } = b, shapes = b.model?.shapes ?? [], can = !!b.model && !problems.length && !busy && !failed, on = run.state === 'running', report = run.report ?? (m.forcesValid ? p.forces?.report ?? null : null);
+  const b = useMemo(() => analysisInput(p, m), [p, m]), { problems } = b, shapes = b.model?.shapes ?? [], can = !!b.model && !problems.length && !busy && !failed, on = run.state === 'running' && !work, report = run.report ?? (m.forcesValid ? p.forces?.report ?? null : null);
   if (!m.elems.length) return <><Head /><p className="note">אין עדיין מודל לחישוב.</p></>;
   return <><Head />
     <Section title="עומסים">
@@ -26,17 +28,18 @@ export function AnalysisPanel() {
       <Btn small onClick={() => setUi({ dialog: 'basis' })}>שינוי בהגדרות ההנדסיות</Btn>
       <p className="note">המשקל העצמי מחושב מהמודל.</p>
     </Section>
+    <FinishPanel />
     <Section title="הרצה">
       {problems.length > 0 && <div className="alert bad"><b>אי אפשר להריץ עדיין</b><ul className="blocks">{b.blocks.map((x) => <li key={x.text}><p>{x.text}{x.list.length > 0 && <small>{x.list.join(', ')}</small>}</p>{x.fixes.length > 0 && <div className="chips">{x.fixes.map((f) => <Btn key={f.label} small onClick={f.run}>{f.label}</Btn>)}</div>}</li>)}</ul></div>}
       {on ? <div className="run" role="status"><b>{run.total ? `צירוף ${Math.min(run.done + 1, run.total)} מתוך ${run.total}` : 'מכין את החישוב'}</b><progress max={run.total || 1} value={run.done} aria-label="התקדמות האנליזה" /><Btn small onClick={cancelRun}>הפסקה</Btn></div>
-        : run.service ? run.service !== 'checking' && <Btn kind="main" disabled={!can} onClick={() => b.model && void runAnalysis(b.model)}>הרצת אנליזה</Btn>
+        : run.service ? run.service !== 'checking' && <Btn disabled={!can || work} onClick={() => b.model && void runAnalysis(b.model)}>הרצת אנליזה</Btn>
           : <div className="alert"><b>מנוע החישוב אינו פועל</b><p>מפעילים את KAYAN 2027 מהסמל בשולחן העבודה. אפשר גם להוריד את המודל, לחשב בנפרד ולקלוט את הקובץ.</p><Btn small onClick={() => void probe()}>בדיקה חוזרת</Btn></div>}
       {run.error && <div className="alert bad" role="alert"><b>הכוחות לא נקלטו</b><p>{run.error}</p></div>}
       <div className="chips"><Btn small disabled={!can} onClick={() => b.model && download(`${exportName(p.meta.name)} - מודל חישובי.json`, JSON.stringify(b.model), 'application/json')}>הורדת המודל</Btn><Btn small disabled={on || busy} onClick={async () => { const f = await pickFile('.json,application/json'); if (f) take(await f.text()); }}>קליטת קובץ כוחות</Btn>{p.forces && <Btn small kind="ghost" onClick={A.clearForces}>מחיקת הכוחות</Btn>}</div>
     </Section>
     {p.forces && !m.forcesValid && !run.report && <div className="alert bad"><b>{m.forces.state === 'invalid' ? 'הכוחות אינם מתאימים למודל' : 'המודל או העומסים השתנו'}</b><p>הכוחות מההרצה הקודמת אינם בשימוש.{m.forces.state === 'invalid' && ` ${m.forces.reasons.join('. ')}`}</p></div>}
     {m.forces.state === 'partial' && !run.report && <div className="alert"><b>תוצאה חלקית, לטיוטה בלבד</b><ul className="dots">{m.forces.reasons.map((x) => <li key={x}>{x}</li>)}</ul><p>{p.forces?.report?.combos.some((c) => !c.ok) ? 'מה שנבדק למטה נכון לצירופים שהושלמו. ייצור ייפתח רק אחרי שכל הצירופים יושלמו.' : 'הרצה מחדש של האנליזה משלימה את החסר.'}</p></div>}
-    <SizePanel />
+    {!work && <SizePanel />}
     {m.forcesValid && p.forces && !run.report && <Joints />}
     {report && <Results r={report} partial={!run.report && m.forces.state !== 'complete'} engine={run.report ? '' : `${p.forces!.engine} ${p.forces!.version}`} />}
     {b.notes.length > 0 && <Section title="הנחות במודל" open={false}><ul className="dots">{b.notes.map((x) => <li key={x}>{x}</li>)}</ul></Section>}

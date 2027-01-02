@@ -27,9 +27,9 @@ export function steps(s: State): { state: Partial<Record<Workspace, StepState>>;
   state.analysis = 'done';
   const on = activeChecks(s), left = statuses(p, m, s.env).filter((c) => PICKS.includes(c.id) && (c.state === 'not-run' || c.state === 'stale')).map((c) => c.id);
   const fails = (id: 'members' | 'thin' | 'deflection' | 'connections') => on.has(id) && statuses(p, m, s.env).some((c) => c.id === id && c.state === 'fail');
-  if (fails('members') || fails('thin') || fails('deflection')) { state.analysis = 'bad'; return at('analysis', 'יש אלמנטים שאינם עומדים. התוכנה יכולה להציע פרופילים', s.ui.ws === 'analysis' ? '' : 'להצעת פרופילים'); }
+  if (fails('members') || fails('thin') || fails('deflection')) { state.analysis = 'bad'; return at('analysis', 'יש אלמנטים שאינם עומדים. משלימים את התכן אוטומטית, או משנים מידות ותמיכות', s.ui.ws === 'analysis' ? '' : 'להשלמת התכן'); }
   const loose = m.issues.find((i) => i.code === 'STUDIO' && i.fix); if (loose) { state.joints = 'bad'; return at('joints', 'יש פרטים מהמחולל שצריך לחשב לפי הכוחות', 'חישוב', () => applyFix(loose.fix!)); }
-  if (fails('connections')) { state.joints = 'bad'; return at('check', 'יש מחברים שאינם עומדים. החיזוק האוטומטי נמצא במסך הבדיקה', s.ui.ws === 'check' ? '' : 'לחיזוק'); }
+  if (fails('connections')) { state.joints = 'bad'; return at('analysis', 'יש מחברים שאינם עומדים. ההשלמה האוטומטית מחזקת אותם', s.ui.ws === 'analysis' ? '' : 'להשלמת התכן'); }
   if (on.has('connections')) state.joints = 'done';
   if (left.length) return at('check', left.length === 1 ? 'נשארה בדיקה אחת להפעיל' : `נשארו ${left.length} בדיקות להפעיל`, 'הפעלת הבדיקות', () => { goto('check'); void runChecks(left); });
   if (releaseRefusals(s, 'production').length) { state.check = [...on].length && s.p.checks && statuses(p, m, s.env).some((c) => c.state === 'fail') ? 'bad' : 'done'; if (state.check === 'bad') return at('check', 'יש בעיות שחוסמות ייצור', s.ui.ws === 'check' ? '' : 'לרשימה'); return at('make', 'הבדיקות הופעלו. מורידים טיוטה למתכנן, או משלימים מה שחסר לייצור', s.ui.ws === 'make' ? '' : 'לייצור'); }

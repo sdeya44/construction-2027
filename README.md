@@ -14,7 +14,7 @@ npm ci
 npm run dev             # פיתוח
 npm run build:single    # קובץ HTML אחד ב-dist-single
 npm test                # בדיקות יחידה, כולל זהות תוצאות וסריקה מהירה של 43 סככות
-npm run sweep           # 12 סככות דרך המנועים ומול tests/sweep/expected.json, כ-7 דקות. K27_PY=<פייתון עם engine/requirements.txt>
+npm run sweep           # 12 סככות דרך המנועים: התוצאות מול tests/sweep/expected.json, וההשלמה האוטומטית מול finish.json. SWEEP_ONLY=<שם> לסככה אחת. K27_PY=<פייתון עם engine/requirements.txt>
 ```
 
 > כל תוצאה הנדסית היא **טרום-תכן – לאשר מול מהנדס**.

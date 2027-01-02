@@ -16,7 +16,8 @@ import { sagKind, sagOf } from './service';
  */
 export interface Group { id: string; label: string; profile: string; /** איפה הפרופיל נקבע */ at: { obj: string; key: string } | { elems: string[] }; members: string[]; util: number; why: string; state: 'ok' | 'fail' | 'open' }
 export interface Suggestion extends Group { to: string | null; toUtil: number; toState: Group['state']; /** שינוי במשקל כל הקבוצה, ק"ג */ kg: number; note: string }
-const SAG = 'שקיעה', DRIFT = 'היסט ראש העמוד', FELL = 'קריסה באנליזה';
+export const DRIFT = 'היסט ראש העמוד';
+const SAG = 'שקיעה', FELL = 'קריסה באנליזה';
 const same = (a: string, b: string) => normalizeName(a) === normalizeName(b);
 
 /** כל מקום שבו נקבע פרופיל, והאלמנטים שהוא קובע. האלמנטים נמצאים בבנייה חוזרת עם פרופיל אחר, ולא לפי שם */
@@ -33,7 +34,7 @@ export function groupsOf(p: Project, m: Model): Group[] {
   for (const [k, l] of free) add(`el.${k}`, `${ROLE[l[0]!.role ?? ''] ?? 'אלמנטים'} שצוירו`, l[0]!.profile, { elems: l.map((e) => e.id) }, l.map((e) => e.id));
   return out;
 }
-interface State { util: number; why: string; state: Group['state'] }
+interface State { /** עומד בחוזק וביציבות, בלי קשר לשקיעה ולהיסט */ strong?: boolean; util: number; why: string; state: Group['state'] }
 /** התוצאה החמורה של קבוצה: חוזק, יציבות, שקיעה והיסט */
 function stateOf(p: Project, m: Model, members: string[]): State | null {
   const l = members.flatMap((id) => m.memberReports.get(id) ?? []); if (!l.length) return null;
@@ -43,12 +44,19 @@ function stateOf(p: Project, m: Model, members: string[]): State | null {
   return { util: Math.max(top, s.util), why: s.util > top ? s.why : w.rows[0]?.name ?? '', state: l.some((r) => r.status === 'fail') || top > 1 ? 'fail' : l.some((r) => r.status === 'none') ? 'open' : 'ok' };
 }
 const rank = (s: string, u: number) => (s === 'fail' ? 1000 : 0) + u;
+/** קורות הגג שמחוברות לכל עמוד. היסט המסגרת תלוי גם בהן: כשהעמוד גדל לבדו, החלק של הקורה נשאר */
+const framed = new WeakMap<Model, Map<string, string[]>>();
+function raftersOf(m: Model): Map<string, string[]> {
+  let o = framed.get(m); if (!o) { o = new Map(); for (const j of m.joints.values()) if (j.family === 'beamColumn' && j.site.main && j.site.sec.role === 'rafter') o.set(j.site.main.id, [...(o.get(j.site.main.id) ?? []), j.site.sec.id]); framed.set(m, o); } return o;
+}
 /** שקיעה והיסט ביחס לגבול. ky, kz: פי כמה החתך הנבדק קשיח מהנוכחי */
 function serviceOf(p: Project, m: Model, members: string[], ky: number, kz: number): { util: number; why: string } {
   const lim = m.design.limits, mine = new Set(members); let util = 0, why = '';
   for (const s of Object.values(m.defl ?? {})) {
+    const d = s.top ? ((s.top[0] / s.L) * Number(valueOf(p.basis, 'driftLimit') ?? lim.drift)) / ky : 0;
+    // העמוד והקורה מוקשחים יחד באותו יחס, ולכן ההיסט קטן באותו יחס
+    if (d > util && s.members.some((x) => mine.has(x) || raftersOf(m).get(x)?.some((r) => mine.has(r)))) { util = d; why = DRIFT; }
     if (!s.members.some((x) => mine.has(x))) continue; const k = sagKind(s), u = (Math.abs(sagOf(s, lim.part)[0]) / s.L) * lim[k] / (k === 'beam' ? ky : Math.min(ky, kz)); if (u > util) { util = u; why = SAG; }
-    if (s.top) { const d = ((s.top[0] / s.L) * Number(valueOf(p.basis, 'driftLimit') ?? lim.drift)) / ky; if (d > util) { util = d; why = DRIFT; } }
   }
   return { util, why };
 }
@@ -69,7 +77,7 @@ function tryOne(p: Project, m: Model, g: Group, to: string): State | null {
   const thin = m.members.some((q) => mine.has(q.id) && (['hang', 'fly', 'purlin', 'girt'].includes(q.role ?? '') || sec(q.profile).cold)), own = new Map(elems.flatMap((e) => (e.buckling ? [[e.id, e.buckling] as const] : []))), D = m.design;
   const l = withBasis(p.basis, () => { const a = memberReports(members, joints, f, D.gamma, p.settings.steel, own), all = thin ? new Map([...a, ...purlinReports(members, joints, f, D, p.settings.steel, a, twinsOf(p.forces!.report?.combos))]) : a; return g.members.flatMap((id) => all.get(id) ?? []); }); if (!l.length) return null;
   const A = getProfile(g.profile).props, B = getProfile(to).props, s = serviceOf(p, m, g.members, B.Iy / A.Iy, B.Iz / A.Iz), top = l.reduce((a, r) => Math.max(a, r.util), 0), w = l.reduce((a, r) => (rank(r.status, r.util) > rank(a.status, a.util) ? r : a));
-  return { util: Math.max(top, s.util), why: s.util > top ? s.why : w.rows[0]?.name ?? '', state: l.some((r) => r.status === 'fail') || Math.max(top, s.util) > 1 ? 'fail' : l.some((r) => r.status === 'none') ? 'open' : 'ok' };
+  return { strong: top <= 1 && l.every((r) => r.status === 'partial'), util: Math.max(top, s.util), why: s.util > top ? s.why : w.rows[0]?.name ?? '', state: l.some((r) => r.status === 'fail') || Math.max(top, s.util) > 1 ? 'fail' : l.some((r) => r.status === 'none') ? 'open' : 'ok' };
 }
 /** שקיעה והיסט נמדדים מול הגבול עצמו. הניצול הרצוי משאיר רזרבה בחוזק בלבד */
 const within = (s: State, target: number) => s.state !== 'fail' && s.util <= (s.why === SAG || s.why === DRIFT ? 1 : target);
@@ -81,19 +89,22 @@ export function* suggest(p: Project, m: Model, target: number, up = false): Gene
   for (const g of groupsOf(p, m)) {
     const len = m.members.filter((q) => g.members.includes(q.id)).reduce((a, q) => a + Math.hypot(q.end.x - q.start.x, q.end.y - q.start.y, q.end.z - q.start.z) * (q.twin ? 2 : 1) / 1000, 0), w = (n: string) => massPerMeter(getProfile(n), 7850), keep = (note: string): Suggestion => ({ ...g, to: null, toUtil: g.util, toState: g.state, kg: 0, note });
     if (up && g.state === 'ok') { yield keep(''); continue; }
-    const A = getProfile(g.profile).props, all = series(g.profile), at = all.findIndex((n) => same(n, g.profile)); let best: Suggestion | null = null, tried = 0, open: Suggestion | null = null;
+    const A = getProfile(g.profile).props, all = series(g.profile), at = all.findIndex((n) => same(n, g.profile)); let best: Suggestion | null = null, far: Suggestion | null = null, tried = 0, open: Suggestion | null = null;
     for (const n of all.slice(up ? at + 1 : 0)) {
       // חתך חלש בהרבה גם בשטח וגם בכפיפה אינו מועמד, ולכן אינו מחושב
       const B = getProfile(n).props, need = Math.min(1, g.util / target) * 0.5; if (B.Wy < A.Wy * need && B.area < A.area * need) continue;
       // לצירוף שקרס אין כוחות, ולכן הבדיקה לבדה לא תדרוש חיזוק: הצעד הקטן ביותר הוא רבע בקשיחות, והאנליזה הבאה מכריעה
       if (g.why === FELL && Math.min(B.Iy / A.Iy, B.Iz / A.Iz) < 1.25) continue;
-      if (g.state === 'ok' && all.indexOf(n) >= at) break; const v = serviceOf(p, m, g.members, B.Iy / A.Iy, B.Iz / A.Iz); if (v.util > 1) continue; // השקיעה נבדקת מיד, והחוזק הוא החלק הארוך
+      if (g.state === 'ok' && all.indexOf(n) >= at) break; const v = serviceOf(p, m, g.members, B.Iy / A.Iy, B.Iz / A.Iz); if (v.util > 1 && !(g.why === DRIFT && v.why === DRIFT && up)) continue; // השקיעה נבדקת מיד, והחוזק הוא החלק הארוך
       if (++tried > 60) break; let s: State | null = null; try { s = tryOne(p, m, g, n); } catch { continue; } if (!s) continue;
+      // היסט: אם אין בסדרה עמוד קשיח מספיק, לוקחים את הקשיח ביותר, והקורה משלימה בסבב הבא
+      if (v.util > 1) { if (s.strong && B.Iy > (far ? getProfile(far.to!).props.Iy : A.Iy)) far = { ...g, to: n, toUtil: v.util, toState: 'open', kg: Math.round((w(n) - w(g.profile)) * len), note: 'הקשיח ביותר בסדרה. ההיסט תלוי גם בשאר המסגרת' }; continue; }
       const x: Suggestion = { ...g, to: n, toUtil: s.util, toState: s.state, kg: Math.round((w(n) - w(g.profile)) * len), note: s.why };
       if (s.state === 'ok' && within(s, target)) { best = x; break; } if (s.state === 'open' && within(s, target) && !open) open = x;
     }
     if (best && same(best.to!, g.profile)) yield keep('');
     else if (best) yield best;
+    else if (far) yield far;
     // קרוב לקריסה הכוחות מוגברים מאוד, ולפיהם שום פרופיל לא עומד. הצעד הראשון הוא חיזוק של הקשיחות, והאנליזה הבאה נותנת כוחות אמיתיים
     else if (g.why === FELL && firm(g.profile, all.slice(at + 1))) { const to = firm(g.profile, all.slice(at + 1))!; yield { ...g, to, toUtil: 1, toState: 'open', kg: Math.round((w(to) - w(g.profile)) * len), note: 'צעד ראשון. האנליזה הבאה תקבע אם הוא מספיק' }; }
     else if (g.state === 'ok') yield keep('');
@@ -101,7 +112,7 @@ export function* suggest(p: Project, m: Model, target: number, up = false): Gene
   }
 }
 /** שגיאות גאומטריה והחלפה לפרט פרקי, לפי צומת */
-const trouble = (m: Model) => new Set(m.issues.filter((i) => i.severity === 'error' && i.jointId && ['FIXITY', 'CLASH', 'JOINT', 'HOLE', 'EDGE'].includes(i.code)).map((i) => i.jointId!).concat([...m.joints.values()].filter((j) => j.error || j.problems.length).map((j) => j.id)));
+export const trouble = (m: Model) => new Set(m.issues.filter((i) => i.severity === 'error' && i.jointId && ['FIXITY', 'CLASH', 'JOINT', 'HOLE', 'EDGE'].includes(i.code)).map((i) => i.jointId!).concat([...m.joints.values()].filter((j) => j.error || j.problems.length).map((j) => j.id)));
 /** מוודא שהמחברים נבנים עם הפרופילים המוצעים. קבוצה שפוגעת בצומת עולה לפרופיל הבא, עד לזה שקיים היום */
 export function fit(p: Project, m: Model, l: Suggestion[], build: (q: Project) => Model): Suggestion[] {
   const was = trouble(m); let now = l;
