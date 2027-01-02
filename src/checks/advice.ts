@@ -21,7 +21,7 @@ export function gapOf(p: Project, o: StructObj, role: 'purlin' | 'girt'): number
   return Math.max(0, ...[...by.values()].flatMap((v) => v.sort((a, b) => a - b).slice(1).map((x, i) => x - v[i]!)));
 }
 const ROLES: Record<string, { step: string; role: 'purlin' | 'girt' }> = { purlin: { step: 'purlinStep', role: 'purlin' }, girt: { step: 'girtStep', role: 'girt' } };
-const SHEET_MAX = 1;
+const SHEET_MAX = 1, /** צפוף מזה אינו מעשי. בסריקה גם 400 מ"מ לא פתר: הכוח בקו הקשירה מצטבר מכל הפטות */ GAP_MIN = 800;
 /** עובי הפח שבו החיפוי עדיין מחזיק את הפטות כשהמרווח קטן פי k. S יחסי למרווח ול-t בחזקת 1.5 (EN 1993-1-3, 10.1b). null: בקפיצות של 0.1 מ"מ. אין עובי כזה עד 1 מ"מ, או שהקשיחות נמסרה ביד */
 export function sheetFor(m: Pick<Model, 'memberReports' | 'byId'>, role: string, k: number, s: { t: number; zinc: number }): number | null {
   const l = [...m.memberReports.values()].filter((r) => r.sheet && m.byId.get(r.id)?.role === role).map((r) => r.sheet!), over = Math.max(0, ...l.map((x) => (1.02 * x.need) / (x.S * k))); if (over <= 1) return s.t; if (l.some((x) => x.own)) return null;
@@ -33,7 +33,7 @@ export function spacing(p: Project, m: Model, short: Suggestion[]): Plan | null 
   for (const g of short) {
     if (!('obj' in g.at)) continue; const at = g.at, r = ROLES[at.key], o = q.objects.find((x) => x.id === at.obj); if (!r || !o) continue;
     const d = generatorOf(o.gen).params.find((x) => x.key === r.step); if (!d) continue; const now = Number(o.params[r.step] ?? d.def), gap = gapOf(q, o, r.role), over = Math.min(2, Math.max(1.02, Number.isFinite(g.near ?? g.util) ? g.near ?? g.util : 2)), want = (gap * 0.95) / over; if (!gap) continue;
-    for (let s = Math.ceil(now / 50) * 50 - 50, tries = 0; s >= Math.max(d.min ?? 400, 400) && tries < 4; s -= 50) {
+    for (let s = Math.ceil(now / 50) * 50 - 50, tries = 0; s >= Math.max(d.min ?? 0, GAP_MIN) && tries < 4; s -= 50) {
       const no = { ...o, params: { ...o.params, [r.step]: s } }; if (gapOf(q, no, r.role) > want) continue; tries++;
       const t = { ...q, objects: q.objects.map((x) => (x.id === o.id ? no : x)), forces: null }; if ([...trouble(derive(t))].some((id) => !was.has(id))) continue;
       // החיפוי מחזיק את הפטה לצד רק אם יש לה מספיק קשיחות גזירה, והיא יחסית למרווח. מרווח קטן בלי זה מחליף כשל בחוסר מסקנה

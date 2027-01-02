@@ -14,6 +14,7 @@ describe('מרווח פטות', () => {
     const x = spacing(p, m, [short('girt', 1.22), short('purlin', 1.01)])!, q = x.apply(p, '', ''); expect(x.rows.map((r) => r.from)).toEqual(['1500', '1500']);
     expect(gapOf(q, q.objects[0]!, 'girt')).toBeLessThanOrEqual((gapOf(p, o, 'girt') * 0.95) / 1.22); expect(gapOf(q, q.objects[0]!, 'purlin')).toBeLessThanOrEqual((gapOf(p, o, 'purlin') * 0.95) / 1.02); expect(derive(q).issues.filter((i) => i.code === 'CLASH')).toEqual([]);
   });
+  it('לא מוצע מרווח קטן מ-800', () => { expect(spacing(p, m, [short('girt', 2)])).toBeNull(); expect(spacing(p, m, [short('girt', 1.6)])!.rows[0]!.to).toMatch(/^(8|9)\d\d$/); });
   it('קבוצה שאינה פטה אינה מקבלת הצעת מרווח', () => expect(spacing(p, m, [short('post', 1.3)])).toBeNull());
 });
 describe('אישור', () => {
