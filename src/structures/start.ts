@@ -22,8 +22,8 @@ const WIDE = 20000, HIGH = 6000;
 export function start(p: Record<string, unknown>): Start | null {
   const span = Number(p.span), height = Number(p.height), r = TABLE.filter((x) => x[0] >= span && x[1] >= height).sort((a, b) => a[1] - b[1] || a[0] - b[0])[0]; if (!r) return null; const high = r[1] > HIGH, wide = r[0] > WIDE;
   return {
-    params: { column: r[2], rafter: r[3], post: r[4], girtStep: high ? 1000 : 1500, purlinStep: high ? 1400 : 1500, ...(high || wide ? { hangP: 'L60x8', eave: 'HEA180', strut: 'HEA180' } : {}), ...(wide ? { hangTip: 70 } : {}) },
-    basis: { sheetT: 0.7, ...(high || wide ? { footL: 1200, footW: 1200 } : {}), ...(high ? { pileL: 10000, pileD: 800, pileN: 14 } : {}) },
+    params: { column: r[2], rafter: r[3], post: r[4], girtStep: high ? 800 : 1500, purlinStep: high ? 1400 : 1500, ...(high || wide ? { hangP: 'L60x8', eave: 'HEA180', strut: 'HEA180' } : {}), ...(wide ? { hangTip: 70 } : {}) },
+    basis: { sheetT: high ? 0.8 : 0.7, ...(high || wide ? { footL: 1200, footW: 1200 } : {}), ...(high ? { pileL: 10000, pileD: 800, pileN: 14 } : {}) },
   };
 }
 

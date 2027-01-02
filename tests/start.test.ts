@@ -23,8 +23,8 @@ describe('טבלת הפתיחה', () => {
     for (const k of ['column', 'rafter', 'post']) for (const [i, s] of S.entries()) for (const [j, h] of H.entries()) { if (i) expect(I(s, h, k)).toBeGreaterThanOrEqual(I(S[i - 1]!, h, k)); if (j) expect(I(s, h, k)).toBeGreaterThanOrEqual(I(s, H[j - 1]!, k)); }
   });
   it('בחירה חזקה יותר של המשתמש נשארת: מרווח צפוף, פח עבה וראש גדול', () => {
-    const [p] = shed({ height: 8000, girtStep: 900 }, (x) => basis('footL', 1500)(basis('sheetT', 0.8)(x))), q = applyStart(p, 'S', 'עכשיו', 'מתכנן');
-    expect(q.objects[0]!.params.girtStep).toBe(900); expect(valueOf(q.basis, 'footL')).toBe(1500); expect(valueOf(q.basis, 'sheetT')).toBe(0.8); expect(valueOf(q.basis, 'footW')).toBe(1200);
+    const [p] = shed({ height: 8000, girtStep: 700 }, (x) => basis('footL', 1500)(basis('sheetT', 0.9)(x))), q = applyStart(p, 'S', 'עכשיו', 'מתכנן');
+    expect(q.objects[0]!.params.girtStep).toBe(700); expect(valueOf(q.basis, 'footL')).toBe(1500); expect(valueOf(q.basis, 'sheetT')).toBe(0.9); expect(valueOf(q.basis, 'footW')).toBe(1200);
   });
 });
 describe('מחוץ לטווח', () => {
