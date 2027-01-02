@@ -106,7 +106,7 @@ await step('שרטוטים: צפייה ו-PDF', async () => { await btn('הרכ�
 await step('רשימות וניסטינג', async () => { await btn('רשימות').click(); const x = await grab(() => btn('הורדה לאקסל').click()); ok(x.data.subarray(0, 2).toString() === 'PK', 'xlsx'); await shot('lists'); await btn('חיתוך').click(); await btn('סידור על לוחות', false).click(); await pg.waitForSelector('.nest', { timeout: 60000 }); await shot('nest'); });
 await step('שמירה, רענון ופתיחה', async () => {
   const f = await grab(() => btn('שמירה').click()); ok(f.name.endsWith('.k27'), f.name); const j = JSON.parse(f.data.toString()); ok(j.objects.length === 1 && Object.keys(j.joints).length > 0, 'תוכן');
-  await pg.waitForTimeout(700); await pg.reload(); await pg.waitForFunction(() => document.querySelector('.list')); ok(await count() > 100, 'שוחזר אחרי רענון');
+  await pg.waitForTimeout(700); await pg.reload(); await pg.waitForFunction(() => document.querySelector('.cards28')); ok(await count() > 100, 'שוחזר אחרי רענון');
   await btn('חדש').click(); await idle(); const [c] = await Promise.all([pg.waitForEvent('filechooser'), btn('פתיחה').click()]); await c.setFiles(join(tmp, f.name)); await idle(); await pg.waitForTimeout(500); ok(await count() > 100, 'נפתח');
   const [c2] = await Promise.all([pg.waitForEvent('filechooser'), btn('פתיחה').click()]); await c2.setFiles({ name: 'x.k27', mimeType: 'application/json', buffer: Buffer.from('{"a":1}') }); await pg.waitForSelector('.toast.bad.on'); ok((await pg.locator('.toast').innerText()).includes('אינו קובץ של התוכנה'), 'קובץ זר נדחה');
 });
@@ -214,7 +214,7 @@ await step('התנגשות: אלכסון שעובר דרך גוף קורה, בי
 });
 await step('שינוי מרווח פטות: עריכה על פטה שנעלמה מדווחת וניתנת לביטול', async () => {
   await btn('חדש').click(); await idle(); await pg.locator('.gens button').first().click(); await idle(); const p0 = JSON.parse((await grab(() => btn('שמירה').click())).data.toString()), S = p0.objects[0].id, id = `${S}/PL0.2.0`; await file('ids.k27', { ...p0, id: 'prj-ids', overrides: { [id]: { profile: 'Z250x80x20x2.5' } } });
-  await tab('מודל'); await pg.locator('.list button').first().click(); await idle(); const f = pg.getByLabel('מרווח פטות גג'); if (!await f.isVisible().catch(() => false)) await pg.getByText('גג וקירות').first().click(); await f.fill('1.2'); await pg.keyboard.press('Enter'); await idle();
+  await tab('מודל'); await pg.locator('.cards28 button').first().click(); await idle(); const f = pg.getByLabel('מרווח פטות גג'); if (!await f.isVisible().catch(() => false)) await pg.getByRole('tab', { name: 'גג וקירות' }).click(); await f.fill('1.2'); await pg.keyboard.press('Enter'); await idle();
   ok((await pg.locator('.toast').innerText()).includes('הגדרה אחת'), 'הודעה'); await shot('ids'); await pg.locator('.toast button').click(); await idle(); const q = JSON.parse((await grab(() => btn('שמירה').click())).data.toString()); ok(q.objects[0].params.purlinStep === 1500 && !!q.overrides[id], 'ביטול');
 });
 await step('שש ההורדות במודל תקין', async () => {
