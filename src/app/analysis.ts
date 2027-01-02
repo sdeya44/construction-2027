@@ -5,7 +5,7 @@ import { resolve } from '../basis';
 import type { Model } from '../connect/engine';
 import { readReport } from '../connect/forces';
 import type { AnalysisReport, Project } from '../model/types';
-import { importForces, patchSurface, setParam } from './actions';
+import { importForces, patchSurface, setBasis, setParam } from './actions';
 import { goto, openJoint, select, setUi, toast } from './store';
 
 /*
@@ -28,6 +28,8 @@ async function call(path: string, body?: unknown): Promise<Response> {
 /** חסימה אחת, עם מה שאפשר לעשות בה. כל תיקון הוא בחירה של המשתמש, כי הוא משנה את המבנה או את העומס */
 export interface Block { text: string; list: string[]; fixes: { label: string; run: () => void }[] }
 const basis = { label: 'להגדרות הרוח', run: () => setUi({ dialog: 'basis' }) };
+/** בחירה מפורשת: התוצאה היא כבידה וסטיית עמודים בלבד */
+const calm = { label: 'חישוב בלי רוח', run: () => { setBasis('wind', false, 'המשתמש בחר: אין עדיין רוח לבניין קומות'); toast('הרוח אינה נכללת. התוצאה היא לכבידה ולסטיית עמודים בלבד', false, true); } };
 function blocksOf(p: Project, problems: string[], stops: Stop[]): Block[] {
   const by = new Map(stops.map((s) => [s.text, s])), clad = stops.filter((s) => s.kind === 'clad'), ids = clad.flatMap((s) => s.ids), bare = p.objects.filter((o) => o.params.girts === false && ids.some((i) => i.startsWith(`${o.id}/`))), front = p.objects.filter((o) => o.params.girts !== false && o.params.gable === false && ids.some((i) => i === `${o.id}/wall.F` || i === `${o.id}/wall.B`)), out: Block[] = [];
   for (const text of problems) {
@@ -36,7 +38,7 @@ function blocksOf(p: Project, problems: string[], stops: Stop[]): Block[] {
       if (s !== clad[0]) continue;
       out.push({ text: clad.length === 1 ? text : `ב-${clad.length} קירות יש חיפוי שהעומס שלו אינו מגיע לשלד, כי אין שם מספיק פטות`, list: clad.length === 1 ? [] : clad.map((x) => x.text.split(':')[0]!), fixes: [...(bare.length ? [{ label: 'החזרת פטות הקיר', run: () => bare.forEach((o) => setParam(o.id, 'girts', true)) }] : []), ...(front.length ? [{ label: 'החזרת עמודי החזית והפטות', run: () => front.forEach((o) => setParam(o.id, 'gable', true)) }] : []), { label: clad.length === 1 ? 'הסרת החיפוי מהקיר' : 'הסרת החיפוי מהקירות', run: () => patchSurface(ids, { on: false }) }] });
     } else if (s) out.push({ text, list: [], fixes: [{ label: s.ids.length === 1 ? 'למחבר' : 'למחבר הראשון', run: () => openJoint(s.ids[0]!) }, ...(s.ids.length > 1 ? [{ label: 'לרשימת המחברים', run: () => goto('joints') }] : [])] });
-    else out.push({ text, list: [], fixes: /רוח|שלג/.test(text) ? [basis] : [] });
+    else out.push({ text, list: [], fixes: /^אין עדיין חישוב רוח/.test(text) ? [calm, basis] : /רוח|שלג/.test(text) ? [basis] : [] });
   }
   return out;
 }

@@ -32,7 +32,7 @@ export function enclosure(all: Surface[], set: (id: string) => SurfaceSetting, D
     const x0 = Math.min(...s.q.map((q) => dot(sub(q, a), ex)));
     // חלקים בלי חיפוי: פתח חופשי
     if (s.bare) { const X = s.q.map((q): P2 => [dot(sub(q, a), ex), q.z - a.z]), us = X.map((q) => q[0]), u0 = Math.min(...us), u1 = Math.max(...us); for (const r of s.bare) { const x0 = Math.max(u0, r.x0), x1 = Math.min(u1, r.x1), q = clip(clip(clip(clip(X, 0, x0, false), 0, x1, true), 1, r.z0, false), 1, r.z1, true), A = q.length > 2 ? areaOf2(q) : 0; if (A > 1e4) list.push({ side, area: A, door: false, from: at(x0), to: at(x1) }); } }
-    for (const o of set(s.id).openings ?? []) list.push({ side, area: o.w * o.h, door: o.kind !== 'opening', from: at(x0 + o.x), to: at(x0 + o.x + o.w) });
+    for (const o of [...(set(s.id).openings ?? []), ...(s.openings ?? [])]) list.push({ side, area: o.w * o.h, door: o.kind !== 'opening', from: at(x0 + o.x), to: at(x0 + o.x + o.w) });
   }
   const wide = (l: WallOpening[]) => walls.filter((s) => l.filter((o) => o.side === sideOf(s)).reduce((a, o) => a + o.area, 0) > OPEN * faces[sideOf(s)]!).length, fixed = list.filter((o) => !o.door), doors = list.length > fixed.length;
   if (wide(fixed) > 1 && walls.some((s) => on(s) && s.bare)) return { kind: 'none', why: 'פתוח ביותר מ-30% בשני צדדים, וחלק מהקירות סגורים רק בחלקם. הרוח במצב הזה עדיין אינה נתמכת' };

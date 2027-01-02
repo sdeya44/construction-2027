@@ -18,6 +18,7 @@ export interface Design {
   /** רוח על מבנה פתוח או פתוח בחלקו. נשלח למנוע רק כשהוא נדרש. leak: חלק משטח הפאה */
   open: { doors: 'undecided' | 'closed' | 'open'; leak: number; phi: number | null; cfr: number; cfm: number };
   /** קווי הקשירה של פטות הגג נספרים בשלד */ ties?: true; gamma: Gamma; fck: number; /** חלק מחוזק החתך */ minor: number; clash: number; contact: number;
+  /** רצפות, kN/m². psi: ψ0 */ floor: { g: number; q: number; psi: number };
   limits: { drift: number; beam: number; purlin: number; girt: number; post: number; /** על איזה חלק מהעומס חל גבול השקיעה */ part: 'total' | 'variable' };
   /** פטות דקות דופן. S: N. C: N, כלומר Nmm למ"מ ולרדיאן. null: לא נמסר, ולכן אין ריסון */ thin: { roof: Cladding; wall: Cladding; screw: number; bendR: number; /** הפח, לחישוב S ו-CD כשלא נמסרו */ sheet: Sheet };
   /** יסוד בודד. 0: מידה לא ידועה */ foot: { L: number; W: number; H: number };
@@ -52,6 +53,7 @@ export function resolve(b: DesignBasis): Design {
     factors: { Gsup: n('Gsup'), Ginf: n('Ginf'), Q: n('Q'), psiW: n('psiW'), psiS: n('psiS'), cdir: n('cdir'), cseason: n('cseason'), rho: n('rho'), cpiP: n('cpiP'), cpiS: n('cpiS'), mu1: n('mu1'), phi0: 1 / n('phi0'), am: n('am') },
     open: { doors: valueOf(b, 'doors') as Design['open']['doors'], leak: n('leak') / 100, phi: l('phi'), cfr: n('cfr'), cfm: n('cfm') },
     ...(valueOf(b, 'ties') === 'yes' ? { ties: true as const } : {}), gamma: { M0: n('M0'), M1: n('M1'), M2: n('M2'), M5: n('M5'), c: n('c') }, fck: n('fck'), minor: n('minor') / 100, clash: n('clash'), contact: n('contact'),
+    floor: { g: n('floorG'), q: n('floorQ'), psi: n('psiP') },
     limits: { drift: n('driftLimit'), beam: n('beamLimit'), purlin: n('purlinLimit'), girt: n('girtLimit'), post: n('postLimit'), part: valueOf(b, 'sagPart') as Design['limits']['part'] },
     thin: { roof: { S: k1(l('roofS')), C: l('roofC') }, wall: { S: k1(l('wallS')), C: l('wallC') }, screw: n('screw'), bendR: n('bendR'), sheet: { t: n('sheetT'), zinc: n('sheetZ'), h: n('sheetH'), pitch: n('sheetP'), every: valueOf(b, 'sheetE') === '1' ? 1 : 2, at: valueOf(b, 'sheetA') as Sheet['at'] } },
     base: valueOf(b, 'baseKind') as Design['base'], found: valueOf(b, 'footKind') as Design['found'],

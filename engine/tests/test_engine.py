@@ -1248,5 +1248,23 @@ class Service(unittest.TestCase):
             s.server_close()
 
 
+
+class Floors(unittest.TestCase):
+    def test_reactions(self):
+        """סכום התגובות שווה למשקל הפלדה ולעומסי הרצפה, והצירופים זהים לאלה שהתוכנה בנתה"""
+        M = saved('floor')
+        R = solve.run(M)
+        self.assertEqual(R['report']['status'], 'ok', R['report']['reasons'])
+        self.assertEqual([c['id'] for c in R['report']['combos']], [c['id'] for c in M['combos']])
+        area = sum(a['width'] * math.dist(a['from'], a['to']) for a in M['areas'] if a['kind'] == 'floor') / 1e6
+        self.assertAlmostEqual(area, 11 * 5.5, 3)
+        steel = sum(M['sections'][e['profile']]['A'] * math.dist(M['nodes'][e['i']], M['nodes'][e['j']]) for e in M['elements']) * 78.5e-9
+        sup = {s['joint'] for s in M['supports']}
+        for c in M['combos']:
+            got = -sum(e['N'] for e in R['ends'] if e['combo'] == c['id'] and e['joint'] in sup)
+            if c['kind'] == 'uls':
+                self.assertAlmostEqual(got, c['factors'].get('G', 0) * (steel + 2.5 * area) + c['factors'].get('P', 0) * 3 * area, 2)
+
+
 if __name__ == '__main__':
     unittest.main()

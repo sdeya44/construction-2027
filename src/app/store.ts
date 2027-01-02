@@ -55,6 +55,7 @@ export interface Ui {
   /** הלשונית בחלונית האלמנט. נשמרת במעבר בין אלמנטים */ etab?: 'cut' | 'strong' | 'joints' | 'place';
   inspect23?:'length'|'links'|'transform'
   return23?:string
+  /** הקמה לפי שלבים: השלב והמבנה */ stage?: { id: import('./stages').StageId; obj: string } | null;
   /** סימון חיזוקים על המודל */ mark?: import('./marking').Marking | null;
   xray: boolean;
   family: Family | null;

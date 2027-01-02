@@ -1,3 +1,4 @@
+import { startStages } from '../stages';
 import { useState } from 'react';
 import type { Settings } from '../../model/types';
 import { buildStructure, defaultParams, GENERATORS } from '../../structures';
@@ -24,7 +25,7 @@ export function GenIcon({ gen }: { gen: string }) {
   const [t, m] = icons.get(gen)!; return <svg viewBox="0 0 160 96" aria-hidden><path className="thin" d={t} /><path d={m} /></svg>;
 }
 export function Gallery() { return <Modal wide title="הוספת מבנה" onClose={close}><GenGrid /></Modal>; }
-export const GenGrid = () => <div className="gens">{GENERATORS.map((g) => <button type="button" key={g.key} onClick={() => A.addStructure(g.key)}><GenIcon gen={g.key} /><b>{g.name}</b><small>{g.desc}</small></button>)}<button type="button" className="free" onClick={() => { setUi({ dialog: null }); startDraw('column'); }}><svg viewBox="0 0 160 96" aria-hidden><path className="thin" d="M20 84H140M20 60H140M50 92V30M110 92V30" /><path d="M50 84V26H110" /><circle cx="110" cy="26" r="5" /></svg><b>ציור חופשי</b><small>עמודים, קורות ואלכסונים בכל צורה, על צירים שקובעים</small></button></div>;
+export const GenGrid = () => <><button type="button" className="stages31" onClick={startStages}><svg viewBox="0 0 220 110" aria-hidden><path className="ax" d="M20 96 90 104 200 84M40 72 200 84M20 96 40 72" /><path className="c" d="M22 96V40M92 104V46M200 84V30M42 72V22M118 78V26" /><path className="m" d="M20 40 92 46 200 30M42 22 118 26 200 30M20 40 42 22M92 46 118 26" /><path className="j" d="M44 42 64 23M68 44 92 25M128 41 146 27M164 36 174 28" /><circle className="n" cx="200" cy="30" r="5" /></svg><span><b>הקמה לפי שלבים</b><small>צירים במרחקים שווים או שונים, עמודים, קורות, קורות משנה, רצפה, חיזוקים, חיפוי, חיבורים וחישוב. בכל שלב לוחצים על המודל.</small></span><em>להתחיל</em></button><div className="gens">{GENERATORS.map((g) => <button type="button" key={g.key} onClick={() => A.addStructure(g.key)}><GenIcon gen={g.key} /><b>{g.name}</b><small>{g.desc}</small></button>)}<button type="button" className="free" onClick={() => { setUi({ dialog: null }); startDraw('column'); }}><svg viewBox="0 0 160 96" aria-hidden><path className="thin" d="M20 84H140M20 60H140M50 92V30M110 92V30" /><path d="M50 84V26H110" /><circle cx="110" cy="26" r="5" /></svg><b>ציור חופשי</b><small>עמודים, קורות ואלכסונים בכל צורה, על צירים שקובעים</small></button></div></>;
 
 // ───────── הגדרות ─────────
 export function SettingsDialog() {

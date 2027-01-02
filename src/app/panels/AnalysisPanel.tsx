@@ -19,11 +19,12 @@ export function AnalysisPanel() {
   const p = useStore(shownInput), m = useStore((s) => s.m), busy = useStore((s) => s.busy), failed = useStore((s) => s.failed), run = useRun(), work = useFinish().on, a = resolve(p.basis).actions, open = gaps(p.basis).filter((g) => ['actions', 'applies'].includes(itemOf(g.id)!.group)).length;
   useEffect(() => { void probe(); }, []);
   const b = useMemo(() => analysisInput(p, m), [p, m]), { problems } = b, shapes = b.model?.shapes ?? [], can = !!b.model && !problems.length && !busy && !failed, on = run.state === 'running' && !work, report = run.report ?? (m.forcesValid ? p.forces?.report ?? null : null);
+  const fl = [...new Set((b.model?.areas ?? []).flatMap((x) => (x.kind === 'floor' ? [`${x.g} + ${x.q}`] : [])))];
   if (!m.elems.length) return <><Head /><p className="note">אין עדיין מודל לחישוב.</p></>;
   return <><Head short={m.forcesValid} />
     {m.forcesValid && p.forces && !run.report && !work && <ResultBoard />}
     <Section title="עומסים">
-      <dl className="loads27"><div><RibbonIcon name="material" size={26} /><dt>חיפוי ותוספות קבועות</dt><dd><bdi dir="ltr">{a.dead} kN/m²</bdi></dd></div><div><RibbonIcon name="loads" size={26} /><dt>שימושי בגג</dt><dd><bdi dir="ltr">{a.live} kN/m²</bdi></dd></div><div><RibbonIcon name="wind" size={26} /><dt>רוח</dt><dd>{a.wind ? <><bdi dir="ltr">{a.vb} m/s</bdi> <small>שטח {a.terrain}</small></> : 'לא נכללה'}</dd></div><div><RibbonIcon name="snow" size={26} /><dt>שלג על הקרקע</dt><dd>{a.snow ? <bdi dir="ltr">{a.snow} kN/m²</bdi> : 'לא נכלל'}</dd></div></dl>
+      <dl className="loads27"><div><RibbonIcon name="material" size={26} /><dt>חיפוי ותוספות קבועות</dt><dd><bdi dir="ltr">{a.dead} kN/m²</bdi></dd></div><div><RibbonIcon name="loads" size={26} /><dt>שימושי בגג</dt><dd><bdi dir="ltr">{a.live} kN/m²</bdi></dd></div>{fl.length > 0 && <div style={{ gridColumn: '1 / -1' }}><RibbonIcon name="loads" size={26} /><dt>רצפות, קבוע ושימושי</dt><dd><bdi dir="ltr">{fl.join(', ')} kN/m²</bdi></dd></div>}<div><RibbonIcon name="wind" size={26} /><dt>רוח</dt><dd>{a.wind ? <><bdi dir="ltr">{a.vb} m/s</bdi> <small>שטח {a.terrain}</small></> : 'לא נכללה'}</dd></div><div><RibbonIcon name="snow" size={26} /><dt>שלג על הקרקע</dt><dd>{a.snow ? <bdi dir="ltr">{a.snow} kN/m²</bdi> : 'לא נכלל'}</dd></div></dl>
       <table><tbody>
         {a.wind && shapes.map((s) => (s.canopy || s.open) && <tr key={s.object}><td>{p.objects.find((o) => o.id === s.object)?.name}</td><td>{s.canopy ? <>גג פתוח, חסימה <b dir="ltr">φ={s.canopy.phi}</b>{s.canopy.walls.length > 0 && `, ${s.canopy.walls.length} קירות מחופים`}</> : <>סגור עם פתחים, <b dir="ltr">{Math.round(s.open!.list.reduce((x, o) => x + o.area, 0) / 1e6)} m²</b></>}</td></tr>)}
       </tbody></table>

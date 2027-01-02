@@ -19,7 +19,7 @@ import { ElementMenu, menuAt } from '../panels/Actions';
 import { DimLayer, dimFrame } from './DimLayer';
 import { Scene3, type Palette, type Snap } from './scene';
 import { allSpots, marking, press, shownSpots } from '../marking';
-import { markName } from '../../structures/spots';
+import { isGap, markName } from '../../structures/spots';
 
 const palette = (): Palette => { const s = getComputedStyle(document.documentElement), c = (k: string) => s.getPropertyValue(`--v-${k}`).trim(); return { bg: c('bg'), bg2: c('bg2'), grid: c('grid'), edge: c('edge'), steel: c('steel'), light: c('light'), second: c('second'), plate: c('plate'), bolt: c('bolt'), select: c('select'), ok: c('ok'), warn: c('warn'), bad: c('bad'), none: c('none') }; };
 
@@ -85,7 +85,7 @@ export function Viewport({ readOnly }: { readOnly: boolean }) {
     if (readOnly) return;
     const key = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement; if (el.closest('input,select,textarea,dialog')) return; const u = get().ui;
-      if (e.key === 'Escape') { if (u.lib) setUi({ lib: null }); else if (marking(u)) setUi({ mark: null }); else if (u.put) setUi({ put: null }); else if (u.tool) { if (pts.current.length) { pts.current = []; type(''); draw(); } else setUi({ tool: null }); } else if (u.partId) setUi({ partId: null }); else if (u.jointId) setUi({ jointId: null }); else if (u.solo) setUi({ solo: null }); else select([]); return; }
+      if (e.key === 'Escape') { if (u.lib) setUi({ lib: null }); else if (marking(u)?.pick) setUi({ mark: { ...u.mark!, pick: undefined } }); else if (u.stage && u.ws === 'model' && !u.sel.length) setUi({ stage: null, mark: null }); else if (marking(u)) setUi({ mark: null }); else if (u.put) setUi({ put: null }); else if (u.tool) { if (pts.current.length) { pts.current = []; type(''); draw(); } else setUi({ tool: null }); } else if (u.partId) setUi({ partId: null }); else if (u.jointId) setUi({ jointId: null }); else if (u.solo) setUi({ solo: null }); else select([]); return; }
       if (!u.tool) return;
       if (/^[\d.*+/()-]$/.test(e.key) && pts.current.length === 1) { type(typedR.current + e.key); draw(); e.preventDefault(); } else if (e.key === 'Backspace') { type(typedR.current.slice(0, -1)); draw(); e.preventDefault(); } else if (e.key === 'Enter' && !el.closest('button')) { const q = target(); if (q) place(q); }
     };
@@ -115,7 +115,7 @@ export function Viewport({ readOnly }: { readOnly: boolean }) {
     if (d?.box) { setRect([Math.min(d.x, q.x), Math.min(d.y, q.y), Math.abs(q.x - d.x), Math.abs(q.y - d.y)]); return; } if (d && Math.hypot(d.x - q.x, d.y - q.y) > 5) return;
     if (ui.tool) { const a = pts.current.length === 1 ? pts.current[0] : undefined, r = S.snap(q.x, q.y, a, e.shiftKey); snapR.current = r; const k = r && S.px(r.p); setSnap(r && k ? { ...r, x: k.x, y: k.y } : null); draw(); return; }
     const t = performance.now(); if (t - busy.current < 45 || e.pointerType === 'touch') return; busy.current = t;
-    if (mk) { const id = S.pickMark(q.x, q.y), c = id ? allSpots(p, mk).find((k) => k.id === id) : undefined; S.hover(null); S.hoverMark(id); cv.current!.style.cursor = c ? 'pointer' : ''; setHover(c ? `${c.name}. ${c.on ? (mk.tool === 'clad' ? 'לחיצה פותחת' : 'לחיצה מסירה') : c.why ?? (c.other ? `יש כאן ${markName(c.other)}, לחיצה מחליפה` : mk.tool === 'clad' ? 'לחיצה סוגרת בחיפוי' : `לחיצה מוסיפה ${markName(mk.tool)}`)}` : ''); return; }
+    if (mk) { const id = S.pickMark(q.x, q.y), c = id ? allSpots(p, mk).find((k) => k.id === id) : undefined; S.hover(null); S.hoverMark(id); cv.current!.style.cursor = c ? 'pointer' : ''; setHover(c ? `${c.name}. ${c.on ? (mk.tool === 'clad' ? 'לחיצה פותחת' : isGap(mk.tool) || mk.tool === 'rows' ? 'לחיצה פותחת לעריכה' : 'לחיצה מסירה') : c.why ?? (c.other === mk.tool ? 'קיים בהגדרה אחרת, לחיצה מעדכנת' : c.other ? `יש כאן ${markName(c.other)}, לחיצה מחליפה` : mk.tool === 'rows' ? 'לחיצה מוסיפה פטה באמצע' : mk.tool === 'clad' ? 'לחיצה סוגרת בחיפוי' : `לחיצה מוסיפה ${markName(mk.tool)}`)}` : ''); return; }
     const h = S.pick(q.x, q.y, ui.ws === 'envelope'); S.hover(h?.kind === 'member' ? h.id : null); cv.current!.style.cursor = h ? 'pointer' : '';
     const x = h?.kind === 'member' ? m.byId.get(h.id) : null; setHover(h?.kind === 'joint' ? title(s, h.id) : h?.kind === 'surface' ? env.surfaces.find((c) => c.s.id === h.id)?.s.name ?? '' : x ? x.partDesc ?? `${x.label} ${x.profile}, ${mtr(dist(x.start, x.end))} מ'` + tip(x.id) : '');
   };

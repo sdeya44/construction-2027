@@ -17,7 +17,7 @@ type Flow = Partial<Record<Workspace, StepState>>;
 interface Group { t: string; big: ([string, RibbonGlyph, string] | { menu: Menu; icon: RibbonGlyph; name: string })[]; small?: [string, CadGlyph, string][]; zones?: true }
 const RIBBON: Record<Workspace, Group[]> = {
   model: [
-    { t: 'בנייה', big: [['gallery', 'structure', 'מבנה'], { menu: 'add', icon: 'element', name: 'אלמנט' }, { menu: 'profile', icon: 'profile', name: 'פרופיל' }], small: [['object', 'ruler', 'מידות']], zones: true },
+    { t: 'בנייה', big: [['build', 'build', 'הקמה'], ['gallery', 'structure', 'מבנה'], { menu: 'add', icon: 'element', name: 'אלמנט' }, { menu: 'profile', icon: 'profile', name: 'פרופיל' }], small: [['object', 'ruler', 'מידות']], zones: true },
     { t: 'חיבורים', big: [{ menu: 'joint', icon: 'joint', name: 'חיבור' }, ['mark', 'mark', 'חיזוקים']] },
     { t: 'עריכה', big: [['pointer', 'pointer', 'בחירה']], small: [['move', 'move', 'הזזה'], ['copy', 'copy', 'העתקה'], ['like-same', 'list', 'זהים'], ['delete', 'trash', 'מחיקה']] },
     { t: 'כלים', big: [['measure', 'measure', 'מדידה']], small: [['solo', 'eye', 'לבד'], ['unsolo', 'refresh', 'הכול']] },
@@ -35,7 +35,7 @@ const TOOLS = ['pointer'];
 export const RIBBON_IDS = [...new Set(Object.values(RIBBON).flat().flatMap((g) => [...g.big.flatMap((x) => (Array.isArray(x) ? [x[0]] : [])), ...(g.small ?? []).map(([id]) => id)]))].filter((id) => !TOOLS.includes(id));
 
 /** פקודות שההמשך שלהן בחלונית */
-const toPanel = (c: Command) => c.id === 'gallery' || c.id === 'object' || c.id === 'mark';
+const toPanel = (c: Command) => c.id === 'gallery' || c.id === 'object' || c.id === 'mark' || c.id === 'build';
 const Dot = ({ s }: { s: StepState | undefined }) => (s === 'done' ? <i className="st done" role="img" aria-label="הושלם" /> : s === 'bad' ? <i className="st bad" role="img" aria-label="דורש טיפול" /> : null);
 const Box = ({ t, children, className = '' }: { t: string; children: ReactNode; className?: string }) => <div className={`rgroup ${className}`} role="group" aria-label={t}><div className="rbody">{children}</div><span className="rtitle" aria-hidden>{t}</span></div>;
 

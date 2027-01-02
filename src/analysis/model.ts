@@ -1,3 +1,4 @@
+import { floorStrips } from './floors';
 import {transverse,parseLayout} from '../structures/shed-layout'
 import { add, dot, len, scale, sub, type Vec3 } from '../core/vec';
 import type { JointState } from '../connect/engine';
@@ -52,10 +53,11 @@ export interface AnalysisModel {
   /** זיז קצר מעבר לסמך: העומס שלו עובר לצומת */
   stubs: { member: string; node: string; length: number }[];
   /** רצועת העמסה לכל רכיב. n: ניצב החוצה. loc: מערכת המבנה, לחלוקה לאזורי רוח. */
-  areas: { surface: string; side: string; kind: 'roof' | 'wall'; element: string; object: string; n: Axis; width: number; from: Axis; to: Axis }[];
+  areas: { surface: string; side: string; kind: 'roof' | 'wall' | 'floor'; /** רצפה בלבד, kN/m²: קבוע ושימושי */ g?: number; q?: number; element: string; object: string; n: Axis; width: number; from: Axis; to: Axis }[];
   /** צורות שיש להן אזורי רוח בתקן */
   shapes: { object: string; shape: 'gable'; span: number; length: number; ridge: number; eave: number; slope: number; ax: Axis; ay: Axis; /** פתחים שקובעים את הלחץ הפנימי, 7.2.9 */ open?: Openings; /** חיכוך הרוח במבנה סגור, רק כשהתקן דורש אותו */ cfr?: number; /** גג פתוח, 7.3 */ canopy?: Canopy }[];
   noWind: string[];
+  /** מקדם הצירוף של העומס השימושי ברצפות. קיים רק כשיש רצפות */ floors?: { psi: number };
   /** ax, ay: צירי המבנה שהעמוד שייך לו. סטיית העמודים פועלת בכיווני המבנה ולא בצירי העולם. */
   columns: { member: string; top: string; bottom: string; height: number; ax: Axis; ay: Axis }[];
 }
@@ -244,7 +246,14 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
   for (const o of p.objects) {
     const all = m.surfaces.filter((s) => s.objId === o.id && s.kind !== 'floor' && s.kind !== 'inner'), mine = all.filter((s) => (p.surfaces[s.id]?.on ?? true) && !s.off), r = (o.rot * Math.PI) / 180, X = { x: Math.cos(r), y: Math.sin(r), z: 0 }, Y = { x: -Math.sin(r), y: Math.cos(r), z: 0 }, loc = (q: Vec3): Axis => { const d = sub(q, o.origin); return [dot(d, X), dot(d, Y), d.z]; };
     dirs.set(o.id, { ax: v3(X), ay: v3(Y) });
-    if (m.surfaces.some((s) => s.objId === o.id && s.kind === 'floor')) problems.push(`${o.name}: עומס על רצפות עדיין אינו מחושב`);
+    if (m.surfaces.some((s) => s.objId === o.id && s.kind === 'floor')) {
+      const fl = floorStrips(o, mem); if (!fl) problems.push(`${o.name}: אי אפשר לחלק את עומס הרצפה, כי אין מידע על השדות`); else {
+        if (fl.lost.length) problems.push(`${o.name}: ב-${fl.lost.length} שדות רצפה אין קורות שנושאות את הרצפה`); let off = 0;
+        for (const s of fl.strips) { const L = fl.loads[s.level]!.load, es = of.get(s.member) ?? [], q = es.length ? mem.find((x) => x.id === s.member)! : null; if (!q) { off++; continue; } for (const e of es) { const a = Math.max(e.x0, s.t0), b = Math.min(e.x1, s.t1), share = (b - a) / (e.x1 - e.x0); if (!(share > 0.01)) continue; areas.push({ surface: `${o.id}/floor.${s.level}`, side: 'floor', kind: 'floor', g: L.g ?? D.floor.g, q: L.q ?? D.floor.q, element: e.id, object: o.id, n: [0, 0, 1], width: s.width * share, from: loc(at(q, e.x0)), to: loc(at(q, e.x1)) }); } }
+        if (off) problems.push(`${o.name}: ${off} קורות רצפה אינן במודל החישובי`);
+        notes.push(`${o.name}: העומס השימושי ברצפות מונח על כל השדות יחד. העמסה לסירוגין, הפחתת שטח והמרצפת כדיאפרגמה אינן נכללות`);
+      }
+    }
     if (m.surfaces.some((s) => s.objId === o.id && s.kind === 'inner')) notes.push(`${o.name}: לקירות הפנימיים יש משקל עצמי של השלד בלבד. לחץ רוח פנימי עליהם אינו מחושב`);
     if (all.length) wind(o, all, loc, v3(X), v3(Y));
     for (const s of mine) {
@@ -273,12 +282,12 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
   const used = new Set([...elements, ...links].flatMap((e) => [find(e.i), find(e.j)]));
   const roof = new Set(elements.filter((e) => e.role === 'purlin').flatMap((e) => [find(e.i), find(e.j)])), tied = [...new Set(elements.filter((e) => e.role === 'line' && (roof.has(find(e.i)) || roof.has(find(e.j)))).map((e) => e.member))];
   const M: Omit<AnalysisModel, 'inputKey'> = {
-    format: 'k27-model/5', units: { length: 'mm', force: 'N' }, modelKey: m.analysisKey, loadsKey: loadsKey(p), combos: plan(D.actions, D.factors, shapes, noWind, bases.length > 0, elements.some((e) => e.role === 'line')), actions: D.actions, factors: D.factors,
+    format: 'k27-model/5', units: { length: 'mm', force: 'N' }, modelKey: m.analysisKey, loadsKey: loadsKey(p), combos: plan(D.actions, D.factors, shapes, noWind, bases.length > 0, elements.some((e) => e.role === 'line'), areas.some((a) => a.kind === 'floor' && a.q) ? D.floor.psi : undefined), actions: D.actions, factors: D.factors,
     ...(D.ties && tied.length ? { tied } : {}),
     nodes: Object.fromEntries([...nodes].filter(([k]) => used.has(k)).map(([k, q]) => [k, v3(q)])), sections,
     elements: elements.map((e) => ({ ...e, i: find(e.i), j: find(e.j) })), links: links.map((l) => ({ ...l, i: find(l.i), j: find(l.j) })), supports: supports.map((s) => ({ ...s, node: find(s.node) })), bases: bases.map((x) => ({ ...x, node: find(x.node) })),
     ends: ends.map(({ end, ...e }) => { if (e.link) return e; const l = of.get(e.member)!; return { ...e, element: (end === 'a' ? l[0]! : l[l.length - 1]!).id }; }),
-    track: mem.map((q) => q.id), spans: spansOf(mem, m.joints.values(), of, held, at), stays: staysOf(mem, m.joints.values(), of, seats, struts, (id) => F.get(id)!.ex).map((s) => ({ ...s, pts: s.pts.map((q) => ({ ...q, node: find(q.node) })), ends: s.ends.map(find) as [string, string] })), stubs: stubs.map((s) => ({ ...s, node: find(s.node) })), areas, shapes, noWind, columns,
+    track: mem.map((q) => q.id), spans: spansOf(mem, m.joints.values(), of, held, at), stays: staysOf(mem, m.joints.values(), of, seats, struts, (id) => F.get(id)!.ex).map((s) => ({ ...s, pts: s.pts.map((q) => ({ ...q, node: find(q.node) })), ends: s.ends.map(find) as [string, string] })), stubs: stubs.map((s) => ({ ...s, node: find(s.node) })), areas, shapes, noWind, columns, ...(areas.some((a) => a.kind === 'floor') ? { floors: { psi: D.floor.psi } } : {}),
   };
   return {
     model: { ...M, inputKey: inputKey(M) }, problems: [...new Set(problems)], stops, notes: [...new Set(notes)],

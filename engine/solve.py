@@ -369,8 +369,15 @@ def cases_of(M, cases, jobs, main, second, tick=lambda: None):
                         # השלד יציב אולי בלי הכוח הזה, ואז שאר התוצאות נמסרות. הצירוף מסומן, והתוכנה חוסמת לפיו
                         row['stay'], act = str(x), None
             if b is None:
-                first, act, _ = tension_only(main, M, W, P, False, act)
-                r, act, _ = tension_only(main, M, W, P, True, act) if uls else (first, act, 1)
+                try:
+                    first, act, _ = tension_only(main, M, W, P, False, act)
+                    r, act, _ = tension_only(main, M, W, P, True, act) if uls else (first, act, 1)
+                except adapters.NoConvergence as x:
+                    # בכיוון שאין בו כוח כל האלכסונים נרפים מהתקצרות העמודים, והאחרון מתחלף סביב כוח אפס. אותו ניסיון שני כמו למטה, ואותו תנאי עצירה
+                    if not uls or 'מתחלפים' not in str(x):
+                        raise
+                    first, act, _ = tension_only(main, M, W, P, False, None, True)
+                    r, act, _ = tension_only(main, M, W, P, True, act, True)
                 if uls and any(e['kind'] == 'tie' and e['id'] not in act for e in M['elements']):
                     try:
                         b = second(M, W, P, True, act)

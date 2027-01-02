@@ -1,9 +1,12 @@
 import { v3 } from '../core/vec';
+import type { Opening } from '../model/types';
 import { sec } from '../profiles/sec';
 import { tryProfile } from '../profiles/library';
+import { planOk, type Plan, type Solved } from './plan';
 import { LIP, type Bare } from './cover';
 import { divide, type Builder } from './kit';
-import { splitsOf, trussDefault, trussLine, type TrussSpec, type WallMode } from './shed-layout';
+import { blocked, frameRows, GAP_SIZE, gapsOk, jambFor, jambs, rowsOk, runsOf, sizesOk, type Gap, type GapList, type GapSize, type Node } from './gaps';
+import { snapTo, splitsOf, trussDefault, trussLine, type TrussSpec, type WallMode } from './shed-layout';
 
 /*
  * חיזוקים בשלד קומות, לפי מקום: בכל קו צירים, בכל מפתח ובכל קומה. נשמרים כטקסט בפרמטר bracing.
@@ -18,8 +21,11 @@ export interface Bracing {
   bBeam: string; bBrace: string; bDrop: number; bRun: number; bGap: number; truss: TrussSpec; floorProfile: string;
   /** חלקים סגורים בחיפוי: מפתח הקיר והחלק לגובה, מלמטה */ clad: Record<string, true>; cladParts: number; cladLow: number; girt: string; girtStep: number; rail: string;
   /** חלקים בכל שדה של תקרה, וחלקים בלי אלכסון */ floorParts: number; skip: Record<string, true>;
+  /** צמתים שבהם הקורה עוברת מעל העמוד, והכיוון שלה. מפלס, ציר לרוחב, ציר לאורך. בשאר הצמתים העמוד ממשיך */ over: Record<string, 'X' | 'Y'>;
+  /** פתחים שסומנו על המודל, ועמודון. ריק: לפי עומק העמוד */ gaps: Record<string, Gap>; gapSize: Record<Gap['kind'], GapSize>; /** מקומות לפתח בכל משבצת */ gapCols: number; jamb: string; /** גובהי פטות שנקבעו ידנית, לכל קיר היקפי */ rows: Record<string, number[]>;
+  /** מה קיים בשלד. null: הכול */ plan: Plan | null;
 }
-export const defaultBracing = (): Bracing => ({ version: 1, walls: {}, knees: {}, floors: {}, kneeDrop: 800, kneeRun: 800, kneeProfile: 'SHS80x4', bBeam: 'RHS120x80x5', bBrace: 'SHS80x4', bDrop: 1000, bRun: 1000, bGap: 150, truss: { ...trussDefault(), depth: 800 }, floorProfile: 'L50x5', clad: {}, cladParts: 1, cladLow: 2000, girt: 'C200x80x25x3', girtStep: 1500, rail: 'SHS80x4', floorParts: 1, skip: {} });
+export const defaultBracing = (): Bracing => ({ version: 1, walls: {}, knees: {}, floors: {}, kneeDrop: 800, kneeRun: 800, kneeProfile: 'SHS80x4', bBeam: 'RHS120x80x5', bBrace: 'SHS80x4', bDrop: 1000, bRun: 1000, bGap: 150, truss: { ...trussDefault(), depth: 800 }, floorProfile: 'L50x5', clad: {}, cladParts: 1, cladLow: 2000, girt: 'C200x80x25x3', girtStep: 1500, rail: 'SHS80x4', floorParts: 1, skip: {}, over: {}, gaps: {}, gapSize: structuredClone(GAP_SIZE), gapCols: 1, jamb: '', rows: {}, plan: null });
 export const wallKey = (dir: 'X' | 'Y', level: string, line: string, from: string) => `${dir}:${level}:${line}:${from}`;
 export const floorKey = (level: string, x: string, y: string) => `${level}:${x}:${y}`;
 
@@ -29,14 +35,14 @@ export function bracingOf(s: unknown): { cfg: Bracing; error?: string } {
   if (!s) return { cfg: defaultBracing() };
   try {
     const q = JSON.parse(String(s)) as Bracing, c = { ...defaultBracing(), ...q }, t = c.truss;
-    if (q.version !== 1 || !dict(c.walls, (v) => ['none', 'X', 'B', 'truss', 'beam'].includes(String(v))) || !dict(c.knees, (v) => v === true) || !dict(c.floors, (v) => v === true) || !dict(c.clad, (v) => v === true) || !dict(c.skip, (v) => v === true)) throw Error();
+    if (q.version !== 1 || !dict(c.walls, (v) => ['none', 'X', 'B', 'truss', 'beam'].includes(String(v))) || !dict(c.knees, (v) => v === true) || !dict(c.floors, (v) => v === true) || !dict(c.clad, (v) => v === true) || !dict(c.skip, (v) => v === true) || !dict(c.over, (v) => v === 'X' || v === 'Y') || !gapsOk(c.gaps) || !sizesOk(c.gapSize) || !rowsOk(c.rows) || !planOk(c.plan) || !num(c.gapCols, 1, 6) || !Number.isInteger(c.gapCols) || (c.jamb !== '' && !prof(c.jamb))) throw Error();
     if (!num(c.kneeDrop, 200, 4000) || !num(c.kneeRun, 200, 6000) || !num(c.bDrop, 200, 4000) || !num(c.bRun, 200, 6000) || !num(c.bGap, 0, 1500) || !num(c.cladParts, 1, 4) || !Number.isInteger(c.cladParts) || !num(c.cladLow, 400, 9000) || !num(c.girtStep, 400, 3000) || !num(c.floorParts, 1, 6) || !Number.isInteger(c.floorParts) || ![c.girt, c.rail, c.kneeProfile, c.bBeam, c.bBrace, c.floorProfile, t.bottom, t.diag, t.vert].every(prof)) throw Error();
     if (!num(t.depth, 300, 6000) || !num(t.panels, 2, 40) || !Number.isInteger(t.panels) || !['pratt', 'howe', 'warren'].includes(t.pattern)) throw Error();
     return { cfg: c };
   } catch { return { cfg: defaultBracing(), error: 'הגדרת החיזוקים בקובץ אינה תקינה, ולא הופעלה' }; }
 }
 
-export interface Skeleton { xs: number[]; ys: number[]; zs: number[]; xk: string[]; yk: string[]; zk: string[]; column: string; beamX: string; beamY: string; joist?: string }
+export interface Skeleton { xs: number[]; ys: number[]; zs: number[]; xk: string[]; yk: string[]; zk: string[]; column: string; beamX: string; beamY: string; joist?: string; /** השלד לפי מה שסומן. חסר: הכול קיים */ solved?: Solved }
 /** מפתח אחד בקיר: בין שני עמודים סמוכים, מהמפלס שמתחת ועד הקורה */
 export interface Bay { key: string; dir: 'X' | 'Y'; k: number; line: number; i: number; /** נקודה לאורך המפתח */ at: (s: number, z: number) => ReturnType<typeof v3>; L: number; z0: number; /** מפלס עליון */ z1: number; beam: string; /** הקורה הגבוהה שמגיעה לצומת */ deep: number; /** חצי עמוד בכיוון המפתח */ fc: number }
 export function bays(o: Skeleton): Bay[] {
@@ -46,7 +52,9 @@ export function bays(o: Skeleton): Bay[] {
     o.ys.forEach((y, j) => o.xs.slice(1).forEach((x, i) => out.push({ key: wallKey('X', o.zk[k]!, o.yk[j]!, o.xk[i]!), dir: 'X', k, line: j, i, at: (s, z) => v3(o.xs[i]! + s, y, z), L: x - o.xs[i]!, z0, z1, beam: o.beamX, deep, fc: c.h / 2 })));
     o.xs.forEach((x, i) => o.ys.slice(1).forEach((y, j) => out.push({ key: wallKey('Y', o.zk[k]!, o.xk[i]!, o.yk[j]!), dir: 'Y', k, line: i, i: j, at: (s, z) => v3(x, o.ys[j]! + s, z), L: y - o.ys[j]!, z0, z1, beam: o.beamY, deep, fc: c.b / 2 })));
   });
-  return out;
+  const s = o.solved; if (!s) return out;
+  // רק מפתח שיש בו עמוד בשני הצדדים וקורה מעליו
+  return out.flatMap((q): Bay[] => { const n = (m: number): [number, number] => (q.dir === 'X' ? [m, q.line] : [q.line, m]), a = n(q.i), e = n(q.i + 1); if (!s.stands(...a, q.k) || !s.stands(...e, q.k) || !s.seg(q.dir, q.k, q.line, q.i)) return []; const half = (p: [number, number]) => { const c0 = s.col(...p)!, v = sec(c0.p); return ((q.dir === 'X') !== !!c0.turn ? v.h : v.b) / 2; }; return [{ ...q, beam: s.prof(q.dir, q.k, q.line, q.i), deep: Math.max(s.deep(...a, q.k), s.deep(...e, q.k)), fc: Math.max(half(a), half(e)) }]; });
 }
 /** המפלסים של אלכסון X בתוך קומה */
 const crossLevels = (q: Bay): [number, number] => [q.k ? q.z0 + 300 : q.z0 + 350, q.z1 - q.deep - 300];
@@ -93,7 +101,7 @@ export function skeletonBracing(b: Builder, o: Skeleton & { brace: string }, c: 
   for (const q of bays(o)) drawBay(b, q, c.walls[q.key] ?? 'none', ENDS.filter((e) => c.knees[`${q.key}:${e}`]), c, o.brace);
   const drop = floorDrop(o, c.floorProfile);
   o.zs.forEach((z, k) => o.xs.slice(1).forEach((x1, i) => o.ys.slice(1).forEach((y1, j) => {
-    if (!c.floors[floorKey(o.zk[k]!, o.xk[i]!, o.yk[j]!)]) return;
+    if (!c.floors[floorKey(o.zk[k]!, o.xk[i]!, o.yk[j]!)] || (o.solved && !(o.solved.held(k, i, j, 'X') && o.solved.held(k, i, j, 'Y')))) return;
     if (drop === null) { b.problem('BRACING', `אין מקום לקשירה אופקית במפלס ${(z / 1000).toFixed(2)}: היא עוברת מתחת לקורות המשנה ובתוך גובה הקורות הראשיות. אפשר לבחור קורת משנה נמוכה יותר או קורות ראשיות גבוהות יותר`); return; }
     const x0 = o.xs[i]!, y0 = o.ys[j]!, n = c.floorParts, w = z - drop, base = `FB${o.zk[k]!}.${o.xk[i]!}.${o.yk[j]!}`, d = (x1 - x0) / n;
     if (d < 900) { b.problem('BRACING', 'החלקים של הקשירה האופקית צרים מדי. אפשר לבחור פחות חלקים'); return; }
@@ -103,33 +111,60 @@ export function skeletonBracing(b: Builder, o: Skeleton & { brace: string }, c: 
 }
 /** גבולות החלקים בקומה אחת, מלמטה למעלה, כולל הקצוות */
 export const rowsOf = (c: Bracing, z0: number, z1: number) => [z0, ...splitsOf(c.cladParts, c.cladLow, z1 - z0).map((z) => z0 + z), z1];
+/** קיר היקפי אחד: גבולות המשבצות לגובה והפטות שבו, לפני שבודקים מה סגור */
+export function wallRows(o: Skeleton, c: Bracing, dir: 'X' | 'Y', l: number): { cells: { k: number; r: number; lo: number; hi: number }[]; rows: { z: number; key: string }[]; own: boolean } {
+  const lk = (dir === 'X' ? o.yk : o.xk)[l]!, own = c.rows[`${dir}${lk}`], cells = o.zs.flatMap((z1, k) => rowsOf(c, k ? o.zs[k - 1]! : 0, z1).slice(1).map((hi, r, a) => ({ k, r, lo: r ? a[r - 1]! : k ? o.zs[k - 1]! : 0, hi }))), N = cells.length;
+  if (own) return { own: true, rows: own.map((z, i) => ({ z, key: `R${i}` })), cells: cells.map((q, m) => ({ ...q, lo: m ? snapTo(q.lo, own) : q.lo, hi: m < N - 1 ? snapTo(q.hi, own) : q.hi })) };
+  // קורה שעוברת מעל עמוד תופסת את המקום שבו הפטה נשענת עליו: הפטה יורדת אל מתחת לקורה
+  const b = sec(c.girt).b, feet = new Set(Object.values(c.gaps).flatMap((g) => { const a = g.cell.split(':'); return a[0] === dir && a[2] === lk ? [a[1]!] : []; })), low = (z: number) => { const k = o.zs.findIndex((v) => z > v - 400 && z < v + 60); if (k < 0) return z; const H = Math.max(0, ...(dir === 'X' ? o.xk : o.yk).map((n) => { const d = c.over[dir === 'X' ? floorKey(o.zk[k]!, n, lk) : floorKey(o.zk[k]!, lk, n)]; return d ? sec(d === 'X' ? o.beamX : o.beamY).h : 0; })); return H ? Math.min(z, o.zs[k]! - H - b / 2 - 35) : feet.has(o.zk[k + 1] ?? '') ? Math.min(z, o.zs[k]! - b / 2 - 35) : z; };
+  const at = cells.map((q, m) => ({ ...q, lo: m ? low(q.lo) : q.lo, hi: m < N - 1 ? low(q.hi) : q.hi }));
+  return { own: false, cells: at, rows: at.flatMap((cell, m) => divide(m ? cell.lo : 150, m === N - 1 ? low(cell.hi - 100) : cell.hi, c.girtStep).flatMap((z, j, a) => (j === a.length - 1 && m < N - 1 ? [] : [{ z, key: `${o.zk[cell.k]!}.${cell.r}.${j}` }]))) };
+}
+/** הפתחים של משבצת. פתח בחלק שאינו מחופה ממתין, ואין לו שלד */
+const gapsIn = (c: Bracing, q: Bay, z: number[]): GapList => Object.entries(c.gaps).filter(([, g]) => g.cell === q.key && z.slice(1).every((hi, r) => !!c.clad[`${q.key}:${r}`] || q.z0 + g.z >= hi || q.z0 + g.z + g.h <= z[r]!)).sort((a, b) => a[1].x - b[1].x);
 /** חיפוי קירות לפי משבצות. בהיקף: פטות על פני העמודים. בפנים: קורות רכב בין העמודים, כדי שקירות מצטלבים לא ייפגשו */
 function cladding(b: Builder, o: Skeleton & { brace: string }, c: Bracing): void {
   if (!Object.keys(c.clad).length) return; const all = bays(o), cs = sec(o.column), g = sec(c.girt), rs = sec(c.rail), R = c.cladParts, H = o.zs[o.zs.length - 1]!;
   for (const dir of ['X', 'Y'] as const) {
-    const lines = dir === 'X' ? o.ys : o.xs, along = dir === 'X' ? o.xs : o.ys, ak = dir === 'X' ? o.xk : o.yk, lk = dir === 'X' ? o.yk : o.xk, last = lines.length - 1, col = (dir === 'X' ? cs.b : cs.h) / 2, br = sec(o.brace), V = (s: number, t: number, z: number) => (dir === 'X' ? v3(s, t, z) : v3(t, s, z));
+    const lines = dir === 'X' ? o.ys : o.xs, along = dir === 'X' ? o.xs : o.ys, ak = dir === 'X' ? o.xk : o.yk, lk = dir === 'X' ? o.yk : o.xk, last = lines.length - 1, col0 = (dir === 'X' ? cs.b : cs.h) / 2, br = sec(o.brace), V = (s: number, t: number, z: number) => (dir === 'X' ? v3(s, t, z) : v3(t, s, z)), N = along.length - 1;
     lines.forEach((t, l) => {
+      // עמודים בגודל שונה באותו קיר: הפטות לפני הבולט שבהם
+      const col = o.solved ? Math.max(0, ...along.map((_, n) => { const q = dir === 'X' ? o.solved!.col(n, l) : o.solved!.col(l, n), v = q && sec(q.p); return v ? ((dir === 'X') !== !!q!.turn ? v.b : v.h) / 2 : 0; })) || col0 : col0;
       const mine = all.filter((q) => q.dir === dir && q.line === l), shut = (i: number, k: number, r: number) => { const q = mine.find((x) => x.i === i && x.k === k); return !!q && r >= 0 && r < R && !!c.clad[`${q.key}:${r}`]; }; if (!mine.some((q) => Array.from({ length: R }, (_, r) => r).some((r) => c.clad[`${q.key}:${r}`]))) return;
       const axis = dir === 'X' ? `ציר ${l + 1}` : `ציר ${l < 26 ? String.fromCharCode(65 + l) : l + 1}`;
       if (l === 0 || l === last) {
         // עמוד צר: אלכסון X בולט מפניו. הפטות עוברות לפניו, על מרווח
         const face = mine.some((q) => c.walls[q.key] === 'X') ? Math.max(col, 10 + Math.max(br.b, br.h)) : col;
-        const out = l ? 1 : -1, n = V(0, out, 0), off = t + out * (face + g.h / 2), cells = o.zs.flatMap((z1, k) => rowsOf(c, k ? o.zs[k - 1]! : 0, z1).slice(1).map((hi, r, a) => ({ k, r, lo: r ? a[r - 1]! : k ? o.zs[k - 1]! : 0, hi }))), on = (i: number, m: number) => m >= 0 && m < cells.length && i >= 0 && shut(i, cells[m]!.k, cells[m]!.r), over = Math.min(60, face - 10);
-        cells.forEach((cell, m) => divide(m ? cell.lo : 150, m === cells.length - 1 ? cell.hi - 100 : cell.hi, c.girtStep).forEach((z, j, a) => {
-          if (j === a.length - 1 && m < cells.length - 1) return; const has = (i: number) => on(i, m) || (j === 0 && m > 0 && on(i, m - 1));
-          for (let i = 0; i < along.length - 1; i++) { if (!has(i)) continue; let e = i; while (e < along.length - 1 && has(e)) e++; b.line(`G${dir}${lk[l]!}.${o.zk[cell.k]!}.${cell.r}.${j}`, 'girt', c.girt, along.slice(i, e + 1).map((s) => V(s, off, z)), n, over, ak.slice(i, e + 1)); i = e; }
-        }));
-        const pad = (dir === 'X' ? cs.h : cs.b) / 2 + g.h, s0 = along[0]! - pad, s1 = along[along.length - 1]! + pad, plane = t + out * (face + g.h), flip = (dir === 'X') === (out > 0), A = flip ? s1 : s0, E = flip ? s0 : s1, bare: Bare[] = [];
-        for (let i = 0; i < along.length - 1; i++) cells.forEach((cell, m) => { if (on(i, m)) return; const a = i ? along[i]! : s0 - 1e5, e = i < along.length - 2 ? along[i + 1]! : s1 + 1e5; bare.push({ x0: Math.min(flip ? A - e : a - A, flip ? A - a : e - A), x1: Math.max(flip ? A - e : a - A, flip ? A - a : e - A), z0: m ? cell.lo + (on(i, m - 1) ? LIP : 0) : -1e5, z1: m < cells.length - 1 ? cell.hi - (on(i, m + 1) ? LIP : 0) : 1e5 }); });
-        b.surface(`wall.${dir}${lk[l]!}`, 'wall', `קיר חוץ, ${axis}`, [V(A, plane, 0), V(E, plane, 0), V(E, plane, H), V(A, plane, H)], n, bare);
+        const out = l ? 1 : -1, n = V(0, out, 0), off = t + out * (face + g.h / 2), W = wallRows(o, c, dir, l), cells = W.cells, on = (i: number, m: number) => m >= 0 && m < cells.length && i >= 0 && i < N && shut(i, cells[m]!.k, cells[m]!.r), over = Math.min(60, face - 10), cell = (z: number) => cells.findIndex((q) => z <= q.hi), has = (i: number, z: number) => on(i, cell(z - 1)) || on(i, cell(z + 1));
+        const rows = [...W.rows]; if (W.own) cells.slice(1).forEach((q, m) => { if (!rows.some((r) => r.z === q.lo) && along.some((_, i) => on(i, m) !== on(i, m + 1))) rows.push({ z: q.lo, key: `S${m}` }); });
+        // פתחים: עמודון בציר הקורה, מהרצפה עד תחתית הקורה שמעל
+        const jp = jambFor(c.jamb, col * 2), jb = sec(jp).b, gaps = new Map(mine.map((q) => [q, gapsIn(c, q, rowsOf(c, q.z0, q.z1))] as const)), opens: Opening[] = [];
+        const nodesAt = (z: number): Node[] => along.flatMap((s, i) => { const q = mine.find((x) => x.i === i && z > x.z0 + 1 && z < x.z1 - sec(x.beam).h); return [{ s, key: ak[i]!, bay: i }, ...(q ? jambs(gaps.get(q)!, s, i, jb, q.z0) : [])]; });
+        for (const { z, key } of rows) { const nodes = nodesAt(z), edge = (q: Node) => (q.jamb ? jb / 2 : over); runsOf(nodes, (i) => has(nodes[i]!.bay, z) && !blocked(nodes[i]!, z, g.b)).forEach((r) => b.line(`G${dir}${lk[l]!}.${key}`, 'girt', c.girt, r.map((q) => V(q.s, off, z)), n, over, r.map((q) => q.key), r.some((q) => q.jamb) ? { start: edge(r[0]!), end: edge(r.at(-1)!), stock: b.stock } : undefined)); }
+        for (const [q, list] of gaps) for (const [id, v] of list) {
+          const top = q.z1 - sec(q.beam).h, [a, e] = jambs([[id, v]], along[q.i]!, q.i, jb, q.z0) as [Node, Node];
+          if (v.z + v.h > top - q.z0 - g.b - 10) { b.problem('OPENING', `פתח ב${axis}, קומה ${q.k + 1}: אין מקום למשקוף מתחת לקורה`); continue; }
+          for (const x of [a, e]) b.el(`JB${id}.${x.jamb!.side}`, 'column', jp, V(x.s, t, q.z0), V(x.s, t, top), n);
+          for (const f of frameRows(v, q.z0, rows.filter((r) => has(q.i, r.z) && r.z > q.z0 && r.z < top).map((r) => r.z), g.b)) b.line(`G${f.k}${id}`, 'girt', c.girt, [V(a.s, off, f.z), V(e.s, off, f.z)], n, jb / 2, ['0']);
+        }
+        const pad = (dir === 'X' ? cs.h : cs.b) / 2 + g.h, s0 = along[0]! - pad, s1 = along[N]! + pad, plane = t + out * (face + g.h), flip = (dir === 'X') === (out > 0), A = flip ? s1 : s0, E = flip ? s0 : s1, bare: Bare[] = [];
+        for (let i = 0; i < N; i++) cells.forEach((q, m) => { if (on(i, m)) return; const a = i ? along[i]! : s0 - 1e5, e = i < N - 1 ? along[i + 1]! : s1 + 1e5; bare.push({ x0: Math.min(flip ? A - e : a - A, flip ? A - a : e - A), x1: Math.max(flip ? A - e : a - A, flip ? A - a : e - A), z0: m ? q.lo + (on(i, m - 1) ? LIP : 0) : -1e5, z1: m < cells.length - 1 ? q.hi - (on(i, m + 1) ? LIP : 0) : 1e5 }); });
+        for (const [q, list] of gaps) for (const [id, v] of list) opens.push({ id, kind: v.kind, x: flip ? A - along[q.i]! - v.x - v.w : along[q.i]! + v.x - A, z: q.z0 + v.z, w: v.w, h: v.h });
+        b.surface(`wall.${dir}${lk[l]!}`, 'wall', `קיר חוץ, ${axis}`, [V(A, plane, 0), V(E, plane, 0), V(E, plane, H), V(A, plane, H)], n, bare, false, opens);
         return;
       }
       for (const q of mine) {
         const on = (r: number) => shut(q.i, q.k, r), rs0 = Array.from({ length: R }, (_, r) => r); if (!rs0.some(on)) continue;
         const key = q.key.replace(/:/g, '.'), top = q.z1 - q.deep, m = rowsOf(c, q.z0, q.z1).slice(1, -1).filter((z) => z < top - 400), lv = [q.z0 + 150, ...m, top - 120], row = (z: number) => m.filter((v) => v <= z).length, half = q.fc + 10, n = V(0, 1, 0), P = (s: number, z: number) => { const a = q.at(s, z); return v3(a.x + (n.x * rs.b) / 2, a.y + (n.y * rs.b) / 2, z); };
-        lv.slice(1).forEach((z, j) => divide(lv[j]!, z, c.girtStep).forEach((h, k, a) => { if ((k === a.length - 1 && j < lv.length - 2) || !(on(row(h - 1)) || on(row(h + 1)))) return; b.el(`IR${key}.${j}.${k}`, 'beam', c.rail, q.at(0, h), q.at(q.L, h)); }));
+        const gl = gapsIn(c, q, rowsOf(c, q.z0, q.z1)), nodes: Node[] = [{ s: 0, key: '0', bay: 0 }, ...jambs(gl, 0, 0, rs.b, q.z0), { s: q.L, key: '1', bay: 1 }], level: number[] = [];
+        lv.slice(1).forEach((z, j) => divide(lv[j]!, z, c.girtStep).forEach((h, k, a) => { if ((k === a.length - 1 && j < lv.length - 2) || !(on(row(h - 1)) || on(row(h + 1)))) return; level.push(h); runsOf(nodes, (i) => !blocked(nodes[i]!, h, rs.b)).forEach((r) => r.slice(1).forEach((e, i) => b.el(`IR${key}.${j}.${k}${gl.length ? `.${r[i]!.key}` : ''}`, 'beam', c.rail, q.at(r[i]!.s, h), q.at(e.s, h)))); }));
+        for (const [id, v] of gl) {
+          if (v.z + v.h > top - q.z0 - rs.b - 10) { b.problem('OPENING', `פתח ב${axis}, קומה ${q.k + 1}: אין מקום למשקוף מתחת לקורה`); continue; }
+          const [a, e] = nodes.filter((x) => x.jamb?.id === id) as [Node, Node]; for (const x of [a, e]) b.el(`JB${id}.${x.jamb!.side}`, 'column', c.rail, q.at(x.s, q.z0), q.at(x.s, q.z1 - sec(q.beam).h), n);
+          for (const f of frameRows(v, q.z0, level, rs.b)) b.el(`G${f.k}${id}`, 'beam', c.rail, q.at(a.s, f.z), q.at(e.s, f.z));
+        }
         const [A, E] = dir === 'X' ? [q.L - half, half] : [half, q.L - half];
-        b.surface(`in.${key}`, 'inner', `קיר פנימי, ${axis}, מפתח ${q.i + 1}, קומה ${q.k + 1}`, [P(A, q.z0), P(E, q.z0), P(E, top - 15), P(A, top - 15)], n, Array.from({ length: m.length + 1 }, (_, r) => r).filter((r) => !on(r)).map((r) => ({ x0: -1e5, x1: 1e5, z0: r ? m[r - 1]! - q.z0 + (on(r - 1) ? LIP : 0) : -1e5, z1: r < m.length ? m[r]! - q.z0 - (on(r + 1) ? LIP : 0) : 1e5 })));
+        b.surface(`in.${key}`, 'inner', `קיר פנימי, ${axis}, מפתח ${q.i + 1}, קומה ${q.k + 1}`, [P(A, q.z0), P(E, q.z0), P(E, top - 15), P(A, top - 15)], n, Array.from({ length: m.length + 1 }, (_, r) => r).filter((r) => !on(r)).map((r) => ({ x0: -1e5, x1: 1e5, z0: r ? m[r - 1]! - q.z0 + (on(r - 1) ? LIP : 0) : -1e5, z1: r < m.length ? m[r]! - q.z0 - (on(r + 1) ? LIP : 0) : 1e5 })), false, gl.map(([id, v]) => ({ id, kind: v.kind, x: dir === 'X' ? A - v.x - v.w : v.x - A, z: v.z, w: v.w, h: v.h })));
       }
     });
   }

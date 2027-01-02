@@ -83,6 +83,18 @@ export function proposal(o:StructObj,h:Handle18,v:number,op:string,side:number,s
    if(op==='split'){const x=swap(from,mid,bayKey(from,ids[i+1]!));if(x){delete rec[k];rec[x]=true;rec[swap(from,mid,bayKey(ids[i+1]!,mid))!]=true}}
    else{const x=op==='merge'?swap(from,mid,bayKey(from,end)):null;if(x||swap(from,mid,'')||(end&&swap(mid,end,''))||k.startsWith('T:'+mid+':'))delete rec[k];if(x)rec[x]=true}
   }
+  // פתחים: נשארים במקומם במבנה, ולכן עוברים למפתח שבו הם נמצאים
+  const half=h.value/2
+  for(const [id,g] of Object.entries(cfg.gaps)){
+   const tail=(a:string,b:string)=>g.cell.endsWith(':'+bayKey(a,b)),pre=g.cell.split(':').slice(0,-2).join(':')
+   if(g.cell.startsWith('T:')){if(op!=='split'&&g.cell.startsWith('T:'+mid+':'))delete cfg.gaps[id];continue}
+   if(op==='split'&&tail(from,mid)){
+    if(g.x<half&&g.x+g.w>half)throw Error('יש פתח במקום הציר החדש. מזיזים או מסירים אותו קודם')
+    cfg.gaps[id]={...g,cell:pre+':'+(g.x<half?bayKey(from,ids[i+1]!):bayKey(ids[i+1]!,mid)),x:g.x<half?g.x:g.x-half}
+   }else if(op==='merge'&&tail(from,mid))cfg.gaps[id]={...g,cell:pre+':'+bayKey(from,end)}
+   else if(op==='merge'&&tail(mid,end))cfg.gaps[id]={...g,cell:pre+':'+bayKey(from,end),x:g.x+r.spans('bays')[i]!}
+   else if(op==='drop'&&tail(from,mid))delete cfg.gaps[id]
+  }
   if(op!=='split')delete cfg.roofTrusses[mid]
   next=keepIds(o,{...o,params:{...o.params,bays,layout:JSON.stringify(cfg)},axes:{...o.axes,bays:{ids,next:axis.next+(op==='split'?1:0)}}},stock)
  }else if(h.key==='span'&&r.num('nspan')>1){

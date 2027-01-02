@@ -25,8 +25,8 @@ type Shape = AnalysisModel['shapes'][number];
  * כל הצירופים הנדרשים, לפי העומסים וצורת הגג. null: אי אפשר לקבוע רשימה.
  * המנוע בונה את הצירופים בעצמו ומשווה לרשימה הזו. פער עוצר את ההרצה.
  */
-export function plan(a: Design['actions'], f: Design['factors'], shapes: Shape[], noWind: string[], bases = false, lines = false): Combo[] | null {
-  const G = f.Gsup, Q = f.Q, out: Combo[] = [], live = [...(a.live ? ['Q'] : []), ...(a.snow ? ['S'] : [])], wind: string[] = [];
+export function plan(a: Design['actions'], f: Design['factors'], shapes: Shape[], noWind: string[], bases = false, lines = false, psi?: number): Combo[] | null {
+  const G = f.Gsup, Q = f.Q, out: Combo[] = [], floor = psi !== undefined, live = [...(floor ? ['P'] : []), ...(a.live ? ['Q'] : []), ...(a.snow ? ['S'] : [])], with_ = (k: string): Record<string, number> => (!floor ? {} : { ...(k !== 'P' ? { P: Q * psi } : {}), ...(k !== 'S' && a.snow ? { S: Q * f.psiS } : {}) }), wind: string[] = [];
   if (a.wind) {
     if (!shapes.length || noWind.length || shapes.some((s) => !(s.slope >= 0 && s.slope <= (s.canopy ? 30 : 45)))) return null;
     // מספר מערכי הסימנים בגג: EN 1991-1-4 טבלאות 7.2 ו-7.4. נבדק מול הספרייה ב-engine/tests
@@ -42,8 +42,8 @@ export function plan(a: Design['actions'], f: Design['factors'], shapes: Shape[]
   wind.push(...wind.filter((w) => /[ps]$/.test(w)).map((w) => `${w}l`));
   let n = 0; const still = (factors: Combo['factors']) => { n++; for (const d of ['X+', 'X−', 'Y+', 'Y−']) out.push({ id: `U${n}${d}`, kind: 'uls', factors }); }, part = (w: string): Pick<Combo, 'only'> => (w[0] !== 'W' ? {} : w.endsWith('c') ? { only: 'purlin' } : w.endsWith('l') ? { only: 'clad' } : {}), blow = (factors: Combo['factors'], w: string) => out.push({ id: `U${++n}`, kind: 'uls', factors, ...part(w) });
   if (!live.length && !wind.length) still({ G });
-  for (const k of live) still({ G, [k]: Q });
-  for (const w of wind) { blow({ G: f.Ginf, [w]: Q }, w); blow({ G, [w]: Q, ...(a.snow ? { S: Q * f.psiS } : {}) }, w); if (a.snow) blow({ G, S: Q, [w]: Q * f.psiW }, w); }
+  for (const k of live) still({ G, [k]: Q, ...with_(k) });
+  for (const w of wind) { blow({ G: f.Ginf, [w]: Q }, w); blow({ G, [w]: Q, ...(a.snow ? { S: Q * f.psiS } : {}), ...(floor ? { P: Q * psi } : {}) }, w); if (a.snow) blow({ G, S: Q, [w]: Q * f.psiW, ...(floor ? { P: Q * psi } : {}) }, w); if (floor) blow({ G, P: Q, [w]: Q * f.psiW, ...(a.snow ? { S: Q * f.psiS } : {}) }, w); }
   [...live, ...wind].forEach((k, i) => out.push({ id: `S${i + 1}`, kind: 'sls', factors: { G: 1, [k]: 1 }, ...part(k) }));
   // הבסיס בין פרק לקפיץ: כל צירוף של השלד נבדק בשני הקצוות. אחרי כל האחרים, כדי ששמות הצירופים לא ישתנו
   if (bases) out.push(...out.filter((c) => c.kind === 'uls' && !c.only).map((c): Combo => ({ ...c, id: c.id.replace(/^U\d+/, '$&r'), base: true })));

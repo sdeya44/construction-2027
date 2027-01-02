@@ -17,6 +17,7 @@ import { openLibrary } from './panels/LibraryView';
 import { startDraw } from './panels/ModelPanel';
 import { look } from './sizing';
 import { enter, ENVS } from './shell/environments';
+import { canStage, goStage, startStages } from './stages';
 import { startMarking, toolsOf } from './marking';
 import { keyFor } from './shell/keys';
 import { toggleFocus, toggleQuad } from './shell/layout';
@@ -42,6 +43,8 @@ const ROLES: Role[] = ['column', 'beam', 'rafter', 'purlin', 'girt', 'brace', 'p
 
 export function commands(file: { save: (as?: boolean) => void; open: () => void; fresh: () => void }): Command[] {
   const c: Command[] = [], add = (topic: Topic, id: string, name: string, run: () => void, more: Partial<Command> = {}) => { const keys = keyFor(id); c.push({ id, name, topic, run, ...more, ...(keys ? { keys } : {}) }); };
+  add('בנייה', 'build', 'הקמת מבנה לפי שלבים', () => { const o = get().p.objects.find((x) => x.id === get().ui.objId && canStage(x)) ?? get().p.objects.find(canStage); if (o) goStage(get().ui.stage?.id ?? 'axes', o.id); else startStages(); }, { top: true, words: 'אשף צירים עמודים קורות רצפה שלד חדש הקמה' });
+  add('בנייה', 'build-new', 'מבנה חדש לפי שלבים', startStages, { words: 'אשף צירים ריק' });
   add('בנייה', 'gallery', 'הוספת סככה או מבנה', () => setUi({ ws: 'model', dialog: 'gallery' }), { top: true, words: 'מבנה חדש בניין מדרגות מעקה מסבך' });
   add('בנייה', 'object', 'מידות המבנה', () => { goto('model'); select([], obj()!.id); }, { top: true, off: noObj, words: 'מפתח גובה שיפוע אורך סככה ציר' });
   add('בנייה', 'mark', 'סימון חיזוקים על המודל', () => startMarking(), { top: true, off: () => (toolsOf(get().p).length ? null : 'קודם מוסיפים סככה, בניין קומות או עמודים וקורות'), words: 'אלכסון קשירה אגד B מסבך פינה גג ייצוב משבצות' });

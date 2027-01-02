@@ -95,7 +95,7 @@ def canopy_load(M, s, q, axis, sign, sides, up, local):
     def put(e, w):
         W[e] = W.get(e, 0) + w * q * 1e-3
     for a in M['areas']:
-        if a['object'] != s['object']:
+        if a['object'] != s['object'] or a['kind'] == 'floor':
             continue
         n, p0, p1 = np.array(a['n'], float), np.array(a['from'], float), np.array(a['to'], float)
         if a['kind'] == 'wall':

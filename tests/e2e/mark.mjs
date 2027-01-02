@@ -28,7 +28,7 @@ await pg.getByRole('button', { name: /^ניקוי/ }).first().waitFor(); await t
 await pg.keyboard.press('Escape'); ok(await pg.locator('.mk30').count() === 0, 'Esc מסיים את הסימון'); await pg.locator('.actbar').getByRole('button', { name: 'ביטול', exact: true }).click(); await idle();
 } else {
 await gen(0);
-await pg.getByRole('button', { name: 'פקודה: סימון חיזוקים על המודל' }).click(); await idle(); ok(await pg.getByRole('radio').count() === 9, 'בסככה תשעה כלים, מהסרגל');
+await pg.getByRole('button', { name: 'פקודה: סימון חיזוקים על המודל' }).click(); await idle(); ok(await pg.getByRole('radio').count() === 13, 'בסככה 13 כלים, מהסרגל');
 await pg.getByRole('button', { name: /^ניקוי/ }).click(); await idle(); await tool('אגד B'); await pg.locator('.panel label', { hasText: 'לסמן גם בצד שממול' }).click(); ok(!!(await hit(/^קיר .*מוסיפה אגד B/)) && /מסומנים 2 מתוך/.test(await on()), 'אגד B בלחיצה, גם בקיר שממול');
 await tool('קורת המשך'); ok(!!(await hit(/מוסיפה קורת המשך/)) && /מסומנים 2 מתוך/.test(await on()), 'קורת המשך במפתח אחר'); await shot('m3');
 await tool('קשירת גג'); const r = await hit(/^גג.*לחיצה מוסיפה/); ok(!!r, `קשירת גג בלחיצה: ${r.split('.')[0]}`); await shot('m4');

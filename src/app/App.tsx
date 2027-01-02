@@ -34,6 +34,8 @@ import { PlateEditor } from './panels/PlateEditor';
 import { MakePanel } from './panels/MakePanel';
 import { MarkPanel } from './panels/MarkPanel';
 import { marking } from './marking';
+import { stageObj } from './stages';
+import { BuildPanel, StageBar } from './panels/BuildPanel';
 import { ModelPanel, startDraw } from './panels/ModelPanel';
 import { newProject } from '../model/defaults';
 import { effectiveGrid } from '../model/grid';
@@ -92,6 +94,7 @@ export function App() {
   const empty = ready && !m.elems.length && !s.busy && !ui.tool && !p.objects.length && !p.elements.length, errs = useMemo(() => problemCount(s), [s.p, s.m, s.env, s.busy, s.failed]);
   const flow = useMemo(() => steps(s), [s.p, s.m, s.env, s.busy, s.failed, ui.ws]);
   // כלי המידול פועלים כשיש מודל על המסך. בלי מודל מוצגים כלי הציור הבסיסיים
+  const staged = !!stageObj(p, ui.stage?.obj) && !ui.lib && ['model', 'joints', 'analysis', 'check', 'envelope'].includes(ui.ws);
   const canBrowse = ui.ws === 'model' && !!m.elems.length && !ui.lib,
     // חלון המודל זהה בכל הסביבות: אותם מבטים, אותה קובייה ואותן מידות
     three = !!m.elems.length && !ui.lib && !ui.jointId && ui.ws !== 'sheets', views = lay.quad && three && !lay.focus, was = useRef(views);
@@ -107,7 +110,7 @@ export function App() {
     <Header errs={errs} flow={flow.state} /><ActionBar file={file} flow={flow.state} errs={errs} />
     <main className={`${tree ? 'has-tree' : ''} ${ctx ? 'has-ctx' : ''}`} style={{ '--w': `${lay.width}px` } as CSSProperties}>
       <ProjectTree open={tree} />
-      <div className="board19" data-quad={views}><div className="stage"><Viewport readOnly={false} /><button type="button" className="fold" onClick={toggleCtx} aria-expanded={ctx} aria-label={ctx ? 'הסתרת החלונית' : 'הצגת החלונית'} title={ctx ? 'הסתרת החלונית' : 'הצגת החלונית'}><i className={ctx ? 'chev' : 'chev r'} /></button>
+      <div className="board19" data-quad={views} data-stage={staged || undefined}>{staged && <StageBar />}<div className="stage"><Viewport readOnly={false} /><button type="button" className="fold" onClick={toggleCtx} aria-expanded={ctx} aria-label={ctx ? 'הסתרת החלונית' : 'הצגת החלונית'} title={ctx ? 'הסתרת החלונית' : 'הצגת החלונית'}><i className={ctx ? 'chev' : 'chev r'} /></button>
         {ui.ws === 'joints' && ui.return23 && m.elems.some((e) => e.id === ui.return23) && <button type="button" className="back23" onClick={() => { const id = ui.return23!; goto('model'); setUi({ sel: [id], objId: null, inspect23: 'links' }); }}>חזרה לאלמנט ↩</button>}
         <ViewBar />
         {three && <button type="button" className="quad19" aria-pressed={views} title={keyFor('quad')} onClick={toggleQuad}><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden><rect x="2" y="2" width="16" height="16" rx="2" /><path d="M2 12h16M7 12v6m6-6v6" /></svg>{views ? 'מבט יחיד' : '4 מבטים'}</button>}
@@ -122,7 +125,7 @@ export function App() {
       </div>
       {views && <div className="sub19"><Split19 /><Views19 /></div>}
       </div>
-      {ctx && <div className="side"><Resizer label="רוחב החלונית" value={lay.width} min={CTX_MIN} max={CTX_MAX} onChange={(w) => setLayout({ width: w })} onReset={() => setLayout({ width: CTX_MIN })} />{(ui.ws === 'analysis' || ui.ws === 'check') && <p className="pre"><CadIcon name="review" size={15} />טרום-תכן – לאשר מול מהנדס</p>}<aside className="panel" key={ui.ws} aria-label="הגדרות">{ui.ws === 'model' ? (marking(ui) ? <MarkPanel u={marking(ui)!} /> : <ModelPanel />) : ui.ws === 'joints' ? <JointPanel /> : ui.ws === 'analysis' ? <AnalysisPanel /> : ui.ws === 'envelope' ? <EnvelopePanel /> : ui.ws === 'check' ? <CheckPanel /> : ui.ws === 'sheets' ? <SheetsPanel /> : <MakePanel />}</aside>{!empty && flow.next && <div className="next" role="status"><small>הצעד הבא</small><p>{flow.next.text}</p>{flow.next.label && <Btn small kind="main" onClick={flow.next.go}>{flow.next.label}</Btn>}</div>}</div>}
+      {ctx && <div className="side"><Resizer label="רוחב החלונית" value={lay.width} min={CTX_MIN} max={CTX_MAX} onChange={(w) => setLayout({ width: w })} onReset={() => setLayout({ width: CTX_MIN })} />{(ui.ws === 'analysis' || ui.ws === 'check') && <p className="pre"><CadIcon name="review" size={15} />טרום-תכן – לאשר מול מהנדס</p>}<aside className="panel" key={ui.ws} aria-label="הגדרות">{ui.ws === 'model' ? (staged && !ui.sel.length && !ui.objId ? <BuildPanel /> : marking(ui) ? <MarkPanel u={marking(ui)!} /> : <ModelPanel />) : ui.ws === 'joints' ? <JointPanel /> : ui.ws === 'analysis' ? <AnalysisPanel /> : ui.ws === 'envelope' ? <EnvelopePanel /> : ui.ws === 'check' ? <CheckPanel /> : ui.ws === 'sheets' ? <SheetsPanel /> : <MakePanel />}</aside>{!empty && !staged && flow.next && <div className="next" role="status"><small>הצעד הבא</small><p>{flow.next.text}</p>{flow.next.label && <Btn small kind="main" onClick={flow.next.go}>{flow.next.label}</Btn>}</div>}</div>}
       {ui.ws === 'joints' && ui.lib && <LibraryView v={ui.lib} />}
     </main>
     <StatusBar file={file} canBrowse={canBrowse} />

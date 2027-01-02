@@ -94,7 +94,7 @@ def wind_cases(M, q, cpi):
     מבנה סגור: כל מערך סימנים בגג, p ו-s: לחץ פנימי גבוה ונמוך. גג פתוח: n לפי cf, ו-c לחץ מקומי לפטות.
     כשיש במודל גם מבנה סגור וגם פתוח, הרוח נושבת על שניהם יחד: בכל מצב של האחד, השני מקבל אחד מהמצבים שלו."""
     shapes, opened = {}, [s for s in M['shapes'] if s.get('canopy')]
-    areas = [a for a in M['areas'] if a['object'] in {s['object'] for s in M['shapes'] if not s.get('canopy')}]
+    areas = [a for a in M['areas'] if a['kind'] != 'floor' and a['object'] in {s['object'] for s in M['shapes'] if not s.get('canopy')}]
     for s in M['shapes']:
         if s.get('canopy'):
             continue
@@ -224,13 +224,28 @@ def build(M):
     cases = {'G': {}, 'Q': {}, 'S': {}}
     for e in M['elements']:
         cases['G'][e['id']] = np.array([0, 0, -M['sections'][e['profile']]['A'] * STEEL])
+    psi = (M.get('floors') or {}).get('psi')
+    floors = [a for a in M['areas'] if a['kind'] == 'floor']
+    if floors:
+        if isinstance(psi, bool) or not isinstance(psi, (int, float)) or not 0 <= psi <= 1:
+            raise LoadError('מקדם חסר או לא תקין: psiP')
+        for a in floors:
+            if any(isinstance(a.get(k), bool) or not isinstance(a.get(k), (int, float)) or not 0 <= a[k] <= 100 for k in 'gq'):
+                raise LoadError('עומס רצפה חסר או לא תקין')
+        cases['P'] = {}
     for a in M['areas']:
         w = a['width']
+        if a['kind'] == 'floor':
+            cases['G'][a['element']] = cases['G'][a['element']] + np.array([0, 0, -a['g'] * 1e-3 * w])
+            cases['P'][a['element']] = cases['P'].get(a['element'], 0) + np.array([0, 0, -a['q'] * 1e-3 * w])
+            continue
         cases['G'][a['element']] = cases['G'][a['element']] + np.array([0, 0, -A['dead'] * 1e-3 * w])
         if a['kind'] == 'roof':
             for c, v in (('Q', A['live']), ('S', g['mu1'] * A['snow'])):  # μ1 לשיפוע עד 30°
                 cases[c][a['element']] = cases[c].get(a['element'], 0) + np.array([0, 0, -v * 1e-3 * w * a['n'][2]])
     facts = [f'חיפוי {A["dead"]} kN/m² לשטח המשטח, שימושי בגג {A["live"]} ושלג {A["snow"]} kN/m² לשטח אופקי']
+    if floors:
+        facts.append('רצפות: ' + ', '.join(f'קבוע {num(g0)} ושימושי {num(q0)} kN/m²' for g0, q0 in sorted({(a['g'], a['q']) for a in floors})) + ', בנוסף למשקל הקורות')
     notes, label = [], {}
     if A['snow'] and any(s['slope'] > 30 for s in M['shapes']):
         raise LoadError('שלג על גג תלול מ-30° אינו נתמך')
@@ -272,7 +287,8 @@ def build(M):
             notes += ['גג פתוח: הלחץ המקומי cp,net ניתן לפטות בלבד, על סמכים קבועים. השלד, הקשירות והבסיסים לפי הכוח הכולל cf', 'רוח על השלד החשוף: בלי הסתרה בין מסגרות ובלי הפחתה לקצה חופשי. רוח על הפטות עצמן, מתחת לחיפוי, לא נכללה', 'גובה הייחוס הוא הרכס. באיור 7.17 הוא השפה, ולכן הלחץ כאן מעט גבוה יותר']
     C = {}
     G, Q, Qs, Qw = num(g['Gsup']), num(g['Q']), g['Q'] * g['psiS'], g['Q'] * g['psiW']
-    live = [(k, t) for k, t, v in (('Q', 'שימושי', A['live']), ('S', 'שלג', A['snow'])) if v]
+    hasP = any(a['q'] for a in floors)
+    live = [(k, t) for k, t, v in (('P', 'שימושי ברצפות', hasP), ('Q', 'שימושי', A['live']), ('S', 'שלג', A['snow'])) if v]
 
     def put(name, kind, f, text, wind=None, only=None, base=False):
         C[name] = dict(kind=kind, factors=f, text=text, wind=wind, only=only, base=base)
@@ -282,11 +298,15 @@ def build(M):
         n = 1
     for k, t in live:
         n += 1
-        put(f'U{n}', 'uls', {'G': g['Gsup'], k: g['Q']}, f'{G}G + {Q} {t}')
+        more = {**({'P': g['Q'] * psi} if k != 'P' else {}), **({'S': Qs} if k != 'S' and A['snow'] else {})} if hasP else {}
+        put(f'U{n}', 'uls', {'G': g['Gsup'], k: g['Q'], **more}, f'{G}G + {Q} {t}' + ''.join(f' + {num(v)}{"S" if c == "S" else " שימושי ברצפות"}' for c, v in more.items()))
     for w, l in label.items():
         fs = [({'G': g['Ginf'], w: g['Q']}, f'{num(g["Ginf"])}G + {Q}W'), ({'G': g['Gsup'], w: g['Q'], **({'S': Qs} if A['snow'] else {})}, f'{G}G + {Q}W' + (f' + {num(Qs)}S' if A['snow'] else ''))]
         if A['snow']:
             fs.append(({'G': g['Gsup'], 'S': g['Q'], w: Qw}, f'{G}G + {Q}S + {num(Qw)}W'))
+        if hasP:
+            fs = [fs[0]] + [({**f, 'P': g['Q'] * psi}, t + f' + {num(g["Q"] * psi)} שימושי ברצפות') for f, t in fs[1:]]
+            fs.append(({'G': g['Gsup'], 'P': g['Q'], w: Qw, **({'S': Qs} if A['snow'] else {})}, f'{G}G + {Q} שימושי ברצפות + {num(Qw)}W' + (f' + {num(Qs)}S' if A['snow'] else '')))
         for f, t in fs:
             n += 1
             put(f'U{n}', 'uls', f, f'{t}. {l["text"]}', (l['axis'], l['sign']), l.get('only'))

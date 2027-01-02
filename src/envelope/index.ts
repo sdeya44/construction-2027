@@ -40,7 +40,7 @@ function surface(s: Surface, p: Project): CladSurface {
   const set = p.surfaces[s.id] ?? {}, sys = systemOf(set.system), O = s.q[0]!, X = norm(sub(s.q[1]!, O)), Y = norm(cross(s.n, X)), flip = dot(sub(s.q[s.q.length - 1]!, O), Y) < 0;
   const Yy = flip ? scale(Y, -1) : Y, poly = s.q.map((q): P2 => { const r = sub(q, O); return [dot(r, X), dot(r, Yy)]; });
   const xs = poly.map((q) => q[0]), ys = poly.map((q) => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-  const on = (set.on ?? s.kind !== 'floor') && !s.off, parts = pieces(poly, s.bare), openings = s.kind === 'wall' || s.kind === 'inner' ? set.openings ?? [] : [];
+  const on = (set.on ?? s.kind !== 'floor') && !s.off, parts = pieces(poly, s.bare), openings = s.kind === 'wall' || s.kind === 'inner' ? [...(set.openings ?? []), ...(s.openings ?? [])] : [];
   const sheets: SheetPiece[] = [];
   const at = (q: P2) => add(O, add(scale(X, q[0]), scale(Yy, q[1])));
   let i = -1;

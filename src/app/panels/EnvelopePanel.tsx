@@ -1,3 +1,5 @@
+import { startMarking } from '../marking';
+import { marksFor } from '../../structures/spots';
 import { PanelHead } from '../ui/inspector';
 import { CLAD_COLORS, SYSTEMS, flatWidth, type CladSurface } from '../../envelope';
 import type { GutterSettings, Opening } from '../../model/types';
@@ -9,12 +11,12 @@ import { he, mtr } from '../ui/text';
 
 const KIND = { roof: 'גגות', wall: 'קירות', inner: 'קירות פנימיים', floor: 'רצפות' } as const;
 export function EnvelopePanel() {
-  const env = useStore((s) => s.env), ui = useStore((s) => s.ui), c = env.surfaces.find((x) => x.s.id === ui.surfaceId);
+  const env = useStore((s) => s.env), ui = useStore((s) => s.ui), p = useStore((s) => s.p), c = env.surfaces.find((x) => x.s.id === ui.surfaceId);
   if (c) return <SurfacePanel c={c} key={c.s.id} />;
   const outer = env.surfaces.filter((x) => x.s.kind !== 'inner'), on = env.surfaces.filter((x) => x.on), sum = (k: string) => on.filter((x) => x.s.kind === k).reduce((a, x) => a + x.net, 0) / 1e6;
   return <>
     <PanelHead icon="wind" title="מעטפת וניקוז" sub={env.surfaces.length ? `${he(sum('roof'))} מ"ר גג, ${he(sum('wall'))} מ"ר קירות` : 'המעטפת נוצרת ממבנים עם גג או קירות, כמו סככה או בניין.'} />
-    {outer.length > 0 && outer.length <= 16 && <Net l={outer} />}
+    {outer.length > 0 && outer.length <= 16 && <Net l={outer} />}{p.objects.some((o) => marksFor(o.gen).includes('door')) && <div className="row2"><Btn small onClick={() => startMarking('clad')}>סימון חיפוי על המודל</Btn><Btn small onClick={() => startMarking('door')}>דלתות וחלונות על המודל</Btn></div>}
     {(['roof', 'wall', 'inner', 'floor'] as const).map((k) => { const l = env.surfaces.filter((x) => x.s.kind === k); if (!l.length) return null; const ids = l.map((x) => x.s.id), all = l.every((x) => x.on), sys = l.every((x) => x.sys.key === l[0]!.sys.key) ? l[0]!.sys.key : ''; return <Section key={k} title={KIND[k]} extra={<button type="button" className="lnk" onClick={() => A.patchSurface(ids, { on: !all })}>{all ? 'הסרת הכול' : 'חיפוי הכול'}</button>}>
       {k !== 'floor' && <Select label="מערכת" value={sys} options={[...(sys ? [] : [{ v: '', label: 'שונות' }]), ...SYSTEMS.map((x) => ({ v: x.key, label: x.name }))]} onChange={(v) => v && A.patchSurface(ids, { system: v })} />}
       <ul className="list">{l.map((x) => <li key={x.s.id} className="with-c"><button type="button" onClick={() => setUi({ surfaceId: x.s.id })}><i className="sw" style={{ background: x.on ? CLAD_COLORS.find((q) => q.key === x.color)?.hex : 'transparent' }} /><b>{x.s.name}</b><small>{he(x.net / 1e6, 1)} מ"ר{x.openings.length ? `, ${x.openings.length} פתחים` : ''}</small></button><Check label="" value={x.on} onChange={(v) => A.patchSurface([x.s.id], { on: v })} /></li>)}</ul></Section>; })}

@@ -8,6 +8,7 @@ import { jointName, type JointState } from '../../connect/engine';
 import { BOLT_SIZES } from '../../connect/builder';
 import { casesOf, typeFixity } from '../../connect/forces';
 import { partRows } from '../../connect/parts';
+import { WhoContinues } from './WhoContinues';
 import { FAMILY_NAME, typesFor } from '../../connect/registry';
 import { TEMPLATES } from '../../connect/templates';
 import { sheetSet } from '../../drawing/set';
@@ -72,6 +73,7 @@ function Studio({ raw }: { raw: JointState }) {
     <Stage self={null} joints={[j]} />
     {making && <Making j={j} sim={sim} before={making.before} />}
     <Verdict j={j} trial={trial} />
+    <WhoContinues j={j} />
     <div className="cs-entry"><button className="cs-entry-main" disabled={busy} onClick={()=>openConnectionEditor(j.id)}><b>מחולל מחברים</b><span>עריכה, אילוצים, התאמה חכמה ובדיקה בטיוטה אחת</span></button><button onClick={()=>openLibrary(j.id)}><b>ספריית מחברים</b><span>בחר תבנית אחרת לצומת</span></button><button onClick={()=>setUi({jointId:null,partId:null})}><b>ניהול מחברים</b><span>חזרה לכל הצמתים</span></button></div>
     <Seg label="מידע על המחבר" value={tab==='comps'?'detail':tab} onChange={setTab} options={[{ v: 'detail', label: 'פרט' }, { v: 'loads', label: 'חוזק' }, { v: 'compare', label: 'השוואה' }, { v: 'apply', label: 'החלה' }]} />
     {j.problems.length > 0 && <div className="alert bad" role="alert"><b>הפרט אינו תקין</b>{j.problems.slice(0, 5).map((t) => <p key={t}>{t}</p>)}</div>}

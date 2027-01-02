@@ -15,6 +15,7 @@ import { add, dist, dot, norm, scale, sub, type Vec3 } from '../core/vec';
 import { frameKey, parseForces } from '../connect/forces';
 import type { BucklingInput, Twin, ConnChoice, ConnParams, BoltEdit, Elem, Family, Fixity, IssueFix, JointComp, LibraryItem, ParamBound, ParamLink, PlateEdit, Project, Role, Steel, StructObj, SurfaceSetting } from '../model/types';
 import { buildStructure, defaultParams, generatorOf, keepIds } from '../structures';
+import { regridded } from '../structures/spots';
 import { addFirst, axisIds, dropFirst, reconcile } from '../structures/axes';
 import { Reader } from '../structures/kit';
 import { addShared, dropShared, validDefinition } from './library';
@@ -39,7 +40,7 @@ export const patchObj = (id: string, f: Partial<StructObj>, key = '') => commit(
 export const withParam = (o: StructObj, k: string, v: number | string | boolean | number[], stock?: number): StructObj => {
   const n = { ...o, params: { ...o.params, [k]: v } }; if (!Array.isArray(v)) return keepIds(o, n, stock);
   const rd = (x: StructObj) => new Reader(x, generatorOf(o.gen).params).spans(k), old = rd(o), now = rd(n);
-  return keepIds(o, { ...n, axes: { ...o.axes, [k]: reconcile(axisIds(o, k, old.length), old, now) } }, stock);
+  return keepIds(o, regridded(o, { ...n, axes: { ...o.axes, [k]: reconcile(axisIds(o, k, old.length), old, now) } }), stock);
 };
 /** כמה הגדרות יושבות על אלמנטים שהיו במבנה ונעלמו בשינוי */
 function lostSettings(p: Project, old: StructObj, now: StructObj): number {
@@ -60,7 +61,7 @@ export function shiftFirst(o: StructObj, k: string, add: boolean, stock?: number
   const s = new Reader(o, generatorOf(o.gen).params).spans(k), a = axisIds(o, k, s.length); if (!add && s.length < 2) return o;
   const w = s[0]! * (add ? -1 : 1), r = (o.rot * Math.PI) / 180, d = k === 'bx' ? { x: Math.cos(r), y: Math.sin(r) } : { x: -Math.sin(r), y: Math.cos(r) }, up = k === 'levels' || k === 'panels';
   if (up) return o;
-  return keepIds(o, { ...o, origin: { ...o.origin, x: o.origin.x + w * d.x, y: o.origin.y + w * d.y }, params: { ...o.params, [k]: add ? [s[0]!, ...s] : s.slice(1) }, axes: { ...o.axes, [k]: add ? addFirst(a) : dropFirst(a) } }, stock);
+  return keepIds(o, regridded(o, { ...o, origin: { ...o.origin, x: o.origin.x + w * d.x, y: o.origin.y + w * d.y }, params: { ...o.params, [k]: add ? [s[0]!, ...s] : s.slice(1) }, axes: { ...o.axes, [k]: add ? addFirst(a) : dropFirst(a) } }), stock);
 }
 /** אורך מוט הגלם קובע איפה קווים מתחלקים ליחידות, ולכן גם כאן הזהויות מותאמות */
 export const setStock = (lengths: number[]) => commit((p) => { const stockLength = Math.max(...lengths); return { ...p, settings: { ...p.settings, stockLengths: lengths, stockLength }, objects: p.objects.map((o) => keepIds(o, o, p.settings.stockLength, stockLength)) }; });

@@ -157,6 +157,8 @@ function seats(e: Info, near: Info[], put: (s: Site) => void): void {
     if (Math.abs(dot(e.ex, q.ex)) > 0.85) continue;
     const g = sub(c.p, c.q), gd = Math.hypot(g.x, g.y, g.z);
     if (gd < 1 || gd > halfExtent(q.m, norm(g)) + halfExtent(e.m, norm(g)) + 25) continue;
+    // פטה שעוברת כולה מעבר לקצה העמוד אינה נשענת עליו, למשל מתחת לעמודון של פתח בקומה עליונה
+    if (e.role === 'girt' && Math.abs(dot(g, q.ex)) > halfExtent(e.m, q.ex) + 1) continue;
     if (seen.some((s) => dist(s, c.p) < 250)) continue;
     seen.push(c.p); e.n++; q.n++;
     // פטה מפוצלת: שתי היחידות נפגשות מעל הנושא ומקבלות תושבת אחת
