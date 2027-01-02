@@ -28,13 +28,13 @@ function Done({ r, same }: { r: Outcome; same: boolean }) {
     {!r.ok && !r.why && !r.frame.length && <ul className="dots">{l.members.length > 0 && <li>{count(l.members.length, 'אלמנט אחד', 'אלמנטים')} בלי פרופיל מתאים באותה סדרה</li>}{l.service > 0 && <li>{count(l.service, 'חריגה אחת', 'חריגות')} משקיעה או היסט</li>}{l.joints.length > 0 && <li>{count(l.joints.length, 'מחבר אחד', 'מחברים')} בלי פרט שעומד</li>}</ul>}
     {why.length > 0 && <table><thead><tr><th>מה נכשל</th><th>כמות</th><th>ניצול</th></tr></thead><tbody>{why.slice(0, 8).map((x) => <tr key={x.label + x.why}><td><Btn small kind="ghost" title="סימון במודל" onClick={() => select(x.elems)}><bdi>{x.label}</bdi></Btn>{x.why && <><br /><small>{x.why}</small></>}</td><td>{x.n}</td><td>{Number.isFinite(x.util) && x.util > 0 ? `${Math.round(x.util * 100)}%` : ''}</td></tr>)}</tbody></table>}
     {why.length > 8 && <p className="note">ועוד {why.length - 8} קבוצות, ברשימת הבעיות.</p>}
-    {same && w.plans.length > 0 && <Plans l={w.plans} />}
+    {same && w.plans.length > 0 && <Plans key={w.plans.map((x) => x.id).join()} l={w.plans} />}
     <div className="chips">{l.members.length > 0 && <Btn small onClick={() => select(l.members)}>סימון האלמנטים</Btn>}{l.joints.length + frame > 0 && <Btn small onClick={() => goto('check')}>לרשימת הבעיות</Btn>}{w.before && same && <Btn small onClick={revertFinish}>חזרה למצב שלפני</Btn>}<Btn small kind="ghost" onClick={dismissFinish}>סגירה</Btn></div>
   </>;
 }
 /** שינויים במבנה או ביסוד שמחכים לאישור. הלולאה אינה עושה אותם לבד */
 function Plans({ l }: { l: Plan[] }) {
-  const [off, setOff] = useState<string[]>([]), go = l.filter((x) => !off.includes(x.id));
+  const [off, setOff] = useState<string[]>(() => l.filter((x) => x.alt).map((x) => x.id)), go = l.filter((x) => !off.includes(x.id));
   return <div className="alert"><b>הצעות לאישורך</b><p>השינויים האלה משנים את המבנה או את היסוד, ולכן אינם נעשים לבד.</p>
     {l.map((x) => <div key={x.id}><label><input type="checkbox" checked={!off.includes(x.id)} onChange={() => setOff((o) => (o.includes(x.id) ? o.filter((k) => k !== x.id) : [...o, x.id]))} /> <b>{x.title}</b></label><p className="note">{x.why}</p><table><tbody>{x.rows.map((r) => <tr key={r.label}><td>{r.label}</td><td><bdi dir="ltr" style={{ whiteSpace: 'nowrap' }}>{r.from} → {r.to}</bdi></td></tr>)}</tbody></table></div>)}
     <Btn small kind="main" disabled={!go.length} onClick={() => void acceptPlans(go)}>אישור והשלמה מחדש</Btn></div>;

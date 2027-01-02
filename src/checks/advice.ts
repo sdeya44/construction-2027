@@ -5,13 +5,14 @@ import { suggestPad, suggestPile } from '../connect/foot';
 import type { Elem, Project, StructObj } from '../model/types';
 import { generatorOf } from '../structures';
 import { adviceOf, weakJoints, type Outcome } from './finish';
-import { trouble, type Suggestion } from './sizing';
+import { otherSeries } from './family';
+import { applySizes, trouble, type Suggestion } from './sizing';
 
 /*
  * שינויים שפותרים את מה שנשאר אחרי ההשלמה, אבל משנים את המבנה או את היסוד: תמיכות, מרווח פטות, ומידות ראש הכלונס והכלונס.
  * לכן הם מוצעים בלבד. אחרי אישור ההשלמה רצה שוב, והאנליזה מכריעה.
  */
-export interface Plan { id: string; title: string; why: string; rows: { label: string; from: string; to: string }[]; apply(p: Project, at: string, by: string): Project }
+export interface Plan { id: string; title: string; why: string; rows: { label: string; from: string; to: string }[]; /** חלופה להצעה אחרת, ולכן אינה מסומנת מראש */ alt?: boolean; /** הקבוצות שההצעה מטפלת בהן */ groups?: string[]; apply(p: Project, at: string, by: string): Project }
 
 /** המרווח הגדול בפועל בין פטות שכנות, מ"מ. המבנה מחלק את השיפוע לחלקים שווים, ולכן הוא קטן מהמרווח שנקבע */
 export function gapOf(p: Project, o: StructObj, role: 'purlin' | 'girt'): number {
@@ -29,7 +30,7 @@ export function sheetFor(m: Pick<Model, 'memberReports' | 'byId'>, role: string,
 }
 /** מרווח קטן יותר לפטות שאין להן פרופיל בסדרה. העומס על פטה יחסי למרווח, והאנליזה הבאה בודקת */
 export function spacing(p: Project, m: Model, short: Suggestion[]): Plan | null {
-  const rows: Plan['rows'] = [], set: { obj: string; key: string; to: number }[] = [], sheet = resolve(p.basis).thin.sheet, t0 = sheet.t, was = trouble(m); let q = p, t1 = t0;
+  const groups: string[] = [], rows: Plan['rows'] = [], set: { obj: string; key: string; to: number }[] = [], sheet = resolve(p.basis).thin.sheet, t0 = sheet.t, was = trouble(m); let q = p, t1 = t0;
   for (const g of short) {
     if (!('obj' in g.at)) continue; const at = g.at, r = ROLES[at.key], o = q.objects.find((x) => x.id === at.obj); if (!r || !o) continue;
     const d = generatorOf(o.gen).params.find((x) => x.key === r.step); if (!d) continue; const now = Number(o.params[r.step] ?? d.def), gap = gapOf(q, o, r.role), over = Math.min(2, Math.max(1.02, Number.isFinite(g.near ?? g.util) ? g.near ?? g.util : 2)), want = (gap * 0.95) / over; if (!gap) continue;
@@ -38,11 +39,11 @@ export function spacing(p: Project, m: Model, short: Suggestion[]): Plan | null 
       const t = { ...q, objects: q.objects.map((x) => (x.id === o.id ? no : x)), forces: null }; if ([...trouble(derive(t))].some((id) => !was.has(id))) continue;
       // החיפוי מחזיק את הפטה לצד רק אם יש לה מספיק קשיחות גזירה, והיא יחסית למרווח. מרווח קטן בלי זה מחליף כשל בחוסר מסקנה
       const thick = sheetFor(m, r.role, gapOf(q, no, r.role) / gap, sheet); if (thick === null) break; t1 = Math.max(t1, thick);
-      q = t; set.push({ obj: o.id, key: r.step, to: s }); rows.push({ label: p.objects.length > 1 ? `${d.label}, ${o.name}` : d.label, from: `${now}`, to: `${s}` }); break;
+      q = t; set.push({ obj: o.id, key: r.step, to: s }); groups.push(g.id); rows.push({ label: p.objects.length > 1 ? `${d.label}, ${o.name}` : d.label, from: `${now}`, to: `${s}` }); break;
     }
   }
   if (t1 > t0) rows.push({ label: itemOf('sheetT')!.label, from: `${t0}`, to: `${t1}` });
-  return set.length ? { id: 'spacing', title: 'מרווח פטות קטן יותר', why: `אין בסדרה פרופיל שעומד במרווח הנוכחי. ההצעה לפי היחס בין העומס למרווח, והאנליזה הבאה תבדוק אותה.${t1 > t0 ? ' כשהפטות צפופות, כל אחת מקבלת פחות קשיחות מהחיפוי. לכן נדרש גם פח עבה יותר, ומשקלו אינו מתעדכן לבד בעומסים.' : ''}`, rows, apply: (x, at, by) => ({ ...x, basis: t1 > t0 ? setValue(x.basis, 'sheetT', t1, 'הצעת השלמת התכן, לאישור המתכנן', by, at) : x.basis, objects: x.objects.map((o) => ({ ...o, params: { ...o.params, ...Object.fromEntries(set.filter((s) => s.obj === o.id).map((s) => [s.key, s.to])) } })) }) } : null;
+  return set.length ? { id: 'spacing', groups, title: 'מרווח פטות קטן יותר', why: `אין בסדרה פרופיל שעומד במרווח הנוכחי. ההצעה לפי היחס בין העומס למרווח, והאנליזה הבאה תבדוק אותה.${t1 > t0 ? ' כשהפטות צפופות, כל אחת מקבלת פחות קשיחות מהחיפוי. לכן נדרש גם פח עבה יותר, ומשקלו אינו מתעדכן לבד בעומסים.' : ''}`, rows, apply: (x, at, by) => ({ ...x, basis: t1 > t0 ? setValue(x.basis, 'sheetT', t1, 'הצעת השלמת התכן, לאישור המתכנן', by, at) : x.basis, objects: x.objects.map((o) => ({ ...o, params: { ...o.params, ...Object.fromEntries(set.filter((s) => s.obj === o.id).map((s) => [s.key, s.to])) } })) }) } : null;
 }
 
 /** הראש והכלונס, או היסוד הבודד, הקטנים ביותר שבהם נמצא פרט שעומד לכל הבסיסים שנכשלו */
@@ -77,12 +78,23 @@ export function* tips(p: Project, m: Model): Generator<number, Plan | null> {
   }
   return set.size ? { id: 'tip', title: 'הרחקת אלכסוני הקשירה מהקורה', why: 'באלכסונים העמוסים נדרשים שני ברגים, והזוויתן הארוך יותר פוגע בקורה או בזוויתן שלידו.', rows, apply: (x) => ({ ...x, objects: x.objects.map((o) => (set.has(o.id) ? { ...o, params: { ...o.params, hangTip: set.get(o.id)! } } : o)) }) } : null;
 }
+const FRAME = ['column', 'rafter'];
+/** פרופיל מסדרה אחרת, לקבוצות שאין להן פרופיל בסדרה שלהן. covered: קבוצות שיש להן גם הצעת מרווח */
+export function* families(p: Project, m: Model, short: Suggestion[], covered: (g: Suggestion) => boolean): Generator<number, Plan[]> {
+  const out: Plan[] = [];
+  for (const g of short) {
+    const x = yield* otherSeries(p, m, g); if (!x) continue;
+    out.push({ id: `series.${g.id}`, title: `סדרת פרופילים אחרת: ${g.label}`, why: `אין בסדרה הנוכחית פרופיל שעומד. זה הקל ביותר שעומד בסדרות האחרות, ${Math.round(x.toUtil * 100)}% לפי הכוחות האחרונים, והאנליזה הבאה תבדוק אותו.${x.lost ? ' מוט התמיכה לאגף מתחבר רק לפטה מסוג C או Z, ולכן התמיכות מתבטלות וקורת הגג תיבדק בלעדיהן.' : ''}${covered(g) ? ' זו חלופה למרווח הקטן יותר.' : ''}`, alt: covered(g),
+      rows: [{ label: g.label, from: g.profile, to: x.to! }, ...(x.lost ? [{ label: 'תמיכות לאגף שמתבטלות', from: '0', to: `${x.lost}` }] : [])], apply: (q) => applySizes(q, [x]) });
+  }
+  return out;
+}
 /** כל ההצעות למצב שבו ההשלמה נעצרה. בלי תמיכות אין טעם בהצעות האחרות: הכוחות ישתנו */
-/** הפרויקט שממנו ממשיכים אחרי אישור. תמיכות: מהפרופילים שלפני ההשלמה. מרווח אחר: הפטות מתחלפות, ולכן המחברים שחוזקו חוזרים למה שהיו ויחוזקו שוב */
+/** הפרויקט שממנו ממשיכים אחרי אישור. תמיכות: מהפרופילים שלפני ההשלמה. מרווח או סדרה אחרת: האלמנטים מתחלפים, ולכן המחברים שחוזקו חוזרים למה שהיו ויחוזקו שוב */
 export function accept(l: Plan[], before: Project, now: Project, at: string, by: string): Project {
-  const from = l.some((x) => x.id.startsWith('stay')) ? before : l.some((x) => x.id === 'spacing') ? { ...now, joints: before.joints, details: before.details } : now; return l.reduce((p, x) => x.apply(p, at, by), from);
+  const from = l.some((x) => x.id.startsWith('stay')) ? before : l.some((x) => x.id === 'spacing' || x.id.startsWith('series')) ? { ...now, joints: before.joints, details: before.details } : now; return l.reduce((p, x) => x.apply(p, at, by), from);
 }
 export function* plans(p: Project, m: Model, r: Outcome): Generator<number, Plan[]> {
   const stay = adviceOf(p, r.left); if (stay.length) return stay.map((a) => ({ id: `stay.${a.obj}`, title: 'החזרת תמיכות שבוטלו', why: 'בלעדיהן ייתכן שאין פרופיל שעומד.', rows: a.labels.map((label) => ({ label, from: 'ללא', to: 'כן' })), apply: (x) => ({ ...x, objects: x.objects.map((o) => (o.id === a.obj ? { ...o, params: { ...o.params, ...a.set } } : o)) }) }));
-  if (r.why || r.frame.length) return []; const out: Plan[] = [], s = r.short.length ? spacing(p, m, r.short) : null; if (s) out.push(s); yield 0; const f = yield* footing(p, m); if (f) out.push(f); const t = yield* tips(p, m); if (t) out.push(t); return out;
+  if (r.why) return []; /** בלי עמוד או קורה שעומדים, הכוחות בכל השאר עוד ישתנו */ const isFrame = (g: Suggestion) => g.members.some((id) => FRAME.includes(m.byId.get(id)?.role ?? '')); if (r.frame.length) return yield* families(p, m, r.short.filter(isFrame), () => false); const out: Plan[] = [], s = r.short.length ? spacing(p, m, r.short) : null; if (s) out.push(s); yield 0; out.push(...(yield* families(p, m, r.short, (g) => 'obj' in g.at && !!s?.groups?.includes(g.id)))); const f = yield* footing(p, m); if (f) out.push(f); const t = yield* tips(p, m); if (t) out.push(t); return out;
 }

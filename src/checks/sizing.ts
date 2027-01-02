@@ -17,7 +17,8 @@ import { sagKind, sagOf } from './service';
 export interface Group { id: string; label: string; profile: string; /** איפה הפרופיל נקבע */ at: { obj: string; key: string } | { elems: string[] }; members: string[]; util: number; why: string; state: 'ok' | 'fail' | 'open' }
 export interface Suggestion extends Group { to: string | null; toUtil: number; toState: Group['state']; /** שינוי במשקל כל הקבוצה, ק"ג */ kg: number; note: string; /** כשאין פרופיל שעומד: הניצול של הטוב ביותר שנוסה */ near?: number }
 export const DRIFT = 'היסט ראש העמוד';
-const SAG = 'שקיעה', FELL = 'קריסה באנליזה';
+export const FELL = 'קריסה באנליזה';
+const SAG = 'שקיעה';
 const same = (a: string, b: string) => normalizeName(a) === normalizeName(b);
 
 /** כל מקום שבו נקבע פרופיל, והאלמנטים שהוא קובע. האלמנטים נמצאים בבנייה חוזרת עם פרופיל אחר, ולא לפי שם */
@@ -50,7 +51,7 @@ function raftersOf(m: Model): Map<string, string[]> {
   let o = framed.get(m); if (!o) { o = new Map(); for (const j of m.joints.values()) if (j.family === 'beamColumn' && j.site.main && j.site.sec.role === 'rafter') o.set(j.site.main.id, [...(o.get(j.site.main.id) ?? []), j.site.sec.id]); framed.set(m, o); } return o;
 }
 /** שקיעה והיסט ביחס לגבול. ky, kz: פי כמה החתך הנבדק קשיח מהנוכחי */
-function serviceOf(p: Project, m: Model, members: string[], ky: number, kz: number): { util: number; why: string } {
+export function serviceOf(p: Project, m: Model, members: string[], ky: number, kz: number): { util: number; why: string } {
   const lim = m.design.limits, mine = new Set(members); let util = 0, why = '';
   for (const s of Object.values(m.defl ?? {})) {
     const d = s.top ? ((s.top[0] / s.L) * Number(valueOf(p.basis, 'driftLimit') ?? lim.drift)) / ky : 0;

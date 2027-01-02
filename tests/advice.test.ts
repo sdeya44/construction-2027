@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { valueOf } from '../src/basis';
 import { accept, gapOf, sheetFor, spacing, type Plan } from '../src/checks/advice';
-import type { Suggestion } from '../src/checks/sizing';
+import { otherFamilies, otherSeries } from '../src/checks/family';
+import { FELL, type Suggestion } from '../src/checks/sizing';
 import { derive } from '../src/connect/engine';
 import type { Project } from '../src/model/types';
 import { caseProject } from './sweep/cases';
@@ -19,7 +20,7 @@ describe('מרווח פטות', () => {
 });
 describe('אישור', () => {
   const plan = (id: string): Plan => ({ id, title: '', why: '', rows: [], apply: (x) => ({ ...x, name: id }) as Project }), before = { ...p, joints: {} }, now = { ...p, joints: { a: { type: 'fin' } } } as Project;
-  it('יסוד שומר את המחברים שחוזקו, ומרווח מחזיר אותם', () => { expect(accept([plan('foot')], before, now, '', '').joints).toEqual(now.joints); expect(accept([plan('spacing'), plan('foot')], before, now, '', '').joints).toEqual({}); expect(valueOf(before.basis, 'footL')).toBe(1000); });
+  it('יסוד שומר את המחברים שחוזקו, ומרווח מחזיר אותם', () => { expect(accept([plan('foot')], before, now, '', '').joints).toEqual(now.joints); expect(accept([plan('spacing'), plan('foot')], before, now, '', '').joints).toEqual({}); expect(valueOf(before.basis, 'footL')).toBe(1000); expect(accept([plan('series.S1.purlin')], before, now, '', '').joints).toEqual({}); });
 });
 describe('קשיחות החיפוי', () => {
   const mm = (S: number, need: number, own = false) => ({ byId: new Map([['a', { role: 'girt' }]]), memberReports: new Map([['a', { id: 'a', sheet: { S, need, own } }]]) }) as unknown as Parameters<typeof sheetFor>[0], s = { t: 0.6, zinc: 0.04 };
@@ -27,4 +28,9 @@ describe('קשיחות החיפוי', () => {
   it('חסרה: עובי לפי t בחזקת 1.5, וב-t החדש הקשיחות באמת מספיקה', () => { const t = sheetFor(mm(3000, 2900), 'girt', 0.7, s)!; expect(t).toBe(0.8); expect(3000 * 0.7 * ((t - 0.04) / 0.56) ** 1.5).toBeGreaterThan(2900); expect(3000 * 0.7 * ((t - 0.1 - 0.04) / 0.56) ** 1.5).toBeLessThan(2900 * 1.02); });
   it('קשיחות שנמסרה ביד, או חוסר שפח של 1 מ"מ אינו סוגר: אין הצעה', () => { expect(sheetFor(mm(3000, 2900, true), 'girt', 0.7, s)).toBeNull(); expect(sheetFor(mm(3000, 2900), 'girt', 0.3, s)).toBeNull(); });
   it('פטה שנכשלה אך החיפוי אינו יכול להחזיק אותה במרווח קטן: אין הצעת מרווח', () => { const id = [...m.byId.values()].find((e) => e.role === 'girt')!.id, bad = { ...m, memberReports: new Map([[id, { id, sheet: { S: 1, need: 1, own: true } }]]) } as unknown as typeof m; expect(spacing(p, bad, [short('girt', 1.22)])).toBeNull(); });
+});
+describe('סדרת פרופילים אחרת', () => {
+  const g = (key: string, profile: string) => ({ ...short(key, 1.2), profile }) as Suggestion;
+  it('עמוד וקורה מתחלפים רק בין I ל-H. פטה גם בצינור', () => { expect(otherFamilies(p, g('column', 'IPE550'))).toEqual(['HEA', 'HEB', 'HEM']); expect(otherFamilies(p, g('rafter', 'HEA400'))).toEqual(['IPE', 'HEB', 'HEM']); expect(otherFamilies(p, g('purlin', 'Z300x80x25x3'))).toContain('RHS'); expect(otherFamilies(p, { ...g('x', 'IPE200'), at: { elems: ['a'] } })).toEqual([]); });
+  it('בלי כוחות בתוקף, או כשהאנליזה קרסה, אין הצעה', () => { const run = (x: Suggestion, mm = m) => { const i = otherSeries(p, mm, x); let r = i.next(); while (!r.done) r = i.next(); return r.value; }; expect(run(g('column', 'IPE550'))).toBeNull(); expect(run({ ...g('column', 'IPE550'), why: FELL }, { ...m, forcesValid: true })).toBeNull(); });
 });
