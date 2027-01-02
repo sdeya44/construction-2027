@@ -9,7 +9,7 @@ import { proj } from './results';
  * הלולאה מול מבנה מדומה: k הוא הקשיחות שהאנליזה ראתה. כאן נבדקים הסדר, העצירה והחזרה, בלי מנועי חישוב.
  * אותה לולאה עם שני המנועים נבדקת ב-tests/sweep/finish.test.ts.
  */
-interface Fake { size: number; need: number; /** מחברים שנכשלים, ומה שיוצא כשמחזקים */ weak: string[]; cure?: (id: string) => boolean; /** חיזוק שמשנה קשיחות */ stiff?: string[]; clash?: string[]; dead?: boolean; drift?: boolean; fail?: string; /** צירופים שלא הושלמו, כל עוד השלד חלש או תמיד */ part?: 'weak' | 'always' }
+interface Fake { size: number; need: number; /** מחברים שנכשלים, ומה שיוצא כשמחזקים */ weak: string[]; cure?: (id: string) => boolean; /** חיזוק שמשנה קשיחות */ stiff?: string[]; clash?: string[]; dead?: boolean; drift?: boolean; fail?: string; /** המחברים עומדים רק מפרופיל זה */ host?: number; /** צירופים שלא הושלמו, כל עוד השלד חלש או תמיד */ part?: 'weak' | 'always' }
 function world(f: Fake) {
   const log: Phase[] = [], st = { size: f.size, ran: -1, joints: {} as Record<string, ConnChoice>, stop: false, key: 0, seen: -1 };
   const model = (): Model => {
@@ -22,7 +22,8 @@ function world(f: Fake) {
     put: async (g) => { const q = g({ ...p, elements: [{ id: 'col', profile: String(st.size) }] } as unknown as Project), n = Number(q.elements[0]!.profile); if (n !== st.size) { st.size = n; st.key++; } const was = JSON.stringify(st.joints); st.joints = q.joints; if (JSON.stringify(q.joints) !== was && f.stiff?.some((id) => q.joints[id] !== p.joints[id])) st.key++; p = { ...p, joints: q.joints }; return true; },
     run: async () => { if (f.fail) return f.fail; st.seen = st.key; return ''; },
     sizes: async () => [{ id: 'g', label: 'עמוד', profile: String(st.size), to: f.dead && !f.drift ? null : String(st.size + 1), state: 'fail', why: f.drift ? 'היסט ראש העמוד' : 'חתך', at: { elems: ['col'] }, members: ['col'] }, ...(f.dead ? [{ id: 'r', label: 'קורה', profile: 'x', to: null, state: 'fail', why: 'חתך', at: { elems: ['raf'] }, members: ['raf'] }] : [])] as unknown as Suggestion[],
-    joints: async (ids) => ({ joints: Object.fromEntries(ids.filter((id) => f.cure?.(id) ?? true).map((id) => [id, { type: 'fin', params: { t: 20 } }])) }),
+    hosts: async () => f.host && st.size < f.host ? [{ id: 'g', label: 'קורה', profile: String(st.size), to: String(f.host), state: 'ok', why: 'מחבר', at: { elems: ['col'] }, members: ['col'] }] as unknown as Suggestion[] : [],
+    joints: async (ids) => ({ joints: Object.fromEntries(ids.filter((id) => (!f.host || st.size >= f.host) && (f.cure?.(id) ?? true)).map((id) => [id, { type: 'fin', params: { t: 20 } }])) }),
   };
   return { env, log, st, now: () => p };
 }
@@ -47,6 +48,7 @@ describe('לולאת ההשלמה', () => {
   it('צירופים שלא הושלמו: השלד גדל וממשיכים, והמחברים מחכים לתוצאה שלמה', async () => {
     expect(await finish(world({ size: 1, need: 3, weak: ['a'], part: 'weak' }).env, all)).toMatchObject({ ok: true, runs: 3, joints: ['a'] }); expect(await finish(world({ size: 3, need: 3, weak: ['a'], part: 'always' }).env, all)).toMatchObject({ ok: false, why: 'חסרים צירופים', joints: [] });
   });
+  it('מחבר בלי פרט שעומד: הקורה גדלה, אנליזה, ואז החיזוק', async () => { expect(await finish(world({ size: 3, need: 3, weak: ['a'], host: 5 }).env, all)).toMatchObject({ ok: true, runs: 2, members: [{ label: 'קורה', from: '3', to: '5' }], joints: ['a'] }); });
   it('עצירה של המשתמש', async () => { const w = world({ size: 1, need: 3, weak: [] }), run = w.env.run; w.env.run = async () => { w.st.stop = true; return run(); }; expect((await finish(w.env, all)).why).toBe('הופסק'); });
 });
 describe('עצה כשאין פרופיל', () => {

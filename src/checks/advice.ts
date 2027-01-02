@@ -1,0 +1,66 @@
+import { itemOf, setValue, valueOf } from '../basis';
+import { strengthenMany } from '../connect/design';
+import { allElems, derive, type Model } from '../connect/engine';
+import { suggestPad, suggestPile } from '../connect/foot';
+import type { Elem, Project, StructObj } from '../model/types';
+import { generatorOf } from '../structures';
+import { adviceOf, weakJoints, type Outcome } from './finish';
+import { trouble, type Suggestion } from './sizing';
+
+/*
+ * שינויים שפותרים את מה שנשאר אחרי ההשלמה, אבל משנים את המבנה או את היסוד: תמיכות, מרווח פטות, ומידות ראש הכלונס והכלונס.
+ * לכן הם מוצעים בלבד. אחרי אישור ההשלמה רצה שוב, והאנליזה מכריעה.
+ */
+export interface Plan { id: string; title: string; why: string; rows: { label: string; from: string; to: string }[]; apply(p: Project, at: string, by: string): Project }
+
+/** המרווח הגדול בפועל בין פטות שכנות, מ"מ. המבנה מחלק את השיפוע לחלקים שווים, ולכן הוא קטן מהמרווח שנקבע */
+export function gapOf(p: Project, o: StructObj, role: 'purlin' | 'girt'): number {
+  const k = Math.round, l = allElems({ ...p, objects: [{ ...o, origin: { x: 0, y: 0, z: 0 }, rot: 0 }], elements: [], overrides: {}, splices: {} }).filter((e) => e.role === role), by = new Map<string, number[]>();
+  // פטת גג: אותו מרווח מסגרות, לפי המקום לרוחב. פטת קיר: אותו קטע קיר, לפי הגובה
+  const put = (e: Elem) => { const key = role === 'purlin' ? `${k(e.a.y)}|${k(e.b.y)}` : [e.a.x, e.a.y, e.b.x, e.b.y].map(k).join('|'); by.set(key, [...(by.get(key) ?? []), role === 'purlin' ? (e.a.x + e.b.x) / 2 : (e.a.z + e.b.z) / 2]); }; l.forEach(put);
+  return Math.max(0, ...[...by.values()].flatMap((v) => v.sort((a, b) => a - b).slice(1).map((x, i) => x - v[i]!)));
+}
+const ROLES: Record<string, { step: string; role: 'purlin' | 'girt' }> = { purlin: { step: 'purlinStep', role: 'purlin' }, girt: { step: 'girtStep', role: 'girt' } };
+/** מרווח קטן יותר לפטות שאין להן פרופיל בסדרה. העומס על פטה יחסי למרווח, והאנליזה הבאה בודקת */
+export function spacing(p: Project, m: Model, short: Suggestion[]): Plan | null {
+  const rows: Plan['rows'] = [], set: { obj: string; key: string; to: number }[] = [], was = trouble(m); let q = p;
+  for (const g of short) {
+    if (!('obj' in g.at)) continue; const at = g.at, r = ROLES[at.key], o = q.objects.find((x) => x.id === at.obj); if (!r || !o) continue;
+    const d = generatorOf(o.gen).params.find((x) => x.key === r.step); if (!d) continue; const now = Number(o.params[r.step] ?? d.def), gap = gapOf(q, o, r.role), over = Math.min(2, Math.max(1.02, Number.isFinite(g.near ?? g.util) ? g.near ?? g.util : 2)), want = (gap * 0.95) / over; if (!gap) continue;
+    for (let s = Math.ceil(now / 50) * 50 - 50, tries = 0; s >= Math.max(d.min ?? 400, 400) && tries < 4; s -= 50) {
+      const no = { ...o, params: { ...o.params, [r.step]: s } }; if (gapOf(q, no, r.role) > want) continue; tries++;
+      const t = { ...q, objects: q.objects.map((x) => (x.id === o.id ? no : x)), forces: null }; if ([...trouble(derive(t))].some((id) => !was.has(id))) continue;
+      q = t; set.push({ obj: o.id, key: r.step, to: s }); rows.push({ label: p.objects.length > 1 ? `${d.label}, ${o.name}` : d.label, from: `${now}`, to: `${s}` }); break;
+    }
+  }
+  return set.length ? { id: 'spacing', title: 'מרווח פטות קטן יותר', why: 'אין בסדרה פרופיל שעומד במרווח הנוכחי. ההצעה לפי היחס בין העומס למרווח, והאנליזה הבאה תבדוק אותה.', rows, apply: (x) => ({ ...x, objects: x.objects.map((o) => ({ ...o, params: { ...o.params, ...Object.fromEntries(set.filter((s) => s.obj === o.id).map((s) => [s.key, s.to])) } })) }) } : null;
+}
+
+/** הראש והכלונס, או היסוד הבודד, הקטנים ביותר שבהם נמצא פרט שעומד לכל הבסיסים שנכשלו */
+export function* footing(p: Project, m: Model): Generator<number, Plan | null> {
+  const weak = new Set(weakJoints(m)), ids = [...m.joints.values()].filter((j) => j.family === 'base' && weak.has(j.id) && !j.params.fL && !j.params.fW && !j.params.fH).map((j) => j.id).sort((a, b) => (m.joints.get(b)!.report?.maxUtil ?? 0) - (m.joints.get(a)!.report?.maxUtil ?? 0)); if (!ids.length || !m.forcesValid) return null;
+  const num = (b: Project['basis'], id: string) => Number(valueOf(b, id)), b0 = p.basis, L = num(b0, 'footL'), W = num(b0, 'footW'), H = num(b0, 'footH'), pile = valueOf(b0, 'footKind') === 'pile'; if (!(L && W && H)) return null;
+  const with_ = (b: Project['basis'], v: Record<string, number>, src = 'הצעה', by = '', at = '') => Object.entries(v).reduce((a, [id, x]) => (num(a, id) === x ? a : setValue(a, id, x, src, by, at)), b), top = pile ? 0 : suggestPad(p, m)?.L ?? 0;
+  const sizes: { L: number; W: number; H: number }[] = []; for (const h of [0, 200, 400]) for (let k = 0; k <= 10; k++) { const grow = (v: number) => Math.max(top, Math.min(pile ? 2000 : 5000, v + k * 100)); sizes.push({ L: grow(L), W: grow(W), H: H + h }); }
+  sizes.sort((a, b) => a.L * a.W * a.H - b.L * b.W * b.H); let n = 0; const seen = new Set<string>();
+  for (const s of sizes) {
+    const key = `${s.L}/${s.W}/${s.H}`; if (seen.has(key)) continue; seen.add(key); yield n++;
+    let v: Record<string, number> = { footL: s.L, footW: s.W, footH: s.H }; const q0 = { ...p, basis: with_(b0, v) };
+    if (pile) { const x = suggestPile(q0, m); if (!x) continue; v = { ...v, pileD: x.D, pileL: Math.max(x.L, num(b0, 'pileL')), pileN: x.n }; } const q = { ...p, basis: with_(b0, v) };
+    // קודם העמוס ביותר, ורק אם הוא עומד את כולם
+    const one = strengthenMany(q, m, ids.slice(0, 1)); let r = one.next(); while (!r.done) r = one.next(); if (!r.value[ids[0]!]) continue;
+    const all = strengthenMany(q, m, ids.slice(1)); let a = all.next(); while (!a.done) { yield n; a = all.next(); } if (!ids.slice(1).every((id) => (a.value as Record<string, unknown>)[id])) continue;
+    const to = Object.entries(v).filter(([id, x]) => x !== num(b0, id)); if (!to.length) return null;
+    return { id: 'foot', title: pile ? 'ראש כלונס וכלונס גדולים יותר' : 'יסוד גדול יותר', why: 'בבסיסים שנכשלו הבטון קובע, ולא הפלדה. המידות הן לטרום-תכן, ולפי ערכי הקרקע שבהגדרות.', rows: to.map(([id, x]) => ({ label: itemOf(id)!.label, from: `${num(b0, id)}`, to: `${x}` })), apply: (x, at, by) => ({ ...x, basis: with_(x.basis, Object.fromEntries(to), 'הצעת השלמת התכן, לאישור המתכנן', by, at) }) };
+  }
+  return null;
+}
+/** כל ההצעות למצב שבו ההשלמה נעצרה. בלי תמיכות אין טעם בהצעות האחרות: הכוחות ישתנו */
+/** הפרויקט שממנו ממשיכים אחרי אישור. תמיכות: מהפרופילים שלפני ההשלמה. מרווח אחר: הפטות מתחלפות, ולכן המחברים שחוזקו חוזרים למה שהיו ויחוזקו שוב */
+export function accept(l: Plan[], before: Project, now: Project, at: string, by: string): Project {
+  const from = l.some((x) => x.id.startsWith('stay')) ? before : l.some((x) => x.id === 'spacing') ? { ...now, joints: before.joints, details: before.details } : now; return l.reduce((p, x) => x.apply(p, at, by), from);
+}
+export function* plans(p: Project, m: Model, r: Outcome): Generator<number, Plan[]> {
+  const stay = adviceOf(p, r.left); if (stay.length) return stay.map((a) => ({ id: `stay.${a.obj}`, title: 'החזרת תמיכות שבוטלו', why: 'בלעדיהן ייתכן שאין פרופיל שעומד.', rows: a.labels.map((label) => ({ label, from: 'ללא', to: 'כן' })), apply: (x) => ({ ...x, objects: x.objects.map((o) => (o.id === a.obj ? { ...o, params: { ...o.params, ...a.set } } : o)) }) }));
+  if (r.why || r.frame.length) return []; const out: Plan[] = [], s = r.short.length ? spacing(p, m, r.short) : null; if (s) out.push(s); yield 0; const f = yield* footing(p, m); if (f) out.push(f); return out;
+}

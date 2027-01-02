@@ -15,7 +15,7 @@ import { sagKind, sagOf } from './service';
  * חתך אחר משנה את הקשיחות ולכן את הכוחות. לכן זו הצעה בלבד, והיא תקפה רק אחרי אנליזה נוספת.
  */
 export interface Group { id: string; label: string; profile: string; /** איפה הפרופיל נקבע */ at: { obj: string; key: string } | { elems: string[] }; members: string[]; util: number; why: string; state: 'ok' | 'fail' | 'open' }
-export interface Suggestion extends Group { to: string | null; toUtil: number; toState: Group['state']; /** שינוי במשקל כל הקבוצה, ק"ג */ kg: number; note: string }
+export interface Suggestion extends Group { to: string | null; toUtil: number; toState: Group['state']; /** שינוי במשקל כל הקבוצה, ק"ג */ kg: number; note: string; /** כשאין פרופיל שעומד: הניצול של הטוב ביותר שנוסה */ near?: number }
 export const DRIFT = 'היסט ראש העמוד';
 const SAG = 'שקיעה', FELL = 'קריסה באנליזה';
 const same = (a: string, b: string) => normalizeName(a) === normalizeName(b);
@@ -71,7 +71,7 @@ export function series(profile: string): string[] {
   return [...new Set([...l, profile])].map((n) => ({ n, q: tryProfile(n) })).filter((x) => x.q && !seen.has(normalizeName(x.n)) && seen.add(normalizeName(x.n)) && (sec(x.n).h ?? 0) <= LIMIT_H).map((x) => ({ n: x.n, w: massPerMeter(x.q!, 7850) })).sort((a, b) => a.w - b.w).map((x) => x.n);
 }
 /** בודק חתך אחר בקבוצה, עם אותם כוחות */
-function tryOne(p: Project, m: Model, g: Group, to: string): State | null {
+export function tryOne(p: Project, m: Model, g: Group, to: string): State | null {
   const mine = new Set(g.members), swap = (q: Member): Member => (mine.has(q.id) ? { ...q, profile: to } : q), members = m.members.map(swap), byId = new Map(members.map((q) => [q.id, q])), f = p.forces!.members!, elems = m.elems;
   const joints = new Map([...m.joints].map(([k, j]) => { const s = j.site; return [k, [s.sec, s.main, s.sec2].some((x) => x && mine.has(x.id)) ? { ...j, site: { ...s, sec: byId.get(s.sec.id) ?? s.sec, ...(s.main ? { main: byId.get(s.main.id) ?? s.main } : {}), ...(s.sec2 ? { sec2: byId.get(s.sec2.id) ?? s.sec2 } : {}) } } : j]; })) as typeof m.joints;
   const thin = m.members.some((q) => mine.has(q.id) && (['hang', 'fly', 'purlin', 'girt'].includes(q.role ?? '') || sec(q.profile).cold)), own = new Map(elems.flatMap((e) => (e.buckling ? [[e.id, e.buckling] as const] : []))), D = m.design;
@@ -89,14 +89,14 @@ export function* suggest(p: Project, m: Model, target: number, up = false): Gene
   for (const g of groupsOf(p, m)) {
     const len = m.members.filter((q) => g.members.includes(q.id)).reduce((a, q) => a + Math.hypot(q.end.x - q.start.x, q.end.y - q.start.y, q.end.z - q.start.z) * (q.twin ? 2 : 1) / 1000, 0), w = (n: string) => massPerMeter(getProfile(n), 7850), keep = (note: string): Suggestion => ({ ...g, to: null, toUtil: g.util, toState: g.state, kg: 0, note });
     if (up && g.state === 'ok') { yield keep(''); continue; }
-    const A = getProfile(g.profile).props, all = series(g.profile), at = all.findIndex((n) => same(n, g.profile)); let best: Suggestion | null = null, far: Suggestion | null = null, tried = 0, open: Suggestion | null = null;
+    const A = getProfile(g.profile).props, all = series(g.profile), at = all.findIndex((n) => same(n, g.profile)); let best: Suggestion | null = null, far: Suggestion | null = null, near = g.util, tried = 0, open: Suggestion | null = null;
     for (const n of all.slice(up ? at + 1 : 0)) {
       // חתך חלש בהרבה גם בשטח וגם בכפיפה אינו מועמד, ולכן אינו מחושב
       const B = getProfile(n).props, need = Math.min(1, g.util / target) * 0.5; if (B.Wy < A.Wy * need && B.area < A.area * need) continue;
       // לצירוף שקרס אין כוחות, ולכן הבדיקה לבדה לא תדרוש חיזוק: הצעד הקטן ביותר הוא רבע בקשיחות, והאנליזה הבאה מכריעה
       if (g.why === FELL && Math.min(B.Iy / A.Iy, B.Iz / A.Iz) < 1.25) continue;
-      if (g.state === 'ok' && all.indexOf(n) >= at) break; const v = serviceOf(p, m, g.members, B.Iy / A.Iy, B.Iz / A.Iz); if (v.util > 1 && !(g.why === DRIFT && v.why === DRIFT && up)) continue; // השקיעה נבדקת מיד, והחוזק הוא החלק הארוך
-      if (++tried > 60) break; let s: State | null = null; try { s = tryOne(p, m, g, n); } catch { continue; } if (!s) continue;
+      if (g.state === 'ok' && all.indexOf(n) >= at) break; const v = serviceOf(p, m, g.members, B.Iy / A.Iy, B.Iz / A.Iz); if (v.util > 1) near = Math.min(near, v.util); if (v.util > 1 && !(g.why === DRIFT && v.why === DRIFT && up)) continue; // השקיעה נבדקת מיד, והחוזק הוא החלק הארוך
+      if (++tried > 60) break; let s: State | null = null; try { s = tryOne(p, m, g, n); } catch { continue; } if (!s) continue; if (v.util <= 1) near = Math.min(near, s.util);
       // היסט: אם אין בסדרה עמוד קשיח מספיק, לוקחים את הקשיח ביותר, והקורה משלימה בסבב הבא
       if (v.util > 1) { if (s.strong && B.Iy > (far ? getProfile(far.to!).props.Iy : A.Iy)) far = { ...g, to: n, toUtil: v.util, toState: 'open', kg: Math.round((w(n) - w(g.profile)) * len), note: 'הקשיח ביותר בסדרה. ההיסט תלוי גם בשאר המסגרת' }; continue; }
       const x: Suggestion = { ...g, to: n, toUtil: s.util, toState: s.state, kg: Math.round((w(n) - w(g.profile)) * len), note: s.why };
@@ -108,7 +108,7 @@ export function* suggest(p: Project, m: Model, target: number, up = false): Gene
     // קרוב לקריסה הכוחות מוגברים מאוד, ולפיהם שום פרופיל לא עומד. הצעד הראשון הוא חיזוק של הקשיחות, והאנליזה הבאה נותנת כוחות אמיתיים
     else if (g.why === FELL && firm(g.profile, all.slice(at + 1))) { const to = firm(g.profile, all.slice(at + 1))!; yield { ...g, to, toUtil: 1, toState: 'open', kg: Math.round((w(to) - w(g.profile)) * len), note: 'צעד ראשון. האנליזה הבאה תקבע אם הוא מספיק' }; }
     else if (g.state === 'ok') yield keep('');
-    else yield keep(open ? `אין בסדרה ${tryProfile(g.profile)!.family} פרופיל שמגיע למסקנה. חסרה בדיקה, או נתון של הפח` : `אין בסדרה ${tryProfile(g.profile)!.family} פרופיל שעומד. כדאי לשנות מרווח, תמיכה או סוג פרופיל`);
+    else yield { ...keep(open ? `אין בסדרה ${tryProfile(g.profile)!.family} פרופיל שמגיע למסקנה. חסרה בדיקה, או נתון של הפח` : `אין בסדרה ${tryProfile(g.profile)!.family} פרופיל שעומד. כדאי לשנות מרווח, תמיכה או סוג פרופיל`), near };
   }
 }
 /** שגיאות גאומטריה והחלפה לפרט פרקי, לפי צומת */
