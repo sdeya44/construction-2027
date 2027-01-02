@@ -3,22 +3,19 @@ import type { Elem } from '../../model/types';
 import { sec } from '../../profiles/sec';
 import { catalogNames, massPerMeter, tryProfile } from '../../profiles/library';
 import * as A from '../actions';
-import { like, sizeNow } from '../commands';
-import { activeChecks, setUi, useStore, viewApi } from '../store';
-import { Btn } from '../ui/kit';
-import { pct } from '../ui/text';
+import { activeChecks, useStore } from '../store';
 
-/** הפרופיל עם שני הקטנים ושני הגדולים ממנו באותה סדרה */
-export function neighbours(name: string): string[] { const f = tryProfile(name)?.family, l = catalogNames().filter((g) => g.family === f).flatMap((g) => g.names), i = l.indexOf(name); return i < 0 ? [] : [...new Set(l.slice(Math.max(0, i - 2), i + 3))]; }
+/** הפרופיל עם שני הקטנים ושני הגדולים ממנו באותה סדרה. מידה שאינה ברשימה, כמו Z לפי הזמנה, נכנסת במקומה לפי המשקל */
+export function neighbours(name: string): string[] {
+  const own = tryProfile(name); if (!own) return []; const f = own.family, l = catalogNames().filter((g) => g.family === f).flatMap((g) => g.names), i = l.indexOf(name); if (i >= 0) return [...new Set(l.slice(Math.max(0, i - 2), i + 3))];
+  const kg = (n: string) => massPerMeter(tryProfile(n)!, 7850), me = kg(name), all = l.filter((n) => tryProfile(n)).map((n) => [n, kg(n)] as const).sort((a, b) => a[1] - b[1]), low = all.filter((x) => x[1] < me).slice(-2), up = all.filter((x) => x[1] >= me).slice(0, 2);
+  return all.length ? [...low.map((x) => x[0]), name, ...up.map((x) => x[0])] : [];
+}
 
-/** השורה הראשונה של אלמנט נבחר: מה מצבו, ומה עושים איתו בדרך כלל */
-export function ElemCard({ ids, es }: { ids: string[]; es: Elem[] }) {
-  const m = useStore((s) => s.m), on = useStore(activeChecks), solo = useStore((s) => s.ui.solo);
-  const shown = es.filter((e) => on.has(sec(e.profile).cold ? 'thin' : 'members')).map((e) => m.memberReports.get(e.id)).filter((r) => r && r.status !== 'none'), top = shown.sort((a, b) => b!.util - a!.util)[0];
-  return <div className="ecard">
-    {top && <div className={`eutil ${top.util > 1 ? 'bad' : ''}`}><div><b>{pct(top.util)}</b><span>{top.rows[0]?.name}</span></div><i><u style={{ inlineSize: `${Math.min(100, top.util * 100)}%` }} /></i></div>}
-    <div className="eacts"><Btn small onClick={() => like('same')}>כל הזהים</Btn><Btn small on={!!solo} onClick={() => setUi({ solo: solo ? null : ids })}>{solo ? 'הצגת הכול' : 'הצגה לבד'}</Btn><Btn small onClick={() => viewApi.zoom?.()}>התמקדות</Btn>{m.forcesValid && <Btn small onClick={sizeNow}>הצעת פרופיל</Btn>}</div>
-  </div>;
+/** הבדיקה הקובעת בין האלמנטים הנבחרים, אחרי שהופעלה */
+export function useUtil(es: Elem[]) {
+  const m = useStore((s) => s.m), on = useStore(activeChecks);
+  return es.filter((e) => on.has(sec(e.profile).cold ? 'thin' : 'members')).map((e) => m.memberReports.get(e.id)).filter((r) => r && r.status !== 'none').sort((a, b) => b!.util - a!.util)[0];
 }
 
 /** צעד אחד למעלה או למטה בסדרת הפרופיל, מתחת לשדה הפרופיל */

@@ -3,11 +3,12 @@ import type { StructObj } from '../../model/types';
 import { defaultParams, generatorOf } from '../../structures';
 import { parseLayout, transverse } from '../../structures/shed-layout';
 import * as A from '../actions';
+import { ROLE_TINT as ROLE } from '../ui/inspector';
 import { evalNumber, fmt } from '../ui/text';
 
-const W = 276; export const ROLE = { column: '#4075ac', rafter: '#c9822b', purlin: '#299b96', other: '#976ab5' };
+const W = 276;
 /** חתך ומבט צד בקנה מידה, לפי הפרמטרים. המידות הראשיות נערכות ישירות על השרטוט */
-export function ShedSketch({ o }: { o: StructObj }) {
+export function ShedSketch({ o, key27 = true }: { o: StructObj; /** מקרא עם הפרופילים */ key27?: boolean }) {
   const g = generatorOf('shed'), P = { ...defaultParams(g), ...o.params }, n = Number(P.nspan), H = Number(P.height), sl = Number(P.slope) / 100, mono = P.roof === 'mono', lay = parseLayout(String(P.layout ?? '')).layout, w = transverse(Number(P.span), n, lay), total = w.reduce((a, x) => a + x, 0), bays = P.bays as number[], long = bays.reduce((a, x) => a + x, 0);
   if (!(total > 0) || !(H > 0) || !long) return null;
   const rise = mono ? total * sl : (Math.max(...w) / 2) * sl, k = Math.min((W - 84) / total, 92 / (H + rise)), x0 = 66 + (W - 84 - total * k) / 2, base = 26 + (H + rise) * k, X = (v: number) => x0 + v * k, Y = (v: number) => base - v * k;
@@ -28,7 +29,7 @@ export function ShedSketch({ o }: { o: StructObj }) {
     {simple ? <Dim o={o} k="span" v={total} x={(X(0) + X(total)) / 2} y={hs} h={e0 + eh + 20} name="רוחב" /> : <span className="tag" style={at((X(0) + X(total)) / 2, hs, e0 + eh + 20)}>{w.length} × {fmt(Math.round(total / n) / 1000)}</span>}
     <Dim o={o} k="height" v={H} x={Math.max(30, X(0) - 34)} y={(Y(0) + Y(H)) / 2} h={e0 + eh + 20} name="גובה" />
     <Dim o={o} k="slope" v={Number(P.slope)} unit="%" x={mono ? X(total * 0.5) : X(w[0]! * 0.25)} y={Y(mono ? H + total * 0.5 * sl : H + w[0]! * 0.25 * sl) - 17} h={e0 + eh + 20} name="שיפוע" />
-    <ul><li><i style={{ background: ROLE.column }} />עמוד <bdi dir="ltr">{String(P.column)}</bdi></li><li><i style={{ background: ROLE.rafter }} />קורת גג <bdi dir="ltr">{String(P.rafter)}</bdi></li><li><i style={{ background: ROLE.purlin }} />פטת גג <bdi dir="ltr">{String(P.purlin)}</bdi></li><li><i style={{ background: ROLE.other }} />אלכסון <bdi dir="ltr">{P.braced === 'none' ? 'ללא' : String(P.brace)}</bdi></li></ul>
+    {key27 && <ul><li><i style={{ background: ROLE.column }} />עמוד <bdi dir="ltr">{String(P.column)}</bdi></li><li><i style={{ background: ROLE.rafter }} />קורת גג <bdi dir="ltr">{String(P.rafter)}</bdi></li><li><i style={{ background: ROLE.purlin }} />פטת גג <bdi dir="ltr">{String(P.purlin)}</bdi></li><li><i style={{ background: ROLE.other }} />אלכסון <bdi dir="ltr">{P.braced === 'none' ? 'ללא' : String(P.brace)}</bdi></li></ul>}
   </div>;
 }
 const at = (x: number, y: number, h: number) => ({ left: `${(x / W) * 100}%`, top: `calc((100cqi * ${h / W}) * ${y / h})` });

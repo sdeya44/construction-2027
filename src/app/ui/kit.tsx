@@ -9,9 +9,9 @@ import { evalNumber, fmt } from './text';
 export const Btn = ({ children, onClick, kind = '', disabled, title, on, small, busy }: { children: ReactNode; onClick?: () => void; kind?: '' | 'main' | 'ghost' | 'danger'; disabled?: boolean; title?: string; on?: boolean; small?: boolean; busy?: boolean }) =>
   <button type="button" className={`btn ${kind} ${small ? 'small' : ''} ${on ? 'on' : ''}`} onClick={onClick} disabled={disabled || busy} title={title} aria-pressed={on}>{children}</button>;
 
-export function Section({ title, children, open = true, extra }: { title: string; children: ReactNode; open?: boolean; extra?: ReactNode }) {
+export function Section({ title, children, open = true, extra, className = '' }: { title: ReactNode; children: ReactNode; open?: boolean; extra?: ReactNode; className?: string }) {
   const [o, setO] = useState(open);
-  return <section className="sec"><header><button type="button" className="sec-t" aria-expanded={o} onClick={() => setO(!o)}><i className={o ? 'chev open' : 'chev'} aria-hidden />{title}</button>{extra}</header>{o && <div className="sec-b">{children}</div>}</section>;
+  return <section className={`sec ${className}`}><header><button type="button" className="sec-t" aria-expanded={o} onClick={() => setO(!o)}><i className={o ? 'chev open' : 'chev'} aria-hidden />{title}</button>{extra}</header>{o && <div className="sec-b">{children}</div>}</section>;
 }
 export const Field = ({ label, children, hint, changed, onReset, id, bare }: { bare?: boolean; label: string; children: ReactNode; hint?: string; changed?: boolean; onReset?: () => void; id?: string }) =>
   <div className={`fld ${changed ? 'changed' : ''} ${bare ? 'bare' : ''}`}><label htmlFor={id}>{label}{hint && <small>{hint}</small>}</label><div className="ctl">{changed && onReset && <button type="button" className="reset" title="חזרה לערך האוטומטי" aria-label={`${label}: חזרה לערך האוטומטי`} onClick={onReset}>↺</button>}{children}</div></div>;

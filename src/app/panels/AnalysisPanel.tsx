@@ -7,6 +7,8 @@ import { download, pickFile } from '../files';
 import { exportName } from '../name';
 import { goto, select, setUi, shownInput, useStore } from '../store';
 import { Btn, Section } from '../ui/kit';
+import { PanelHead } from '../ui/inspector';
+import { RibbonIcon } from '../shell/RibbonIcon';
 import { FinishPanel } from './FinishPanel';
 import { ResultBoard } from './ResultBoard';
 import { SizePanel } from './SizePanel';
@@ -21,7 +23,7 @@ export function AnalysisPanel() {
   return <><Head short={m.forcesValid} />
     {m.forcesValid && p.forces && !run.report && !work && <ResultBoard />}
     <Section title="עומסים">
-      <dl className="loads27"><div><dt>חיפוי ותוספות קבועות</dt><dd><bdi dir="ltr">{a.dead} kN/m²</bdi></dd></div><div><dt>שימושי בגג</dt><dd><bdi dir="ltr">{a.live} kN/m²</bdi></dd></div><div><dt>רוח</dt><dd>{a.wind ? <><bdi dir="ltr">{a.vb} m/s</bdi> <small>שטח {a.terrain}</small></> : 'לא נכללה'}</dd></div><div><dt>שלג על הקרקע</dt><dd>{a.snow ? <bdi dir="ltr">{a.snow} kN/m²</bdi> : 'לא נכלל'}</dd></div></dl>
+      <dl className="loads27"><div><RibbonIcon name="material" size={26} /><dt>חיפוי ותוספות קבועות</dt><dd><bdi dir="ltr">{a.dead} kN/m²</bdi></dd></div><div><RibbonIcon name="loads" size={26} /><dt>שימושי בגג</dt><dd><bdi dir="ltr">{a.live} kN/m²</bdi></dd></div><div><RibbonIcon name="wind" size={26} /><dt>רוח</dt><dd>{a.wind ? <><bdi dir="ltr">{a.vb} m/s</bdi> <small>שטח {a.terrain}</small></> : 'לא נכללה'}</dd></div><div><RibbonIcon name="snow" size={26} /><dt>שלג על הקרקע</dt><dd>{a.snow ? <bdi dir="ltr">{a.snow} kN/m²</bdi> : 'לא נכלל'}</dd></div></dl>
       <table><tbody>
         {a.wind && shapes.map((s) => (s.canopy || s.open) && <tr key={s.object}><td>{p.objects.find((o) => o.id === s.object)?.name}</td><td>{s.canopy ? <>גג פתוח, חסימה <b dir="ltr">φ={s.canopy.phi}</b>{s.canopy.walls.length > 0 && `, ${s.canopy.walls.length} קירות מחופים`}</> : <>סגור עם פתחים, <b dir="ltr">{Math.round(s.open!.list.reduce((x, o) => x + o.area, 0) / 1e6)} m²</b></>}</td></tr>)}
       </tbody></table>
@@ -46,7 +48,7 @@ export function AnalysisPanel() {
     {b.notes.length > 0 && <Section title="הנחות במודל" open={false}><ul className="dots">{b.notes.map((x) => <li key={x}>{x}</li>)}</ul></Section>}
   </>;
 }
-const Head = ({ short }: { short?: boolean }) => <header className="ph"><h2>אנליזה</h2><p hidden={!!short}>כוחות בכל המחברים מתוך העומסים על המבנה. טרום-תכן, לאשר מול מהנדס.</p></header>;
+const Head = ({ short }: { short?: boolean }) => <PanelHead icon="run" title="אנליזה" sub="כוחות בכל המחברים מתוך העומסים על המבנה. טרום-תכן, לאשר מול מהנדס." subHidden={!!short} />;
 
 function Joints() {
   const m = useStore((s) => s.m), l = [...m.joints.values()].filter((j) => j.report), bad = l.filter((j) => j.report!.status === 'fail').length, open = l.filter((j) => j.report!.status === 'none').length;

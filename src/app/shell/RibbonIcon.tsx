@@ -31,6 +31,7 @@ const P = {
   detail: <><path className="m" d="M12 2h8v11h-8z" /><path className="f" d="M4 23h24v6H4z" /><path className="o" d="M7 17h18v3H7z" /><path d="M16 13v4M16 20v3" strokeDasharray="1.500 1.500" /></>,
   pack: <><path className="f" d="M4 10 16 4l12 6v13l-12 6-12-6z" /><path d="m4 10 12 6 12-6M16 16v13" /><path className="o" d="m9.500 7.300 12 6v4l3-1.500v-4L12.700 5.700z" /></>,
   nest: <><path className="f" d="M2 6h28v6H2zM2 20h28v6H2z" /><path className="o" d="M2 6h11v6H2zM2 20h17v6H2z" /><path d="M13 3.500v11M19 17.500v11" strokeDasharray="2 1.500" /></>,
+  snow: <><path className="f" d="M4 28V17l12-8 12 8v11z" /><path className="ht" d="m3 14 13-9 13 9" /><path d="M10 20v6M7.500 21.500l5 3M12.500 21.500l-5 3M21 20v6M18.500 21.500l5 3M23.500 21.500l-5 3" /></>,
   basis: <><path className="f" d="M4 3h17v26H4z" /><path d="M8 9h9M8 14h5" /><path className="t" d="M22 13.500 28.500 16v5c0 4-3 6.500-6.500 8-3.500-1.500-6.500-4-6.500-8v-5z" /></>,
 } satisfies Record<string, ReactNode>;
 export type RibbonGlyph = keyof typeof P;

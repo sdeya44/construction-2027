@@ -1,4 +1,6 @@
 import {CadIcon} from '../ui/CadIcon';
+import { PanelHead } from '../ui/inspector';
+import { Art21, FAMILY_ART } from '../Menu21';
 import {useCuration,isArchived} from '../catalog-curation';
 import { useEffect, useMemo, useState } from 'react';
 import { jointName, type JointState } from '../../connect/engine';
@@ -39,8 +41,8 @@ function JointList() {
   const groups = useMemo(() => { const g = new Map<Family, Map<string, JointState[]>>(); for (const j of m.joints.values()) { const a = g.get(j.family) ?? new Map<string, JointState[]>(); g.set(j.family, a); const k = `${jointName(j) || 'ללא מחבר'}|${j.site.sec.profile}|${j.site.main?.profile ?? ''}`; const l = a.get(k); if (l) l.push(j); else a.set(k, [j]); } return g; }, [m]);
   const all = [...m.joints.values()], bad = all.filter((j) => stateOf(j) === 'bad').length;
   return <>
-    <header className="ph"><h2>מחברים</h2><p>{all.length ? `${he(all.length)} צמתים זוהו לפי הגאומטריה` : 'אין צמתים. מוסיפים מבנה או מציירים אלמנטים שנפגשים.'}</p></header>
-    <div className="stats">{on.has('connections') && <><span><Status s="ok" />{all.filter((j) => stateOf(j) === 'ok').length} עומדים במה שנבדק</span><span><Status s="warn" />{all.filter((j) => stateOf(j) === 'warn').length} בלי מסקנה</span></>}{(on.size > 0 || bad > 0) && <span><Status s="bad" />{bad} עם בעיה</span>}</div>
+    <PanelHead icon="joint" title="מחברים" sub={all.length ? `${he(all.length)} צמתים זוהו לפי הגאומטריה` : 'אין צמתים. מוסיפים מבנה או מציירים אלמנטים שנפגשים.'} />
+    {(on.size > 0 || bad > 0) && <div className="jsum28"><div aria-hidden>{(['ok', 'warn', 'none', 'bad'] as const).map((k) => { const n = all.filter((j) => stateOf(j) === k).length; return n > 0 && <i key={k} style={{ flexGrow: n, background: { ok: 'var(--v-ok)', warn: '#e2912b', none: 'var(--line2)', bad: 'var(--v-bad)' }[k] }} />; })}</div><div className="stats">{on.has('connections') && <><span><Status s="ok" />{all.filter((j) => stateOf(j) === 'ok').length} עומדים במה שנבדק</span><span><Status s="warn" />{all.filter((j) => stateOf(j) === 'warn').length} בלי מסקנה</span></>}{(on.size > 0 || bad > 0) && <span><Status s="bad" />{bad} עם בעיה</span>}</div></div>}
     <div className="cs-entry cad-project-tools" role="group" aria-label="כלי מחברים">
 <button className="cs-entry-main" title="בדיקה והחלה על צמתים במבנה" onClick={()=>setCenter(true)}><CadIcon name="list" size={23}/><b>ניהול מחברים</b></button>
 <button title="בחירה, יצירה ופרטי החברה" onClick={()=>openLibrary()}><CadIcon name="library" size={23}/><b>ספריית מחברים</b></button>
@@ -49,7 +51,7 @@ function JointList() {
     {center && <ConnectionCenter close={() => setCenter(false)} />}
     <StudioStale />
     <Check label="לחבר אוטומטית כל צומת" value={p.autoConnect} onChange={(v) => commit((q) => ({ ...q, autoConnect: v }))} hint="התוכנה בוחרת מחבר לפי סוג המפגש, הפרופילים והזווית" />
-    {[...groups].map(([f, g]) => { const rule = p.rules[f], n = [...g.values()].reduce((a, l) => a + l.length, 0); return <Section key={f} title={`${FAMILY_NAME[f]} (${n})`} open={groups.size < 5} extra={<>{(() => { const l = [...g.values()].flat(), b = l.filter((j) => stateOf(j) === 'bad').length, w = l.filter((j) => stateOf(j) === 'warn').length; return <>{b > 0 && <span className="cnt27 bad" title="עם בעיה">{b}</span>}{w > 0 && <span className="cnt27" title="בלי מסקנה">{w}</span>}</>; })()}<button type="button" className="lnk" aria-pressed={ui.family === f} onClick={() => setUi({ family: ui.family === f ? null : f })}>{ui.family === f ? 'הצגת הכול' : 'סימון במודל'}</button></>}>
+    {[...groups].map(([f, g]) => { const rule = p.rules[f], n = [...g.values()].reduce((a, l) => a + l.length, 0); return <Section key={f} className="fam28" title={<><Art21 name={FAMILY_ART[f] ?? 'joint'} /><span className="ft">{FAMILY_NAME[f]}<small>{n} צמתים</small></span></>} open={groups.size < 5} extra={<>{(() => { const l = [...g.values()].flat(), b = l.filter((j) => stateOf(j) === 'bad').length, w = l.filter((j) => stateOf(j) === 'warn').length; return <>{b > 0 && <span className="cnt27 bad" title="עם בעיה">{b}</span>}{w > 0 && <span className="cnt27" title="בלי מסקנה">{w}</span>}</>; })()}<button type="button" className="eye28" aria-pressed={ui.family === f} aria-label={`סימון במודל: ${FAMILY_NAME[f]}`} title={ui.family === f ? 'הצגת הכול' : 'סימון במודל'} onClick={() => setUi({ family: ui.family === f ? null : f })}><CadIcon name="eye" size={17} /></button></>}>
       <Select label="כלל לכל המשפחה" value={rule?.type ?? 'auto'} options={[{ v: 'auto', label: 'אוטומטי' }, ...typesFor(f).filter((t) => (t.key !== 'custom' && !isStudio(t.key)&&!isArchived(prefs,'type:'+t.key)) || rule?.type === t.key).map((t) => ({ v: t.key, label: t.key === 'custom' ? 'פרט מורכב שנקבע ככלל' : t.name })), { v: 'none', label: 'ללא מחבר' }]} onChange={(v) => v !== rule?.type && A.setRule(f, v === 'auto' ? null : { type: v })} />
       <ul className="list">{[...g].map(([k, l]) => { const j = l.find((x) => stateOf(x) === 'bad') ?? l[0]!, [name, a, b] = k.split('|'); return <li key={k}><button type="button" onClick={() => openJoint(j.id)}><Status s={stateOf(j)} /><b>{name}</b><small><span dir="ltr">{a}{b ? ` / ${b}` : ''}</span></small><em>{l.length}</em></button></li>; })}</ul>
     </Section>; })}

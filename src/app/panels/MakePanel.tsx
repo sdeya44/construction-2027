@@ -1,3 +1,5 @@
+import { PanelHead } from '../ui/inspector';
+import { RibbonIcon, type RibbonGlyph } from '../shell/RibbonIcon';
 import { Blocked } from './Blocked';
 import { useEffect, useMemo, useState } from 'react';
 import { allTables, KIND_NAME, nesting, productionZip, sheetSet, type PackParts, type SheetKind } from '../../drawing/set';
@@ -17,11 +19,12 @@ import { he } from '../ui/text';
 import {CoreReviewPanel} from './CoreReviewPanel';
 import { ExternalBox } from './ExternalBox';
 
+const KIND_ICON: Record<SheetKind, RibbonGlyph> = { erection: 'erection', assembly: 'assembly', part: 'part', joint: 'bolts' };
 type Tab = 'pack' | 'lists' | 'nest';
 export function MakePanel() {
   const [tab, setTab] = useState<Tab>('pack'), focus = useStore((s) => s.ui.focus), m = useStore((s) => s.m), hasCore=useStore(s=>Object.values(s.p.joints).some(c=>c.coreCuts?.length)), has = m.elems.length > 0; useEffect(() => { if (focus?.startsWith('make:')) { setTab(focus.slice(5) as Tab); setUi({ focus: null }); } }, [focus]);
   if(hasCore)return <><header className="ph"><h2>ייצור · ביקורת גאומטרית</h2><p>פעולות ליבה מאותה גאומטריה.</p></header><CoreReviewPanel/></>;
-  return <><header className="ph"><h2>ייצור</h2><p>שרטוטים, קובצי חיתוך ורשימות, ישירות מהמודל.</p></header>
+  return <><PanelHead icon="pack" title="ייצור" sub="שרטוטים, קובצי חיתוך ורשימות, ישירות מהמודל." />
     {!has ? <p className="note">אין עדיין מודל להפיק ממנו.</p> : <><Seg<Tab> label="תוצרים" value={tab} options={[{ v: 'pack', label: 'חבילה' }, { v: 'lists', label: 'רשימות' }, { v: 'nest', label: 'חיתוך' }]} onChange={setTab} />{tab === 'pack' ? <Pack /> : tab === 'lists' ? <Lists /> : <Nest />}</>}</>;
 }
 const PACK: [keyof PackParts, string, string][] = [['drawings', 'שרטוטים', 'PDF של הרכבה, מכלולים, חלקים ומחברים'], ['plates', 'פלטות ללייזר', 'DXF ביחס 1:1 לכל סימון'], ['profiles', 'פרופילים', 'DXF של כל פאה עם הקדחים והחיתוכים'], ['nest', 'סידור על לוחות', 'DXF לכל לוח גלם'], ['gutters', 'מזחלות', 'פריסה וקווי כיפוף'], ['lists', 'רשימות באקסל', 'חומר, ברגים, ריתוך וחיתוך מוטות'], ['ifc', 'מודל IFC', 'להעברה לתוכנות אחרות']];
@@ -32,7 +35,7 @@ function Pack() {
   const fab = useMemo(fabrication, [m, p]), refs = useMemo(() => sheetSet(p, m, fab), [m, p]), count = (k: SheetKind) => refs.filter((r) => r.kind === k).length, prov = fab.parts.some((x) => x.provisional);
   const run = async (kind: 'draft' | 'production') => { setStep('מתחיל'); try { await deliver(kind, (r) => `${r.p.meta.name} - ${kind === 'draft' ? '' : 'ייצור '}מהדורה ${r.p.revision.current}.zip`, 'application/zip', (r) => productionZip(r, kind === 'draft' ? { ...want, drawings: true, lists: true, ifc: true } : want, setStep)); toast(kind === 'draft' ? 'הטיוטה ירדה' : 'חבילת הייצור ירדה'); } catch (e) { toast(`ההפקה נכשלה: ${(e as Error).message}`, true); } setStep(''); };
   return <>
-    <Section title="שרטוטים"><div className="tiles">{(Object.keys(KIND_NAME) as SheetKind[]).map((k) => { const n = count(k); return <button type="button" key={k} disabled={!n} onClick={() => setUi({ dialog: 'sheets', sheetId: refs.find((r) => r.kind === k)?.id ?? null })}><b>{n}</b>{KIND_NAME[k]}</button>; })}</div></Section>
+    <Section title="שרטוטים"><div className="tiles">{(Object.keys(KIND_NAME) as SheetKind[]).map((k) => { const n = count(k); return <button type="button" key={k} disabled={!n} onClick={() => setUi({ dialog: 'sheets', sheetId: refs.find((r) => r.kind === k)?.id ?? null })}><RibbonIcon name={KIND_ICON[k]} size={28} /><b>{n}</b>{KIND_NAME[k]}</button>; })}</div></Section>
     <Section title="טיוטה למתכנן">
       {soft ? <Blocked why={soft} lead="" /> : <p className="note">שרטוטים, רשימות ומודל IFC, מסומנים כטיוטה. בלי קובצי חיתוך.</p>}
       <Btn kind={why ? 'main' : undefined} disabled={!!soft || busy || !!step} busy={!!step} onClick={() => run('draft')}>הורדת טיוטה</Btn>

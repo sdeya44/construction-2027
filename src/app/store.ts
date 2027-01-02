@@ -52,6 +52,7 @@ export interface Ui {
   slice22?:import('./view/detail22').Slice22
   transparent22?:boolean
   weld22?:boolean
+  /** הלשונית בחלונית האלמנט. נשמרת במעבר בין אלמנטים */ etab?: 'cut' | 'strong' | 'joints' | 'place';
   inspect23?:'length'|'links'|'transform'
   return23?:string
   xray: boolean;
@@ -156,7 +157,7 @@ export const select = (sel: string[], objId: string | null = null) => setUi({ se
 export function focusIssue(i: ValidationIssue) {
   if (i.jointId && S.m.joints.has(i.jointId)) openJoint(i.jointId);
   else if (i.surfaceId) { goto('envelope'); setUi({ surfaceId: i.surfaceId }); }
-  else if (i.elementId) { setUi({ ws: 'model', jointId: null, sel: [...new Set([i.elementId, ...(i.relatedIds ?? [])].map((x) => twinOwner(x, S.m.byId)))].filter((x) => S.m.byId.has(x)), objId: null, view: { k: '3d' } }); viewApi.zoom?.(); }
+  else if (i.elementId) { setUi({ ws: 'model', etab: 'strong', jointId: null, sel: [...new Set([i.elementId, ...(i.relatedIds ?? [])].map((x) => twinOwner(x, S.m.byId)))].filter((x) => S.m.byId.has(x)), objId: null, view: { k: '3d' } }); viewApi.zoom?.(); }
 }
 
 /** הקלט שממנו חושב המודל המוצג. שונה מ-p בזמן חישוב ואחרי חישוב שנכשל, ולכן כל תצוגה של שרטוט או רשימה משתמשת בו. */

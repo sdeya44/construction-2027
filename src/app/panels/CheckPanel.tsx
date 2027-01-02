@@ -1,3 +1,4 @@
+import { PanelHead } from '../ui/inspector';
 import { useEffect, useMemo, useState } from 'react';
 import { needs, PICKS, statuses, type Status as State } from '../../checks/centre';
 import { STATE_NAME, type CheckId } from '../../checks/coverage';
@@ -16,7 +17,7 @@ export function CheckPanel() {
   const weak = err.filter((i) => i.code === 'STRENGTH').length, work = useFinish(), fixing = work.on;
   const title = s.failed ? 'החישוב לא הושלם' : !l.length ? 'בדיקות' : err.length ? `${err.length} בעיות חוסמות ייצור` : left ? left === PICKS.length ? 'טרם נבדק' : `${left} בדיקות טרם הושלמו` : 'אין בעיות חוסמות במה שנבדק';
   return <>
-    <header className="ph"><h2>{title}</h2><p>בוחרים מה לבדוק ומפעילים. בדיקה שלא הופעלה, נדחתה או התיישנה אינה נחשבת כבדיקה שעברה.</p></header>
+    <PanelHead icon="checks" title={title} sub="בדיקה שלא הופעלה, נדחתה או התיישנה אינה נחשבת כבדיקה שעברה." />
     {l.length > 0 && <Centre l={l} />}
     {weak > 1 && <Btn disabled={fixing} busy={fixing} onClick={() => void strengthenAll()}>חיזוק אוטומטי של {weak} מחברים שנכשלו</Btn>}
     {err.length > 0 && <List title="חוסם ייצור" l={err} s="bad" />}{warn.length > 0 && <List title="לשים לב" l={warn} s="warn" dismiss />}{info.length > 0 && <List title="מידע" l={info} s="none" />}
@@ -36,7 +37,7 @@ function Centre({ l }: { l: State[] }) {
       <div><p className="chk-h"><b>{c.name}</b><span className={`cst ${DOT[c.state]}`}><Status s={DOT[c.state]} />{STATE_NAME[c.state]}</span></p>
         {c.at && !['not-run', 'deferred'].includes(c.state) && <p className="note">{c.was ? `בהפעלה הקודמת: ${STATE_NAME[c.was]}. ` : ''}{new Date(c.at).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' })}</p>}
         {blocked[c.id] && LEFT.has(c.state) && <p className="bad-t">{blocked[c.id]}</p>}
-        {c.why.length > 0 && (c.state === 'pass' || c.why.join('').length > 160 ? <details><summary>פירוט</summary>{c.why.map((w) => <p className="note" key={w}>{w}</p>)}</details> : c.why.map((w) => <p className="note" key={w}>{w}</p>))}
+        {c.why.length > 0 && (c.state !== 'fail' || c.why.join('').length > 160 ? <details><summary>פירוט</summary>{c.why.map((w) => <p className="note" key={w}>{w}</p>)}</details> : c.why.map((w) => <p className="note" key={w}>{w}</p>))}
         {c.id === 'basis' && c.state !== 'pass' && <button type="button" className="lnk" onClick={() => setUi({ dialog: 'basis' })}>להגדרות ההנדסיות</button>}
         {c.state === 'deferred' ? <button type="button" className="lnk" onClick={() => undeferCheck(c.id)}>ביטול הדחייה</button> : can(c) && LEFT.has(c.state) && ask !== c.id && <button type="button" className="lnk quiet" disabled={running || busy} onClick={() => setAsk(c.id)}>דחייה</button>}
         {ask === c.id && <Why onClose={() => setAsk(null)} onOk={(w) => { deferCheck(c.id, w); setAsk(null); setOwn({ ...own, [c.id]: false }); }} />}

@@ -28,4 +28,5 @@ describe('כל הפעולות', () => {
     const e = get().m.elems.find((x) => x.role === 'column')!; select([e.id]); like('same'); const s = get().m.elems.filter((x) => get().ui.sel.includes(x.id)); expect(s.length).toBeGreaterThan(1); expect(s.every((x) => x.role === 'column' && x.profile === e.profile)).toBe(true);
   });
   it('פרופילים סמוכים נשארים באותה סדרה', () => { expect(neighbours('IPE220')).toEqual(['IPE180', 'IPE200', 'IPE220', 'IPE240', 'IPE270']); expect(neighbours('IPE80')[0]).toBe('IPE80'); expect(neighbours('לא קיים')).toEqual([]); });
+  it('פרופיל Z במידה שאינה ברשימה מקבל שכנים לפי המשקל', () => { const n = neighbours('Z200x80x20x2'); expect(n).toContain('Z200x80x20x2'); expect(n.length).toBeGreaterThanOrEqual(3); expect(n.every((x) => x.startsWith('Z'))).toBe(true); });
 });

@@ -79,6 +79,8 @@ function Profiles({close,show}:{close:()=>void;show:()=>void}){
  <div className="names21" dir="ltr">{names.map(n=><button key={n} aria-pressed={n===name} ref={el=>{if(el&&n===name)el.scrollIntoView({block:'nearest',inline:'nearest'})}} onClick={()=>N(n)}>{n}</button>)}</div>
  <footer><b dir="ltr">{valid?name:'בחרו מידה'}</b><button className="go21" disabled={!valid} onClick={()=>{close();{show();if(ui.tool?.k!=='draw')startDraw('beam');const t=get().ui.tool;if(t?.k==='draw')setUi({tool:{...t,profile:name},mode18:undefined})}}}>ציור בפרופיל זה</button></footer></>
 }
+/** התמונה של כל משפחת מחברים */
+export const FAMILY_ART:Record<string,string>={beamColumn:'beamColumn',base:'base',cap:'beamColumn',brace:'braceJ',beamBeam:'beamBeam',splice:'beamBeam',seat:'joint',apex:'beamBeam',web:'truss',fly:'braceJ',hang:'bolt',cross:'braceJ'}
 function Joints({run}:{run:(fn:()=>void)=>void}){
  const {m,ui}=useStore(s=>s),all=[...m.joints.values()]
  const first=all.find(j=>[j.site.main,j.site.sec].some(x=>x&&ui.sel.includes(x.id)))??all[0]!
@@ -86,8 +88,7 @@ function Joints({run}:{run:(fn:()=>void)=>void}){
  const families=[...new Set(all.map(j=>j.family))],list=all.filter(j=>j.family===family),j=list[idx]
  const cv=useRef<HTMLCanvasElement>(null),[zoom,Z]=useState(1)
  useEffect(()=>{const c=cv.current;if(!c||!j)return;const draw=()=>viewApi.views19?.([c]);draw();window.addEventListener('resize',draw);return()=>window.removeEventListener('resize',draw)},[j,zoom])
- const art:Record<string,string>={beamColumn:'beamColumn',base:'base',cap:'beamColumn',brace:'braceJ',beamBeam:'beamBeam',splice:'beamBeam',seat:'joint',apex:'beamBeam',web:'truss',fly:'braceJ',hang:'bolt',cross:'braceJ'}
- return <><div className="jointgrid21"><div className="cards21">{families.map(f=><button key={f} onClick={()=>{F(f);I(0)}} aria-pressed={family===f}><Art21 name={art[f]??'joint'}/><span><b>{FAMILY_NAME[f]}</b><small>{all.filter(j=>j.family===f).length}</small></span></button>)}</div>
+ return <><div className="jointgrid21"><div className="cards21">{families.map(f=><button key={f} onClick={()=>{F(f);I(0)}} aria-pressed={family===f}><Art21 name={FAMILY_ART[f]??'joint'}/><span><b>{FAMILY_NAME[f]}</b><small>{all.filter(j=>j.family===f).length}</small></span></button>)}</div>
  {j&&<div className="lens21"><canvas data-joint={j.id} data-scale={zoom} ref={cv}/><button onClick={()=>Z(zoom===1?2:1)}>×{zoom===1?2:1}</button><b dir="ltr">{[j.site.main?.profile,j.site.sec.profile].filter(Boolean).join(' + ')}</b></div>}</div>
  <footer><select aria-label="צומת במודל" value={idx} onChange={e=>I(+e.target.value)}>{list.map((j,i)=><option key={j.id} value={i}>צומת {i+1} מתוך {list.length}{j.site.main?`, \u2066${j.site.main.profile}\u2069`:''}</option>)}</select><button className="go21" disabled={!j} onClick={()=>j&&run(()=>openJoint(j.id))}>עריכת פרט</button></footer></>
 }

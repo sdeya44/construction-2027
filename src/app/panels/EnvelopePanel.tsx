@@ -1,3 +1,4 @@
+import { PanelHead } from '../ui/inspector';
 import { CLAD_COLORS, SYSTEMS, flatWidth, type CladSurface } from '../../envelope';
 import type { GutterSettings, Opening } from '../../model/types';
 import { uid } from '../../core/ids';
@@ -12,13 +13,20 @@ export function EnvelopePanel() {
   if (c) return <SurfacePanel c={c} key={c.s.id} />;
   const on = env.surfaces.filter((x) => x.on), sum = (k: string) => on.filter((x) => x.s.kind === k).reduce((a, x) => a + x.net, 0) / 1e6;
   return <>
-    <header className="ph"><h2>מעטפת וניקוז</h2><p>{env.surfaces.length ? `${he(sum('roof'))} מ"ר גג, ${he(sum('wall'))} מ"ר קירות` : 'המעטפת נוצרת ממבנים עם גג או קירות, כמו סככה או בניין.'}</p></header>
+    <PanelHead icon="wind" title="מעטפת וניקוז" sub={env.surfaces.length ? `${he(sum('roof'))} מ"ר גג, ${he(sum('wall'))} מ"ר קירות` : 'המעטפת נוצרת ממבנים עם גג או קירות, כמו סככה או בניין.'} />
+    {env.surfaces.length > 0 && env.surfaces.length <= 16 && <Net l={env.surfaces} />}
     {(['roof', 'wall', 'floor'] as const).map((k) => { const l = env.surfaces.filter((x) => x.s.kind === k); if (!l.length) return null; const ids = l.map((x) => x.s.id), all = l.every((x) => x.on), sys = l.every((x) => x.sys.key === l[0]!.sys.key) ? l[0]!.sys.key : ''; return <Section key={k} title={KIND[k]} extra={<button type="button" className="lnk" onClick={() => A.patchSurface(ids, { on: !all })}>{all ? 'הסרת הכול' : 'חיפוי הכול'}</button>}>
       {k !== 'floor' && <Select label="מערכת" value={sys} options={[...(sys ? [] : [{ v: '', label: 'שונות' }]), ...SYSTEMS.map((x) => ({ v: x.key, label: x.name }))]} onChange={(v) => v && A.patchSurface(ids, { system: v })} />}
       <ul className="list">{l.map((x) => <li key={x.s.id} className="with-c"><button type="button" onClick={() => setUi({ surfaceId: x.s.id })}><i className="sw" style={{ background: x.on ? CLAD_COLORS.find((q) => q.key === x.color)?.hex : 'transparent' }} /><b>{x.s.name}</b><small>{he(x.net / 1e6, 1)} מ"ר{x.openings.length ? `, ${x.openings.length} פתחים` : ''}</small></button><Check label="" value={x.on} onChange={(v) => A.patchSurface([x.s.id], { on: v })} /></li>)}</ul></Section>; })}
-    {env.gutters.length > 0 && <Section title="מזחלות ומרזבים"><table><thead><tr><th>מזחלת</th><th>אורך</th><th>מרזבים</th><th>מ"ר למרזב</th></tr></thead><tbody>{env.gutters.map((g) => <tr key={g.id}><td>{g.name}</td><td>{mtr(g.length)}</td><td>{g.downs.length}</td><td>{he(g.areaPer)}</td></tr>)}</tbody></table><p className="note">החלוקה לפי שטח גג למרזב. אין כאן חישוב הידראולי של עוצמת גשם.</p></Section>}
+    {env.gutters.length > 0 && <Section title="מזחלות ומרזבים">{env.gutters.map((g) => <div className="gut28" key={g.id}><span>{g.name}<br /><small>{g.downs.length} מרזבים, {he(g.areaPer)} מ"ר לכל אחד</small></span><b>{mtr(g.length)} מ׳</b></div>)}<p className="note">החלוקה לפי שטח גג למרזב. אין כאן חישוב הידראולי של עוצמת גשם.</p></Section>}
     {env.surfaces.some((x) => x.s.kind === 'roof') && <GutterSettingsForm />}
   </>;
+}
+/** כל המשטחים פרושים בקנה מידה, עם הצבע והפתחים שלהם. לחיצה פותחת את המשטח */
+function Net({ l }: { l: CladSurface[] }) {
+  const W = 262, rows = (['roof', 'wall', 'floor'] as const).flatMap((k) => { const a = l.filter((x) => x.s.kind === k); return a.length > 2 ? [a.slice(0, Math.ceil(a.length / 2)), a.slice(Math.ceil(a.length / 2))] : a.length ? [a] : []; }), k = Math.min(...rows.map((r) => (W - 8 * (r.length - 1)) / r.reduce((a, x) => a + x.L, 0)), 74 / Math.max(...l.map((x) => x.H))); let y = 1;
+  const put = rows.flatMap((r) => { const h = Math.max(...r.map((x) => x.H)) * k; let x0 = (W - r.reduce((a, x) => a + x.L * k, 0) - 8 * (r.length - 1)) / 2; const out = r.map((x) => { const q = { x, x0, y0: y + h - x.H * k }; x0 += x.L * k + 8; return q; }); y += h + 9; return out; });
+  return <div className="net28"><svg viewBox={`0 0 ${W} ${y - 7}`} role="group" aria-label="פריסת המעטפת">{put.map(({ x, x0, y0 }) => <g key={x.s.id} role="button" tabIndex={0} aria-label={`פתיחת ${x.s.name}`} onClick={() => setUi({ surfaceId: x.s.id })} onKeyDown={(e) => { if (e.key === 'Enter') setUi({ surfaceId: x.s.id }); }}><title>{x.s.name}</title><rect x={x0} y={y0} width={x.L * k} height={x.H * k} className={x.on ? '' : 'off'} fill={x.on ? CLAD_COLORS.find((q) => q.key === x.color)?.hex : undefined} pointerEvents="all" />{x.on && x.openings.map((o) => <rect key={o.id} className="hole" x={x0 + o.x * k} y={y0 + (x.H - o.z - o.h) * k} width={o.w * k} height={o.h * k} />)}<text x={x0 + (x.L * k) / 2} y={y0 + (x.H * k) / 2 + 4} textAnchor="middle">{x.s.name.replace('גג, ', '')}</text></g>)}</svg></div>;
 }
 function GutterSettingsForm() {
   const g = useStore((s) => s.p.settings.gutter), set = (k: keyof GutterSettings, v: number | undefined) => v !== undefined && commit((p) => ({ ...p, settings: { ...p.settings, gutter: { ...p.settings.gutter, [k]: v } } }), `gut-${k}`);
