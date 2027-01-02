@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { Elem } from '../../model/types';
 import { sec } from '../../profiles/sec';
 import { catalogNames, massPerMeter, tryProfile } from '../../profiles/library';
+import { Scale28 } from '../ui/inspector';
 import * as A from '../actions';
 import { activeChecks, useStore } from '../store';
 
@@ -21,5 +22,6 @@ export function useUtil(es: Elem[]) {
 /** צעד אחד למעלה או למטה בסדרת הפרופיל, מתחת לשדה הפרופיל */
 export function NearProfiles({ ids, profile }: { ids: string[]; profile: string }) {
   const near = useMemo(() => neighbours(profile), [profile]); if (near.length < 2) return null;
-  return <div className="enear" role="group" aria-label="פרופילים סמוכים" dir="ltr">{near.map((n) => <button type="button" key={n} aria-pressed={n === profile} title={`${n}, ${massPerMeter(tryProfile(n)!, 7850).toFixed(1)} kg/m`} onClick={() => n !== profile && A.editElements(ids, { profile: n })}>{n}</button>)}</div>;
+  const short = (n: string) => n.replace(/^[A-Z]+/, '').replace(/^(\d+x[\d.]+)x.*x([\d.]+)$/, '$1x$2'), full = new Set(near.map(short)).size < near.length;
+  return <Scale28 className="enear" label="פרופילים סמוכים" value={profile} options={near.map((n) => ({ v: n, label: full ? n.replace(/^[A-Z]+/, '') : short(n), title: `${n}, ${massPerMeter(tryProfile(n)!, 7850).toFixed(1)} kg/m` }))} onChange={(v) => A.editElements(ids, { profile: v })} />;
 }

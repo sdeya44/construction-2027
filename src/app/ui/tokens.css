@@ -32,3 +32,10 @@
   --top: #0d1216; --top-ink: #f2f5f7; --top-mut: #a3b1bb; --top-line: #2e3a43; --top-hot: #ffffff1c; --tip: #0d1216; --tip-ink: #f2f5f7; --tip-link: #9cd0ff;
   --v-bg: #1c252c; --v-bg2: #12181d; --v-grid: #4a5a65; --v-dim: #7ad7df; --v-dim-halo: #182229b3; --v-edge: #05080a; --v-steel: #7f9bad; --v-light: #a6b1b7; --v-second: #93a7b4; --v-plate: #6f8d9c; --v-bolt: #59646b; --v-select: #5fa3f0; --v-warn: #eda070; --v-bad: #ff6a5c;
   --sh: 0 2px 4px #0006, 0 8px 28px #0008; }
+/* החלונית השמאלית כהה בשתי הערכות: החלק המואר הוא הדבר שעובדים עליו */
+.app .side { color-scheme: dark;
+  --bg: #0d1f31; --shell: #12283d; --panel: #1b3650; --soft: #16304a; --ink: #f3f8fc; --mut: #b4c8da; --line: #2d4a65; --line2: #52718d;
+  --accent: #5ccdc2; --accent-ink: #06201e; --tint: #174450; --sel: #8cc2ff; --sel-ink: #0c1f33; --sel-tint: #20486f;
+  --ok: #6bd39b; --warn: #f5b183; --warn-bg: #473327; --bad: #ff9d92; --bad-bg: #4b2a30; --bad-ink: #2a0b08;
+  --v-ok: #45c28a; --v-warn: #f5b183; --v-bad: #ff7a6c; --v-none: #8ba3b8;
+  --sh: 0 2px 4px #0006, 0 8px 28px #0008; }

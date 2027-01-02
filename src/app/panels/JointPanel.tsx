@@ -1,5 +1,6 @@
 import {CadIcon} from '../ui/CadIcon';
 import { PanelHead } from '../ui/inspector';
+import { Stage } from '../ui/Stage';
 import { Art21, FAMILY_ART } from '../Menu21';
 import {useCuration,isArchived} from '../catalog-curation';
 import { useEffect, useMemo, useState } from 'react';
@@ -68,6 +69,7 @@ function Studio({ raw }: { raw: JointState }) {
   const idx = sim.length ? [j.id, ...sim].sort() : [], next = idx.length ? idx[(idx.indexOf(j.id) + 1) % idx.length]! : null;
   return <>
     <header className="ph back"><button type="button" onClick={() => setUi({ jointId: null, partId: null })}>כל המחברים</button><h2>{FAMILY_NAME[j.family]}</h2><p><span dir="ltr">{s.sec.profile}{s.main ? ` → ${s.main.profile}` : ''}</span>{next && <>. עוד {sim.length} זהים, <button type="button" className="lnk" onClick={() => openJoint(next)}>לצומת הבא</button></>}</p></header>
+    <Stage self={null} joints={[j]} />
     {making && <Making j={j} sim={sim} before={making.before} />}
     <Verdict j={j} trial={trial} />
     <div className="cs-entry"><button className="cs-entry-main" disabled={busy} onClick={()=>openConnectionEditor(j.id)}><b>מחולל מחברים</b><span>עריכה, אילוצים, התאמה חכמה ובדיקה בטיוטה אחת</span></button><button onClick={()=>openLibrary(j.id)}><b>ספריית מחברים</b><span>בחר תבנית אחרת לצומת</span></button><button onClick={()=>setUi({jointId:null,partId:null})}><b>ניהול מחברים</b><span>חזרה לכל הצמתים</span></button></div>

@@ -1,5 +1,4 @@
 import {dimensions18,parameter18} from '../control18'
-import {Section17} from '../Desk17'
 import { sec } from '../../profiles/sec';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { jointName, ROLE_NAME, type JointState } from '../../connect/engine';
@@ -10,11 +9,12 @@ import { getProfile, massPerMeter, tryProfile } from '../../profiles/library';
 import { buildStructure, defaultParams, generatorOf, type ParamDef } from '../../structures';
 import * as A from '../actions';
 import { StartCard } from './StartCard';
+import { Stage } from '../ui/Stage';
 import { keepChecks } from '../checks';
 import { jointDot, ownerOf } from '../../checks/centre';
 import { activeChecks, commit, focusIssue, get, issueKey, openJoint, select, setUi, toast, useStore, viewApi, type Tool } from '../store';
 import { ShedSketch } from './ShedSketch';
-import { Gauge, PanelHead, roleTint, SectionDraw, Tabs, ToolRow, TurnPick } from '../ui/inspector';
+import { Gauge, PanelHead, roleTint, SectionDraw, Tabs, ToolRow, Scale28, TurnPick } from '../ui/inspector';
 import type { CadGlyph } from '../ui/CadIcon';
 import { RibbonIcon } from '../shell/RibbonIcon';
 import { ShedLayoutPanel } from './ShedLayoutPanel';
@@ -158,15 +158,14 @@ function ElemPanel({ ids }: { ids: string[] }) {
   const js = one ? [...m.joints.values()].filter((j) => j.site.sec.id === one.id || j.site.main?.id === one.id || j.site.sec2?.id === one.id) : [], bad = js.filter((j) => jointDot(j, on) === 'bad').length;
   const tab: ElemTab = (etab === 'strong' && !one) || (etab === 'joints' && !js.length) ? 'cut' : etab;
   return <>
-    <header className="ph back ph28 el28"><button type="button" onClick={() => select([])}>המודל</button><span className="ic28 cut" style={{ ['--role' as string]: one ? roleTint(one.role) : 'var(--line2)' }} aria-hidden>{pr ? <Section17 name={pr} mini /> : <RibbonIcon name="profile" size={28} />}</span><div><h2>{one ? `${ROLE_NAME[one.role]} ${one.profile}` : `${es.length} אלמנטים`}</h2><p>{one ? `אורך ציר ${(L/1000).toFixed(3)} מ', ${he(kg, 1)} ק"ג` : `סה"כ ${(L/1000).toFixed(3)} מ', ${he(kg)} ק"ג`}{obj && <>, חלק מ<button type="button" className="lnk" onClick={() => select([], obj.id)}>{obj.name}</button></>}</p></div>{top && <Gauge v={top.util} name={top.rows[0]?.name} />}</header>
-    <EditTools ids={ids} one={one} joints={js.length} />
+    <header className="ph back hero28"><button type="button" onClick={() => select([])}>המודל</button><div><h2>{one ? ROLE_NAME[one.role] : `${es.length} אלמנטים`}</h2><p>{pr && <><b dir="ltr">{pr}</b>, </>}{he(kg, 1)} ק"ג{!one && `, ${mtr(L)} מ'`}{obj && <>, חלק מ<button type="button" className="lnk" onClick={() => select([], obj.id)}>{obj.name}</button></>}</p></div>{top && <button type="button" className="toGauge" disabled={!one} title={one ? 'פירוט הבדיקות' : undefined} onClick={() => setUi({ etab: 'strong' })}><Gauge v={top.util} name={top.rows[0]?.name} /></button>}</header>
+    {one ? <Stage self={one.id} joints={js} length={String(Math.round(L))} onLength={() => setUi({ etab: 'place' })} /> : pr && <SectionDraw name={pr} turn={roll ?? 0} />}
     <Tabs<ElemTab> label="מידע על האלמנט" value={tab} onChange={(etab) => setUi({ etab })} options={[{ v: 'cut', label: 'חתך' }, ...(one ? [{ v: 'strong' as const, label: 'חוזק' }] : []), ...(js.length ? [{ v: 'joints' as const, label: 'חיבורים', n: bad || js.length, bad: bad > 0 }] : []), { v: 'place', label: 'מיקום' }]} />
     {tab === 'cut' && <>
     <Section title="חתך וחומר" className="cut28">
-      {pr && <SectionDraw name={pr} turn={roll ?? 0} />}
       <ProfilePick label="פרופיל" value={pr ?? ''} onChange={(v) => A.editElements(ids, { profile: v })} />
       {pr && <NearProfiles ids={ids} profile={pr} />}
-      <Field label="פלדה"><Seg<Steel | ''> label="פלדה" value={mat ?? ''} options={(['S235', 'S275', 'S355'] as const).map((v) => ({ v, label: v.slice(1), title: v }))} onChange={(v) => v && A.editElements(ids, { material: v })} /></Field>
+      <div className="steel28"><span>פלדה</span><Scale28 label="פלדה" value={mat} options={(['S235', 'S275', 'S355'] as const).map((v) => ({ v, label: v }))} onChange={(v) => A.editElements(ids, { material: v as Steel })} /></div>
       {pr && <Field label="סיבוב החתך"><TurnPick name={pr} value={roll} onChange={(v) => A.editElements(ids, { roll: v })} /></Field>}
       {over && <Btn kind="ghost" onClick={() => A.resetElements(ids)}>חזרה להגדרת המבנה</Btn>}
     </Section>
@@ -175,7 +174,7 @@ function ElemPanel({ ids }: { ids: string[] }) {
     <Section title="בחירת דומים"><div className="chips"><Btn small onClick={() => like((e) => e.profile)}>אותו פרופיל</Btn><Btn small onClick={() => like((e) => e.role)}>אותו תפקיד</Btn></div></Section>
     </>}
     {tab === 'strong' && one && <><Strength e={one} /><Deflection id={one.id} />{!m.memberReports.get(one.id) && <p className="note">התוצאות מוצגות כאן אחרי האנליזה והבדיקה.</p>}</>}
-    {tab === 'joints' && <Section title={`מחברים (${js.length})`}>{one && <JointBar e={one} js={js} on={on} />}<ul className="list">{js.map((j) => <li key={j.id}><button type="button" onClick={() => openJoint(j.id)}><Status s={jointDot(j, on)} /><b>{jointName(j) || 'ללא מחבר'}</b><small dir="ltr">{j.site.main?.id === one?.id ? j.site.sec.profile : j.site.main?.profile ?? ''}</small></button></li>)}</ul></Section>}
+    {tab === 'joints' && <Section title={`מחברים (${js.length})`}>{one && <JointBar e={one} js={js} on={on} />}<ul className="list">{[...js.reduce((g, j) => { const o = j.site.main?.id === one?.id ? j.site.sec : j.site.main, k = `${jointName(j) || 'ללא מחבר'}|${o && o.id !== one?.id ? o.profile : ''}|${jointDot(j, on)}`; g.set(k, [...(g.get(k) ?? []), j]); return g; }, new Map<string, JointState[]>())].map(([k, l]) => { const [name, pr2] = k.split('|'); return <li key={k}><button type="button" onClick={() => openJoint(l[0]!.id)}><Status s={jointDot(l[0]!, on)} /><b>{name}</b><small dir="ltr">{pr2}</small>{l.length > 1 && <em>{l.length}</em>}</button></li>; })}</ul></Section>}
     {tab === 'place' && <><Section title="הזזה והעתקה">
       <div className="row2"><Btn onClick={() => setUi({ tool: { k: 'move', copy: false } })}>הזזה בין נקודות</Btn><Btn onClick={() => setUi({ tool: { k: 'move', copy: true } })}>העתקה בין נקודות</Btn></div>
       <div className="xyz">{(['x', 'y', 'z'] as const).map((k) => <Num key={k} label={k.toUpperCase()} unit="מ׳" scale={1000} step={0.5} value={d[k]} onChange={(v) => setD({ ...d, [k]: v ?? 0 })} />)}</div>
@@ -188,6 +187,7 @@ function ElemPanel({ ids }: { ids: string[] }) {
       <div className="row2"><Btn disabled={at === undefined} onClick={() => at !== undefined && A.splitElement(one.id, at)} title="שני אלמנטים נפרדים">פיצול</Btn><Btn disabled={at === undefined} onClick={() => at !== undefined && A.addSplices(one.id, [at])} title="האלמנט נשאר אחד ומקבל מחבר המשך">חיבור המשך</Btn></div>
       {one.objId && <p className="note">שינוי מיקום של אלמנט ממבנה הופך אותו לאלמנט חופשי. שאר המבנה ממשיך להתעדכן.</p>}
     </Section>}</>}
+    <EditTools ids={ids} one={one} joints={js.length} />
   </>;
 }
 
@@ -202,7 +202,7 @@ function DrawPanel({ t }: { t: Extract<Tool, { k: 'draw' }> }) {
     <Section title="מה מציירים">
       <Select<Role> label="תפקיד" value={t.role} options={(Object.keys(DRAW) as Role[]).map((r) => ({ v: r, label: ROLE_NAME[r] }))} onChange={startDraw} hint="קובע איזה מחבר ייבחר" />
       <ProfilePick label="פרופיל" value={t.profile} onChange={(v) => { lastDraw[t.role] = v; set({ profile: v }); }} />
-      <Field label="שיטה"><Seg label="שיטת ציור" value={t.vertical ? 'v' : 'l'} options={[{ v: 'l', label: 'בין שתי נקודות' }, { v: 'v', label: 'אנכי בלחיצה' }]} onChange={(v) => set({ vertical: v === 'v' })} /></Field>
+      <Seg label="שיטת ציור" value={t.vertical ? 'v' : 'l'} options={[{ v: 'l', label: 'בין שתי נקודות' }, { v: 'v', label: 'אנכי בלחיצה' }]} onChange={(v) => set({ vertical: v === 'v' })} />
       {t.vertical && <Num label="גובה" unit="מ׳" scale={1000} step={0.5} min={100} max={60000} value={t.height} onChange={(v) => v && set({ height: v })} />}
     </Section>
     <Section title="מפלס העבודה"><Num label="גובה המישור" unit="מ׳" scale={1000} step={0.5} value={ui.level} onChange={(v) => setUi({ level: v ?? 0 })} /><div className="chips">{lv.map((z) => <Btn small key={z} on={ui.level === z} onClick={() => setUi({ level: z })}>{mtr(z)}</Btn>)}</div></Section>

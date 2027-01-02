@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { tryProfile } from '../../profiles/library';
 import type { Role } from '../../model/types';
 import { RibbonIcon, type RibbonGlyph } from '../shell/RibbonIcon';
@@ -46,3 +46,10 @@ export function SectionDraw({ name, turn = 0 }: { name: string; turn?: number })
 /** ארבעת הסיבובים של החתך, כציורים קטנים */
 export const TurnPick = ({ name, value, onChange }: { name: string; value: number | undefined; onChange: (v: number) => void }) => { const p = tryProfile(name); if (!p) return null; const us = p.outline.outer.map((q) => q.u), vs = p.outline.outer.map((q) => q.v), b = Math.max(...us) - Math.min(...us), h = Math.max(...vs) - Math.min(...vs), k = 20 / Math.max(b, h), mu = (Math.max(...us) + Math.min(...us)) / 2, mv = (Math.max(...vs) + Math.min(...vs)) / 2, d = [p.outline.outer, ...p.outline.holes].map((l) => `M${l.map((q) => `${((q.u - mu) * k).toFixed(1)},${(-(q.v - mv) * k).toFixed(1)}`).join('L')}Z`).join('');
   return <div className="turn28" role="group" aria-label="סיבוב החתך">{[...new Set([0, 90, 180, 270, ...(value === undefined ? [] : [value])])].map((r) => <button type="button" key={r} aria-pressed={r === value} aria-label={`סיבוב ${r}°`} title={`${r}°`} onClick={() => onChange(r)}><svg viewBox="-14 -14 28 28" aria-hidden><path d={d} transform={`rotate(${-r})`} fillRule="evenodd" /></svg></button>)}</div>; };
+
+/** סקאלה: לחיצה או גרירה בין ערכים מסודרים. הערך נקבע כשמשחררים */
+export function Scale28({ label, value, options, onChange, className = '' }: { label: string; value: string | undefined; options: { v: string; label: string; title?: string }[]; onChange: (v: string) => void; className?: string }) {
+  const [hold, setHold] = useState<number | null>(null), box = useRef<HTMLDivElement>(null), n = options.length, now = hold ?? options.findIndex((o) => o.v === value), at = (x: number) => { const r = box.current!.getBoundingClientRect(); return Math.max(0, Math.min(n - 1, Math.floor(((x - r.left) / r.width) * n))); }, set = (i: number) => { const o = options[i]; if (o && o.v !== value) onChange(o.v); };
+  return <div className={`scale28 ${className}`} role="group" aria-label={label} dir="ltr" ref={box} style={{ ['--n' as string]: n, ['--i' as string]: now }} onPointerMove={(e) => { if (hold !== null) setHold(at(e.clientX)); }} onPointerUp={(e) => { if (hold === null) return; setHold(null); set(at(e.clientX)); }} onPointerCancel={() => setHold(null)}>
+    {now >= 0 && <i aria-hidden onPointerDown={(e) => { e.preventDefault(); box.current!.setPointerCapture(e.pointerId); setHold(now); }} />}{options.map((o, i) => <button type="button" key={o.v} aria-pressed={o.v === value} className={i === now ? 'on' : ''} title={o.title} aria-label={o.title ?? o.v} onClick={() => set(i)}>{o.label}</button>)}</div>;
+}
