@@ -87,6 +87,8 @@ function wallStrips(s: Surface, lines: Line[]): { strips: (Line & { width: numbe
   const L = lines.map((l) => { const [a, va] = uv(l.a), [b, vb] = uv(l.b), v = (u: number) => (Math.abs(b - a) < 1 ? va : va + ((u - a) / (b - a)) * (vb - va)); return { ...l, lo: Math.min(a, b), hi: Math.max(a, b), v }; })
     // קורה נחשבת תומכת רק כשהיא לאורך הקצה העליון של הקיר ובמישור שלו
     .filter((l) => l.hi - l.lo > 1 && (l.girt || [l.a, l.b].every((q) => Math.abs(dot(sub(q, O), s.n)) < 400 && Math.abs(span(Math.max(u0, Math.min(u1, uv(q)[0])))[1] - uv(q)[1]) < 600)));
+  // פטה וקורה באותו גובה: החיפוי מחובר לפטה, והקורה אינה תמיכה נוספת
+  for (let i = L.length - 1; i >= 0; i--) { const q = L[i]!, m = (q.lo + q.hi) / 2; if (!q.girt && L.some((g) => g.girt && g.lo < m && g.hi > m && Math.abs(g.v(m) - q.v(m)) <= 5)) L.splice(i, 1); }
   const K = 24, at = (u: number, v: number, sign: 1 | -1) => L.reduce<number | null>((m, l) => { if (u < l.lo - 1 || u > l.hi + 1) return m; const x = l.v(u); return sign * (x - v) > 5 && (m === null || sign * (x - m) < 0) ? x : m; }, null);
   let ground = 0, got = 0, w0 = Infinity, w1 = -Infinity;
   const strips = L.map(({ lo, hi, v, ...l }) => {

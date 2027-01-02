@@ -91,4 +91,8 @@ describe('מקטעים וחיפוי', () => {
     const p = proj('shed', SHED), l = spots(p, 'clad', c), q = mark(p, 'clad', [l.find((s) => s.name.startsWith('קיר A, בין ציר 2'))!], false, c).p, M = (x: Project) => buildAnalysisModel(x, derive(x)), load = (x: Project) => M(x).model.areas.filter((a) => a.surface.endsWith('wall.L')).reduce((s, a) => s + (a.width * Math.hypot(a.to[0] - a.from[0], a.to[1] - a.from[1], a.to[2] - a.from[2])) / 1e6, 0);
     expect(M(q).stops).toEqual([]); expect(load(q) / load(p)).toBeCloseTo(0.75, 1); expect(M(q).model.shapes[0]!.open!.list.some((o) => o.side === 'L' && Math.abs(o.area / 1e6 - 37) < 3)).toBe(true);
   });
+  it.each(['platform', 'rack'])('%s: חיפוי כל הקירות, בלי התנגשות ועם תמיכה לכל הלוחות', (gen) => {
+    const p = proj(gen, {}), e0 = els(p).filter((e) => e.role === 'brace').length, q = mark(p, 'clad', spots(p, 'clad', c).filter((s) => !s.why && !s.inner), true, c).p;
+    expect(errors(q)).toEqual([]); expect(els(q).filter((e) => e.role === 'brace')).toHaveLength(e0); expect(buildAnalysisModel(q, derive(q)).stops.filter((s) => s.kind === 'clad')).toEqual([]);
+  });
 });

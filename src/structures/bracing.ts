@@ -48,10 +48,12 @@ export function bays(o: Skeleton): Bay[] {
   });
   return out;
 }
+/** המפלסים של אלכסון X בתוך קומה */
+const crossLevels = (q: Bay): [number, number] => [q.k ? q.z0 + 300 : q.z0 + 350, q.z1 - q.deep - 300];
 /** המצב ההתחלתי: מה שהקשירות הקבועות של השלד יוצרות */
 export function seeded(o: Skeleton, braced: boolean): Bracing {
   const c = defaultBracing(); if (!braced) return c;
-  for (const b of bays(o)) if (b.i === 0 && (b.line === 0 || b.line === (b.dir === 'X' ? o.ys : o.xs).length - 1)) c.walls[b.key] = 'X';
+  for (const b of bays(o)) if (b.i === 0 && (b.line === 0 || b.line === (b.dir === 'X' ? o.ys : o.xs).length - 1)) { const [lo, hi] = crossLevels(b); if (hi - lo > 800) c.walls[b.key] = 'X'; }
   return c;
 }
 /** עומק המישור של X אופקי: מתחת לקורות המשנה ובתוך גובה הקורות הראשיות. כל זרוע בולטת לצד אחר של המישור. null: אין לו מקום */
@@ -64,7 +66,7 @@ export function floorDrop(o: Skeleton, profile: string): number | null {
 export function drawBay(b: Builder, q: Bay, mode: WallMode, ends: readonly ('a' | 'b')[], c: Bracing, brace: string): void {
   const id = q.key.replace(/:/g, '.'), where = `קומה ${q.k + 1}`, h = sec(q.beam).h, under = q.z1 - h;
   if (mode === 'X') {
-    const lo = q.k ? q.z0 + 300 : q.z0 + 350, hi = q.z1 - q.deep - 300;
+    const [lo, hi] = crossLevels(q);
     if (hi - lo <= 800) b.problem('BRACING', `אין גובה לאלכסון X ב${where}`);
     else b.cross(`BW${id}`, brace, q.at(0, lo), q.at(q.L, hi), q.at(0, hi), q.at(q.L, lo));
   } else if (mode === 'B' || mode === 'beam') {
@@ -102,14 +104,16 @@ export function skeletonBracing(b: Builder, o: Skeleton & { brace: string }, c: 
 /** גבולות החלקים בקומה אחת, מלמטה למעלה, כולל הקצוות */
 export const rowsOf = (c: Bracing, z0: number, z1: number) => [z0, ...splitsOf(c.cladParts, c.cladLow, z1 - z0).map((z) => z0 + z), z1];
 /** חיפוי קירות לפי משבצות. בהיקף: פטות על פני העמודים. בפנים: קורות רכב בין העמודים, כדי שקירות מצטלבים לא ייפגשו */
-function cladding(b: Builder, o: Skeleton, c: Bracing): void {
+function cladding(b: Builder, o: Skeleton & { brace: string }, c: Bracing): void {
   if (!Object.keys(c.clad).length) return; const all = bays(o), cs = sec(o.column), g = sec(c.girt), rs = sec(c.rail), R = c.cladParts, H = o.zs[o.zs.length - 1]!;
   for (const dir of ['X', 'Y'] as const) {
-    const lines = dir === 'X' ? o.ys : o.xs, along = dir === 'X' ? o.xs : o.ys, ak = dir === 'X' ? o.xk : o.yk, lk = dir === 'X' ? o.yk : o.xk, last = lines.length - 1, face = (dir === 'X' ? cs.b : cs.h) / 2, V = (s: number, t: number, z: number) => (dir === 'X' ? v3(s, t, z) : v3(t, s, z));
+    const lines = dir === 'X' ? o.ys : o.xs, along = dir === 'X' ? o.xs : o.ys, ak = dir === 'X' ? o.xk : o.yk, lk = dir === 'X' ? o.yk : o.xk, last = lines.length - 1, col = (dir === 'X' ? cs.b : cs.h) / 2, br = sec(o.brace), V = (s: number, t: number, z: number) => (dir === 'X' ? v3(s, t, z) : v3(t, s, z));
     lines.forEach((t, l) => {
       const mine = all.filter((q) => q.dir === dir && q.line === l), shut = (i: number, k: number, r: number) => { const q = mine.find((x) => x.i === i && x.k === k); return !!q && r >= 0 && r < R && !!c.clad[`${q.key}:${r}`]; }; if (!mine.some((q) => Array.from({ length: R }, (_, r) => r).some((r) => c.clad[`${q.key}:${r}`]))) return;
       const axis = dir === 'X' ? `ציר ${l + 1}` : `ציר ${l < 26 ? String.fromCharCode(65 + l) : l + 1}`;
       if (l === 0 || l === last) {
+        // עמוד צר: אלכסון X בולט מפניו. הפטות עוברות לפניו, על מרווח
+        const face = mine.some((q) => c.walls[q.key] === 'X') ? Math.max(col, 10 + Math.max(br.b, br.h)) : col;
         const out = l ? 1 : -1, n = V(0, out, 0), off = t + out * (face + g.h / 2), cells = o.zs.flatMap((z1, k) => rowsOf(c, k ? o.zs[k - 1]! : 0, z1).slice(1).map((hi, r, a) => ({ k, r, lo: r ? a[r - 1]! : k ? o.zs[k - 1]! : 0, hi }))), on = (i: number, m: number) => m >= 0 && m < cells.length && i >= 0 && shut(i, cells[m]!.k, cells[m]!.r), over = Math.min(60, face - 10);
         cells.forEach((cell, m) => divide(m ? cell.lo : 150, m === cells.length - 1 ? cell.hi - 100 : cell.hi, c.girtStep).forEach((z, j, a) => {
           if (j === a.length - 1 && m < cells.length - 1) return; const has = (i: number) => on(i, m) || (j === 0 && m > 0 && on(i, m - 1));
