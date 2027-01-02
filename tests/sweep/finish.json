@@ -1,18 +1,21 @@
 {
- "ברירת המחדל": {
-  "ok": true,
-  "why": "",
-  "runs": 1,
-  "members": {},
-  "joints": 38,
-  "frame": [],
-  "left": {
-   "members": 0,
-   "service": 0,
-   "joints": 0,
-   "open": 0
+ "ברירת המחדל": [
+  {
+   "ok": true,
+   "why": "",
+   "runs": 1,
+   "members": {},
+   "joints": 38,
+   "frame": [],
+   "left": {
+    "members": 0,
+    "service": 0,
+    "joints": 0,
+    "open": 0
+   },
+   "plans": {}
   }
- },
+ ],
  "מפתח 24 מ'": {
   "ok": false,
   "why": "",
