@@ -277,22 +277,20 @@
     "open": 4
    },
    "plans": {
-    "מרווח פטות גג": "950 > 600",
-    "מרווח פטות קיר": "1350 > 1050",
-    "חיפוי: עובי הפח": "0.6 > 0.7"
+    "מרווח פטות קיר": "1350 > 1050"
    }
   },
   {
    "ok": false,
    "why": "",
-   "runs": 1,
+   "runs": 2,
    "members": {},
-   "joints": 89,
+   "joints": 103,
    "frame": [],
    "left": {
-    "members": 14,
+    "members": 13,
     "service": 1,
-    "joints": 0,
+    "joints": 2,
     "clash": 0,
     "open": 4
    },
@@ -379,45 +377,6 @@
     "members": 18,
     "service": 0,
     "joints": 16,
-    "clash": 0,
-    "open": 0
-   },
-   "plans": {
-    "מרווח פטות גג": "900 > 600",
-    "מרווח פטות קיר": "800 > 500",
-    "חיפוי: עובי הפח": "0.7 > 1"
-   }
-  },
-  {
-   "ok": false,
-   "why": "",
-   "runs": 1,
-   "members": {},
-   "joints": 50,
-   "frame": [],
-   "left": {
-    "members": 20,
-    "service": 0,
-    "joints": 34,
-    "clash": 0,
-    "open": 0
-   },
-   "plans": {
-    "מרווח פטות גג": "600 > 400",
-    "כלונס: עומק התחתית": "9000 > 9500"
-   }
-  },
-  {
-   "ok": false,
-   "why": "",
-   "runs": 2,
-   "members": {},
-   "joints": 50,
-   "frame": [],
-   "left": {
-    "members": 14,
-    "service": 0,
-    "joints": 30,
     "clash": 0,
     "open": 0
    },
