@@ -1,0 +1,87 @@
+{
+ "ברירת המחדל": {
+  "ok": true,
+  "why": "",
+  "runs": 1,
+  "members": {},
+  "joints": 38,
+  "frame": [],
+  "left": {
+   "members": 0,
+   "service": 0,
+   "joints": 0,
+   "open": 0
+  }
+ },
+ "מפתח 24 מ'": {
+  "ok": false,
+  "why": "",
+  "runs": 2,
+  "members": {
+   "עמוד": "IPE550 > IPE600",
+   "קורת גג": "IPE450 > IPE500",
+   "זוויתן התלייה והקשירה": "L60x6 > L60x8"
+  },
+  "joints": 52,
+  "frame": [],
+  "left": {
+   "members": 0,
+   "service": 0,
+   "joints": 30,
+   "open": 4
+  }
+ },
+ "גובה 8 מ'": {
+  "ok": false,
+  "why": "",
+  "runs": 2,
+  "members": {
+   "עמוד": "IPE550 > IPE600",
+   "קורת גג": "IPE450 > IPE550",
+   "עמוד חזית": "HEA200 > HEA260",
+   "זוויתן התלייה והקשירה": "L60x6 > L60x8"
+  },
+  "joints": 40,
+  "frame": [],
+  "left": {
+   "members": 10,
+   "service": 0,
+   "joints": 8,
+   "open": 0
+  }
+ },
+ "בלי תמיכה לאגף ובלי קווי קשירה": {
+  "ok": false,
+  "why": "",
+  "runs": 1,
+  "members": {},
+  "joints": 0,
+  "frame": [
+   "קורת גג IPE450"
+  ],
+  "left": {
+   "members": 42,
+   "service": 0,
+   "joints": 28,
+   "open": 0
+  },
+  "advice": [
+   "fly",
+   "lines"
+  ],
+  "then": {
+   "ok": true,
+   "why": "",
+   "runs": 1,
+   "members": {},
+   "joints": 38,
+   "frame": [],
+   "left": {
+    "members": 0,
+    "service": 0,
+    "joints": 0,
+    "open": 0
+   }
+  }
+ }
+}
