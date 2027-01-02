@@ -6,6 +6,7 @@ import { acceptPlans, dismissFinish, revertFinish, runFinish, stopFinish, useFin
 import { sameInput, useSizing } from '../sizing';
 import { goto, select, useStore } from '../store';
 import { Btn, Section } from '../ui/kit';
+import { StartCard } from './StartCard';
 
 const count = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
 /** השלמת התכן: כפתור אחד שמריץ אנליזה, מגדיל אלמנטים, מחזק מחברים וחוזר עד שהכול עומד במה שנבדק */
@@ -16,7 +17,7 @@ export function FinishPanel() {
     const [done, total, text] = w.phase === 'analysis' ? [run.done, run.total, run.total ? `צירוף ${Math.min(run.done + 1, run.total)} מתוך ${run.total}` : w.text] : w.phase === 'members' ? [size.done, size.total, size.label ? `בודק: ${size.label}` : w.text] : [w.done, w.total, w.text];
     return <Section title="השלמת התכן"><div className="run" role="status"><b>{w.run > 0 && `אנליזה ${w.run}. `}{text}</b><progress max={total || 1} value={done} aria-label="התקדמות השלמת התכן" /><Btn small onClick={stopFinish}>עצירה</Btn></div></Section>;
   }
-  return <Section title="השלמת התכן">{w.result ? <Done r={w.result} same={!w.after || sameInput(w.after, p)} /> : <><p className="note">מריץ אנליזה, מגדיל אלמנטים ומחזק מחברים, וחוזר עד שהכול עומד במה שנבדק. שום דבר אינו מוקטן, והכול ניתן לביטול.</p><Btn kind="main" disabled={busy || run.state === 'running'} onClick={() => void runFinish({ members: true, joints: true })}>השלמה אוטומטית</Btn></>}</Section>;
+  return <Section title="השלמת התכן">{p.objects.map((o) => <StartCard key={o.id} o={o} />)}{w.result ? <Done r={w.result} same={!w.after || sameInput(w.after, p)} /> : <><p className="note">מריץ אנליזה, מגדיל אלמנטים ומחזק מחברים, וחוזר עד שהכול עומד במה שנבדק. שום דבר אינו מוקטן, והכול ניתן לביטול.</p><Btn kind="main" disabled={busy || run.state === 'running'} onClick={() => void runFinish({ members: true, joints: true })}>השלמה אוטומטית</Btn></>}</Section>;
 }
 function Done({ r, same }: { r: Outcome; same: boolean }) {
   const p = useStore((s) => s.p), m = useStore((s) => s.m), w = useFinish(), l = r.left, frame = l.members.length + l.service;
