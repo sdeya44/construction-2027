@@ -128,19 +128,21 @@
   "then": {
    "ok": false,
    "why": "",
-   "runs": 1,
-   "members": {},
-   "joints": 0,
-   "frame": [
-    "עמוד HEA240",
-    "קורת גג IPE330",
-    "עמוד חזית IPE240"
-   ],
+   "runs": 4,
+   "members": {
+    "עמוד": "HEA240 > HEA340",
+    "קורת גג": "IPE330 > IPE600",
+    "קורת קשר בראש העמודים": "HEA140 > HEA160",
+    "עמוד חזית": "IPE240 > IPE360",
+    "זוויתן התמיכה": "L50x5 > L60x8"
+   },
+   "joints": 80,
+   "frame": [],
    "left": {
-    "members": 219,
-    "service": 0,
-    "joints": 648,
-    "open": 1
+    "members": 96,
+    "service": 2,
+    "joints": 306,
+    "open": 8
    }
   }
  },
