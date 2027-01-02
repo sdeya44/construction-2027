@@ -52,12 +52,12 @@ describe('לולאת ההשלמה', () => {
   it('עצירה של המשתמש', async () => { const w = world({ size: 1, need: 3, weak: [] }), run = w.env.run; w.env.run = async () => { w.st.stop = true; return run(); }; expect((await finish(w.env, all)).why).toBe('הופסק'); });
 });
 describe('עצה כשאין פרופיל', () => {
-  const bad = { members: ['S1/F0.RL0'], service: 0, joints: [], open: 0 };
+  const bad = { members: ['S1/F0.RL0'], service: 0, joints: [], clash: 0, open: 0 };
   it('תמיכות שבוטלו מוצעות, עם ערכי ברירת המחדל', () => { const a = adviceOf(proj('shed'), bad); expect(a[0]!.set).toMatchObject({ fly: 2, lines: 2, hang: true, girtTop: true }); });
   it('כשהכול עומד, או כשהתמיכות קיימות, אין עצה', () => { const p = proj('shed'); expect(adviceOf(p, { ...bad, members: [] })).toEqual([]); const full = { ...p, objects: p.objects.map((o) => ({ ...o, params: { ...o.params, fly: 2, lines: 2, hang: true, girtTop: true } })) }; expect(adviceOf(full, bad)).toEqual([]); });
 });
 it('הסיבות מקובצות לפי סוג ובדיקה קובעת, מהחמורה לקלה', () => {
   const j = (id: string, util: number, governing: string) => [id, { id, type: { name: 'בסיס' }, site: { sec: { id: `e${id}` } }, report: { status: 'fail', maxUtil: util, governing } }] as const;
   const m = { byId: new Map([['x', { profile: 'IPE200' }]]), memberReports: new Map([['x', { rows: [{ name: 'קריסה' }], util: 1.1 }]]), joints: new Map([j('1', 1.2, 'בטון'), j('2', 1.4, 'בטון, U20'), j('3', 1.3, 'עוגן')]) } as unknown as Model;
-  expect(reasonsOf({ forces: null } as unknown as Project, m, { members: ['x'], service: 0, joints: ['1', '2', '3'], open: 0 })).toEqual([{ label: 'בסיס', why: 'בטון', util: 1.4, n: 2, elems: ['e1', 'e2'] }, { label: 'בסיס', why: 'עוגן', util: 1.3, n: 1, elems: ['e3'] }, { label: 'IPE200', why: 'קריסה', util: 1.1, n: 1, elems: ['x'] }]);
+  expect(reasonsOf({ forces: null } as unknown as Project, m, { members: ['x'], service: 0, joints: ['1', '2', '3'], clash: 0, open: 0 })).toEqual([{ label: 'בסיס', why: 'בטון', util: 1.4, n: 2, elems: ['e1', 'e2'] }, { label: 'בסיס', why: 'עוגן', util: 1.3, n: 1, elems: ['e3'] }, { label: 'IPE200', why: 'קריסה', util: 1.1, n: 1, elems: ['x'] }]);
 });

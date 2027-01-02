@@ -33,6 +33,7 @@ export interface MemberReport {
   /** אורכי קריסה, מ"מ. lt: קריסה צידית כשהאגף בלי הפטות לחוץ. lto: מרווח הפטות */ L: { y: number; z: number; lt: number; lto: number | null } | null;
   /** מה לא נבדק או הונח באלמנט הזה */ open: string[];
   /** מוט תמיכה או קשירה: הכוח לאורכו מהאגף שהוא מחזיק, N. pull: אלכסון, נושא מתיחה בלבד */ restraint?: { N: number; combo: string; pull?: boolean };
+  /** פטה: קשיחות הגזירה של החיפוי והנדרש, N. own: הקשיחות נמסרה, ולא חושבה מהפח */ sheet?: { S: number; need: number; own: boolean };
 }
 /** המשך של אותו אלמנט דרך רכס או חיבור המשך */
 interface Link { q: Member; at: number; dir: 1 | -1; flip: 1 | -1 }

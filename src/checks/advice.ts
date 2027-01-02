@@ -1,4 +1,4 @@
-import { itemOf, setValue, valueOf } from '../basis';
+import { itemOf, resolve, setValue, valueOf } from '../basis';
 import { strengthenMany } from '../connect/design';
 import { allElems, derive, type Model } from '../connect/engine';
 import { suggestPad, suggestPile } from '../connect/foot';
@@ -21,19 +21,28 @@ export function gapOf(p: Project, o: StructObj, role: 'purlin' | 'girt'): number
   return Math.max(0, ...[...by.values()].flatMap((v) => v.sort((a, b) => a - b).slice(1).map((x, i) => x - v[i]!)));
 }
 const ROLES: Record<string, { step: string; role: 'purlin' | 'girt' }> = { purlin: { step: 'purlinStep', role: 'purlin' }, girt: { step: 'girtStep', role: 'girt' } };
+const SHEET_MAX = 1;
+/** עובי הפח שבו החיפוי עדיין מחזיק את הפטות כשהמרווח קטן פי k. S יחסי למרווח ול-t בחזקת 1.5 (EN 1993-1-3, 10.1b). null: בקפיצות של 0.1 מ"מ. אין עובי כזה עד 1 מ"מ, או שהקשיחות נמסרה ביד */
+export function sheetFor(m: Pick<Model, 'memberReports' | 'byId'>, role: string, k: number, s: { t: number; zinc: number }): number | null {
+  const l = [...m.memberReports.values()].filter((r) => r.sheet && m.byId.get(r.id)?.role === role).map((r) => r.sheet!), over = Math.max(0, ...l.map((x) => (1.02 * x.need) / (x.S * k))); if (over <= 1) return s.t; if (l.some((x) => x.own)) return null;
+  const t = Math.ceil((s.zinc + (s.t - s.zinc) * over ** (2 / 3)) * 10 - 1e-9) / 10; return t <= SHEET_MAX ? t : null;
+}
 /** מרווח קטן יותר לפטות שאין להן פרופיל בסדרה. העומס על פטה יחסי למרווח, והאנליזה הבאה בודקת */
 export function spacing(p: Project, m: Model, short: Suggestion[]): Plan | null {
-  const rows: Plan['rows'] = [], set: { obj: string; key: string; to: number }[] = [], was = trouble(m); let q = p;
+  const rows: Plan['rows'] = [], set: { obj: string; key: string; to: number }[] = [], sheet = resolve(p.basis).thin.sheet, t0 = sheet.t, was = trouble(m); let q = p, t1 = t0;
   for (const g of short) {
     if (!('obj' in g.at)) continue; const at = g.at, r = ROLES[at.key], o = q.objects.find((x) => x.id === at.obj); if (!r || !o) continue;
     const d = generatorOf(o.gen).params.find((x) => x.key === r.step); if (!d) continue; const now = Number(o.params[r.step] ?? d.def), gap = gapOf(q, o, r.role), over = Math.min(2, Math.max(1.02, Number.isFinite(g.near ?? g.util) ? g.near ?? g.util : 2)), want = (gap * 0.95) / over; if (!gap) continue;
     for (let s = Math.ceil(now / 50) * 50 - 50, tries = 0; s >= Math.max(d.min ?? 400, 400) && tries < 4; s -= 50) {
       const no = { ...o, params: { ...o.params, [r.step]: s } }; if (gapOf(q, no, r.role) > want) continue; tries++;
       const t = { ...q, objects: q.objects.map((x) => (x.id === o.id ? no : x)), forces: null }; if ([...trouble(derive(t))].some((id) => !was.has(id))) continue;
+      // החיפוי מחזיק את הפטה לצד רק אם יש לה מספיק קשיחות גזירה, והיא יחסית למרווח. מרווח קטן בלי זה מחליף כשל בחוסר מסקנה
+      const thick = sheetFor(m, r.role, gapOf(q, no, r.role) / gap, sheet); if (thick === null) break; t1 = Math.max(t1, thick);
       q = t; set.push({ obj: o.id, key: r.step, to: s }); rows.push({ label: p.objects.length > 1 ? `${d.label}, ${o.name}` : d.label, from: `${now}`, to: `${s}` }); break;
     }
   }
-  return set.length ? { id: 'spacing', title: 'מרווח פטות קטן יותר', why: 'אין בסדרה פרופיל שעומד במרווח הנוכחי. ההצעה לפי היחס בין העומס למרווח, והאנליזה הבאה תבדוק אותה.', rows, apply: (x) => ({ ...x, objects: x.objects.map((o) => ({ ...o, params: { ...o.params, ...Object.fromEntries(set.filter((s) => s.obj === o.id).map((s) => [s.key, s.to])) } })) }) } : null;
+  if (t1 > t0) rows.push({ label: itemOf('sheetT')!.label, from: `${t0}`, to: `${t1}` });
+  return set.length ? { id: 'spacing', title: 'מרווח פטות קטן יותר', why: `אין בסדרה פרופיל שעומד במרווח הנוכחי. ההצעה לפי היחס בין העומס למרווח, והאנליזה הבאה תבדוק אותה.${t1 > t0 ? ' כשהפטות צפופות, כל אחת מקבלת פחות קשיחות מהחיפוי. לכן נדרש גם פח עבה יותר, ומשקלו אינו מתעדכן לבד בעומסים.' : ''}`, rows, apply: (x, at, by) => ({ ...x, basis: t1 > t0 ? setValue(x.basis, 'sheetT', t1, 'הצעת השלמת התכן, לאישור המתכנן', by, at) : x.basis, objects: x.objects.map((o) => ({ ...o, params: { ...o.params, ...Object.fromEntries(set.filter((s) => s.obj === o.id).map((s) => [s.key, s.to])) } })) }) } : null;
 }
 
 /** הראש והכלונס, או היסוד הבודד, הקטנים ביותר שבהם נמצא פרט שעומד לכל הבסיסים שנכשלו */

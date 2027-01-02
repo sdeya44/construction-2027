@@ -115,12 +115,17 @@ export function* suggest(p: Project, m: Model, target: number, up = false): Gene
 export const trouble = (m: Model) => new Set(m.issues.filter((i) => i.severity === 'error' && i.jointId && ['FIXITY', 'CLASH', 'JOINT', 'HOLE', 'EDGE'].includes(i.code)).map((i) => i.jointId!).concat(m.issues.filter((i) => i.code === 'CLASH' && i.elementId && i.relatedIds?.[0]).map((i) => [i.elementId!, i.relatedIds![0]!].sort().join('|')), [...m.joints.values()].filter((j) => j.error || j.problems.length).map((j) => j.id)));
 /** האלמנטים שבעיה נוגעת בהם */
 export const touched = (m: Model, key: string): string[] => { const s = m.joints.get(key)?.site; return s ? [s.sec.id, s.main?.id, s.sec2?.id].filter((x): x is string => !!x) : key.split('|').length === 2 ? key.split('|') : []; };
+/** בעיות חדשות שהצעה גרמה להן. בהתנגשות בין אלמנטים ללא צומת מוותר האלמנט המשני. עמוד או קורת גג אינם נפסלים בגללה, וההתנגשות נשארת בדיווח */
+function news(q: Model, was: Set<string>, now: Suggestion[]): { bad: string[]; hit: Set<string | undefined> } {
+  const light = (id: string) => !['column', 'rafter'].includes(q.byId.get(id)?.role ?? ''), of = (k: string) => (q.joints.has(k) ? touched(q, k) : touched(q, k).filter(light)), on = new Set(now.filter((x) => x.to).flatMap((x) => x.members)), bad = [...trouble(q)].filter((k) => !was.has(k) && (q.joints.has(k) || of(k).some((id) => on.has(id))));
+  return { bad, hit: new Set(bad.flatMap(of)) };
+}
 /** מוודא שהמחברים נבנים עם הפרופילים המוצעים. קבוצה שפוגעת בצומת עולה לפרופיל הבא, עד לזה שקיים היום */
 export function fit(p: Project, m: Model, l: Suggestion[], build: (q: Project) => Model): Suggestion[] {
   const was = trouble(m); let now = l;
   for (let k = 0; k < 8 && now.some((x) => x.to); k++) {
-    const q = build({ ...applySizes(p, now), forces: null }), bad = [...trouble(q)].filter((id) => !was.has(id)); if (!bad.length) return now;
-    const hit = new Set(bad.flatMap((id) => touched(q, id))), step = now.map((x): Suggestion => {
+    const q = build({ ...applySizes(p, now), forces: null }), { bad, hit } = news(q, was, now); if (!bad.length) return now;
+    const step = now.map((x): Suggestion => {
       if (!x.to || !x.members.some((i) => hit.has(i))) return x; const all = series(x.profile), at = all.findIndex((n) => same(n, x.profile)), i = all.findIndex((n) => same(n, x.to!)); let s: State | null = null, to = '';
       for (const n of all.slice(i + 1, i < at ? at : undefined)) { try { s = tryOne(p, m, x, n); } catch { s = null; } if (s?.state === 'ok' && s.util <= 1) { to = n; break; } s = null; }
       const w = (n: string) => massPerMeter(getProfile(n), 7850); return s ? { ...x, to, toUtil: s.util, toState: s.state, kg: Math.round((x.kg * (w(to) - w(x.profile))) / (w(x.to) - w(x.profile))), note: 'הוגדל כדי שהמחבר ייכנס' } : { ...x, to: null, toUtil: x.util, toState: x.state, kg: 0, note: x.state === 'ok' ? 'פרופיל קל יותר אינו מתאים למחברים' : 'הפרופיל שעומד בחוזק אינו מתאים למחברים' };
@@ -129,8 +134,8 @@ export function fit(p: Project, m: Model, l: Suggestion[], build: (q: Project) =
   }
   // מוותרים רק על ההצעות שנוגעות בצומת הבעייתי. הצעה אחת שאינה מתאימה אינה מבטלת את השאר
   while (now.some((x) => x.to)) {
-    const q = build({ ...applySizes(p, now), forces: null }), bad = [...trouble(q)].filter((id) => !was.has(id)); if (!bad.length) break;
-    const hit = new Set(bad.flatMap((id) => touched(q, id))), near = now.some((x) => x.to && x.members.some((i) => hit.has(i)));
+    const q = build({ ...applySizes(p, now), forces: null }), { bad, hit } = news(q, was, now); if (!bad.length) break;
+    const near = now.some((x) => x.to && x.members.some((i) => hit.has(i)));
     now = now.map((x) => (x.to && (!near || x.members.some((i) => hit.has(i))) ? { ...x, to: null, toUtil: x.util, toState: x.state, kg: 0, note: 'ההצעה פוגעת במחברים' } : x));
   }
   return now;

@@ -10,7 +10,7 @@ import { bare } from './env';
  * הצעות שמחכות לאישור מאושרות כאן, עד שלוש פעמים, וכל סבב נרשם.
  */
 const FILE = 'tests/sweep/finish.json', old = (existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8')) : {}) as Record<string, unknown>;
-const brief = (r: Outcome) => ({ ok: r.ok, why: r.why, runs: r.runs, members: Object.fromEntries(r.members.map((c) => [c.label, `${c.from} > ${c.to}`])), joints: r.joints.length, frame: r.frame, left: { members: r.left.members.length, service: r.left.service, joints: r.left.joints.length, open: r.left.open } });
+const brief = (r: Outcome) => ({ ok: r.ok, why: r.why, runs: r.runs, members: Object.fromEntries(r.members.map((c) => [c.label, `${c.from} > ${c.to}`])), joints: r.joints.length, frame: r.frame, left: { members: r.left.members.length, service: r.left.service, joints: r.left.joints.length, clash: r.left.clash, open: r.left.open } });
 it.each(CASES.filter((c) => c.full && c.name.includes(process.env.SWEEP_ONLY ?? '')).map((c) => [c.name, c] as const))('%s', async (name, c) => {
   const p = caseProject(c), all = { members: true, joints: true }, got: object[] = []; let e = bare(p);
   for (let k = 0; k < 4; k++) {

@@ -14,7 +14,7 @@ import { applySizes, DRIFT, touched, trouble, type Suggestion } from './sizing';
  */
 export type Phase = 'analysis' | 'members' | 'joints';
 export interface Change { label: string; from: string; to: string }
-export interface Left { members: string[]; service: number; joints: string[]; /** אין מסקנה: לא נכשל, וגם לא נבדק עד הסוף */ open: number }
+export interface Left { members: string[]; service: number; joints: string[]; /** אין מסקנה: לא נכשל, וגם לא נבדק עד הסוף */ open: number; /** אלמנטים שעוברים זה דרך זה */ clash: number }
 export interface Outcome { /** כל מה שנבדק עומד, והאנליזה שלמה ובתוקף */ ok: boolean; why: string; runs: number; members: Change[]; joints: string[]; /** עמודים וקורות שאין להם פרופיל בסדרה. הלולאה נעצרה בהם, והשאר לא נוסה */ frame: string[]; /** קבוצות בלי פרופיל שעומד בסדרה */ short: Suggestion[]; left: Left }
 export interface Env {
   now(): { p: Project; m: Model };
@@ -39,7 +39,7 @@ export function weakJoints(m: Model): string[] {
 }
 export function leftOf(p: Project, m: Model): Left {
   const bad = new Set([...m.memberReports.values()].filter((r) => r.status === 'fail').map((r) => r.id)); for (const id of collapsed(p.forces).keys()) bad.add(id);
-  return { members: [...bad], service: m.issues.filter((i) => i.code === 'SERVICE').length, joints: weakJoints(m), open: [...m.memberReports.values()].filter((r) => r.status === 'none').length + [...m.joints.values()].filter((j) => j.report?.status === 'none').length };
+  return { members: [...bad], service: m.issues.filter((i) => i.code === 'SERVICE').length, joints: weakJoints(m), clash: m.issues.filter((i) => i.code === 'CLASH').length, open: [...m.memberReports.values()].filter((r) => r.status === 'none').length + [...m.joints.values()].filter((j) => j.report?.status === 'none').length };
 }
 /** תמיכות שבוטלו במבנה, וברירת המחדל כוללת אותן. בלעדיהן לרוב אין פרופיל שעומד. ההחלטה של המשתמש, כי היא מוסיפה אלמנטים */
 export interface Advice { obj: string; name: string; set: Record<string, number | boolean>; labels: string[] }
@@ -60,7 +60,7 @@ export const weakFrame = (l: Left) => l.members.length + l.service > 0;
 
 export async function finish(e: Env, o: Options): Promise<Outcome> {
   const max = o.runs ?? 10, members = new Map<string, Change>(), mine = new Map<string, ConnChoice | undefined>(), hopeless = new Set<string>(); let runs = 0, stuck = false, short: Suggestion[] = [];
-  const end = (why = '', frame: string[] = []): Outcome => { const { p, m } = e.now(), left = leftOf(p, m); return { ok: !why && m.forces.state === 'complete' && !left.joints.length && !weakFrame(left), why, runs, members: [...members.values()].filter((c) => c.from !== c.to), joints: [...mine.keys()].filter((id) => m.joints.has(id)), frame, short, left }; };
+  const end = (why = '', frame: string[] = []): Outcome => { const { p, m } = e.now(), left = leftOf(p, m); return { ok: !why && m.forces.state === 'complete' && !left.joints.length && !left.clash && !weakFrame(left), why, runs, members: [...members.values()].filter((c) => c.from !== c.to), joints: [...mine.keys()].filter((id) => m.joints.has(id)), frame, short, left }; };
   const halt = 'הופסק', moved = 'הפרויקט השתנה בזמן העבודה';
   const grow = (go: Suggestion[]) => {
     const { m } = e.now(); for (const x of go) members.set(x.id, { label: x.label, from: members.get(x.id)?.from ?? x.profile, to: x.to! });
