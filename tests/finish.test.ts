@@ -9,12 +9,12 @@ import { proj } from './results';
  * הלולאה מול מבנה מדומה: k הוא הקשיחות שהאנליזה ראתה. כאן נבדקים הסדר, העצירה והחזרה, בלי מנועי חישוב.
  * אותה לולאה עם שני המנועים נבדקת ב-tests/sweep/finish.test.ts.
  */
-interface Fake { size: number; need: number; /** מחברים שנכשלים, ומה שיוצא כשמחזקים */ weak: string[]; cure?: (id: string) => boolean; /** חיזוק שמשנה קשיחות */ stiff?: string[]; clash?: string[]; dead?: boolean; drift?: boolean; fail?: string }
+interface Fake { size: number; need: number; /** מחברים שנכשלים, ומה שיוצא כשמחזקים */ weak: string[]; cure?: (id: string) => boolean; /** חיזוק שמשנה קשיחות */ stiff?: string[]; clash?: string[]; dead?: boolean; drift?: boolean; fail?: string; /** צירופים שלא הושלמו, כל עוד השלד חלש או תמיד */ part?: 'weak' | 'always' }
 function world(f: Fake) {
   const log: Phase[] = [], st = { size: f.size, ran: -1, joints: {} as Record<string, ConnChoice>, stop: false, key: 0, seen: -1 };
   const model = (): Model => {
     const fresh = st.seen === st.key, bad = fresh && st.size < f.need, js = f.weak.map((id) => { const c = st.joints[id]; return [id, { id, type: { key: 'fin' }, problems: c && f.clash?.includes(id) ? ['מתנגש'] : [], site: { sec: { id: `m.${id}` }, main: { id: 'col' } }, report: fresh ? { status: c ? 'partial' : 'fail' } : null }] as const; });
-    return { forcesValid: fresh, forces: { state: fresh ? 'complete' : 'stale', reasons: [] }, byId: new Map([['col', { role: 'column' }], ['raf', { role: 'rafter' }]]), joints: new Map(js), issues: [], memberReports: new Map(bad ? [['col', { id: 'col', status: 'fail' }]] : []) } as unknown as Model;
+    return { forcesValid: fresh, forces: { state: !fresh ? 'stale' : f.part === 'always' || (f.part && bad) ? 'partial' : 'complete', reasons: f.part ? ['חסרים צירופים'] : [] }, byId: new Map([['col', { role: 'column' }], ['raf', { role: 'rafter' }]]), joints: new Map(js), issues: [], memberReports: new Map(bad ? [['col', { id: 'col', status: 'fail' }]] : []) } as unknown as Model;
   };
   let p = { objects: [], elements: [], joints: st.joints, forces: {} } as unknown as Project;
   const env: Env = {
@@ -43,6 +43,9 @@ describe('לולאת ההשלמה', () => {
   it('פרט שנפגש עם השכן חוזר למה שהיה', async () => { const w = world({ size: 3, need: 3, weak: ['a', 'b'], clash: ['b'] }), r = await finish(w.env, all); expect(Object.keys(w.now().joints)).toEqual(['a']); expect(r.joints).toEqual(['a']); expect(r.left.joints).toEqual(['b']); });
   it('מספר האנליזות מוגבל, וכשל באנליזה עוצר עם הסיבה', async () => {
     const r = await finish(world({ size: 1, need: 99, weak: [] }).env, { ...all, runs: 4 }); expect(r).toMatchObject({ ok: false, runs: 4 }); expect(r.why).toContain('4'); expect((await finish(world({ size: 1, need: 3, weak: [], fail: 'המנוע כבוי' }).env, all)).why).toBe('המנוע כבוי');
+  });
+  it('צירופים שלא הושלמו: השלד גדל וממשיכים, והמחברים מחכים לתוצאה שלמה', async () => {
+    expect(await finish(world({ size: 1, need: 3, weak: ['a'], part: 'weak' }).env, all)).toMatchObject({ ok: true, runs: 3, joints: ['a'] }); expect(await finish(world({ size: 3, need: 3, weak: ['a'], part: 'always' }).env, all)).toMatchObject({ ok: false, why: 'חסרים צירופים', joints: [] });
   });
   it('עצירה של המשתמש', async () => { const w = world({ size: 1, need: 3, weak: [] }), run = w.env.run; w.env.run = async () => { w.st.stop = true; return run(); }; expect((await finish(w.env, all)).why).toBe('הופסק'); });
 });

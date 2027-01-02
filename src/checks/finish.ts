@@ -60,7 +60,7 @@ export async function finish(e: Env, o: Options): Promise<Outcome> {
   const halt = 'הופסק', moved = 'הפרויקט השתנה בזמן העבודה';
   for (let step = 0; step < 60; step++) {
     if (e.stopped()) return end(halt);
-    let { p, m } = e.now(); const fresh = () => m.forcesValid && (m.forces.state === 'complete' || collapsed(p.forces).size > 0);
+    let { p, m } = e.now(); /** גם תוצאה חלקית מספיקה להגדלה: צירוף לא מושלם הוא לרוב שלד חלש מדי */ const fresh = () => m.forcesValid;
     // בלי אנליזה, חיזוק בלבד עובד גם מול עומסים שהוזנו ביד
     if (!fresh() && (o.members || p.forces)) {
       if (runs >= max) return end(`אחרי ${max} אנליזות עדיין יש שינויים`); e.say('analysis', ++runs, 'אנליזה'); const why = await e.run(); if (e.stopped()) return end(halt); ({ p, m } = e.now()); if (why || !fresh()) return end(why || m.forces.reasons.join('. ') || 'האנליזה לא הושלמה'); hopeless.clear(); stuck = false;
@@ -80,7 +80,7 @@ export async function finish(e: Env, o: Options): Promise<Outcome> {
       stuck = true;
     }
     // כוחות של תוצאה חלקית אינם סופיים, ולכן אין טעם לחזק לפיהם
-    const ids = o.joints && m.forces.state !== 'partial' ? left.joints.filter((id) => !hopeless.has(id)) : []; if (!ids.length) return end();
+    const ids = o.joints && m.forces.state !== 'partial' ? left.joints.filter((id) => !hopeless.has(id)) : []; if (!ids.length) return end(m.forces.state === 'partial' ? m.forces.reasons.join('. ') : '');
     e.say('joints', runs, `מחזק ${ids.length} מחברים`); const r = await e.joints(ids); if (!r || e.stopped()) return end(halt); ids.forEach((id) => { if (!r.joints[id]) hopeless.add(id); }); if (!Object.keys(r.joints).length) return end();
     const was = trouble(m), old = new Map(Object.keys(r.joints).map((id) => [id, p.joints[id]])); if (!(await e.put((q) => ({ ...q, joints: { ...q.joints, ...r.joints }, ...(r.details && Object.keys(r.details).length ? { details: { ...q.details, ...r.details } } : {}) })))) return end(moved);
     // כל פרט נבדק לבדו. שני פרטים שגדלו זה ליד זה עלולים להיפגש, ואז הם חוזרים למה שהיו
