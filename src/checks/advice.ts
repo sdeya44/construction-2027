@@ -12,7 +12,7 @@ import { applySizes, trouble, type Suggestion } from './sizing';
  * שינויים שפותרים את מה שנשאר אחרי ההשלמה, אבל משנים את המבנה או את היסוד: תמיכות, מרווח פטות, ומידות ראש הכלונס והכלונס.
  * לכן הם מוצעים בלבד. אחרי אישור ההשלמה רצה שוב, והאנליזה מכריעה.
  */
-export interface Plan { id: string; title: string; why: string; rows: { label: string; from: string; to: string }[]; /** חלופה להצעה אחרת, ולכן אינה מסומנת מראש */ alt?: boolean; /** הקבוצות שההצעה מטפלת בהן */ groups?: string[]; apply(p: Project, at: string, by: string): Project }
+export interface Plan { id: string; title: string; why: string; rows: { label: string; from: string; to: string }[]; /** חלופה להצעה אחרת, או שינוי שפוגע בתמיכות. אינה מסומנת מראש */ alt?: boolean; /** הקבוצות שההצעה מטפלת בהן */ groups?: string[]; apply(p: Project, at: string, by: string): Project }
 
 /** המרווח הגדול בפועל בין פטות שכנות, מ"מ. המבנה מחלק את השיפוע לחלקים שווים, ולכן הוא קטן מהמרווח שנקבע */
 export function gapOf(p: Project, o: StructObj, role: 'purlin' | 'girt'): number {
@@ -84,7 +84,7 @@ export function* families(p: Project, m: Model, short: Suggestion[], covered: (g
   const out: Plan[] = [];
   for (const g of short) {
     const x = yield* otherSeries(p, m, g); if (!x) continue;
-    out.push({ id: `series.${g.id}`, title: `סדרת פרופילים אחרת: ${g.label}`, why: `אין בסדרה הנוכחית פרופיל שעומד. זה הקל ביותר שעומד בסדרות האחרות, ${Math.round(x.toUtil * 100)}% לפי הכוחות האחרונים, והאנליזה הבאה תבדוק אותו.${x.lost ? ' מוט התמיכה לאגף מתחבר רק לפטה מסוג C או Z, ולכן התמיכות מתבטלות וקורת הגג תיבדק בלעדיהן.' : ''}${covered(g) ? ' זו חלופה למרווח הקטן יותר.' : ''}`, alt: covered(g),
+    out.push({ id: `series.${g.id}`, title: `סדרת פרופילים אחרת: ${g.label}`, why: `אין בסדרה הנוכחית פרופיל שעומד. זה הקל ביותר שעומד בסדרות האחרות, ${Math.round(x.toUtil * 100)}% לפי הכוחות האחרונים, והאנליזה הבאה תבדוק אותו.${x.lost ? ' מוט התמיכה לאגף מתחבר רק לפטה מסוג C או Z, ולכן התמיכות מתבטלות, וקורת הגג עלולה להיכשל בלעדיהן.' : ''}${covered(g) ? ' זו חלופה למרווח הקטן יותר.' : ''}`, alt: covered(g) || x.lost > 0,
       rows: [{ label: g.label, from: g.profile, to: x.to! }, ...(x.lost ? [{ label: 'תמיכות לאגף שמתבטלות', from: '0', to: `${x.lost}` }] : [])], apply: (q) => applySizes(q, [x]) });
   }
   return out;
