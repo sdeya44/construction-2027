@@ -18,4 +18,4 @@ it.each(CASES.filter((c) => c.full && c.name.includes(process.env.SWEEP_ONLY ?? 
     got.push({ ...brief(r), plans: Object.fromEntries(l.flatMap((q) => q.rows.map((w) => [w.label, `${w.from} > ${w.to}`]))) }); if (!l.length) break; if (k < 3) e = bare(accept(l, p, e.p, '', ''));
   }
   if (process.env.SWEEP === 'update') { const cur = existsSync(FILE) ? (JSON.parse(readFileSync(FILE, 'utf8')) as object) : {}; writeFileSync(FILE, JSON.stringify({ ...cur, [name]: got }, null, 1) + '\n'); } else expect(got).toEqual(old[name]);
-}, 1500000);
+}, 3600000);

@@ -11,6 +11,7 @@
     "members": 0,
     "service": 0,
     "joints": 0,
+    "clash": 0,
     "open": 0
    },
    "plans": {}
@@ -34,6 +35,7 @@
     "members": 0,
     "service": 0,
     "joints": 22,
+    "clash": 0,
     "open": 4
    },
    "plans": {
@@ -53,6 +55,7 @@
     "members": 0,
     "service": 0,
     "joints": 0,
+    "clash": 0,
     "open": 4
    },
    "plans": {}
@@ -155,6 +158,7 @@
     "members": 42,
     "service": 0,
     "joints": 28,
+    "clash": 0,
     "open": 0
    },
    "plans": {
@@ -173,6 +177,7 @@
     "members": 0,
     "service": 0,
     "joints": 0,
+    "clash": 0,
     "open": 0
    },
    "plans": {}
@@ -190,6 +195,7 @@
     "members": 0,
     "service": 0,
     "joints": 0,
+    "clash": 0,
     "open": 44
    },
    "plans": {}
@@ -215,6 +221,7 @@
     "members": 102,
     "service": 3,
     "joints": 81,
+    "clash": 0,
     "open": 4
    },
    "plans": {
@@ -227,19 +234,71 @@
   {
    "ok": false,
    "why": "",
+   "runs": 5,
+   "members": {
+    "עמוד": "HEA240 > HEA340",
+    "קורת גג": "IPE330 > IPE600",
+    "קורת קשר בראש העמודים": "HEA140 > HEA180",
+    "עמוד חזית": "IPE240 > IPE360",
+    "זוויתן התמיכה": "L50x5 > L60x8",
+    "מוט לחיצה בגג": "HEA140 > HEA180"
+   },
+   "joints": 74,
+   "frame": [],
+   "left": {
+    "members": 96,
+    "service": 2,
+    "joints": 298,
+    "clash": 0,
+    "open": 8
+   },
+   "plans": {
+    "מרווח פטות גג": "1500 > 950",
+    "מרווח פטות קיר": "1500 > 1350",
+    "יסוד: אורך": "1000 > 1100",
+    "יסוד: רוחב": "1000 > 1100",
+    "מרחק בורג האלכסון מהקורה או מהעמוד": "50 > 70"
+   }
+  },
+  {
+   "ok": false,
+   "why": "",
+   "runs": 3,
+   "members": {
+    "פטת קיר": "C150x50x20x2 > C300x60x13x4"
+   },
+   "joints": 103,
+   "frame": [],
+   "left": {
+    "members": 18,
+    "service": 1,
+    "joints": 2,
+    "clash": 0,
+    "open": 4
+   },
+   "plans": {
+    "מרווח פטות גג": "950 > 600",
+    "מרווח פטות קיר": "1350 > 1050",
+    "חיפוי: עובי הפח": "0.6 > 0.7"
+   }
+  },
+  {
+   "ok": false,
+   "why": "",
    "runs": 1,
    "members": {},
-   "joints": 0,
-   "frame": [
-    "קורת גג IPE330"
-   ],
+   "joints": 89,
+   "frame": [],
    "left": {
-    "members": 219,
-    "service": 0,
-    "joints": 648,
-    "open": 1
+    "members": 14,
+    "service": 1,
+    "joints": 0,
+    "clash": 0,
+    "open": 4
    },
-   "plans": {}
+   "plans": {
+    "מרווח פטות קיר": "1050 > 850"
+   }
   }
  ],
  "מפתח 12 מ'": [
@@ -254,6 +313,7 @@
     "members": 0,
     "service": 0,
     "joints": 0,
+    "clash": 0,
     "open": 44
    },
    "plans": {}
@@ -274,6 +334,7 @@
     "members": 132,
     "service": 1,
     "joints": 182,
+    "clash": 0,
     "open": 0
    },
    "plans": {}
@@ -353,6 +414,7 @@
     "members": 18,
     "service": 0,
     "joints": 90,
+    "clash": 0,
     "open": 0
    },
    "plans": {}
@@ -372,6 +434,7 @@
     "members": 4,
     "service": 0,
     "joints": 0,
+    "clash": 0,
     "open": 0
    },
    "plans": {
@@ -389,6 +452,7 @@
     "members": 4,
     "service": 0,
     "joints": 0,
+    "clash": 0,
     "open": 0
    },
    "plans": {
@@ -406,6 +470,7 @@
     "members": 0,
     "service": 0,
     "joints": 0,
+    "clash": 0,
     "open": 16
    },
    "plans": {}
@@ -425,6 +490,7 @@
     "members": 0,
     "service": 0,
     "joints": 0,
+    "clash": 0,
     "open": 0
    },
    "plans": {}
