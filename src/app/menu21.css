@@ -1,55 +1,44 @@
-.art21{display:block;background-repeat:no-repeat;pointer-events:none;flex:none;max-width:100%}
+/* תמונות הגלריה */
+.art21{display:block;background-repeat:no-repeat;pointer-events:none;flex:none;max-width:100%;mix-blend-mode:multiply}
 .picb48{background-image:url('./art21/b48.webp')}.piccef{background-image:url('./art21/cef.webp')}.pica5d{background-image:url('./art21/a5d.webp')}.pic45b{background-image:url('./art21/45b.webp')}
-.m21trigger .art21{height:34px;mix-blend-mode:multiply}
+
+/* תפריטי הסרגל: נפתחים מתחת לכפתור, באותם צבעים ומידות של שאר הממשק */
 .fly21,.fly21 *{box-sizing:border-box}
-.fly21{position:fixed;top:151px;right:14px;max-height:calc(100dvh - 163px);overflow:auto;z-index:1500;width:min(480px,95vw);background:#fff;color:#102339;box-shadow:0 12px 42px #041e4044,0 1px 5px #0e25451c;border:1px solid #aebacc;border-radius:12px;padding:17px;font:14px 'IBM Plex Sans Hebrew',Arial,sans-serif;--accent:#f09520;color-scheme:light}
-.fly21 header,.fly21 footer,.size21{display:flex;align-items:center;gap:10px;justify-content:space-between}
-.fly21 header{margin-bottom:13px}
-.fly21 header strong{font-size:21px;border-right:4px solid #ff9417;padding-right:10px}
-.fly21 button,.fly21 input,.fly21 select{font:inherit;font-weight:600;cursor:pointer;background:white;color:#152842;border:1px solid #d2dbe6;border-radius:7px;padding:8px}
-.fly21 button:disabled{opacity:.5;cursor:default}
-.fly21 button:hover:not(:disabled),.fly21 button[aria-pressed=true]{background:#e8f1ff;border-color:#3578e8;color:#1046ba}
-.fly21 button .art21{mix-blend-mode:multiply}
-.fly21 header button{font-size:21px;line-height:1;border:none}
-.fly21 footer{margin-top:13px;border-top:1px solid #dae1ea;padding-top:12px}
-.fly21 footer select{min-width:0;max-width:67%}
-.fly21 button.go21,.fly21 button.go21:hover:not(:disabled){background:#154fcd;color:white;border:0;padding:10px 24px;font-size:15px;white-space:nowrap}
-.cards21{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
-.cards21 button{display:flex;align-items:center;flex-direction:column;justify-content:end;gap:8px;padding:12px 6px;font-size:16px}
-.cards21 .art21{width:85%;margin:auto}
-.fly21.profile21{width:min(1060px,94vw);inset:auto 50% 34px auto;transform:translateX(50%);max-height:85dvh}
-.family21,.names21{display:flex;gap:6px;overflow:auto;scrollbar-width:thin;padding-bottom:8px}
-.family21 button{flex:none;font-size:17px;width:119px;display:grid;align-content:end;justify-items:center;gap:6px;position:relative;border-color:white}
-.family21 button[aria-pressed=true]{box-shadow:inset 0 -4px #104ed5}
-.family21 svg,.family21 .art21{width:88px;margin:auto}
-.family21 svg{height:82px}
-.names21{flex-wrap:wrap;max-height:112px}
-.names21 button[aria-pressed=true]{background:#114bc9;color:white}
-.size21{justify-content:start;padding:9px 0}
-.size21 input,.size21 select{width:150px;cursor:text}
-.size21 span{margin-inline-start:auto}
-.fly21.joint21{width:min(850px,95vw)}
-.jointgrid21{display:grid;grid-template-columns:1.1fr 1fr;align-items:center;gap:17px}
-.jointgrid21 .cards21{grid-template-columns:1fr 1fr;max-height:min(46vh,415px);overflow:auto}
-.jointgrid21 .cards21 button{font-size:14px;min-height:120px}
-.lens21{position:relative;text-align:center;min-width:0}
-.lens21 canvas{width:100%;aspect-ratio:1;display:block;border-radius:50%;border:3px solid #ff931a;background:#e8eff5;margin-bottom:8px}
-.lens21 button{position:absolute;top:12%;right:5%;border-radius:50%;background:#102541;color:white}
-.fly21.out21{width:min(540px,95vw)}
-.row21{width:100%;display:flex;align-items:center;gap:16px;margin-bottom:6px;min-height:80px;text-align:right}
-.row21 .art21{width:43%}.row21 b{font-size:16px}.row21 em{font-style:normal;color:#1146bf;margin-inline-start:auto}
-.ends21{display:flex;gap:4px}.ends21 button{color:var(--accent);font-weight:600}
-.end21{width:100%}
-@media(max-height:760px){.fly21{padding:10px}.family21 .art21,.family21 svg{width:62px}.cards21 .art21{width:70%}.row21{min-height:56px}.row21 .art21{width:34%}.lens21 canvas{width:85%;margin-inline:auto}}
-.cad17 .menu{width:295px;padding:10px;border-radius:10px;box-shadow:0 10px 32px #0e23433d}
-.cad17 .menu header{font-size:17px;font-weight:700}
-.cad17 .menu .act21,.cad17 .menu .ends21,.cad17 .menu .menu-p{display:flex;gap:4px;flex-wrap:wrap;margin:7px 0}
-.cad17 .menu :is(.act21,.ends21,.menu-p) button{width:auto;min-width:0;flex:auto;background:var(--soft);border:1px solid var(--line);border-radius:5px;color:var(--ink);font:600 13px Arial;padding:8px 4px;cursor:pointer}
-.cad17 .menu .act21 button.danger{color:var(--bad)}
-.cad17 .menu .ends21{direction:ltr}
-.cad17 .menu .ends21 button{direction:rtl}
-.cad17 .menu .ends21 button b{display:block;color:var(--accent);margin-top:4px}
-.cad17 .menu .menu-p button{font-size:11px;padding:4px;justify-content:center;flex-direction:column;gap:1px}
-.cad17 .menu .menu-p button[aria-pressed=true],.cad17 .menu button:hover{background:var(--tint);color:var(--accent)}
-.cad17 .menu>button .art21{width:30px;border-radius:4px;background-color:white}
-.cad17 .menu>button small{margin-inline-start:auto;color:var(--mut)}
+.fly21{position:fixed;max-height:calc(100dvh - 170px);overflow:auto;z-index:1500;width:min(320px,95vw);background:var(--panel);color:var(--ink);border:1px solid var(--line2);border-radius:6px;box-shadow:0 12px 34px #0c233a33,0 2px 6px #0c233a1f;padding:0;font:14px 'IBM Plex Sans Hebrew',Arial,sans-serif}
+.fly21 header{display:flex;align-items:center;justify-content:space-between;padding:7px 12px 7px 6px;padding-inline:12px 6px;background:var(--soft);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:1}
+.fly21 header strong{font-size:13.5px;font-weight:600;color:var(--mut)}
+.fly21 :is(button,input,select){font:inherit;background:var(--panel);color:var(--ink);border:1px solid var(--line2);border-radius:4px;min-height:32px;padding:4px 9px}
+.fly21 button{cursor:pointer}.fly21 button:disabled{opacity:.5;cursor:default}
+.fly21 header button{border:0;background:none;font-size:18px;line-height:1;min-height:28px;color:var(--mut)}
+.fly21 button:hover:not(:disabled){background:var(--sel-tint)}
+.fly21 button[aria-pressed=true]{background:var(--sel-tint);border-color:var(--sel)}
+.fly21 footer{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:8px 12px;border-top:1px solid var(--line);background:var(--soft);position:sticky;bottom:0;color:var(--mut)}
+.fly21 footer b{color:var(--ink);font-size:16px}.fly21 footer select{min-width:0;max-width:60%}
+.fly21 button.go21,.fly21 button.go21:hover:not(:disabled){background:var(--accent);color:var(--accent-ink);border-color:var(--accent);padding-inline:16px;font-weight:600;white-space:nowrap}
+.fly21 small{display:block;color:var(--mut);font-size:12.5px;font-weight:400;line-height:1.3}
+
+/* שורות: תמונה, שם, הסבר וקיצור */
+.rows21{padding:4px}
+.fly21 .row21{width:100%;display:flex;align-items:center;gap:12px;text-align:start;border-color:transparent;min-height:54px;padding:4px 8px}
+.row21 b{font-weight:600}.add21 .row21 .art21{width:44px}
+.fly21.out21{width:min(420px,95vw)}.out21 .row21{margin:4px;width:calc(100% - 8px)}.out21 .row21 .art21{width:112px}.row21 em{font-style:normal;color:var(--mut);margin-inline-start:auto;font-size:12.5px;border:1px solid var(--line2);border-radius:3px;padding:0 6px}
+
+/* פרופיל: משפחות, מידה וציור */
+.fly21.profile21{width:min(720px,95vw)}
+.family21{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:2px;padding:6px}
+.family21 button{display:grid;justify-items:center;align-content:end;gap:3px;border-color:transparent;padding:5px 2px;font-size:13px;font-weight:600}
+.family21 :is(svg,.art21){width:46px;height:auto;margin:auto}.family21 svg{height:42px}
+.size21{display:flex;align-items:center;gap:8px;padding:8px 12px;border-block:1px solid var(--line)}
+.size21 :is(input,select){width:140px}.size21 span{margin-inline-start:auto;color:var(--mut);font-size:13px}
+.names21{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:3px;padding:8px;max-height:236px;overflow:auto;scrollbar-width:thin}
+.names21 button{border-color:transparent;font-variant-numeric:tabular-nums}.fly21 .names21 button[aria-pressed=true]{background:var(--sel);color:var(--sel-ink)}
+
+/* חיבור: משפחות לצד תצוגה של הצומת */
+.fly21.joint21{width:min(660px,95vw)}
+.jointgrid21{display:grid;grid-template-columns:1.25fr 1fr}
+.cards21{display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:2px;padding:6px;max-height:330px;overflow:auto;scrollbar-width:thin}
+.cards21 button{display:flex;align-items:center;gap:9px;text-align:start;border-color:transparent;min-height:58px;padding:4px 6px}.cards21 .art21{width:60px}.cards21 b{font-weight:600;font-size:13.5px;line-height:1.2;display:block}
+.lens21{position:relative;min-width:0;border-inline-start:1px solid var(--line);padding:8px;display:grid;align-content:start;gap:6px;text-align:center}
+.lens21 canvas{width:100%;aspect-ratio:1;display:block;border:1px solid var(--line);border-radius:4px;background:var(--soft)}
+.lens21 button{position:absolute;top:14px;inset-inline-end:14px}
+.ends21{display:flex;gap:4px}.ends21 button{color:var(--accent);font-weight:600}.end21{width:100%}

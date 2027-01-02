@@ -1,7 +1,8 @@
-import {useEffect,useRef,useState} from 'react'
+import {useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore,type ReactNode} from 'react'
 import {createPortal} from 'react-dom'
 import {get,goto,openJoint,setUi,useStore,viewApi} from './store'
 import {addStructure} from './actions'
+import {keyFor} from './shell/keys'
 import {startDraw} from './panels/ModelPanel'
 import {familyOf,profileGroups,scopedNames,sectionSizes} from './ui/profile-selection'
 import {Cut19} from './Atelier'
@@ -22,32 +23,49 @@ export function Art21({name}:{name:string}){
  return <i aria-hidden className={'art21 pic'+src[i]} style={{aspectRatio:w+'/'+h,backgroundSize:167200/w+'% '+94100/h+'%',backgroundPosition:100*x/(1672-w)+'% '+100*y/(941-h)+'%'}}/>
 }
 const labels={add:'הוספת אלמנט',profile:'ציור לפי פרופיל',joint:'בחירת חיבור',out:'הפקת קבצים'}
-type Menu=keyof typeof labels
-export function launch21(menu:Menu){window.dispatchEvent(new CustomEvent('kayanmenu',{detail:menu}))}
+export type Menu=keyof typeof labels
+// תפריט אחד פתוח לכל היותר. הכפתור והחלונית קוראים מאותו מקום
+let now:Menu|undefined;const subs=new Set<()=>void>()
+const open=(m?:Menu)=>{now=m;subs.forEach(f=>f())}
+const useMenu=()=>useSyncExternalStore(f=>{subs.add(f);return()=>subs.delete(f)},()=>now)
+export function MenuButton({menu,icon,name}:{menu:Menu;icon:ReactNode;name:string}){
+ const on=useMenu()===menu,{m,busy,failed}=useStore(s=>s)
+ return <button type="button" className="m21trigger rbig27" data-menu={menu} aria-haspopup="dialog" aria-expanded={on} disabled={busy||!!failed||(menu==='joint'&&!m.joints.size)} title={labels[menu]} onClick={()=>open(on?undefined:menu)}>{icon}<span>{name}<i className="drop27" aria-hidden/></span></button>
+}
+const adds=[['column','עמוד','ניצב, מבסיס עד גובה'],['beam','קורה','בין שתי נקודות'],['brace','אלכסון','קשירה בין צמתים'],['purlin','פטה','נשענת על קורת הגג'],['truss','גג אגדים','מסבך שלם, לפי מידות'],['plate','פלח PL','פס פלדה, \u2066200×15\u2069']] as const
 export function Menu21({show}:{show:()=>void}){
- const [menu,M]=useState<Menu>(),{ui,m,busy,failed}=useStore(s=>s),box=useRef<HTMLElement>(null)
- useEffect(()=>{const run=(e:Event)=>M((e as CustomEvent).detail);window.addEventListener('kayanmenu',run);return()=>window.removeEventListener('kayanmenu',run)},[])
+ const menu=useMenu(),ui=useStore(s=>s.ui),box=useRef<HTMLElement>(null),[at,setAt]=useState<{top:number;right:number}>()
+ // החלונית נפתחת מתחת לסרגל, בקו הכפתור שלה, ונשארת בתוך המסך
+ useLayoutEffect(()=>{
+  if(!menu){setAt(undefined);return}
+  const put=()=>{const b=document.querySelector(`.m21trigger[data-menu=${menu}]`)?.getBoundingClientRect(),w=box.current?.offsetWidth??0;if(b)setAt({top:(document.querySelector('.actbar')?.getBoundingClientRect().bottom??b.bottom)+2,right:Math.max(8,Math.min(innerWidth-b.right,innerWidth-w-8))})}
+  put();window.addEventListener('resize',put);return()=>window.removeEventListener('resize',put)
+ },[menu])
+ useEffect(()=>()=>open(),[])
  useEffect(()=>{
   if(!menu)return
-  const down=(e:PointerEvent)=>{if(!box.current?.contains(e.target as Node)&&!(e.target as Element).closest('.m21trigger'))M(undefined)}
-  const key=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();M(undefined)}}
+  const down=(e:PointerEvent)=>{if(!box.current?.contains(e.target as Node)&&!(e.target as Element).closest('.m21trigger'))open()}
+  const key=(e:KeyboardEvent)=>{
+   if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();open();document.querySelector<HTMLElement>(`.m21trigger[data-menu=${menu}]`)?.focus()}
+   if((e.key==='ArrowDown'||e.key==='ArrowUp')&&menu==='add'){const l=[...box.current!.querySelectorAll<HTMLElement>('.row21')],i=l.indexOf(document.activeElement as HTMLElement);e.preventDefault();l[i<0?(e.key==='ArrowDown'?0:l.length-1):(i+(e.key==='ArrowDown'?1:-1)+l.length)%l.length]?.focus()}
+  }
   document.addEventListener('pointerdown',down,true);window.addEventListener('keydown',key,true)
   return()=>{document.removeEventListener('pointerdown',down,true);window.removeEventListener('keydown',key,true)}
  },[menu])
- const close=()=>M(undefined)
+ const close=()=>open()
  const run=(fn:()=>void)=>{close();show();fn()}
- return <>{(Object.keys(labels) as Menu[]).map((k,i)=><button type="button" className="m21trigger" key={k} data-menu={k} aria-expanded={menu===k} disabled={busy||!!failed||(k==='joint'&&!m.joints.size)} onClick={()=>M(menu===k?undefined:k)}> {k==='out'?<svg viewBox="0 0 32 32"><path d="M5 2H19L26 9V16M5 2V30H26V25M19 2V9H26M10 12H16" strokeWidth="2"/><path d="M10 20H30M24 14L30 20L24 26" stroke="#f08b0a" strokeWidth="3"/></svg>:<Art21 name={k}/>}<span>{['אלמנט','פרופיל','חיבור','הפקה'][i]} ﹀</span></button>)}
- {menu&&createPortal(<section role="dialog" aria-label={labels[menu]} dir="rtl" ref={box} className={'fly21 '+menu+'21'} onKeyDown={e=>e.stopPropagation()}><header><strong>{labels[menu]}</strong><button onClick={close} aria-label="סגירת תפריט">×</button></header>
- {menu==='add'&&<div className="cards21">{(['column','beam','brace','purlin','truss','plate'] as const).map((k,i)=><button key={k} data-add={k} onClick={()=>run(()=>{
+ if(!menu)return null
+ return createPortal(<section role="dialog" aria-label={labels[menu]} dir="rtl" ref={box} className={'fly21 '+menu+'21'} style={at} onKeyDown={e=>e.stopPropagation()}><header><strong>{labels[menu]}</strong><button onClick={close} aria-label="סגירת תפריט">×</button></header>
+ {menu==='add'&&<div className="rows21">{adds.map(([k,name,hint])=>{const key=keyFor('draw-'+k);return <button className="row21" key={k} data-add={k} onClick={()=>run(()=>{
  setUi({mode18:undefined,tool:null,solo:null})
  if(k==='truss'){addStructure('truss');setTimeout(()=>viewApi.fit?.(),150)}
  else if(k==='plate'){startDraw('beam');const tool=get().ui.tool;if(tool?.k==='draw')setUi({tool:{...tool,profile:'PL200x15'}})}
  else startDraw(k)
- })}><Art21 name={k==='beam'?'IPE':k}/><b>{['עמוד','קורה','אלכסון','פטה','גג אגדים','פלח PL'][i]}</b></button>)}</div>}
+ })}><Art21 name={k==='beam'?'IPE':k}/><span><b>{name}</b><small>{hint}</small></span>{key&&<kbd dir="ltr">{key}</kbd>}</button>})}</div>}
  {menu==='profile'&&<Profiles key={ui.sel.join()} close={close} show={show}/>}
  {menu==='joint'&&<Joints run={run}/>}
  {menu==='out'&&<Output run={run}/>}
- </section>,document.body)}</>
+ </section>,document.body)
 }
 function Profiles({close,show}:{close:()=>void;show:()=>void}){
  const {ui,m}=useStore(s=>s),value=m.elems.find(e=>ui.sel.includes(e.id))?.profile??(ui.tool?.k==='draw'?ui.tool.profile:'IPE300')
@@ -56,7 +74,7 @@ function Profiles({close,show}:{close:()=>void;show:()=>void}){
  function rank(f:string){const k=['IPE','HEA','UPN','RHS','L','Z'].indexOf(f);return k<0?8:k}
  const g=gs.find(a=>a.family===fam),sizes=sectionSizes(g),names=scopedNames(g,q,size)
  const valid=names.includes(name)&&!!tryProfile(name)
- return <><div className="family21" dir="ltr">{gs.map(x=><button key={x.family} aria-pressed={x.family===fam} onClick={()=>{F(x.family);Q('');S('');N(x.family===familyOf(value)?value:'')}}>{tiles[x.family]?<Art21 name={x.family}/>:<Cut19 name={x.names[0]!} mini/>}{x.family}</button>)}</div>
+ return <><div className="family21" dir="ltr">{gs.map(x=><button key={x.family} aria-pressed={x.family===fam} onClick={()=>{F(x.family);Q('');S('');N(x.family===familyOf(value)?value:'')}}><Cut19 name={x.names[Math.floor(x.names.length/2)]!} mini/>{x.family}</button>)}</div>
  <div className="size21"><b>מידות {fam}</b><input placeholder="חיפוש מידה" value={q} onChange={e=>Q(e.target.value)}/>{sizes.length>1&&<select dir="ltr" value={size} onChange={e=>S(e.target.value)}><option value="">כל המידות</option>{sizes.map(x=><option key={x}>{x}</option>)}</select>}<span>ציור חופשי</span></div>
  <div className="names21" dir="ltr">{names.map(n=><button key={n} aria-pressed={n===name} ref={el=>{if(el&&n===name)el.scrollIntoView({block:'nearest',inline:'nearest'})}} onClick={()=>N(n)}>{n}</button>)}</div>
  <footer><b dir="ltr">{valid?name:'בחרו מידה'}</b><button className="go21" disabled={!valid} onClick={()=>{close();{show();if(ui.tool?.k!=='draw')startDraw('beam');const t=get().ui.tool;if(t?.k==='draw')setUi({tool:{...t,profile:name},mode18:undefined})}}}>ציור בפרופיל זה</button></footer></>
@@ -69,12 +87,12 @@ function Joints({run}:{run:(fn:()=>void)=>void}){
  const cv=useRef<HTMLCanvasElement>(null),[zoom,Z]=useState(1)
  useEffect(()=>{const c=cv.current;if(!c||!j)return;const draw=()=>viewApi.views19?.([c]);draw();window.addEventListener('resize',draw);return()=>window.removeEventListener('resize',draw)},[j,zoom])
  const art:Record<string,string>={beamColumn:'beamColumn',base:'base',cap:'beamColumn',brace:'braceJ',beamBeam:'beamBeam',splice:'beamBeam',seat:'joint',apex:'beamBeam',web:'truss',fly:'braceJ',hang:'bolt',cross:'braceJ'}
- return <><div className="jointgrid21"><div className="cards21">{families.map(f=><button key={f} onClick={()=>{F(f);I(0)}} aria-pressed={family===f}><Art21 name={art[f]??'joint'}/><b>{FAMILY_NAME[f]} · {all.filter(j=>j.family===f).length}</b></button>)}</div>
- {j&&<div className="lens21"><canvas data-joint={j.id} data-scale={zoom} ref={cv}/><button onClick={()=>Z(zoom===1?2:1)}>×{zoom===1?2:1}</button><b dir="ltr">{j.site.main?.profile} · {j.site.sec.profile}</b></div>}</div>
- <footer><select aria-label="צומת במודל" value={idx} onChange={e=>I(+e.target.value)}>{list.map((j,i)=><option key={j.id} value={i}>{i+1} · {j.id}</option>)}</select><button className="go21" disabled={!j} onClick={()=>j&&run(()=>openJoint(j.id))}>עריכת פרט</button></footer></>
+ return <><div className="jointgrid21"><div className="cards21">{families.map(f=><button key={f} onClick={()=>{F(f);I(0)}} aria-pressed={family===f}><Art21 name={art[f]??'joint'}/><span><b>{FAMILY_NAME[f]}</b><small>{all.filter(j=>j.family===f).length}</small></span></button>)}</div>
+ {j&&<div className="lens21"><canvas data-joint={j.id} data-scale={zoom} ref={cv}/><button onClick={()=>Z(zoom===1?2:1)}>×{zoom===1?2:1}</button><b dir="ltr">{[j.site.main?.profile,j.site.sec.profile].filter(Boolean).join(' + ')}</b></div>}</div>
+ <footer><select aria-label="צומת במודל" value={idx} onChange={e=>I(+e.target.value)}>{list.map((j,i)=><option key={j.id} value={i}>צומת {i+1} מתוך {list.length}{j.site.main?`, \u2066${j.site.main.profile}\u2069`:''}</option>)}</select><button className="go21" disabled={!j} onClick={()=>j&&run(()=>openJoint(j.id))}>עריכת פרט</button></footer></>
 }
 function Output({run}:{run:(fn:()=>void)=>void}){
  const [k,K]=useState('erection')
- return <>{['erection','part','plates','profiles'].map((v,i)=><button className="row21" key={v} data-output={v} aria-pressed={v===k} onClick={()=>K(v)}><Art21 name={v}/><b>{['תוכנית הרכבה','שרטוט חלק','חיתוך פלטות','חיתוך פרופילים'][i]}</b><em>{i<2?'PDF':'DXF'}</em></button>)}
- <footer><span>{k==='profiles'?'קובץ לכל פאה':k==='plates'?'לייזר · קנה מידה 1:1':'פתיחה במרכז השרטוטים'}</span><button className="go21" onClick={()=>run(()=>{if(k==='part'||k==='erection')setUi({dialog:'sheets',focus:'sheets:'+k,sheetId:null});else{goto('make');setUi({focus:'make:pack',pack21:k==='plates'?'plates':'profiles'})}})}>{k==='part'||k==='erection'?'תצוגה מקדימה':'הגדרת חבילת ייצור'}</button></footer></>
+ return <>{['erection','part','plates','profiles'].map((v,i)=><button className="row21" key={v} data-output={v} aria-pressed={v===k} onClick={()=>K(v)}><Art21 name={v}/><span><b>{['תוכנית הרכבה','שרטוט חלק','חיתוך פלטות','חיתוך פרופילים'][i]}</b><small>{['מבטים, צירים וסימון אלמנטים','מידות, קדחים וריתוך','לייזר, קנה מידה 1:1','קובץ לכל פאה'][i]}</small></span><em>{i<2?'PDF':'DXF'}</em></button>)}
+ <footer><span>{k==='part'||k==='erection'?'נפתח במרכז השרטוטים':'נפתח בסביבת הייצור'}</span><button className="go21" onClick={()=>run(()=>{if(k==='part'||k==='erection')setUi({dialog:'sheets',focus:'sheets:'+k,sheetId:null});else{goto('make');setUi({focus:'make:pack',pack21:k==='plates'?'plates':'profiles'})}})}>{k==='part'||k==='erection'?'תצוגה מקדימה':'הגדרת חבילת ייצור'}</button></footer></>
 }

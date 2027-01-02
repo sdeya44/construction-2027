@@ -13,7 +13,8 @@ const tool = (n) => pg.locator('.etools').getByRole('button', { name: n }), side
 try {
   await pg.goto(pathToFileURL('dist-single/index.html').href); await pg.waitForSelector('.start');
   const [c] = await Promise.all([pg.waitForEvent('filechooser'), pg.getByRole('button', { name: 'פתיחה', exact: true }).first().click()]); await c.setFiles('examples/structure-restore-demo.k27'); await idle(); await pg.waitForTimeout(1200);
-  const share = await pg.locator('.vp canvas').evaluate((e) => { const r = e.getBoundingClientRect(); return r.width * r.height / innerWidth / innerHeight; }); ok(share >= 0.7, `המודל תופס ${Math.round(share * 100)}% מהמסך ב-1920`);
+  const share = await pg.locator('.vp canvas').evaluate((e) => { const r = e.getBoundingClientRect(); return r.width * r.height / innerWidth / innerHeight; }); // A70.3: סרגל עם שמות וקבוצות עולה 28 פיקסלים. מי שצריך את כל הגובה מצמצם אותו לשורה אחת
+  ok(share >= 0.68, `המודל תופס ${Math.round(share * 100)}% מהמסך ב-1920`);
 
   const base = await dims(); ok(base.split('|').length >= 3, `מידות על המודל: ${base.split('|').length}`);
   for (const n of ['מחברים', 'הנדסה', 'ייצור', 'מודל']) { await env(n); ok(await dims() === base, `אותן מידות באותו מקום: ${n}`); ok(await pg.locator('.cube22').isVisible() && await pg.locator('.quad19').isVisible() && await pg.locator('.bar.view [data-icon=layers]').isVisible(), `קובייה, מבטים ושכבות: ${n}`); }

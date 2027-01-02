@@ -2,6 +2,7 @@ import {Placement26,startCampus} from "./Placement26"
 import {bounds,cell,defaultOpening,editCell,impact,type Opening} from '../structures/storeys'
 import shaft from '../../examples/Shaft25.k27?raw'
 import {createPortal} from 'react-dom'
+import {CadIcon} from './ui'
 import {useState,useRef,useEffect,useMemo} from 'react'
 import {catalogNames} from '../profiles/library'
 import {commit,get,setUi,subscribe,useStore,viewApi} from './store'
@@ -13,8 +14,8 @@ import './modular24.css'
 
 export function Modular24(){
  const [open,O]=useState(false),[wings,G]=useState(false),s=useStore(x=>x)
- return <><button className="entry24" disabled={s.busy||!!s.ui.dialog||!!s.ui.tool} onClick={()=>{G(!!s.p.objects.length);O(true)}}>▦ אזורים</button>
- {s.p.modular24&&!!s.p.objects.length&&<button className="entry24" disabled={s.busy||!!s.ui.dialog||!!s.ui.tool} onClick={()=>{G(false);O(true)}}>קומות</button>}
+ return <><button className="entry24 rsmall" disabled={s.busy||!!s.ui.dialog||!!s.ui.tool} onClick={()=>{G(!!s.p.objects.length);O(true)}}><CadIcon name="grid" size={17}/><span>אזורים</span></button>
+ {s.p.modular24&&!!s.p.objects.length&&<button className="entry24 rsmall" disabled={s.busy||!!s.ui.dialog||!!s.ui.tool} onClick={()=>{G(false);O(true)}}><CadIcon name="list" size={17}/><span>קומות</span></button>}
  {open&&createPortal(wings?<Placement26 base={s.p} close={()=>O(false)}/>:<Workspace base={s.p} close={()=>O(false)}/>,document.body)}</>
 }
 const keys=['x','y','z'] as const

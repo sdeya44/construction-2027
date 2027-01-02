@@ -1,12 +1,12 @@
 import { useSyncExternalStore } from 'react';
 
 /** פריסת המעטפת במחשב הזה: העץ, חלונית ההקשר והמצב הממוקד. אינה חלק מהפרויקט. */
-export interface Layout { /** null: לפי רוחב המסך */ tree: boolean | null; ctx: boolean; width: number; focus: boolean; /** העץ הימני: הפרויקט או אלמנטים לפי חתך */ nav: 'project' | 'sections'; /** ארבעה מבטים */ quad: boolean }
+export interface Layout { /** null: לפי רוחב המסך */ tree: boolean | null; ctx: boolean; width: number; focus: boolean; /** העץ הימני: הפרויקט או אלמנטים לפי חתך */ nav: 'project' | 'sections'; /** ארבעה מבטים */ quad: boolean; /** סרגל פקודות בשורה אחת */ slim: boolean }
 export const CTX_MIN = 300, CTX_MAX = 480, /** מכאן העץ פתוח מעצמו, כי נשאר למודל מספיק מקום */ WIDE = 2200;
-const KEY = 'k27-shell', first: Layout = { tree: null, ctx: true, width: CTX_MIN, focus: false, nav: 'project', quad: false };
+const KEY = 'k27-shell', first: Layout = { tree: null, ctx: true, width: CTX_MIN, focus: false, nav: 'project', quad: false, slim: false };
 export const clampWidth = (n: number) => (Number.isFinite(n) ? Math.min(CTX_MAX, Math.max(CTX_MIN, Math.round(n))) : CTX_MIN);
 function read(): Layout {
-  try { const o = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Layout>; return { tree: typeof o.tree === 'boolean' ? o.tree : null, ctx: o.ctx !== false, width: clampWidth(Number(o.width ?? CTX_MIN)), focus: o.focus === true, nav: o.nav === 'sections' ? 'sections' : 'project', quad: o.quad === true }; } catch { return first; }
+  try { const o = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Layout>; return { tree: typeof o.tree === 'boolean' ? o.tree : null, ctx: o.ctx !== false, width: clampWidth(Number(o.width ?? CTX_MIN)), focus: o.focus === true, nav: o.nav === 'sections' ? 'sections' : 'project', quad: o.quad === true, slim: o.slim === true }; } catch { return first; }
 }
 let L = read(); const subs = new Set<() => void>();
 export const layout = () => L;

@@ -14,8 +14,8 @@
   /* המודל: פלדה טבעית, הבחירה בכחול, בלי צל קרקע */
   --v-bg: #ffffff; --v-bg2: #e6ebef; --v-grid: #a9b6c0; --v-dim: #15737d; --v-dim-halo: #fff9; --v-edge: #33424e; --v-steel: #aab6bf; --v-light: #c6ced4; --v-second: #b4bfc7; --v-plate: #7b97a5; --v-bolt: #55616a; --v-select: #1469bf; --v-ok: #2a9a63; --v-warn: #ac4d17; --v-bad: #b42318; --v-none: #7b8891;
   --pick: var(--sel); --sh: 0 1px 2px #142c4314, 0 3px 10px #142c431f;
-  /* מידות: גובה סרגל הפעולה, העץ, חלונית ההקשר ומטרת הלחיצה */
-  --r: 5px; --head: 48px; --bar: 52px; --tree: 240px; --rail: 48px; --ctx: 300px; --hit: 36px;
+  /* מידות: גובה סרגל הפקודות, העץ, חלונית ההקשר ומטרת הלחיצה */
+  --r: 5px; --head: 40px; --bar: 88px; --tree: 240px; --rail: 48px; --ctx: 300px; --hit: 36px;
 }
 @media (pointer: coarse) { :root { --hit: 44px; } }
 @media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { color-scheme: dark;
