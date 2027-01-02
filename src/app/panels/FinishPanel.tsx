@@ -36,6 +36,6 @@ function Done({ r, same }: { r: Outcome; same: boolean }) {
 function Plans({ l }: { l: Plan[] }) {
   const [off, setOff] = useState<string[]>([]), go = l.filter((x) => !off.includes(x.id));
   return <div className="alert"><b>הצעות לאישורך</b><p>השינויים האלה משנים את המבנה או את היסוד, ולכן אינם נעשים לבד.</p>
-    {l.map((x) => <div key={x.id}><label><input type="checkbox" checked={!off.includes(x.id)} onChange={() => setOff((o) => (o.includes(x.id) ? o.filter((k) => k !== x.id) : [...o, x.id]))} /> <b>{x.title}</b></label><p className="note">{x.why}</p><table><tbody>{x.rows.map((r) => <tr key={r.label}><td>{r.label}</td><td><bdi dir="ltr">{r.from} → {r.to}</bdi></td></tr>)}</tbody></table></div>)}
+    {l.map((x) => <div key={x.id}><label><input type="checkbox" checked={!off.includes(x.id)} onChange={() => setOff((o) => (o.includes(x.id) ? o.filter((k) => k !== x.id) : [...o, x.id]))} /> <b>{x.title}</b></label><p className="note">{x.why}</p><table><tbody>{x.rows.map((r) => <tr key={r.label}><td>{r.label}</td><td><bdi dir="ltr" style={{ whiteSpace: 'nowrap' }}>{r.from} → {r.to}</bdi></td></tr>)}</tbody></table></div>)}
     <Btn small kind="main" disabled={!go.length} onClick={() => void acceptPlans(go)}>אישור והשלמה מחדש</Btn></div>;
 }
