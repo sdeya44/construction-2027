@@ -5,6 +5,7 @@ import {Reader} from '../structures/kit'
 import {sec} from '../profiles/sec'
 import {divide} from '../structures/kit'
 import {purlinDistances} from '../structures/shed-layout'
+import {get,resultOn} from './store'
 import {shed,roofRows} from '../structures/shed'
 export type Handle18={key:string;title:string;value:number;min:number;max:number;p:Vec3;end:Vec3;offset:number;bay?:number;run?:number;gap?:{side:'L'|'R';index:number;rows:number[];length:number;cos:number;width:number}}
 export function dimensions18(o:StructObj,multi=false){
@@ -79,9 +80,9 @@ export function parameter18(o:StructObj,h:Handle18,n:number,all=false):[string,n
 type P=import('../model/types').Project;type U=import('./store').Ui
 const open3d=(ui:U)=>!(ui.slice22||ui.ws==='sheets'||ui.lib||ui.tool||ui.view.k!=='3d'||ui.jointId||ui.partId)
 /** שרשראות צירים לקריאה, למבנה שאין לו מידות סככה לעריכה */
-export function gridPlan(p:P,ui:U){return open3d(ui)&&!ui.mode18&&ui.show.grid&&ui.show.axisDims!==false&&!livePlan(p,ui)&&p.objects.length+p.elements.length>0}
+export function gridPlan(p:P,ui:U){return open3d(ui)&&!resultOn(get())&&!ui.mode18&&ui.show.grid&&ui.show.axisDims!==false&&!livePlan(p,ui)&&p.objects.length+p.elements.length>0}
 export function livePlan(p:P,ui:U){
  if(!open3d(ui))return false
  if(ui.mode18==='dims')return true
- return !ui.mode18&&ui.show.grid&&ui.show.axisDims!==false&&p.objects.length===1&&dimensions18(p.objects[0]!,true).length>0
+ return !resultOn(get())&&!ui.mode18&&ui.show.grid&&ui.show.axisDims!==false&&p.objects.length===1&&dimensions18(p.objects[0]!,true).length>0
 }

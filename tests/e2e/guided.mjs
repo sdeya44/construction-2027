@@ -18,6 +18,10 @@ try {
   await pg.goto(at); await pg.waitForSelector('.start'); const [c] = await Promise.all([pg.waitForEvent('filechooser'), pg.getByRole('button', { name: 'פתיחה', exact: true }).first().click()]); await c.setFiles('tests/fixtures/shed5.json'); await idle();
   ok(/הצעד הבא/.test(await next()), `נאמר מה הצעד הבא: ${await next()}`);
   await tab('אנליזה'); await pg.getByRole('button', { name: 'הרצת אנליזה', exact: true }).click(); await pg.getByText(/\d+ צירופים הושלמו/).waitFor({ timeout: 120000 }); await idle(); ok(true, 'האנליזה רצה');
+  // תוצאות על המודל: מקרא, מהלכים, ולחיצה על קבוצה
+  const dock = pg.locator('.rdock'), sum = async () => (await dock.locator('.rkey li b').allInnerTexts()).reduce((a, x) => a + Number(x), 0); await dock.waitFor(); ok((await sum()) > 0, `מפת ניצול: ${await sum()} אלמנטים ומחברים במקרא`);
+  await dock.getByRole('button', { name: 'מומנט', exact: true }).click(); await pg.waitForFunction(() => [...document.querySelectorAll('.rlabels span')].some((e) => !e.hidden && /kNm/.test(e.textContent))); ok(true, 'מהלך מומנטים עם ערכי קיצון'); await shot('guided-moment'); await dock.getByRole('button', { name: 'ניצול', exact: true }).click();
+  await pg.locator('.gov27 button').first().click(); ok(/נבחר/.test(await pg.locator('body').innerText()) && (await pg.locator('.gov27 button').first().getAttribute('aria-pressed')) === 'true', 'לחיצה על קבוצה מסמנת אותה'); await shot('guided-group'); await pg.locator('.gov27 button').first().click();
   // הקובץ כבר מכיל תוצאות, ולכן ההצעה וההחלה באות בזמן שההרצה עוד פעילה
 
   await pg.getByRole('button', { name: 'הצעת פרופילים', exact: true }).click(); await pg.waitForSelector('.sz', { timeout: 200000 }); await shot('guided-sizes'); const before = (await pg.locator('.sz').innerText()).replace(/\n/g, ' '); ok(/HEA|IPE/.test(before), `הצעה: ${before.slice(0, 260)}`);

@@ -6,7 +6,7 @@ const LAYERS = [['clad', 'חיפוי'], ['plates', 'פלטות'], ['bolts', 'ב�
 /** מה רואים על המודל: שכבות בכל הסביבות, ומצבי תצוגה בסביבת המודל. מספר המצבים הפעילים מוצג גם כשהתפריט סגור */
 export function ViewMenu() {
   const s = useStore((x) => x), { ui } = s, [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null), btn = useRef<HTMLButtonElement>(null);
-  const modes = ui.ws === 'model' && s.m.elems.length > 0 ? VIEW_MODES : [], on = modes.filter((m) => m.on(s));
+  const modes = ui.ws === 'model' && s.m.elems.length > 0 ? VIEW_MODES : [], /* צבעי הרכיבים הם ברירת המחדל, ולכן אינם נספרים כמצב מיוחד */ on = modes.filter((m) => m.id !== 'roles' && m.on(s));
   useEffect(() => {
     if (!open) return;
     const out = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };

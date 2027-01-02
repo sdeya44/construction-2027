@@ -8,6 +8,7 @@ import { exportName } from '../name';
 import { goto, select, setUi, shownInput, useStore } from '../store';
 import { Btn, Section } from '../ui/kit';
 import { FinishPanel } from './FinishPanel';
+import { ResultBoard } from './ResultBoard';
 import { SizePanel } from './SizePanel';
 import { useFinish } from '../finish';
 
@@ -17,11 +18,11 @@ export function AnalysisPanel() {
   useEffect(() => { void probe(); }, []);
   const b = useMemo(() => analysisInput(p, m), [p, m]), { problems } = b, shapes = b.model?.shapes ?? [], can = !!b.model && !problems.length && !busy && !failed, on = run.state === 'running' && !work, report = run.report ?? (m.forcesValid ? p.forces?.report ?? null : null);
   if (!m.elems.length) return <><Head /><p className="note">אין עדיין מודל לחישוב.</p></>;
-  return <><Head />
+  return <><Head short={m.forcesValid} />
+    {m.forcesValid && p.forces && !run.report && !work && <ResultBoard />}
     <Section title="עומסים">
+      <dl className="loads27"><div><dt>חיפוי ותוספות קבועות</dt><dd><bdi dir="ltr">{a.dead} kN/m²</bdi></dd></div><div><dt>שימושי בגג</dt><dd><bdi dir="ltr">{a.live} kN/m²</bdi></dd></div><div><dt>רוח</dt><dd>{a.wind ? <><bdi dir="ltr">{a.vb} m/s</bdi> <small>שטח {a.terrain}</small></> : 'לא נכללה'}</dd></div><div><dt>שלג על הקרקע</dt><dd>{a.snow ? <bdi dir="ltr">{a.snow} kN/m²</bdi> : 'לא נכלל'}</dd></div></dl>
       <table><tbody>
-        <tr><td>חיפוי ותוספות קבועות</td><td><b dir="ltr">{a.dead} kN/m²</b></td></tr><tr><td>שימושי בגג</td><td><b dir="ltr">{a.live} kN/m²</b></td></tr><tr><td>שלג על הקרקע</td><td>{a.snow ? <b dir="ltr">{a.snow} kN/m²</b> : 'לא נכלל'}</td></tr>
-        <tr><td>רוח</td><td>{a.wind ? <><b dir="ltr">{a.vb} m/s</b>, שטח {a.terrain}</> : 'לא נכללה'}</td></tr>
         {a.wind && shapes.map((s) => (s.canopy || s.open) && <tr key={s.object}><td>{p.objects.find((o) => o.id === s.object)?.name}</td><td>{s.canopy ? <>גג פתוח, חסימה <b dir="ltr">φ={s.canopy.phi}</b>{s.canopy.walls.length > 0 && `, ${s.canopy.walls.length} קירות מחופים`}</> : <>סגור עם פתחים, <b dir="ltr">{Math.round(s.open!.list.reduce((x, o) => x + o.area, 0) / 1e6)} m²</b></>}</td></tr>)}
       </tbody></table>
       {open > 0 && <p className="note">{open === 1 ? 'ערך אחד עדיין לא נקבע' : `${open} ערכים עדיין לא נקבעו`} לאתר. האנליזה רצה עם ערכי ההתחלה.</p>}
@@ -45,7 +46,7 @@ export function AnalysisPanel() {
     {b.notes.length > 0 && <Section title="הנחות במודל" open={false}><ul className="dots">{b.notes.map((x) => <li key={x}>{x}</li>)}</ul></Section>}
   </>;
 }
-const Head = () => <header className="ph"><h2>אנליזה</h2><p>כוחות בכל המחברים מתוך העומסים על המבנה. טרום-תכן, לאשר מול מהנדס.</p></header>;
+const Head = ({ short }: { short?: boolean }) => <header className="ph"><h2>אנליזה</h2><p hidden={!!short}>כוחות בכל המחברים מתוך העומסים על המבנה. טרום-תכן, לאשר מול מהנדס.</p></header>;
 
 function Joints() {
   const m = useStore((s) => s.m), l = [...m.joints.values()].filter((j) => j.report), bad = l.filter((j) => j.report!.status === 'fail').length, open = l.filter((j) => j.report!.status === 'none').length;

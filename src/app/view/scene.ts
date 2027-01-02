@@ -15,6 +15,9 @@ import { jointDot } from '../../checks/centre';
 import { activeChecks, get } from '../store';
 import { axisDimensions } from './axis-dimensions';
 import type { Pose, Show, Ui, ViewKind } from '../store';
+import { memberStates } from '../../checks/sizing';
+import { resultOn } from '../store';
+import { diagramOf, memberBand, NONE, type Diagram } from '../results';
 
 /** צבעי התצוגה, לפי ערכת הנושא */
 export interface Palette { bg: string; bg2: string; grid: string; edge: string; steel: string; light: string; second: string; plate: string; bolt: string; select: string; ok: string; warn: string; bad: string; none: string }
@@ -112,13 +115,14 @@ export class Scene3 {
     const joint = ui.jointId ? m.joints.get(ui.jointId) : undefined, conn = joint ? m.connById.get(joint.id) : undefined;
     const only = joint ? new Set([joint.site.sec.id, joint.site.main?.id, joint.site.sec2?.id, joint.type?.corner ? joint.site.mate?.id : undefined, ...(conn?.parts ?? [])]) : ui.solo ? new Set(ui.solo) : null;
     const visible = m.members.filter((x) => (!only || only.has(x.id) || (!joint && x.connId && only.has(m.joints.get(x.connId)?.site.sec.id ?? ''))) && this.shown(x, ui.show, !!joint));
-    this.detailEdge=undefined
+    this.detailEdge=undefined; this.shownResult = joint ? null : resultOn({ p, m, ui }); this.labels = []; this.states = this.shownResult?.k === 'util' ? memberStates(p, m) : new Map();
     this.steelMesh(visible, ui, joint?.id ?? null);
     hardware22(this.grp,this.planes,m,visible,!!ui.weld22)
     this.setSection(ui.ws==='model'?ui.slice22:undefined)
     if (ui.show.clad && !joint) this.clad(env, ui, p);
     if (ui.show.grid && !joint) this.gridLines(ui);
-    if (!joint && (ui.ws === 'joints' || ui.ws === 'check')) this.markers(m, ui);
+    if (this.shownResult && this.shownResult.k !== 'util') this.diagram(diagramOf(m, p.forces!, this.shownResult.k, this.shownResult.combo, ui.sel, this.bounds().getSize(new THREE.Vector3()).length()));
+    if (!joint && (ui.ws === 'joints' || ui.ws === 'check' || (ui.ws === 'analysis' && this.shownResult?.k === 'util'))) this.markers(m, ui);
     /* Ground shadows disturb the model and dimension chains. Keep local joint lighting only. */ this.ren.shadowMap.enabled=!!joint; this.sun(!!joint, visible.length > 0 || this.surfaces.length > 0); this.draw();
   }
   /** האור מכסה בדיוק את מה שמוצג, כדי שהצל יהיה חד גם בצומת וגם בסככה שלמה */
@@ -135,7 +139,17 @@ export class Scene3 {
     Object.assign(cam, { left: -r, right: r, top: r, bottom: -r, near: r * 0.5, far: r * 3.5 }); cam.updateProjectionMatrix(); k.bias = -0.0004; k.normalBias = joint ? 1.5 : Math.max(2, r / 1600); this.ren.shadowMap.needsUpdate = true;
   }
   private shown(x: Member, s: Show, joint: boolean) { if (joint) return true; if (x.kind === 'bolt' || x.kind === 'anchor') return s.bolts; if (x.kind === 'plate' || x.kind === 'cleat') return s.plates || !!x.role; return true; }
+  private states: ReturnType<typeof memberStates> = new Map();
+  private shownResult: ReturnType<typeof resultOn> = null;
+  /** ערכי הקיצון שמוצגים ליד המהלך */
+  labels: Diagram['labels'] = [];
+  private diagram(d: Diagram) {
+    this.labels = d.labels; const blue = this.shownResult?.k === 'N' ? '#2169c4' : '#6a4bc4', red = this.shownResult?.k === 'N' ? '#c9372c' : '#6a4bc4';
+    for (const [l, color] of [[d.pos, blue], [d.neg, red]] as const) { if (!l.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(l, 3)); const q = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false })); q.frustumCulled = false; q.renderOrder = 6; this.grp.add(q); }
+    if (d.edge.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(d.edge, 3)); const q = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: this.shownResult?.k === 'N' ? '#33424e' : '#4a2fa0', transparent: true, opacity: 0.9 })); q.frustumCulled = false; q.renderOrder = 7; this.grp.add(q); }
+  }
   private colorOf(x: Member, joint: boolean): string {
+    if (!joint && this.shownResult && this.model) return this.shownResult.k === 'util' ? memberBand(this.states, this.model, x)?.color ?? NONE : x.role ? '#c3cbd2' : '#aeb7bf';
     // These are visual finishes, not material grades or fabrication/coating specifications.
     if (!joint) {
       if (x.kind === 'bolt' || x.kind === 'anchor') return '#666a6d';
@@ -152,14 +166,14 @@ export class Scene3 {
     const by = new Map(ms.map((x) => [x.id, x])), picked = (x: Member) => sel.size > 0 && sel.has(x.role ? x.id : twinOwner(x.id, by));
     const selected = (x: Member) => picked(x) || (!!ui.objId && x.objId === ui.objId);
     for (const { x, s } of parts) {
-      const c = new THREE.Color(!joint && ui.roles18 && ui.ws==='model' ? (x.role==='column'?'#4075ac':x.role==='rafter'||x.role==='beam'?'#df9a39':x.role==='purlin'||x.role==='girt'?'#299b96':x.role?'#976ab5':'#576472') : this.colorOf(x, !!joint)); if (picked(x) || chosen(x)) c.set(this.pal.select); else if (selected(x) && (joint || !ui.show.edges)) c.lerp(new THREE.Color(joint ? this.pal.plate : this.pal.select), joint ? 0.2 : 0.20); if (joint && x.role) c.lerp(new THREE.Color(this.pal.bg), 0.18);
+      const c = new THREE.Color(!joint && ui.roles18 && ui.ws==='model' ? (x.role==='column'?'#4075ac':x.role==='rafter'||x.role==='beam'?'#df9a39':x.role==='purlin'||x.role==='girt'?'#299b96':x.role?'#976ab5':'#576472') : this.colorOf(x, !!joint)); if (this.shownResult && sel.size) { if (!picked(x)) c.lerp(new THREE.Color(this.pal.bg2), 0.8); else if (this.shownResult.k !== 'util') c.set(this.pal.select); } else if (picked(x) || chosen(x)) c.set(this.pal.select); else if (selected(x) && (joint || !ui.show.edges)) c.lerp(new THREE.Color(joint ? this.pal.plate : this.pal.select), joint ? 0.2 : 0.20); if (joint && x.role) c.lerp(new THREE.Color(this.pal.bg), 0.18);
       const box = new THREE.Box3(); pos.set(s.tris, o);
       for (let i = 0; i < s.tris.length; i += 3) box.expandByPoint(new THREE.Vector3(s.tris[i], s.tris[i + 1], s.tris[i + 2]));
       this.ranges.push({ m: x, start: o / 3, count: s.tris.length / 3, box, color: c }); this.fill(col, o, s.tris.length, c); o += s.tris.length;
       if (ui.show.edges && (joint || (x.kind !== 'bolt' && x.kind !== 'anchor'))) for (const e of s.edges) (!joint && ui.objId && x.objId === ui.objId ? selectedLines : lines).push(e);
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3, true));
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: joint ? 0.49 : 0.34, metalness: joint ? 0.35 : 0.72, envMapIntensity:joint?1:1.13, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: joint ? 0.49 : this.shownResult ? 0.72 : 0.34, metalness: joint ? 0.35 : this.shownResult ? 0.04 : 0.72, envMapIntensity:joint?1:this.shownResult?0.75:1.13, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
     mat.clippingPlanes = this.planes;
     const solid = parts.filter((q) => !q.x.role).reduce((a, q) => a + q.s.tris.length / 3, 0), pale = ghost ? new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, transparent: true, opacity: 0.24, depthWrite: false }) : null; if (pale) {pale.clippingPlanes=this.planes; g.addGroup(0, solid, 0); g.addGroup(solid, n / 3 - solid, 1); }
     this.ghosted = ghost&&!!joint; this.steel = new THREE.Mesh(g, pale ? [mat, pale] : mat); this.steel.frustumCulled = false; this.steel.castShadow = !ghost; this.steel.receiveShadow = true; this.grp.add(this.steel);
@@ -224,17 +238,17 @@ export class Scene3 {
   }
   private markers(m: Model, ui: Ui) {
     const on = activeChecks(get());
-    const pos: number[] = [], col: number[] = [];
+    const loud = { pos: [] as number[], col: [] as number[], size: 11 }, quiet = { pos: [] as number[], col: [] as number[], size: 6.5 };
     for (const j of m.joints.values()) {
       if (ui.family && j.family !== ui.family) continue;
-      const s = jointDot(j, on); if (ui.ws === 'check' && s !== 'bad') continue;
-      const c = new THREE.Color(s === 'warn' ? '#ffffff' : this.pal[s]); pos.push(j.site.p.x, j.site.p.y, j.site.p.z); col.push(c.r, c.g, c.b); this.jointPts.push({ id: j.id, p: V(j.site.p) });
+      const s = jointDot(j, on); if (ui.ws !== 'joints' && s !== 'bad') continue;
+      const c = new THREE.Color(s === 'warn' ? '#ffffff' : this.pal[s]); /* תקין או טרם נבדק: נקודה קטנה. מה שדורש טיפול בולט */ const q = s === 'bad' || s === 'warn' || ui.family ? loud : quiet; q.pos.push(j.site.p.x, j.site.p.y, j.site.p.z); q.col.push(c.r, c.g, c.b); this.jointPts.push({ id: j.id, p: V(j.site.p) });
     }
-    if (!pos.length) return;
+    for (const { pos, col, size } of [quiet, loud]) { if (!pos.length) continue;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!; x.fillStyle = '#26333d'; x.beginPath(); x.arc(32, 32, 30, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(32, 32, 23, 0, 7); x.fill();
-    const mt = new THREE.PointsMaterial({ size: 11 * this.ren.getPixelRatio(), sizeAttenuation: false, vertexColors: true, depthTest: false, transparent: true, map: new THREE.CanvasTexture(c), alphaTest: 0.3 }); mt.clippingPlanes = this.planes;
-    const pts = new THREE.Points(g, mt); pts.renderOrder = 9; pts.frustumCulled = false; this.grp.add(pts);
+    const mt = new THREE.PointsMaterial({ size: size * this.ren.getPixelRatio(), sizeAttenuation: false, vertexColors: true, depthTest: false, transparent: true, map: new THREE.CanvasTexture(c), alphaTest: 0.3 }); mt.clippingPlanes = this.planes;
+    const pts = new THREE.Points(g, mt); pts.renderOrder = size > 8 ? 9 : 8; pts.frustumCulled = false; this.grp.add(pts); }
   }
   /** קו עזר בזמן ציור */
   ghost(pts: Vec3[], color?: string) {

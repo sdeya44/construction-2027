@@ -16,6 +16,7 @@ import './studio18.css';
 import './atelier19.css';
 import './cad22.css';
 import './shell/shell.css';
+import './results.css';
 import wasm from 'manifold-3d/manifold.wasm?url';
 import { loadKernel } from '../geometry/kernel';
 import { App } from './App';

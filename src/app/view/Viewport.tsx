@@ -8,21 +8,24 @@ import { compVars, surfaces } from '../../connect/comps';
 import { coords, freeId, ghostOf, moved, newComp, surfAt } from '../../connect/place';
 import { evalExpr, type Vars } from '../../core/expr';
 import type { Val } from '../../model/types';
+import { memberStates } from '../../checks/sizing';
 import * as A from '../actions';
 import { setFresh } from './fresh';
 import { addElement, moveElements, patchObj } from '../actions';
 import { dist, norm, scale, sub, add, v3, type Vec3 } from '../../core/vec';
-import { activeChecks, get, goto, openJoint, select, setUi, toast, useStore, viewApi, type State } from '../store';
-import { fmt, evalNumber, mtr } from '../ui/text';
+import { activeChecks, resultOn, get, goto, openJoint, select, setUi, toast, useStore, viewApi, type State } from '../store';
+import { fmt, evalNumber, mtr, pct } from '../ui/text';
 import { ElementMenu, menuAt } from '../panels/Actions';
 import { DimLayer, dimFrame } from './DimLayer';
 import { Scene3, type Palette, type Snap } from './scene';
 
 const palette = (): Palette => { const s = getComputedStyle(document.documentElement), c = (k: string) => s.getPropertyValue(`--v-${k}`).trim(); return { bg: c('bg'), bg2: c('bg2'), grid: c('grid'), edge: c('edge'), steel: c('steel'), light: c('light'), second: c('second'), plate: c('plate'), bolt: c('bolt'), select: c('select'), ok: c('ok'), warn: c('warn'), bad: c('bad'), none: c('none') }; };
 
+/** בסביבת ההנדסה הרמז כולל את הניצול ואת מה שקובע */
+const tip = (id: string) => { const s = get(), r = resultOn(s) ? memberStates(s.p, s.m).get(id) : undefined; return !r ? '' : r.state === 'open' ? ' | בלי מסקנה' : ` | ניצול ${pct(r.util)}, ${r.why}`; };
 /** חלון התצוגה: בחירה, ציור, הזזה ומדידה */
 import {livePlan,gridPlan} from '../control18'
-function displayUi(p:ReturnType<typeof get>['p'],u:ReturnType<typeof get>['ui'],ro:boolean){return !ro&&(livePlan(p,u)||gridPlan(p,u))?{...u,show:{...u.show,axisDims:false}}:u}
+function displayUi(p:ReturnType<typeof get>['p'],u:ReturnType<typeof get>['ui'],ro:boolean){return !ro&&(!!resultOn(get())||livePlan(p,u)||gridPlan(p,u))?{...u,show:{...u.show,axisDims:false}}:u}
 export function Viewport({ readOnly }: { readOnly: boolean }) {
   const axis17=useRef<SVGSVGElement>(null)
   const cv = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null), tags = useRef<HTMLDivElement>(null), pins = useRef<HTMLDivElement>(null), sc = useRef<Scene3 | null>(null);
@@ -36,7 +39,7 @@ export function Viewport({ readOnly }: { readOnly: boolean }) {
   useEffect(() => {
     let S: Scene3; try { S = new Scene3(cv.current!, palette()); } catch { setFail(true); return; } sc.current = S;
     const ro = new ResizeObserver(() => S.resize(box.current!.clientWidth, box.current!.clientHeight)); ro.observe(box.current!); S.resize(box.current!.clientWidth, box.current!.clientHeight);
-    S.onFrame = () => { viewApi.pointer23?.();viewApi.project18?.();viewApi.preview20?.(); if(axis17.current){const st=get();projectAxis(axis17.current,S,st.m.elems.find(e=>e.id===st.ui.sel[0]))} const el = tags.current; if (!el) return; const t = get().ui.show.grid && !get().ui.jointId ? S.tags() : []; while (el.children.length < t.length) el.append(document.createElement('span')); [...el.children].forEach((c, i) => { const h = c as HTMLElement, q = t[i]; if (!q) { h.style.display = 'none'; return; } const k = S.px(q.p); h.style.display = k.z > 1 ? 'none' : ''; if (h.textContent !== q.t) h.textContent = q.t; h.className = q.dim?'axis-dim':q.lvl?'lvl':''; h.style.transform = `translate(${k.x.toFixed(1)}px,${k.y.toFixed(1)}px) translate(-50%,-50%)`; }); mark(S, pins.current); dimFrame(S); };
+    S.onFrame = () => { viewApi.pointer23?.();viewApi.project18?.();viewApi.preview20?.();viewApi.labels27?.(S.labels.map((l)=>({...l,...S.px(l.p)}))); if(axis17.current){const st=get();projectAxis(axis17.current,S,st.m.elems.find(e=>e.id===st.ui.sel[0]))} const el = tags.current; if (!el) return; const t = get().ui.show.grid && !get().ui.jointId ? S.tags() : []; while (el.children.length < t.length) el.append(document.createElement('span')); [...el.children].forEach((c, i) => { const h = c as HTMLElement, q = t[i]; if (!q) { h.style.display = 'none'; return; } const k = S.px(q.p); h.style.display = k.z > 1 ? 'none' : ''; if (h.textContent !== q.t) h.textContent = q.t; h.className = q.dim?'axis-dim':q.lvl?'lvl':''; h.style.transform = `translate(${k.x.toFixed(1)}px,${k.y.toFixed(1)}px) translate(-50%,-50%)`; }); mark(S, pins.current); dimFrame(S); };
     viewApi.snap20=(x,y,face)=>{
      if(face){const hit=S.hitAt(x,y);return hit?{p:hit.p,name:'פאה'}:null}
      const hit=S.snap(x,y);return hit&&!hit.name.startsWith('חופשי')?hit:null
@@ -50,13 +53,13 @@ export function Viewport({ readOnly }: { readOnly: boolean }) {
     const S = sc.current; if (!S) return; S.update(p, m, env, displayUi(p,ui,readOnly));
     // התאמה למסך כשנכנס מבנה ראשון, או כשהמבט משתנה
     const k = `${p.id}|${m.members.length ? 1 : 0}|${JSON.stringify(ui.view)}`; if (k !== lastFit.current) { const was = lastFit.current.split('|')[2]; lastFit.current = k; S.setView(ui.view, !ui.jointId || was !== JSON.stringify(ui.view)); if (ui.view.k === '3d' && !ui.jointId && was !== JSON.stringify(ui.view)) S.look('iso'); }
-  }, [m, env, p.checks, ui.ws, ui.sel, ui.objId, ui.surfaceId, ui.jointId, ui.partId, ui.xray, !!ui.slice22, ui.transparent22,ui.weld22,ui.family, ui.show, ui.mode18, ui.lib, ui.roles18, ui.solo, ui.view, ui.level, !!ui.tool]);
+  }, [m, env, p.checks, ui.ws, ui.sel, ui.objId, ui.surfaceId, ui.jointId, ui.partId, ui.xray, !!ui.slice22, ui.transparent22,ui.weld22,ui.family, ui.show, ui.mode18, ui.lib, ui.roles18, ui.solo, ui.view, ui.level, !!ui.tool, ui.result]);
   const wasJoint = useRef<string | null>(null);
   useEffect(() => { const S = sc.current; if (!S) return; if (ui.jointId) S.focusJoint(ui.jointId); else if (wasJoint.current && !viewApi.hold) S.look('iso'); wasJoint.current = ui.jointId; }, [ui.jointId]);
   useEffect(()=>{const S=sc.current;if(S){viewApi.range22=a=>S.range22(a);S.setSection(ui.ws==='model'?ui.slice22:undefined)}},[ui.slice22,ui.ws])
   // אחרון: תנוחה ששמורה לסביבה גוברת על מבט ברירת המחדל
   useEffect(() => { const q = viewApi.hold; if (q) { viewApi.hold = null; sc.current?.setPose(q); } });
-  useEffect(() => { sc.current?.setLift(document.querySelector<HTMLElement>('.ped, .strip')?.offsetHeight ?? 0); }, [ui.partId, ui.jointId, ui.strip, m,ui.sel,ui.mode18,ui.ws,ui.tool]);
+  useEffect(() => { sc.current?.setLift(document.querySelector<HTMLElement>('.ped, .strip, .rdock')?.offsetHeight ?? 0); }, [ui.partId, ui.jointId, ui.strip, m,ui.sel,ui.result,ui.mode18,ui.ws,ui.tool]);
   useEffect(() => { sc.current?.draw(); }, [ui.pins, ui.partId]);
   useEffect(() => { pts.current = []; type(''); setSnap(null); snapR.current = null; sc.current?.ghost([]); }, [ui.tool]);
 
@@ -109,7 +112,7 @@ export function Viewport({ readOnly }: { readOnly: boolean }) {
     if (ui.tool) { const a = pts.current.length === 1 ? pts.current[0] : undefined, r = S.snap(q.x, q.y, a, e.shiftKey); snapR.current = r; const k = r && S.px(r.p); setSnap(r && k ? { ...r, x: k.x, y: k.y } : null); draw(); return; }
     const t = performance.now(); if (t - busy.current < 45 || e.pointerType === 'touch') return; busy.current = t;
     const h = S.pick(q.x, q.y, ui.ws === 'envelope'); S.hover(h?.kind === 'member' ? h.id : null); cv.current!.style.cursor = h ? 'pointer' : '';
-    const x = h?.kind === 'member' ? m.byId.get(h.id) : null; setHover(h?.kind === 'joint' ? title(s, h.id) : h?.kind === 'surface' ? env.surfaces.find((c) => c.s.id === h.id)?.s.name ?? '' : x ? x.partDesc ?? `${x.label} ${x.profile}, ${mtr(dist(x.start, x.end))} מ'` : '');
+    const x = h?.kind === 'member' ? m.byId.get(h.id) : null; setHover(h?.kind === 'joint' ? title(s, h.id) : h?.kind === 'surface' ? env.surfaces.find((c) => c.s.id === h.id)?.s.name ?? '' : x ? x.partDesc ?? `${x.label} ${x.profile}, ${mtr(dist(x.start, x.end))} מ'` + tip(x.id) : '');
   };
   const up = (e: React.PointerEvent) => {
     const S = sc.current, d = down.current; down.current = null; if (!S || !d) return; const q = xy(e); S.ctl.enabled = true; if (drag.current) { const went = Math.hypot(d.x - q.x, d.y - q.y) > 4; if (!went) drag.current.at = null; drop(S); if (went) return; }
@@ -122,7 +125,8 @@ export function Viewport({ readOnly }: { readOnly: boolean }) {
     if (h.kind === 'joint') { openJoint(h.id); return; } if (h.kind === 'surface') { setUi({ surfaceId: h.id }); return; }
     const x = m.byId.get(ui.jointId ? h.id : twinOwner(h.id, m.byId))!; if (ui.jointId) { if (x.connId === ui.jointId) setUi({ partId: x.kind === 'bolt' || x.kind === 'anchor' ? x.id.slice(0, x.id.lastIndexOf('.')) : x.id }); return; }
     if (x.connId) { openJoint(x.connId); return; }
-    if (ui.ws !== 'model') goto('model');
+    // בתוצאות הבחירה נשארת במקום: היא פותחת את מהלכי הכוחות של האלמנט
+    if (ui.ws !== 'model' && !resultOn(get())) goto('model');
     if (e.shiftKey || e.ctrlKey || e.metaKey) select(ui.sel.includes(x.id) ? ui.sel.filter((i) => i !== x.id) : [...ui.sel, x.id]); else select([x.id]);
   };
   const dbl = () => { const x = m.byId.get(ui.sel[0] ?? ''); if (x?.objId && !ui.tool && ui.ws === 'model') select([], x.objId); };

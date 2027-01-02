@@ -13,6 +13,7 @@ import { StartCard } from './StartCard';
 import { keepChecks } from '../checks';
 import { jointDot, ownerOf } from '../../checks/centre';
 import { activeChecks, commit, focusIssue, get, issueKey, openJoint, select, setUi, toast, useStore, viewApi, type Tool } from '../store';
+import { ROLE as TINT, ShedSketch } from './ShedSketch';
 import { ShedLayoutPanel } from './ShedLayoutPanel';
 import { Deflection } from './Deflection';
 import { ElemCard, NearProfiles } from './ElemCard';
@@ -33,15 +34,19 @@ export function ModelPanel() {
 function Overview() {
   const issues = useStore((s) => s.m.issues), stuck = useMemo(() => issues.filter((i) => i.severity === 'error' && ownerOf(i) === 'build'), [issues]);
   const p = useStore((s) => s.p), m = useStore((s) => s.m), mass = useMemo(() => m.members.reduce((a, x) => { const q = tryProfile(x.profile); return q && x.kind !== 'bolt' && x.kind !== 'anchor' ? a + (massPerMeter(q, 7850) * dist(x.start, x.end)) / 1000 : a; }, 0), [m]);
+  const mix = useMemo(() => { const out = new Map<string, { ids: string[]; kg: number }>(); for (const x of m.members) { const q = x.role ? tryProfile(x.profile) : null; if (!x.role || !q) continue; const r = out.get(x.role) ?? { ids: [], kg: 0 }; r.ids.push(x.id); r.kg += (massPerMeter(q, 7850) * dist(x.start, x.end)) / 1000; out.set(x.role, r); } return [...out].map(([role, v]) => ({ role: role as Role, ...v })).sort((a, b) => b.kg - a.kg); }, [m]), one = p.objects.length === 1 && !p.elements.length && p.objects[0]!.gen === 'shed' ? p.objects[0]! : null;
   return <>
     <header className="ph"><h2>המודל</h2><p>{m.elems.length ? `${he(m.elems.length)} אלמנטים, ${he(m.joints.size)} צמתים, כ-${he(mass / 1000, 1)} טון` : 'עדיין ריק'}</p></header>
     {stuck.length > 0 && <div className="alert bad" role="alert"><b>{stuck.length === 1 ? 'אלמנט אחד לא נבנה' : `${stuck.length} פריטים לא נבנו`}</b>{stuck.slice(0, 5).map((i) => <button type="button" className="lnk" key={issueKey(i)} onClick={() => focusIssue(i)}>{i.message}</button>)}</div>}
+    {one && <ShedSketch o={one} />}
+    {mix.length > 0 && <section className="mix27" aria-label="הרכב השלד"><div className="stack27" aria-hidden>{mix.map((x) => <i key={x.role} style={{ flexGrow: x.kg, background: tint(x.role) }} />)}</div><ul>{mix.map((x) => <li key={x.role}><button type="button" title="סימון במודל" onClick={() => select(x.ids.filter((i) => m.elems.some((e) => e.id === i)))}><i style={{ background: tint(x.role) }} aria-hidden /><span>{ROLE_NAME[x.role]}</span><small>{x.ids.length}</small><b>{he(x.kg / 1000, x.kg < 1000 ? 2 : 1)} <em>טון</em></b></button></li>)}</ul></section>}
     <div className="row2"><Btn kind="main" onClick={() => setUi({ dialog: 'gallery' })}>הוספת מבנה</Btn><Btn onClick={() => startDraw('beam')}>ציור חופשי</Btn></div>
     {p.objects.length > 0 && <Section title="מבנים בפרויקט"><ul className="list">{p.objects.map((o) => <li key={o.id}><button type="button" onClick={() => { select([], o.id); viewApi.zoom?.(); }}><b>{o.name}</b><small>{generatorOf(o.gen).name}</small></button></li>)}</ul></Section>}
     {p.elements.length > 0 && <Section title={`אלמנטים חופשיים (${p.elements.length})`} open={p.elements.length < 12}><ul className="list">{p.elements.slice(0, 60).map((e) => <li key={e.id}><button type="button" onClick={() => { select([e.id]); viewApi.zoom?.(); }}><b dir="ltr">{e.profile}</b><small>{ROLE_NAME[e.role]}, {mtr(dist(e.a, e.b))} מ'</small></button></li>)}</ul>{p.elements.length > 60 && <p className="note">מוצגים 60 הראשונים.</p>}</Section>}
     {!p.modular24&&<GridSection />}
   </>;
 }
+const tint = (r: Role) => (r === 'column' ? TINT.column : r === 'rafter' || r === 'beam' ? TINT.rafter : r === 'purlin' || r === 'girt' ? TINT.purlin : TINT.other);
 function GridSection() {
   const p = useStore((s) => s.p), cum = (a: number[]) => a.reduce<number[]>((o, x) => [...o, o[o.length - 1]! + x], [0]), spans = (l: { pos: number }[]) => l.slice(1).map((a, i) => a.pos - l[i]!.pos);
   const set = (k: 'x' | 'y', a: number[] | null) => commit((q) => ({ ...q, grid: { ...q.grid, [k]: a ? cum(a).map((pos) => ({ label: '', pos })) : [] } }));
@@ -71,7 +76,7 @@ function ObjPanel({ o }: { o: StructObj }) {
   const g = generatorOf(o.gen), def = defaultParams(g), P = { ...def, ...Object.fromEntries(g.params.flatMap((d) => (d.old === undefined ? [] : [[d.key, d.old]]))), ...o.params }, groups = [...new Set(g.params.map((d) => d.group))], p = useStore((s) => s.p), hid = A.hiddenCount(p, o.id), kids = useMemo(() => buildStructure(o, p.settings.stockLength).elems.length, [o]);
   return <>
     <header className="ph back"><button type="button" onClick={() => select([])}>המודל</button><h2>{o.name}</h2><p>{g.desc}</p></header>
-    {o.gen==='shed'&&<ShedLayoutPanel o={o}/>}
+    {o.gen==='shed'&&<><ShedSketch o={o}/><ShedLayoutPanel o={o}/></>}
     {groups.map((k, i) => { const ds = g.params.filter((d) => d.group === k && (!d.when || d.when(P))); return ds.length ? <Fragment key={k}><Section title={k} open={i < 2}>{ds.map((d) => { const v = P[d.key]!, ch = JSON.stringify(v) !== JSON.stringify(d.def); if(o.gen==='shed'&&d.key==='span'&&Number(P.nspan)>1)return <Fragment key="span">{dimensions18(o,true).filter(h=>h.key==='span'||h.key.startsWith('width')).map(h=><ParamField key={h.key} d={{...d,label:h.title}} v={h.value} onChange={x=>{const n=Number(x);if(!Number.isFinite(n)||n<h.min||n>h.max)return;const pair=parameter18(o,h,n);if(h.key==='span'){const next=dimensions18(o,true).find(v=>v.key==='width1')!;const [,layout]=parameter18(o,next,next.value);A.applyObject20(o,A.withParam({...o,params:{...o.params,layout}},'span',n,p.settings.stockLength))}else A.setParam(o.id,...pair)}}/>)}</Fragment>
  const f = <ParamField key={d.key} d={d} v={v} changed={ch} onReset={() => A.setParam(o.id, d.key, d.def)} onChange={(x) => A.setParam(o.id, d.key, x)} />; return ['bays', 'bx', 'by'].includes(d.key) ? <Fragment key={d.key}>{f}<div className="chips"><Btn small title="המסגרות הקיימות נשארות במקומן, עם ההגדרות שלהן" onClick={() => A.editFirst(o.id, d.key, true)}>הוספה בהתחלה</Btn><Btn small disabled={(v as number[]).length < 2} onClick={() => A.editFirst(o.id, d.key, false)}>הסרת הראשון</Btn></div></Fragment> : f; })}</Section>{i === 0 && <StartCard o={o} />}</Fragment> : null; })}
     <Section title="שם ומיקום" open={false}>

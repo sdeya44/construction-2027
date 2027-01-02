@@ -33,6 +33,7 @@ export interface Ui {
   pack21?:'profiles'|'plates';
   request20?:{key:string;side:number;op:string};
   mode18?:"nodes"|"dims"; roles18?:boolean;
+  /** מה מוצג על המודל בסביבת ההנדסה. off: המודל הרגיל. combo ריק: המעטפת */ result?: { k: import('./results').Result | 'off'; combo: string | null };
   ws: Workspace;
   sel: string[];
   objId: string | null;
@@ -73,7 +74,7 @@ export interface Ui {
 /** failed: למה החישוב של p לא הושלם. כל עוד הוא קיים, m ו-env שייכים לקלט אחר ומשמשים לצפייה בלבד. */
 export interface State { p: Project; m: Model; env: Envelope; failed: string | null; busy: boolean; canUndo: boolean; canRedo: boolean; dirty: boolean; ui: Ui; fileName: string | null }
 
-const ui0: Ui = { ws: 'model', sel: [], objId: null, jointId: null, surfaceId: null, partId: null, pins: false, dims: true, dim: null, linking: false, offer: null, dimGroup: null, strip: true, put: null, making: null, build: false, xray: false, family: null, tool: null, level: 0, view: { k: '3d' }, show: { bolts: true, plates: true, clad: false, edges: true, grid: true, axisDims:true }, solo: null, dialog: null, focus: null, sheetId: null, lib: null, connectionEditor:null, toast: null };
+const ui0: Ui = { roles18: true, ws: 'model', sel: [], objId: null, jointId: null, surfaceId: null, partId: null, pins: false, dims: true, dim: null, linking: false, offer: null, dimGroup: null, strip: true, put: null, making: null, build: false, xray: false, family: null, tool: null, level: 0, view: { k: '3d' }, show: { bolts: true, plates: true, clad: false, edges: true, grid: true, axisDims:true }, solo: null, dialog: null, focus: null, sheetId: null, lib: null, connectionEditor:null, toast: null };
 const calc = (p: Project) => { const m = derive(p); return { m, env: buildEnvelope(p, m.surfaces) }; };
 /** חישוב בפתיחת קובץ. קובץ שהחישוב שלו נכשל עדיין נפתח: מוצגים האלמנטים בלי מחברים, כדי שאפשר יהיה לתקן ולשמור. */
 function calcOpen(p: Project): ReturnType<typeof calc> & { failed: string | null } {
@@ -177,6 +178,10 @@ export function activeChecks(s: State): Set<RunId> {
 }
 const NONE = new Set<RunId>();
 /** מה שמוצג למשתמש. בזמן מידול: רק מה שמונע בנייה. */
+/** התוצאה שמוצגת עכשיו על המודל, או null כשאין תוצאות בתוקף */
+export function resultOn(s: Pick<State, 'ui' | 'm' | 'p'>): { k: import('./results').Result; combo: string | null } | null {
+  const u = s.ui; if ((u.ws !== 'analysis' && u.ws !== 'check') || u.jointId || u.lib || !s.m.forcesValid || !s.p.forces) return null; const r = u.result ?? { k: 'util' as const, combo: null }; return r.k === 'off' ? null : { k: r.k, combo: r.combo };
+}
 export const shownIssues = (s: State): ValidationIssue[] => (s.failed ? allIssues(s) : visible(allIssues(s), activeChecks(s)));
 /** בדיקות שלא הופעלו ויש בהן שגיאות. הפקה חסומה בגללן, אבל המספר מוצג רק אחרי שהן רצות */
 export const pendingChecks = (s: State): RunId[] => { if (s.failed) return []; const seen = new Set(shownIssues(s)); return [...new Set(allIssues(s).filter((i) => i.severity === 'error' && !seen.has(i)).map(ownerOf))].filter((o): o is RunId => (RUNS as string[]).includes(o)); };
@@ -188,4 +193,4 @@ export const issueKey = (i: ValidationIssue) => `${i.code}|${i.jointId ?? i.elem
 /** תנוחת המצלמה, כדי שמעבר בין סביבות יחזיר אותה בדיוק */
 export interface Pose { view: ViewKind; pos: number[]; target: number[]; up: number[]; zoom: number; box: number[] }
 /** hold: תנוחה שתוחזר אחרי הרינדור הבא במקום ברירת המחדל */
-export const viewApi: { pose?: () => Pose; hold?: Pose | null; pointer23?:()=>void; range22?:(axis:"x"|"y"|"z")=>readonly [number,number]; views19?:(p:HTMLCanvasElement[])=>void;hit19?:(p:HTMLCanvasElement,x:number,y:number)=>string|null; snap20?:(x:number,y:number,face:boolean)=>{name:string;p:Vec3}|null;preview20?:()=>void; project18?:()=>void; fit?: () => void; zoom?: () => void; look?: (d: 'iso' | 'front' | 'side' | 'top') => void; shot?: () => string; joint?: (d: 'iso' | 'front' | 'end' | 'top') => void; screen?: (p: Vec3) => { x: number; y: number } } = {};
+export const viewApi: { pose?: () => Pose; hold?: Pose | null; pointer23?:()=>void; range22?:(axis:"x"|"y"|"z")=>readonly [number,number]; views19?:(p:HTMLCanvasElement[])=>void;hit19?:(p:HTMLCanvasElement,x:number,y:number)=>string|null; snap20?:(x:number,y:number,face:boolean)=>{name:string;p:Vec3}|null;preview20?:()=>void; labels27?: (l: { id: string; t: string; x: number; y: number; z: number }[]) => void; project18?:()=>void; fit?: () => void; zoom?: () => void; look?: (d: 'iso' | 'front' | 'side' | 'top') => void; shot?: () => string; joint?: (d: 'iso' | 'front' | 'end' | 'top') => void; screen?: (p: Vec3) => { x: number; y: number } } = {};

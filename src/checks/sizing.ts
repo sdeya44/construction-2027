@@ -35,7 +35,7 @@ export function groupsOf(p: Project, m: Model): Group[] {
   for (const [k, l] of free) add(`el.${k}`, `${ROLE[l[0]!.role ?? ''] ?? 'אלמנטים'} שצוירו`, l[0]!.profile, { elems: l.map((e) => e.id) }, l.map((e) => e.id));
   return out;
 }
-interface State { /** עומד בחוזק וביציבות, בלי קשר לשקיעה ולהיסט */ strong?: boolean; util: number; why: string; state: Group['state'] }
+export interface State { /** עומד בחוזק וביציבות, בלי קשר לשקיעה ולהיסט */ strong?: boolean; util: number; why: string; state: Group['state'] }
 /** התוצאה החמורה של קבוצה: חוזק, יציבות, שקיעה והיסט */
 function stateOf(p: Project, m: Model, members: string[]): State | null {
   const l = members.flatMap((id) => m.memberReports.get(id) ?? []); if (!l.length) return null;
@@ -43,6 +43,11 @@ function stateOf(p: Project, m: Model, members: string[]): State | null {
   if (members.some((id) => collapsed(p.forces).has(id))) return { util: Math.max(top, 1.01), why: FELL, state: 'fail' };
   if (s.util > Math.max(1, top)) return { util: s.util, why: s.why, state: 'fail' };
   return { util: Math.max(top, s.util), why: s.util > top ? s.why : w.rows[0]?.name ?? '', state: l.some((r) => r.status === 'fail') || top > 1 ? 'fail' : l.some((r) => r.status === 'none') ? 'open' : 'ok' };
+}
+/** מצב כל אלמנט לבדו, כולל שקיעה, היסט וקריסה באנליזה: אותו מספר שמופיע בקבוצה שלו */
+const alone = new WeakMap<Model, Map<string, State>>();
+export function memberStates(p: Project, m: Model): Map<string, State> {
+  let c = alone.get(m); if (!c) { c = new Map(); for (const id of m.memberReports.keys()) { const s = stateOf(p, m, [id]); if (s) c.set(id, s); } alone.set(m, c); } return c;
 }
 const rank = (s: string, u: number) => (s === 'fail' ? 1000 : 0) + u;
 /** קורות הגג שמחוברות לכל עמוד. היסט המסגרת תלוי גם בהן: כשהעמוד גדל לבדו, החלק של הקורה נשאר */

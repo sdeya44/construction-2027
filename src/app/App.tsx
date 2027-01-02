@@ -39,6 +39,7 @@ import { get, goto, load, problemCount, redo, saved, setUi, toast, undo, useStor
 import { Btn } from './ui/kit';
 import { mtr } from './ui/text';
 import { Viewport } from './view/Viewport';
+import { ResultDock } from './view/ResultDock';
 
 const save = async (as = false) => { (document.activeElement as HTMLElement | null)?.blur(); try { const n = await saveProject(get().p, as); if (n) { saved(n); toast(`נשמר: ${n}`); } } catch (e) { toast(`השמירה נכשלה: ${(e as Error).message}`, true); } };
 const guard = () => !get().dirty || !get().m.elems.length || window.confirm('יש שינויים שלא נשמרו לקובץ. להמשיך בלי לשמור?');
@@ -111,6 +112,7 @@ export function App() {
         {canBrowse && ui.roles18 && !ui.mode18 && !ui.tool && <div className="key18"><span>עמודים</span><span>קורות</span><span>פטות</span><span>אחר</span></div>}
         {three && <Overlay18 key={ui.mode18 || 'default'} />}{three ? <><Cube22 />{canBrowse && <SliceBar22 />}</> : <Tools />}
         {ui.build !== 'move' && <PlateEditor />}{ui.jointId && !ui.partId && !ui.lib && !ui.build && <AltStrip id={ui.jointId} />}
+        <ResultDock />
         <Stale />
         {ui.solo && <div className="banner">מוצגים רק {ui.solo.length} אלמנטים<Btn small onClick={() => setUi({ solo: null })}>הצגת הכול</Btn></div>}
         {empty && <div className="start"><div><Welcome open={() => void open()} /><GenGrid /><div className="tryDetail"><span>פתיחת דוגמה</span><button type="button" className="shed15" onClick={() => tryDetail(shed15)}>סככה 5×10</button><button type="button" onClick={() => tryDetail(plateExample)}>פלטה עם פתחים</button><button type="button" onClick={() => tryDetail(slotExample)}>חריץ בפרופיל</button><button type="button" onClick={() => tryDetail(blindExample)}>כיס עיוור</button></div><Backups /></div></div>}
