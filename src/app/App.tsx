@@ -32,6 +32,8 @@ import { AltStrip } from './panels/AltStrip';
 import { LibraryView } from './panels/LibraryView';
 import { PlateEditor } from './panels/PlateEditor';
 import { MakePanel } from './panels/MakePanel';
+import { MarkPanel } from './panels/MarkPanel';
+import { marking } from './marking';
 import { ModelPanel, startDraw } from './panels/ModelPanel';
 import { newProject } from '../model/defaults';
 import { effectiveGrid } from '../model/grid';
@@ -120,7 +122,7 @@ export function App() {
       </div>
       {views && <div className="sub19"><Split19 /><Views19 /></div>}
       </div>
-      {ctx && <div className="side"><Resizer label="רוחב החלונית" value={lay.width} min={CTX_MIN} max={CTX_MAX} onChange={(w) => setLayout({ width: w })} onReset={() => setLayout({ width: CTX_MIN })} />{(ui.ws === 'analysis' || ui.ws === 'check') && <p className="pre"><CadIcon name="review" size={15} />טרום-תכן – לאשר מול מהנדס</p>}<aside className="panel" key={ui.ws} aria-label="הגדרות">{ui.ws === 'model' ? <ModelPanel /> : ui.ws === 'joints' ? <JointPanel /> : ui.ws === 'analysis' ? <AnalysisPanel /> : ui.ws === 'envelope' ? <EnvelopePanel /> : ui.ws === 'check' ? <CheckPanel /> : ui.ws === 'sheets' ? <SheetsPanel /> : <MakePanel />}</aside>{!empty && flow.next && <div className="next" role="status"><small>הצעד הבא</small><p>{flow.next.text}</p>{flow.next.label && <Btn small kind="main" onClick={flow.next.go}>{flow.next.label}</Btn>}</div>}</div>}
+      {ctx && <div className="side"><Resizer label="רוחב החלונית" value={lay.width} min={CTX_MIN} max={CTX_MAX} onChange={(w) => setLayout({ width: w })} onReset={() => setLayout({ width: CTX_MIN })} />{(ui.ws === 'analysis' || ui.ws === 'check') && <p className="pre"><CadIcon name="review" size={15} />טרום-תכן – לאשר מול מהנדס</p>}<aside className="panel" key={ui.ws} aria-label="הגדרות">{ui.ws === 'model' ? (marking(ui) ? <MarkPanel u={marking(ui)!} /> : <ModelPanel />) : ui.ws === 'joints' ? <JointPanel /> : ui.ws === 'analysis' ? <AnalysisPanel /> : ui.ws === 'envelope' ? <EnvelopePanel /> : ui.ws === 'check' ? <CheckPanel /> : ui.ws === 'sheets' ? <SheetsPanel /> : <MakePanel />}</aside>{!empty && flow.next && <div className="next" role="status"><small>הצעד הבא</small><p>{flow.next.text}</p>{flow.next.label && <Btn small kind="main" onClick={flow.next.go}>{flow.next.label}</Btn>}</div>}</div>}
       {ui.ws === 'joints' && ui.lib && <LibraryView v={ui.lib} />}
     </main>
     <StatusBar file={file} canBrowse={canBrowse} />

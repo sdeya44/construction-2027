@@ -67,11 +67,7 @@ export const shed: Generator = {
     for(let i=0;i<=n;i++)for(let f=1;f<L;f++)if(gone(i,f)&&cfg.roofTrusses[fk[f]!])b.problem('SHED_LAYOUT','דילול ומסבך גג באותה מסגרת דורשים תכנון תמיכה ייעודי: מסגרת '+(f+1));
     
     // פני עליון של קורת הגג כפונקציה של x
-    const top = (x: number): number => {
-      if (mono) return Hh + x * sl;
-      if(x<0)return Hh+x*sl;if(x>W)return Hh-(x-W)*sl;
-      return Hh+Math.min(...xs.map(v=>Math.abs(x-v)))*sl;
-    };
+    const top = roofLine(mono, Hh, sl, xs);
     const drop = sr.h / 2 / cos;
     // המקום שתופסת הברך: פלטת הקצה שלה מול הפטה הראשונה, והמקשח בתחתיתה מול אלכסון הקיר. אחרת הברך נדחית בגלל התנגשות
     /** בצד הגבוה של גג חד-שיפועי הקורה נמוכה יותר בפני העמוד מאשר בצירו */ const knee = (x: number) => Math.max(350, Math.ceil((sr.h * 0.9) / 5) * 5 + 35 + (mono && x > 0 ? (sc.h / 2) * sl : 0));
@@ -255,6 +251,9 @@ export const shed: Generator = {
         const bk=b.ids(key,cuts.slice(1).map((c,k)=>(c+cuts[k]!)/2),'none');
         for(let k=0;k<=last;k++){const a=cuts[k]!+(k?up:0),c=cuts[k+1]!-(k<last?gap:0);b.cross(key+'.'+bk[k]!,prof,v3(x,y0,a),v3(x,y1,c),v3(x,y0,c),v3(x,y1,a));}
         if(T)for(const z of cuts.slice(1,-1))mid[i?1:0].add(z);
+      }else if(mode==='beam'){
+        // המשך קורת האגד במפתח שכן: אותו מפלס, בלי אלכסונים
+        b.el(key+'.B','beam',cfg.bBeam,v3(x,y0,top(x)-drop-sr.h/2-cfg.bGap-sec(cfg.bBeam).h/2),v3(x,y1,top(x)-drop-sr.h/2-cfg.bGap-sec(cfg.bBeam).h/2));
       }else if(mode==='B'){
         const bh=sec(cfg.bBeam).h,z=top(x)-drop-sr.h/2-cfg.bGap-bh/2,run=cfg.bDrop/Math.tan(cfg.bAngle*Math.PI/180);
         if(2*run+300>=y1-y0||z-cfg.bDrop<500){b.problem('SHED_LAYOUT','אגד B אינו נכנס במפתח '+(f+1));continue;}
@@ -313,6 +312,12 @@ export const shed: Generator = {
     b.surface('wall.B', 'wall', 'חזית אחורית', [v3(W, y1, 0), v3(0, y1, 0), ...[...ridge].reverse().map((q) => v3(q.x, y1, q.z))], v3(0, 1, 0));
     b.axes(xs, ys, [0, Hh]);
   },
+};
+
+/** פני עליון של קורת הגג לפי x */
+export const roofLine = (mono: boolean, Hh: number, sl: number, xs: number[]) => (x: number): number => {
+  const W = xs[xs.length - 1]!;
+  return mono ? Hh + x * sl : x < 0 ? Hh + x * sl : x > W ? Hh - (x - W) * sl : Hh + Math.min(...xs.map((v) => Math.abs(x - v))) * sl;
 };
 
 export function roofRows(p:import('./kit').Reader,cfg:import('./shed-layout').ShedLayout,q:{a:number;b:number;key:string},X:{a:number;b:number},posts:number[]){

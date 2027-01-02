@@ -9,6 +9,7 @@ const P = {
   structure: <><path className="hm" d="M12 25V12l8-5 8 5v13" /><path className="ho" d="m4 15 8-3M12 10l8-3M20 15l8-3" /><path className="w" d="M4 29V15l8-5 8 5v14" /></>,
   element: <><path className="m" d="M9.600 14.400 28 7v10L13 23H9.600z" /><path className="m" d="m13 23 15-6v3l-15 6zM13 10l15-6v3l-15 6z" /><path className="f" d="M3 10 18 4h10l-15 6z" /><path className="o" d={front} /></>,
   profile: <><path className="f" d="M11 5h17v4h-6v14h6v4H11v-4h6V9h-6z" /><path className="ho" d="M5 5v22M2.500 5h5M2.500 27h5" /></>,
+  mark: <><path className="m" d="M3 4h4v25H3zM25 4h4v25h-4z" /><path className="f" d="M3 4h26v4H3z" /><path className="ho" d="M8 27 24 10M24 27 8 10" /></>,
   joint: <><path className="m" d="M3 2h9v28H3z" /><path d="M5.500 2v28M9.500 2v28" /><path className="f" d="M15 9h15v14H15zM15 12h15M15 20h15" /><path className="o" d="M12 6h3.500v20H12z" /><path className="w" d="M10.500 9.500h7M10.500 22.500h7" /></>,
   output: <>{sheet}<path d="M10 12h9M10 16h6" /><path className="t" d="M20 15h5v6h4l-6.500 7L16 21h4z" /></>,
   pointer: <path className="f" d="m7 4 18 12-8 1.500 5 9-4 2-4.800-9L7 25z" />,

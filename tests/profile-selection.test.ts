@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {profileGroups,scopedNames,sectionSizes,sectionSize,customProfile,familyOf} from '../src/app/ui/profile-selection';
+import {profileGroups,scopedNames,sectionSizes,sectionSize,customProfile,nearProfiles,familyOf} from '../src/app/ui/profile-selection';
 describe('family-scoped profile selector',()=>{
  it('filters within IPE even when the number exists in other families',()=>{
   const g=profileGroups('IPE200').find(q=>q.family==='IPE')!;
@@ -35,4 +35,10 @@ describe('family-scoped profile selector',()=>{
   const bar=profileGroups('').find(q=>q.family==='RD')!;
   expect(customProfile(bar,'23')?.name).toBe('RD23');
  });
+});
+
+it('מידה שאינה קיימת: מוצעות הקרובות, ואינן נבחרות לבד',()=>{
+ const g=(f:'IPE'|'SHS')=>profileGroups('',[f]).find(x=>x.family===f);
+ expect(nearProfiles(g('IPE'),'IPE260')).toEqual(['IPE240','IPE270']);expect(nearProfiles(g('IPE'),'IPE9999')).toHaveLength(1);
+ expect(nearProfiles(g('SHS'),'SHS205x4')[0]).toMatch(/^SHS200x/);expect(nearProfiles(g('IPE'),'IPE')).toEqual([]);
 });

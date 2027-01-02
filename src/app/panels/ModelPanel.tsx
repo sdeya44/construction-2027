@@ -18,6 +18,8 @@ import { Gauge, PanelHead, roleTint, SectionDraw, Tabs, ToolRow, Scale28, TurnPi
 import type { CadGlyph } from '../ui/CadIcon';
 import { RibbonIcon } from '../shell/RibbonIcon';
 import { ShedLayoutPanel } from './ShedLayoutPanel';
+import { startMarking } from '../marking';
+import { marksFor } from '../../structures/spots';
 import { Deflection } from './Deflection';
 import { NearProfiles, useUtil } from './ElemCard';
 import { like as pickLike, sizeNow } from '../commands';
@@ -83,7 +85,7 @@ function ObjPanel({ o }: { o: StructObj }) {
     {o.gen==='shed'&&<ShedSketch o={o}/>}<StartCard o={o} />
     <Tabs label="הגדרות המבנה" value={tab} onChange={setTab} options={[...shownGroups, MORE].map((k) => ({ v: k, label: k }))} />
     {groups.map((k, i) => { if (k !== tab) return null; const ds = g.params.filter((d) => d.group === k && (!d.when || d.when(P))); return ds.length ? <Fragment key={k}><Section title={k}>{ds.map((d) => { const v = P[d.key]!, ch = JSON.stringify(v) !== JSON.stringify(d.def); if(o.gen==='shed'&&d.key==='span'&&Number(P.nspan)>1)return <Fragment key="span">{dimensions18(o,true).filter(h=>h.key==='span'||h.key.startsWith('width')).map(h=><ParamField key={h.key} d={{...d,label:h.title}} v={h.value} onChange={x=>{const n=Number(x);if(!Number.isFinite(n)||n<h.min||n>h.max)return;const pair=parameter18(o,h,n);if(h.key==='span'){const next=dimensions18(o,true).find(v=>v.key==='width1')!;const [,layout]=parameter18(o,next,next.value);A.applyObject20(o,A.withParam({...o,params:{...o.params,layout}},'span',n,p.settings.stockLength))}else A.setParam(o.id,...pair)}}/>)}</Fragment>
- const f = <ParamField key={d.key} d={d} v={v} changed={ch} onReset={() => A.setParam(o.id, d.key, d.def)} onChange={(x) => A.setParam(o.id, d.key, x)} />; return ['bays', 'bx', 'by'].includes(d.key) ? <Fragment key={d.key}>{f}<div className="chips"><Btn small title="המסגרות הקיימות נשארות במקומן, עם ההגדרות שלהן" onClick={() => A.editFirst(o.id, d.key, true)}>הוספה בהתחלה</Btn><Btn small disabled={(v as number[]).length < 2} onClick={() => A.editFirst(o.id, d.key, false)}>הסרת הראשון</Btn></div></Fragment> : f; })}</Section>{i === 0 && o.gen==='shed' && <ShedLayoutPanel o={o}/>}</Fragment> : null; })}
+ const f = <ParamField key={d.key} d={d} v={v} changed={ch} onReset={() => A.setParam(o.id, d.key, d.def)} onChange={(x) => A.setParam(o.id, d.key, x)} />; return ['bays', 'bx', 'by'].includes(d.key) ? <Fragment key={d.key}>{f}<div className="chips"><Btn small title="המסגרות הקיימות נשארות במקומן, עם ההגדרות שלהן" onClick={() => A.editFirst(o.id, d.key, true)}>הוספה בהתחלה</Btn><Btn small disabled={(v as number[]).length < 2} onClick={() => A.editFirst(o.id, d.key, false)}>הסרת הראשון</Btn></div></Fragment> : f; })}</Section>{i === 0 && o.gen==='shed' && <ShedLayoutPanel o={o}/>}{k === 'ייצוב' && marksFor(o.gen).length > 0 && <Btn kind="main" onClick={() => startMarking()}>סימון חיזוקים על המודל</Btn>}</Fragment> : null; })}
     {tab === MORE && <><Section title="שם ומיקום">
       <Text label="שם המבנה" value={o.name} onChange={(name) => A.patchObj(o.id, { name: name || g.name })} />
       {o.placement26?<p className="note">מיקום האגף נקבע לפי אגף מארח. לשינוי ההיסט או לניתוק פתחו ״אזורים״.</p>:<>

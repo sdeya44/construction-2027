@@ -9,7 +9,7 @@ import {setParam} from '../actions';
 const fs=(i:number)=>'ציר '+(i+1);
 const colLabel=(i:number)=>String.fromCharCode(65+i);
 const mm=(v:number)=>String(Math.round(v));
-const modes:{v:WallMode;label:string}[]=[{v:'none',label:'ללא'},{v:'X',label:'X'},{v:'B',label:'אגד B'},{v:'truss',label:'מסבך'}];
+const modes:{v:WallMode;label:string}[]=[{v:'none',label:'ללא'},{v:'X',label:'X'},{v:'B',label:'אגד B'},{v:'truss',label:'מסבך'},{v:'beam',label:'קורת המשך'}];
 type Tab='geometry'|'braces'|'truss'|'omit'|'purlins';
 export function ShedLayoutPanel({o}:{o:StructObj}){
  const [open,setOpen]=useState(false),p=parseLayout(o.params.layout);

@@ -3,7 +3,7 @@ import { sec } from '../profiles/sec';
 import { tryProfile } from '../profiles/library';
 import { divide, type Builder } from './kit';
 
-export type WallMode = 'none'|'X'|'B'|'truss';
+export type WallMode = 'none'|'X'|'B'|'truss'|'beam';
 export type Pattern = 'pratt'|'howe'|'warren';
 export type TrussSpec = {depth:number;panels:number;pattern:Pattern;bottom:string;diag:string;vert:string;shape:'parallel'|'level'|'scissor'};
 export type PurlinSpec = {mode:'legacy'|'even'|'fixed'|'manual';measure:'slope'|'horizontal';start:'eave'|'ridge';first:number;last:number;step:number;stations:string};
@@ -20,7 +20,7 @@ const purValid=(v:unknown)=>obj(v)&&['legacy','even','fixed','manual'].includes(
 export function parseLayout(s:unknown):{layout:ShedLayout;error?:string}{
  if(s===undefined||s==='')return {layout:defaultLayout()};
  try{if(typeof s!=='string'||s.length>200000)throw Error();const a:unknown=JSON.parse(s);if(!obj(a)||a.version!==1)throw Error();const d={...defaultLayout(),...a} as ShedLayout;
- if(typeof d.customBracing!=='boolean'||!dict(d.walls,v=>['none','X','B','truss'].includes(String(v)))||!dict(d.roofs,v=>typeof v==='boolean')||!dict(d.knees,v=>typeof v==='boolean')||!dict(d.roofTrusses,trussValid)||!dict(d.omit,v=>v==='beam'||v==='truss'))throw Error();
+ if(typeof d.customBracing!=='boolean'||!dict(d.walls,v=>['none','X','B','truss','beam'].includes(String(v)))||!dict(d.roofs,v=>typeof v==='boolean')||!dict(d.knees,v=>typeof v==='boolean')||!dict(d.roofTrusses,trussValid)||!dict(d.omit,v=>v==='beam'||v==='truss'))throw Error();
  if(![d.left,d.right].every(v=>finite(v,0,6000))||![d.front,d.back].every(v=>v===null||finite(v,0,3000))||!(d.stock===null||finite(d.stock,2000,18000))||!obj(d.purlins)||!purValid(d.purlins.L)||!purValid(d.purlins.R))throw Error();
  if(!finite(d.kneeDrop,200,4000)||!finite(d.kneeRun,200,6000)||!finite(d.bDrop,200,4000)||!finite(d.bGap,0,1500)||!finite(d.bAngle,20,70)||![d.kneeProfile,d.bBeam,d.bBrace,d.transferBeam].every(profile)||!trussValid(d.wallTruss)||!trussValid(d.transferTruss))throw Error();
  if(d.widths!==undefined&&(!Array.isArray(d.widths)||d.widths.length>5||!d.widths.every(w=>finite(w,3000,60000))))throw Error()
@@ -33,6 +33,13 @@ export const colKey=(axis:number,f:string)=>axis+':'+f;
 export const kneeKey=(axis:number,f:string,side:number)=>axis+':'+f+':'+(side<0?'L':'R');
 export const layoutActive=(l:ShedLayout)=>!!l.widths?.length||l.customBracing||l.left>0||l.right>0||l.front!==null||l.back!==null||l.stock!==null||l.purlins.L.mode!=='legacy'||l.purlins.R.mode!=='legacy'||Object.values(l.knees).some(Boolean)||Object.keys(l.roofTrusses).length>0||Object.keys(l.omit).length>0;
 export function oldBraced(mode:string,n:number):number[]{return mode==='none'?[]:mode==='first'?[0]:mode==='second'&&n>3?[1,n-2]:[...new Set([0,n-1])]}
+/** מעבר לבחירה לפי מפתח, עם מה שכבר היה במבנה */
+export function customize(l:ShedLayout,mode:string,keys:string[],n:number):ShedLayout{
+ if(l.customBracing)return l
+ const was=oldBraced(mode,keys.length-1),walls:Record<string,WallMode>={},roofs:Record<string,boolean>={}
+ keys.slice(1).forEach((k,f)=>{for(const i of [0,n])walls[cellKey(i,keys[f]!,k)]=was.includes(f)?'X':'none';roofs[bayKey(keys[f]!,k)]=was.includes(f)})
+ return {...l,customBracing:true,walls,roofs}
+}
 export function purlinDistances(spec:PurlinSpec,length:number,cos:number,minGap:number):{stations:number[];error?:string}{
  const L=spec.measure==='horizontal'?length*cos:length;
  const f=spec.first,last=L-spec.last;let s:number[];

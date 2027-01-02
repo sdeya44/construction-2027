@@ -51,3 +51,13 @@ export function customProfile(group:ProfileGroup|undefined,query:string,size='',
  if(group.names.some(n=>normalizeName(n)===normalizeName(p.name)))return null;
  return p;
 }
+/** המידות הקרובות כשהמידה שהוקלדה אינה קיימת: בסדרה עם מידה אחת, זו שמתחת וזו שמעל. הצעה בלבד, אינה נבחרת לבד */
+export function nearProfiles(group:ProfileGroup|undefined,query:string):string[]{
+ if(!group)return [];
+ const nums=(s:string)=>(normalizeName(s).replace(group.family,'').match(/\d+(\.\d+)?/g)??[]).map(Number),q=nums(query);
+ if(!q.length)return [];
+ const all=group.names.map(n=>({n,v:nums(n)})).filter(x=>x.v.length);
+ if(all.every(x=>x.v.length===1)){const s=all.sort((a,b)=>a.v[0]!-b.v[0]!),up=s.find(x=>x.v[0]!>q[0]!),down=s.filter(x=>x.v[0]!<q[0]!).at(-1);return [down,up].flatMap(x=>x?[x.n]:[])}
+ const far=(v:number[])=>q.reduce((d,x,i)=>d+Math.abs((v[i]??0)-x)/x/(i+1),0);
+ return all.map(x=>({n:x.n,d:far(x.v)})).sort((a,b)=>a.d-b.d).slice(0,3).map(x=>x.n);
+}

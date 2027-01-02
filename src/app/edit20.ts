@@ -3,7 +3,7 @@ import {axisIds} from '../structures/axes'
 import {buildStructure,keepIds} from '../structures'
 import {Reader} from '../structures/kit'
 import {shed} from '../structures/shed'
-import {transverse,bayKey,cellKey,colKey,kneeKey,oldBraced,parseLayout,type WallMode} from '../structures/shed-layout'
+import {transverse,bayKey,cellKey,colKey,kneeKey,customize,parseLayout,type WallMode} from '../structures/shed-layout'
 import {parameter18,type Handle18} from './control18'
 import {withParam} from './actions'
 import type {StructObj} from '../model/types'
@@ -37,14 +37,7 @@ export function proposal(o:StructObj,h:Handle18,v:number,op:string,side:number,s
     Object.assign(ps,{mode:'manual',measure:'slope',start:'eave',first:0,last:0,stations:a.map(n=>+n.toFixed(6)).join(' ')})
    }
   }else if(op.startsWith('wall')||op==='roof'){
-   if(!cfg.customBracing){
-    const was=oldBraced(r.str('braced'),bays.length)
-    bays.forEach((_,j)=>{
-     for(const x of [0,1])cfg.walls[cellKey(x,keys[j]!,keys[j+1]!)]=was.includes(j)?'X':'none'
-     cfg.roofs[bayKey(keys[j]!,keys[j+1]!)]=was.includes(j)
-    })
-    cfg.customBracing=true
-   }
+   Object.assign(cfg,customize(cfg,r.str('braced'),keys,1))
    const k=bayKey(keys[i]!,keys[i+1]!)
    if(op==='roof')cfg.roofs[k]=!cfg.roofs[k]
    else cfg.walls[cellKey(side,keys[i]!,keys[i+1]!)]=op.slice(4) as WallMode
@@ -112,7 +105,7 @@ export function choices(h:Handle18,count:number){
  if(h.bay!==undefined){
   a.push(['split','הוספת ציר באמצע המפתח'],['copy','שכפול המרווח בסוף המבנה'])
   if(h.bay===count-1&&count>1)a.push(['drop','מחיקת הציר האחרון'])
-  a.push(['wallX','חיזוק X'],['wallB','אגד B'],['walltruss','מסבך קיר'],['wallnone','הסרת חיזוק קיר'],['roof','החלפת מצב קשירת הגג'])
+  a.push(['wallX','חיזוק X'],['wallB','אגד B'],['walltruss','מסבך קיר'],['wallbeam','קורת המשך בלבד'],['wallnone','הסרת חיזוק קיר'],['roof','החלפת מצב קשירת הגג'])
   if(h.bay<count-1)a.push(['merge','מחיקת הציר הפנימי ואיחוד המפתחים'],['beam','דילול עם קורה'],['truss','דילול עם מסבך'],['restore','החזרת עמוד'])
  }
  return a

@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, useLayoutEffect, type ReactNode, type KeyboardEvent } from 'react';
 import { FAMILY_LABEL, massPerMeter, tryProfile } from '../../profiles/library';
 import {createPortal} from 'react-dom';
-import {profileGroups,sectionSizes,scopedNames,customProfile,familyOf} from './profile-selection';
+import {profileGroups,sectionSizes,scopedNames,customProfile,nearProfiles,familyOf} from './profile-selection';
 import type { Family } from '../../profiles/library';
 import { evalNumber, fmt } from './text';
 
@@ -54,7 +54,7 @@ export function ProfileControl({label,value,onChange,families,only,disabled,id}:
  const trigger=useRef<HTMLButtonElement>(null),pop=useRef<HTMLDivElement>(null),search=useRef<HTMLInputElement>(null);
  const gs=useMemo(()=>profileGroups(value,families,only),[value,families,only]);
  const [open,O]=useState(false),[fam,F]=useState<Family|undefined>(),[q,Q]=useState(''),[size,S]=useState(''),[limit,L]=useState(70),[pos,P]=useState({left:0,top:0,width:410,maxHeight:510});
- const group=gs.find(g=>g.family===fam),sizes=useMemo(()=>sectionSizes(group),[group]),names=useMemo(()=>scopedNames(group,q,size),[group,q,size]),free=useMemo(()=>customProfile(group,q,size,!!only),[group,q,size,only]);
+ const group=gs.find(g=>g.family===fam),sizes=useMemo(()=>sectionSizes(group),[group]),names=useMemo(()=>scopedNames(group,q,size),[group,q,size]),free=useMemo(()=>customProfile(group,q,size,!!only),[group,q,size,only]),near=useMemo(()=>names.length||free?[]:nearProfiles(group,q),[group,q,names,free]);
  const target=trigger.current?.closest('dialog:modal')??document.body;
  const close=(focus=false)=>{O(false);if(focus)trigger.current?.focus()};
  const openPicker=()=>{if(disabled)return;const cur=tryProfile(value)?.family??familyOf(value);F(gs.some(g=>g.family===cur)?cur:gs.length===1?gs[0]!.family:undefined);S('');Q('');L(70);O(true)};
@@ -80,7 +80,8 @@ export function ProfileControl({label,value,onChange,families,only,disabled,id}:
     <div className="pp-l" id={listId} role="listbox" aria-label={'מידות '+group.family} dir="ltr" onKeyDown={e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const bs=[...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role=option]')],i=bs.indexOf(document.activeElement as HTMLButtonElement),next=bs[i+(e.key==='ArrowDown'?1:-1)];if(next)next.focus();else if(e.key==='ArrowUp')search.current?.focus()}}}>
      {names.slice(0,limit).map(n=><button type="button" role="option" aria-selected={n===value} key={n} onClick={()=>pick(n)}><b>{n}</b><span>{kg(n)}</span></button>)}
      {free&&<button type="button" role="option" aria-selected={false} onClick={()=>pick(free.name)}><b>{free.name} <small dir="rtl">מידה מיוחדת</small></b><span>{massPerMeter(free,7850).toFixed(1)} kg/m</span></button>}
-     {!names.length&&!free&&<p dir="rtl">{only?'אין מידות מתאימות במשפחה זו.':'אין מידה תואמת במשפחה זו. אפשר להקליד שם חתך מלא תקין.'}</p>}
+     {!names.length&&!free&&near.map(n=><button type="button" role="option" aria-selected={false} key={n} onClick={()=>{onChange(n);close(true)}}><b>{n} <small dir="rtl">מידה קרובה</small></b><span>{kg(n)}</span></button>)}
+     {!names.length&&!free&&<p dir="rtl">{near.length?'המידה שהוקלדה אינה קיימת בסדרה. אלה הקרובות אליה.':only?'אין מידות מתאימות במשפחה זו.':'אין מידה תואמת במשפחה זו. אפשר להקליד שם חתך מלא תקין.'}</p>}
     </div>
     {names.length>limit&&<button className="pp-more" type="button" onClick={()=>L(v=>v+70)}>הצג עוד {Math.min(70,names.length-limit)} מידות</button>}
     {size&&<button className="pp-clear" type="button" onClick={()=>{S('');L(70)}}>הצג את כל מידות {group.family}</button>}

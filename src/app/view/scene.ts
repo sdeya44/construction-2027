@@ -1,3 +1,4 @@
+import type { Spot } from '../../structures/spots';
 import { twinOwner } from '../../connect/twin';
 import {caps235} from './caps235'
 import {hardware22,section22,type Slice22} from './detail22'
@@ -89,12 +90,12 @@ export class Scene3 {
     // הצללים מחושבים רק כשהמודל משתנה ולא בכל תנועה של המצלמה, ולכן הסיבוב נשאר מהיר
     Object.assign(this.ren.shadowMap, { enabled: true, type: THREE.PCFSoftShadowMap, autoUpdate: false });
     this.fillLight.position.set(1, 0.7, 0.4); this.key.castShadow = false; this.key.shadow.mapSize.set(4096, 4096);
-    this.scene.add(this.sectionLayer,this.ambient, this.key, this.key.target, this.fillLight, this.grp, this.temp);
+    this.scene.add(this.sectionLayer,this.ambient, this.key, this.key.target, this.fillLight, this.grp, this.marksG, this.temp);
     this.palette(pal);
   }
   palette(p: Palette) { this.pal = p; const c = document.createElement('canvas'); c.width = 2; c.height = 256; const x = c.getContext('2d')!, g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, p.bg); g.addColorStop(0.55, p.bg); g.addColorStop(1, p.bg2); x.fillStyle = g; x.fillRect(0, 0, 2, 256); this.sky?.dispose(); this.sky = new THREE.CanvasTexture(c); this.sky.colorSpace = THREE.SRGBColorSpace; this.scene.background = this.sky; }
   private sky: THREE.CanvasTexture | null = null;
-  dispose() { clearTimeout(this.capTimer);cancelAnimationFrame(this.raf); this.ctl.dispose();this.clear(this.sectionLayer); this.clear(this.grp); this.clear(this.temp); this.env?.dispose(); this.sky?.dispose(); this.key.shadow.map?.dispose(); this.ren.dispose(); }
+  dispose() { clearTimeout(this.capTimer);cancelAnimationFrame(this.raf); this.ctl.dispose();this.clear(this.sectionLayer); this.clear(this.grp); this.clear(this.temp); this.clear(this.marksG); this.env?.dispose(); this.sky?.dispose(); this.key.shadow.map?.dispose(); this.ren.dispose(); }
   private lift = 0;
   /** מרים את מרכז התצוגה מעל עורך הפלטה, כדי שהצומת לא יוסתר */
   setLift(px: number) { if (px === this.lift) return; this.lift = px; this.offset(); this.draw(); }
@@ -256,6 +257,22 @@ export class Scene3 {
     if (pts.length > 1) { const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts.map(V)), new THREE.LineBasicMaterial({ color: color ?? this.pal.select, depthTest: false })); l.renderOrder = 10; l.frustumCulled = false; this.temp.add(l); }
     this.draw();
   }
+
+  // ───────── משבצות לסימון חיזוקים ─────────
+  private marksG = new THREE.Group(); private tiles: THREE.Mesh[] = []; private markHov = '';
+  marks(l: Spot[]) {
+    this.clear(this.marksG); this.tiles = []; this.markHov = '';
+    for (const s of l) for (const q of s.polys) {
+      const g = new THREE.BufferGeometry().setFromPoints(q.map(V)); g.setIndex(q.slice(2).flatMap((_, i) => [0, i + 1, i + 2]));
+      const color = s.on ? '#f08c17' : s.other ? '#8a5cc8' : s.why ? '#7d8a96' : s.shade ? '#1fa79b' : '#3b82d0', opacity = s.on ? 0.42 : s.why ? 0.1 : 0.2;
+      const t = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false })); t.userData = { id: s.id, opacity }; t.renderOrder = 6; t.frustumCulled = false; this.tiles.push(t);
+      const e = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(q.map(V)), new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.85 })); e.renderOrder = 7; e.frustumCulled = false; this.marksG.add(t, e);
+    }
+    this.draw();
+  }
+  hoverMark(id: string) { if (id === this.markHov) return; this.markHov = id; for (const t of this.tiles) (t.material as THREE.MeshBasicMaterial).opacity = (t.userData.opacity as number) + (t.userData.id === id ? 0.3 : 0); this.draw(); }
+  /** המשבצת הקרובה שמתחת לסמן */
+  pickMark(x: number, y: number): string { const h = this.ray(x, y).intersectObjects(this.tiles, false)[0]; return h ? (h.object.userData.id as string) : ''; }
 
   // ───────── מצלמה ─────────
   private auxCameras=new WeakMap<HTMLCanvasElement,THREE.OrthographicCamera>();

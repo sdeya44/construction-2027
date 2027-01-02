@@ -1,11 +1,13 @@
 import { v3 } from '../core/vec';
 import { sec } from '../profiles/sec';
-import { between, cum, divide, railing, type Builder, type Generator, type ParamDef, type Reader } from './kit';
+import type { StructObj } from '../model/types';
+import { bracingOf, skeletonBracing, type Skeleton } from './bracing';
+import { between, cum, divide, railing, Reader, type Builder, type Generator, type ParamDef } from './kit';
 
 const I = ['IPE', 'HEA', 'HEB', 'HEM', 'INP'] as const, H = ['RHS', 'SHS', 'CHS'] as const;
 
 /** שלד עמודים וקורות בקומות: משותף לבניין, גלריה וגשר צנרת */
-function skeleton(b: Builder, o: { xs: number[]; ys: number[]; zs: number[]; xk: string[]; yk: string[]; zk: string[]; column: string; beamX: string; beamY: string; joist?: string; joistStep?: number; brace?: string; stub?: number }): void {
+function skeleton(b: Builder, o: { xs: number[]; ys: number[]; zs: number[]; xk: string[]; yk: string[]; zk: string[]; column: string; beamX: string; beamY: string; joist?: string; joistStep?: number; brace?: string; stub?: number; bracing?: string; braceP?: string }): void {
   const { xs, ys, zs, xk, yk, zk } = o, hx = sec(o.beamX).h, hy = sec(o.beamY).h, top = zs[zs.length - 1]! + (o.stub ?? 0);
   for (const [i, x] of xs.entries()) for (const [j, y] of ys.entries()) {
     // עמוד ארוך מחומר הגלם מפוצל 600 מ"מ מעל מפלס
@@ -33,6 +35,7 @@ function skeleton(b: Builder, o: { xs: number[]; ys: number[]; zs: number[]; xk:
       }
     }
   });
+  if (o.bracing) { const r = bracingOf(o.bracing); if (r.error) b.problem('BRACING', r.error); else skeletonBracing(b, { ...o, brace: o.braceP! }, r.cfg); }
   b.axes(xs, ys, [0, ...zs]);
 }
 
@@ -42,14 +45,15 @@ const common = (d: { bx: number[]; by: number[]; col: string; mx: string; my: st
   { key: 'column', label: 'עמוד', kind: 'profile', def: d.col, families: [...I, ...H], group: 'שלד' },
   { key: 'beamX', label: 'קורה לרוחב', kind: 'profile', def: d.mx, families: [...I, 'UPN', 'UPE', ...H], group: 'שלד' },
   { key: 'beamY', label: 'קורה לאורך', kind: 'profile', def: d.my, families: [...I, 'UPN', 'UPE', ...H], group: 'שלד' },
-  { key: 'braced', label: 'קשירות', kind: 'bool', def: true, group: 'ייצוב' },
-  { key: 'brace', label: 'אלכסון', kind: 'profile', def: d.brace, families: ['L', ...H], group: 'ייצוב', when: (p) => p.braced !== false },
+  { key: 'braced', label: 'קשירות', kind: 'bool', def: true, group: 'ייצוב', when: (p) => !p.bracing },
+  { key: 'brace', label: 'אלכסון', kind: 'profile', def: d.brace, families: ['L', ...H], group: 'ייצוב', when: (p) => p.braced !== false || !!p.bracing },
+  { key: 'bracing', label: 'חיזוקים שסומנו על המודל', kind: 'select', def: '', options: [], group: 'ייצוב', when: () => false },
 ];
 const joists = (def: string, step: number): ParamDef[] => [
   { key: 'joist', label: 'קורת משנה', kind: 'profile', def, families: [...I, 'UPN', 'UPE', 'RHS'], group: 'שלד' },
   { key: 'joistStep', label: 'מרווח קורות משנה', kind: 'm', def: step, min: 300, max: 6000, group: 'שלד' },
 ];
-const base = (p: Reader) => ({ xs: cum(p.spans('bx')), ys: cum(p.spans('by')), xk: p.keys('bx'), yk: p.keys('by'), column: p.str('column'), beamX: p.str('beamX'), beamY: p.str('beamY'), ...(p.bool('braced') ? { brace: p.str('brace') } : {}) });
+const base = (p: Reader) => ({ xs: cum(p.spans('bx')), ys: cum(p.spans('by')), xk: p.keys('bx'), yk: p.keys('by'), column: p.str('column'), beamX: p.str('beamX'), beamY: p.str('beamY'), bracing: p.str('bracing'), braceP: p.str('brace'), ...(p.bool('braced') && !p.str('bracing') ? { brace: p.str('brace') } : {}) });
 
 export const building: Generator = {
   key: 'building', name: 'בניין קומות', desc: 'שלד עמודים וקורות בכל מספר קומות, עם קורות משנה וקשירות',
@@ -111,3 +115,10 @@ export const tower: Generator = {
     b.axes([0, B], [0, B], zs);
   },
 };
+
+/** קווי השלד של מבנה קומות, לסימון חיזוקים על המודל. null: מבנה בלי שלד כזה */
+export function skeletonOf(o: StructObj): (Skeleton & { brace: string; bracing: string; braced: boolean }) | null {
+  const g = [building, platform, rack].find((x) => x.key === o.gen); if (!g) return null;
+  const p = new Reader(o, g.params), flat = g === platform;
+  return { ...base(p), zs: flat ? [p.num('height')] : cum(p.spans('levels')).slice(1), zk: flat ? ['0'] : p.levels('levels'), ...(g === rack ? {} : { joist: p.str('joist') }), brace: p.str('brace'), bracing: p.str('bracing'), braced: p.bool('braced') };
+}
