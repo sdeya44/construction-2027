@@ -35,11 +35,16 @@ export const geo = (s: Site, p: P) => {
   const g = gaugeOf(S), wt = lap ? 0 : S.hollow || rod ? 2 * e : S.h;
   return { ...q, S, d, t, e, n, pt, gp, lap, rod, half, s0, g, wt };
 };
+/** חצי הרוחב שיש לפלטה: בין רדיוסי השורש של גוף נושא, או בחלק השטוח של דופן צינור */
+function roomFor(q: ReturnType<typeof plane>): { web: number; half: number } {
+  const M0 = q.j.m.s, along = Math.abs(dot(q.Y, q.j.m.f.v)) > 0.7, web = along && q.j.face.kind === 'web' ? clearWeb(M0) / 2 - 2 : along && q.j.face.kind === 'side' && M0.hollow ? M0.h / 2 - 1.5 * M0.tw : Infinity;
+  return { web, half: web - Math.abs(q.j.ym) };
+}
 /** המתאר: מעטפת של רצועת הברגים ושל קו המגע עם הנושא */
 function contour(q: ReturnType<typeof geo>, s1: number, s2: number, off: number, half0: number): { c: Pt[]; y0: number; y1: number } {
   // מול גוף של קורה נושאת: הפלטה נשארת בין רדיוסי השורש
   // על דופן של צינור נושא: הפלטה נשארת בחלק השטוח של הדופן
-  const M0 = q.j.m.s, along = Math.abs(dot(q.Y, q.j.m.f.v)) > 0.7, web = along && q.j.face.kind === 'web' ? clearWeb(M0) / 2 - 2 : along && q.j.face.kind === 'side' && M0.hollow ? M0.h / 2 - 1.5 * M0.tw : Infinity, half = Math.min(half0, Math.max(20, web - Math.abs(q.j.ym)));
+  const { web, half: free } = roomFor(q), half = Math.min(half0, Math.max(20, free));
   const D: Pt = [q.c, q.s], L: Pt = [-q.s, q.c], at = (s: number, l: number): Pt => [s * D[0] + l * L[0], s * D[1] + l * L[1]];
   const strip = [at(s1, off - half), at(s1, off + half), at(s2, off - half), at(s2, off + half)];
   const yEnd = at(s2, off)[1], sg = Math.sign(yEnd) || 1, near = Math.max(half, 40);
@@ -94,7 +99,12 @@ export const gussetBolt: ConnType = {
 };
 export const gussetTongue: ConnType = {
   key: 'gussetTongue', carries: (s) => (s.family === 'beamBeam' ? 'VTC' : 'TC'), takes: (s) => (s.family === 'beamBeam' ? ['Vy'] : []), name: 'לשון ופלטת קשר', desc: 'לשון בחריץ בצינור (ריתוך במפעל) וברגים לפלטת קשר. מתאים לצינור ולמוט עגול.',
-  families: ['brace', 'web', 'beamColumn', 'beamBeam'], params: [bolt, rows(1, 6), pitch, edge, thick(), mm('gap', 'מרחק האלכסון מהנושא', 10, 800), mm('Lw', 'אורך הלשון בתוך הצינור', 40, 600), throat], defaults: braceDefaults,
+  families: ['brace', 'web', 'beamColumn', 'beamBeam'], params: [bolt, rows(1, 6), pitch, edge, thick(), mm('gap', 'מרחק האלכסון מהנושא', 10, 800), mm('Lw', 'אורך הלשון בתוך הצינור', 40, 600), throat],
+  defaults(s) {
+    // צינור שפניו במפלס הנושא קרוב לרדיוס השורש: הפלטה צרה, והבורג קטן בהתאם
+    const p = braceDefaults(s); if (s.family !== 'beamBeam' && s.family !== 'beamColumn') return p; const room = roomFor(plane(s)).half; let d = Number(p.d); while (d > 12 && 1.2 * holeD(d) - 0.6 > room) d = d === 24 ? 20 : d === 20 ? 16 : 12;
+    return d === p.d ? p : { ...p, d, p: pitchFor(d) };
+  },
   fits: (s) => { const S = view(s.sec).s; return S.hollow || S.p.family === 'RD' ? oneFace(s) : 'מיועד לצינור או למוט עגול'; },
   build(b, p) {
     const q = geo(b.site, p), { j, S, d, t, e, n, pt, rod } = q, D = j.dir, a = p.n('a'), Lw = p.n('Lw'), Lx: Vec3 = add(scale(q.X, -q.s), scale(q.Y, q.c));

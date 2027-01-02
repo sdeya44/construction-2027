@@ -1,3 +1,4 @@
+import { reseat } from '../structures/level';
 import { piecesOf } from '../model/pieces';
 import {excludedAt} from '../model/auto-connection-policy';
 import { RecipeFeatures, assembleRecipe } from './recipe';
@@ -102,7 +103,7 @@ export function allElems(p: Project): Elem[] {
   const push = (e: Elem) => {
     const o = p.overrides[e.id];
     if (o?.hidden) return;
-    const r: Elem = o ? { ...e, ...(o.profile ? { profile: o.profile } : {}), ...(o.material ? { material: o.material } : {}), ...(o.roll !== undefined ? { roll: (e.roll ?? 0) + o.roll } : {}), ...(o.buckling ? { buckling: o.buckling } : {}), ...(o.twin !== undefined ? { twin: o.twin ?? undefined } : {}) } as Elem : e;
+    const r: Elem = o ? { ...e, ...(o.profile ? { profile: o.profile, ...(o.roll ? {} : reseat(e, o.profile)) } : {}), ...(o.material ? { material: o.material } : {}), ...(o.roll !== undefined ? { roll: (e.roll ?? 0) + o.roll } : {}), ...(o.buckling ? { buckling: o.buckling } : {}), ...(o.twin !== undefined ? { twin: o.twin ?? undefined } : {}) } as Elem : e;
     const cuts = p.splices[e.id];
     if (!cuts?.length) { out.push(r); return; }
     const d = sub(r.b, r.a), L = Math.hypot(d.x, d.y, d.z);

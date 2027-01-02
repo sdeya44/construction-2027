@@ -1,3 +1,4 @@
+import { refit, rehold, reseat, setLevel } from '../structures/level';
 import { MIN_PIECE, piecesOf, rekeyPieces, renameJoints, renameKey, rootOf } from '../model/pieces';
 import {blockedTypes,getCuration} from './catalog-curation';
 import { setValue, valueOf, type Value } from '../basis';
@@ -80,7 +81,7 @@ export function deleteObj(id: string) {
 export function explodeObj(id: string) {
   if(get().p.objects.some(o=>o.placement26?.parent===id||o.id===id&&o.placement26)){toast('יש לנתק קשרי אגפים לפני פירוק',true);return}
   const p = get().p, o = p.objects.find((x) => x.id === id); if (!o) return;
-  const el = buildStructure(o, p.settings.stockLength).elems.filter((e) => !p.overrides[e.id]?.hidden).map((e): Elem => { const v = p.overrides[e.id], { objId: _, ...r } = e; return { ...r, ...(v?.profile ? { profile: v.profile } : {}), ...(v?.material ? { material: v.material } : {}), ...(v?.roll !== undefined ? { roll: (e.roll ?? 0) + v.roll } : {}), ...(v?.buckling ? { buckling: v.buckling } : {}), ...(v?.twin ? { twin: v.twin } : {}) }; }), ids = new Set(el.map((e) => e.id));
+  const el = buildStructure(o, p.settings.stockLength).elems.filter((e) => !p.overrides[e.id]?.hidden).map((e): Elem => { const v = p.overrides[e.id], { objId: _, ...r } = e; return { ...r, ...(v?.profile ? { profile: v.profile, ...(v.roll ? {} : reseat(e, v.profile)) } : {}), ...(v?.material ? { material: v.material } : {}), ...(v?.roll !== undefined ? { roll: (e.roll ?? 0) + v.roll } : {}), ...(v?.buckling ? { buckling: v.buckling } : {}), ...(v?.twin ? { twin: v.twin } : {}) }; }), ids = new Set(el.map((e) => e.id));
   commit((q) => ({ ...q, objects: q.objects.filter((x) => x.id !== id), elements: [...q.elements, ...el], overrides: dropKeys(q.overrides, (k) => ids.has(k)) })); select([]); toast('המבנה פורק לאלמנטים חופשיים. משטחי החיפוי שלו הוסרו.', false, true);
 }
 
@@ -92,7 +93,7 @@ function own(p: Project, ids: string[]): { p: Project; ids: string[] } {
     if (free.has(id)) { out.push(id); continue; }
     const o = p.objects.flatMap((x) => buildStructure(x, p.settings.stockLength).elems).find((e) => e.id === id), src = o ?? all.get(id); if (!src) continue;
     const v = p.overrides[id], { objId: _, ...r } = src, n = `${id}'`;
-    add2.push({ ...r, id: n, ...(v?.profile ? { profile: v.profile } : {}), ...(v?.material ? { material: v.material } : {}), ...(v?.roll !== undefined ? { roll: (src.roll ?? 0) + v.roll } : {}), ...(v?.buckling ? { buckling: v.buckling } : {}), ...(v?.twin ? { twin: v.twin } : {}) }); hide[id] = { ...v, hidden: true }; out.push(n);
+    add2.push({ ...r, id: n, ...(v?.profile ? { profile: v.profile, ...(v.roll || !o ? {} : reseat(src, v.profile)) } : {}), ...(v?.material ? { material: v.material } : {}), ...(v?.roll !== undefined ? { roll: (src.roll ?? 0) + v.roll } : {}), ...(v?.buckling ? { buckling: v.buckling } : {}), ...(v?.twin ? { twin: v.twin } : {}) }); hide[id] = { ...v, hidden: true }; out.push(n);
   }
   if (!add2.length) return { p, ids: out };
   const { p: q } = renameJoints(p, (r) => { const root = rootOf(r.id); return hide[root] ? { ...r, id: `${root}'${r.id.slice(root.length)}` } : r; });
@@ -108,9 +109,12 @@ export function editElements(ids: string[], v: { profile?: string; material?: St
   commit((p) => {
     const free = new Set(p.elements.map((e) => e.id)), o = { ...p.overrides };
     for (const id of set) if (!free.has(id)) o[id] = { ...o[id], ...v };
-    return { ...p, elements: p.elements.map((e) => (set.has(e.id) ? { ...e, ...free1 } : e)), overrides: o };
+    return { ...p, elements: p.elements.map((e) => (set.has(e.id) ? { ...e, ...refit(e, v.profile), ...free1 } : e)), overrides: o };
   }, key);
 }
+/** קו הייחוס והמפלס של קורות חופשיות */
+export function holdElements(ids: string[], hold: 'top' | 'bottom' | undefined) { const s = new Set(ids.map(rid)); commit((p) => ({ ...p, elements: p.elements.map((e) => (s.has(e.id) ? rehold(e, hold) : e)) })); }
+export function levelElements(ids: string[], z: number) { const s = new Set(ids.map(rid)); commit((p) => ({ ...p, elements: p.elements.map((e) => (s.has(e.id) ? setLevel(e, z) : e)) }), `level-${ids.join()}`); }
 /** פעולה שמעבירה הגדרות בין קטעים צריכה מודל מחושב, כדי לדעת איפה כל צומת */
 const ready = () => { if (!get().busy && !get().failed) return true; toast('המודל עדיין מחושב. יש לנסות שוב בעוד רגע', true); return false; };
 const gone = (lost: string[]) => { const n = new Set(lost).size; if (n) toast(n === 1 ? 'הגדרות של מחבר שאינו קיים עוד הוסרו. ביטול מחזיר אותן' : `הגדרות של ${n} מחברים שאינם קיימים עוד הוסרו. ביטול מחזיר אותן`, false, true); };

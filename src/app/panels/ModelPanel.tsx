@@ -1,3 +1,4 @@
+import { isFlat, levelOf } from '../../structures/level';
 import {dimensions18,parameter18} from '../control18'
 import { sec } from '../../profiles/sec';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
@@ -173,6 +174,7 @@ function ElemPanel({ ids }: { ids: string[] }) {
       {over && <Btn kind="ghost" onClick={() => A.resetElements(ids)}>חזרה להגדרת המבנה</Btn>}
     </Section>
     {one && obj?.gen === 'shed' && dimensions18(obj, true).length > 0 && <Section title="מידות המבנה באלמנט הזה"><div className="chips"><Context22 key={one.id} id={one.id} /></div></Section>}
+    <LevelSection es={es} />
     <TwinPanel ids={ids} es={es} />
     <Section title="בחירת דומים"><div className="chips"><Btn small onClick={() => like((e) => e.profile)}>אותו פרופיל</Btn><Btn small onClick={() => like((e) => e.role)}>אותו תפקיד</Btn></div></Section>
     </>}
@@ -192,6 +194,14 @@ function ElemPanel({ ids }: { ids: string[] }) {
     </Section>}</>}
     <EditTools ids={ids} one={one} joints={js.length} />
   </>;
+}
+
+/** מפלס הקורה: מה נשאר במקום כשמחליפים פרופיל */
+function LevelSection({ es }: { es: Elem[] }) {
+  const l = es.filter((e) => isFlat(e) && e.role !== 'brace' && e.role !== 'web'); if (!l.length || l.length !== es.length) return null;
+  const free = l.every((e) => !e.objId), hold = same(l.map((e) => e.hold ?? 'axis')), ids = l.map((e) => e.id), one = same(l.map((e) => Math.round(levelOf(e, e.hold) * 10) / 10)), top = same(l.map((e) => Math.round(levelOf(e, 'top') * 10) / 10)), ax = same(l.map((e) => Math.round(e.a.z * 10) / 10)), low = same(l.map((e) => Math.round(levelOf(e, 'bottom') * 10) / 10)), m = (z: number | null | undefined) => (z === null || z === undefined ? 'שונה' : `+${(z / 1000).toFixed(3)}`);
+  return <Section title="מפלס הקורה"><div className="lev30 col"><span>פנים עליונים</span><bdi dir="ltr">{m(top)}</bdi><span>ציר</span><bdi dir="ltr">{m(ax)}</bdi><span>תחתית</span><bdi dir="ltr">{m(low)}</bdi></div>
+    {free ? <><Seg label="מה נשאר במפלס כשמחליפים פרופיל" value={hold ?? 'axis'} options={[{ v: 'top', label: 'פנים עליונים' }, { v: 'axis', label: 'ציר' }, { v: 'bottom', label: 'תחתית' }]} onChange={(v) => A.holdElements(ids, v === 'axis' ? undefined : (v as 'top' | 'bottom'))} /><Num label="מפלס" unit="מ׳" scale={1000} step={0.05} value={one ?? undefined} onChange={(v) => v !== undefined && A.levelElements(ids, v)} /></> : <p className="note">בקורות השלד של בניין ופלטפורמה הפנים העליונים נשארים במפלס גם אחרי החלפת פרופיל.</p>}</Section>;
 }
 
 // ───────── ציור ─────────

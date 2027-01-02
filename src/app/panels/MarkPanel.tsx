@@ -26,6 +26,11 @@ export const PIC: Record<Mark, ReactNode> = {
   over: <><path className="s" d="M16 28V13M24 28V13M12 13h16" /><path className="h" d="M3 4h34M3 11h34" /></>,
   omit: <><path className="s" d="M5 27V8h30v19" /><path className="h" d="M5 8h30" /><path className="d" d="M20 27V8" /></>,
 };
+/** הפטה לפני העמודים ורציפה, או חתוכה בין הדפנות. מבט מלמעלה */
+function GirtPlace({ on, set }: { on: boolean; set: (v: boolean) => void }) {
+  const col = (x: number) => <path className="h" d={`M${x - 7} 10h14M${x - 7} 30h14M${x} 10v20`} />, b = (v: boolean, t: string, d: string) => <button type="button" aria-pressed={on === v} onClick={() => on !== v && set(v)}><svg viewBox="0 0 64 44" aria-hidden>{col(14)}{col(50)}<path className="s" d={d} /></svg><span>{t}</span></button>;
+  return <div className="ways30 two" role="group" aria-label="מקום הפטות">{b(false, 'על פני העמודים', 'M2 32h60v8H2z')}{b(true, 'בין העמודים', 'M17 21h30v9H17z')}</div>;
+}
 const CLAD = <p className="note">סוג הלוח והצבע נקבעים בלשונית מעטפת.</p>;
 const H = ['RHS', 'SHS', 'CHS', 'L'] as const, I = ['IPE', 'HEA', 'HEB', 'RHS', 'SHS'] as const;
 
@@ -86,7 +91,7 @@ function Settings({ u }: { u: Marking }) {
     return <p className="note">גובה, תאים ופרופילים נקבעים לכל מסגרת ב״עריכת הסככה״, בלשונית ״מסבך ואלכסונים״.</p>;
   }
   const c = q && 'frame' in q ? q.frame : u.free; if (isGap(t)) return <GapSizes t={t} c={c} put={put} />; const brace = prof('אלכסון', 'brace', q && 'frame' in q ? q.brace : u.free.brace, H);
-  if (t === 'clad') return <>{prof('פטת קיר בהיקף', 'girt', c.girt, ['C', 'Z', 'RHS'])}{prof('קורת רכב בקיר פנימי', 'rail', c.rail, ['RHS', 'SHS'])}{len('מרווח פטות', 'girtStep', c.girtStep, 400, 3000)}{CLAD}</>;
+  if (t === 'clad') return <>{<GirtPlace on={!!c.girtIn} set={(girtIn) => put({ girtIn, ...(girtIn && /^[CZ]/.test(c.girt) ? { girt: 'UPN120' } : {}) })} />}{prof('פטת קיר בהיקף', 'girt', c.girt, c.girtIn ? ['UPN', 'UPE', 'RHS', 'SHS'] : ['C', 'Z', 'RHS'])}{prof('קורת רכב בקיר פנימי', 'rail', c.rail, ['RHS', 'SHS'])}{len('מרווח פטות', 'girtStep', c.girtStep, 400, 3000)}{CLAD}</>;
   if (t === 'X') return brace; if (t === 'roof') return prof('אלכסון', 'floorProfile', c.floorProfile, ['L']);
   if (t === 'knee') return <>{prof('אלכסון', 'kneeProfile', c.kneeProfile, H)}{len('ירידה מתחתית הקורה', 'kneeDrop', c.kneeDrop, 200, 4000)}{len('מרחק מפני העמוד', 'kneeRun', c.kneeRun, 200, 6000)}</>;
   if (t === 'truss') return <><Num label="גובה המסבך" value={c.truss.depth} min={300} max={6000} step={50} onChange={(x) => x !== undefined && put({ truss: { ...c.truss, depth: x } })} /><ProfilePick label="חגורה תחתונה" value={c.truss.bottom} onChange={(x) => put({ truss: { ...c.truss, bottom: x } })} /><ProfilePick label="אלכסונים" value={c.truss.diag} onChange={(x) => put({ truss: { ...c.truss, diag: x } })} /></>;

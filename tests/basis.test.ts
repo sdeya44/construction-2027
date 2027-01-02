@@ -27,6 +27,7 @@ describe('קטלוג', () => {
   });
 });
 
+const FLOOR = ['floorG', 'floorQ', 'psiP'];
 describe('הערכים מגיעים לחישוב רק מבסיס התכן', () => {
   it('בקוד העומסים והצירופים לא נשאר מקדם של תקן', () => {
     for (const f of ['engine/loads.py', 'engine/solve.py', 'src/analysis/contract.ts', 'src/analysis/model.ts', 'src/connect/forces.ts', 'src/checks/code.ts', 'src/checks/coverage.ts', 'src/model/defaults.ts', 'src/geometry/clash.ts', 'src/geometry/audit.ts']) {
@@ -35,9 +36,13 @@ describe('הערכים מגיעים לחישוב רק מבסיס התכן', () =
     }
   });
   const p = proj('shed'), m = derive(p), key = (b: typeof p.basis) => buildAnalysisModel({ ...p, basis: b }, m).model.inputKey, k0 = key(p.basis), base = withValues(p.basis, { snow: 0.4 }), k1 = key(base), k0s = k1;
-  it.each(ITEMS.filter((i) => i.only).map((i) => [i.id, i] as const))('%s: מגיע רק למבנה פתוח או עם פתחים, ואינו פוסל אנליזה של מבנה סגור', (id, i) => {
+  it.each(ITEMS.filter((i) => i.only && !FLOOR.includes(i.id)).map((i) => [i.id, i] as const))('%s: מגיע רק למבנה פתוח או עם פתחים, ואינו פוסל אנליזה של מבנה סגור', (id, i) => {
     const off = Object.fromEntries(['L', 'R', 'F', 'B'].map((k) => [`S1/wall.${k}`, { on: false }])), hole = (kind: 'door' | 'opening') => ({ 'S1/wall.F': { openings: [{ id: 'a', kind, x: 1000, z: 0, w: 4000, h: 4000 }] } }), q = { ...p, surfaces: id === 'doors' ? hole('door') : id === 'leak' ? hole('opening') : off }, mq = derive(q), at = (b: typeof p.basis) => buildAnalysisModel({ ...q, basis: b }, mq).model.inputKey;
     const b0 = withValues(base, { phi: 0.2 }), b = withValues(b0, { [id]: id === 'doors' ? 'open' : id === 'phi' ? 1 : other(i) }); expect(at(b)).not.toBe(at(b0)); expect(key(b)).toBe(k1); expect(i.ref).toContain('EN 1991-1-4'); expect(gaps(b0).map((g) => g.id)).not.toContain(id);
+  });
+  it.each(FLOOR)('%s: מגיע רק למבנה עם רצפה', (id) => {
+    const q = proj('building'), mq = derive(q), at = (b: typeof p.basis) => buildAnalysisModel({ ...q, basis: b }, mq).model.inputKey, b0 = withValues(base, { wind: false, snowOn: 'no' }), b = withValues(b0, { [id]: other(itemOf(id)!) });
+    expect(at(b)).not.toBe(at(b0)); expect(key(b)).toBe(key(b0)); expect(gaps(b0).map((g) => g.id)).not.toContain(id);
   });
   it('ties: מגיע רק לגג שיש בו קווי קשירה', () => {
     const o = p.objects[0]!, q = { ...p, objects: [{ ...o, params: { ...o.params, lines: 2 } }] }, mq = derive(q), at = (b: typeof p.basis) => buildAnalysisModel({ ...q, basis: b }, mq).model.inputKey, b = withValues(base, { ties: 'yes' });

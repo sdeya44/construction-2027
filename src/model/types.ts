@@ -33,6 +33,7 @@ export interface Elem {
   material?: Steel;
   buckling?: BucklingInput;
   twin?: Twin;
+  /** קורה חופשית: מה נשאר במפלס כשהפרופיל משתנה. ריק: הציר */ hold?: 'top' | 'bottom';
   /** מזהה המבנה שיצר את האלמנט; ריק = אלמנט חופשי */
   objId?: string;
 }

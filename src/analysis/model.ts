@@ -6,7 +6,7 @@ import { faceJoint, P } from '../connect/conntype';
 import { chordEnd, loadsKey, webEnd } from '../connect/forces';
 import { FAMILY_NAME } from '../connect/registry';
 import { localFrame } from '../geometry/frame';
-import { resolve, type Design } from '../basis';
+import { floorBasis, resolve, type Design } from '../basis';
 import type { Member, Project } from '../model/types';
 import { designProps } from '../profiles/design';
 import { sec } from '../profiles/sec';
@@ -227,7 +227,7 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
   const bases = rock.map(({ joint, node, q, S }): AnalysisModel['bases'][number] => { const e = of.get(q.id)!.find((x) => x.i === node || x.j === node)!, l = e.x1 - e.x0, profile = `${q.profile}~b${Math.round(S / 1e6)}/${Math.round(l)}`; sections[profile] = { ...sections[e.profile]!, Iy: (S * l) / 210000 }; return { joint, node, element: e.id, at: e.i === node ? 'i' : 'j', profile }; });
 
   // רצועות העמסה
-  const D = resolve(p.basis), open: (AnalysisModel['shapes'][number] & { canopy: Canopy })[] = [], dirs = new Map<string, { ax: Axis; ay: Axis }>(), areas: AnalysisModel['areas'] = [], shapes: AnalysisModel['shapes'] = [], noWind: string[] = [];
+  const D = resolve(p.basis), FB = floorBasis(p.basis), open: (AnalysisModel['shapes'][number] & { canopy: Canopy })[] = [], dirs = new Map<string, { ax: Axis; ay: Axis }>(), areas: AnalysisModel['areas'] = [], shapes: AnalysisModel['shapes'] = [], noWind: string[] = [];
   const wind = (o: Project['objects'][number], all: Surface[], loc: (q: Vec3) => Axis, ax: Axis, ay: Axis) => {
     const no = (why = '') => { noWind.push(why ? `${o.name} (${why})` : o.name); }, E = enclosure(all, (id) => p.surfaces[id] ?? {}, D.open, loc), cano = o.gen === 'canopy', R = new Reader(o, generatorOf(o.gen).params);
     if (o.gen === 'truss' && E.kind === 'open') {
@@ -249,7 +249,7 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
     if (m.surfaces.some((s) => s.objId === o.id && s.kind === 'floor')) {
       const fl = floorStrips(o, mem); if (!fl) problems.push(`${o.name}: אי אפשר לחלק את עומס הרצפה, כי אין מידע על השדות`); else {
         if (fl.lost.length) problems.push(`${o.name}: ב-${fl.lost.length} שדות רצפה אין קורות שנושאות את הרצפה`); let off = 0;
-        for (const s of fl.strips) { const L = fl.loads[s.level]!.load, es = of.get(s.member) ?? [], q = es.length ? mem.find((x) => x.id === s.member)! : null; if (!q) { off++; continue; } for (const e of es) { const a = Math.max(e.x0, s.t0), b = Math.min(e.x1, s.t1), share = (b - a) / (e.x1 - e.x0); if (!(share > 0.01)) continue; areas.push({ surface: `${o.id}/floor.${s.level}`, side: 'floor', kind: 'floor', g: L.g ?? D.floor.g, q: L.q ?? D.floor.q, element: e.id, object: o.id, n: [0, 0, 1], width: s.width * share, from: loc(at(q, e.x0)), to: loc(at(q, e.x1)) }); } }
+        for (const s of fl.strips) { const L = fl.loads[s.level]!.load, es = of.get(s.member) ?? [], q = es.length ? mem.find((x) => x.id === s.member)! : null; if (!q) { off++; continue; } for (const e of es) { const a = Math.max(e.x0, s.t0), b = Math.min(e.x1, s.t1), share = (b - a) / (e.x1 - e.x0); if (!(share > 0.01)) continue; areas.push({ surface: `${o.id}/floor.${s.level}`, side: 'floor', kind: 'floor', g: L.g ?? FB.g, q: L.q ?? FB.q, element: e.id, object: o.id, n: [0, 0, 1], width: s.width * share, from: loc(at(q, e.x0)), to: loc(at(q, e.x1)) }); } }
         if (off) problems.push(`${o.name}: ${off} קורות רצפה אינן במודל החישובי`);
         notes.push(`${o.name}: העומס השימושי ברצפות מונח על כל השדות יחד. העמסה לסירוגין, הפחתת שטח והמרצפת כדיאפרגמה אינן נכללות`);
       }
@@ -259,7 +259,7 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
     for (const s of mine) {
       const P = s.q, up = ((w: Vec3) => scale(w, 1 / Math.max(1e-9, len(w))))(sub({ x: 0, y: 0, z: 1 }, scale(s.n, s.n.z))), co = (a: Vec3) => dot(sub(a, P[0]!), up), lo = Math.min(...P.map(co)), hi = Math.max(...P.map(co)), role = s.kind === 'roof' ? 'purlin' : 'girt';
       const on = mem.filter((q) => q.role === role && q.objId === o.id && [q.start, q.end].every((e) => Math.abs(dot(sub(e, P[0]!), s.n)) < 260) && co(q.start) > lo - 5 && co(q.start) < hi + 5), lines = [...new Set(on.map((q) => Math.round(co(q.start) / 5) * 5))].sort((a, b) => a - b);
-      if (!on.length) { halt(s.kind === 'wall' ? 'clad' : 'other', [s.id], `${s.name}: יש חיפוי ואין פטות, ולכן העומס שלו אינו מגיע לשלד. מוסיפים פטות, או מכבים את החיפוי בלשונית מעטפת`); continue; }
+      if (!on.length && !(s.kind === 'wall' && mem.some((q) => q.objId === o.id && q.id.includes('/IG')))) { halt(s.kind === 'wall' ? 'clad' : 'other', [s.id], `${s.name}: יש חיפוי ואין פטות, ולכן העומס שלו אינו מגיע לשלד. מוסיפים פטות, או מכבים את החיפוי בלשונית מעטפת`); continue; }
       if (!s.n || Math.abs(s.n.z) > 0.99998) problems.push(`${s.name}: גג אופקי אינו נתמך. צריך שיפוע של 1% לפחות`);
       if (s.kind === 'wall') {
         const side = s.id.split('/').pop()!.replace(/^\w+\./, ''), lines = [...on, ...mem.filter((q) => (q.role === 'beam' || q.role === 'rafter') && q.objId === o.id && !on.includes(q))].flatMap((q) => (of.get(q.id) ?? []).map((e) => ({ e: e.id, girt: q.role === 'girt', a: at(q, e.x0), b: at(q, e.x1) }))), ts = patches(s).map((c) => wallStrips(c, patchLines(c, lines, !!s.bare))), strips = ts.flatMap((t) => t.strips.map((x) => ({ ...x, k: t.k })));
@@ -282,12 +282,12 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
   const used = new Set([...elements, ...links].flatMap((e) => [find(e.i), find(e.j)]));
   const roof = new Set(elements.filter((e) => e.role === 'purlin').flatMap((e) => [find(e.i), find(e.j)])), tied = [...new Set(elements.filter((e) => e.role === 'line' && (roof.has(find(e.i)) || roof.has(find(e.j)))).map((e) => e.member))];
   const M: Omit<AnalysisModel, 'inputKey'> = {
-    format: 'k27-model/5', units: { length: 'mm', force: 'N' }, modelKey: m.analysisKey, loadsKey: loadsKey(p), combos: plan(D.actions, D.factors, shapes, noWind, bases.length > 0, elements.some((e) => e.role === 'line'), areas.some((a) => a.kind === 'floor' && a.q) ? D.floor.psi : undefined), actions: D.actions, factors: D.factors,
+    format: 'k27-model/5', units: { length: 'mm', force: 'N' }, modelKey: m.analysisKey, loadsKey: loadsKey(p), combos: plan(D.actions, D.factors, shapes, noWind, bases.length > 0, elements.some((e) => e.role === 'line'), areas.some((a) => a.kind === 'floor' && a.q) ? FB.psi : undefined), actions: D.actions, factors: D.factors,
     ...(D.ties && tied.length ? { tied } : {}),
     nodes: Object.fromEntries([...nodes].filter(([k]) => used.has(k)).map(([k, q]) => [k, v3(q)])), sections,
     elements: elements.map((e) => ({ ...e, i: find(e.i), j: find(e.j) })), links: links.map((l) => ({ ...l, i: find(l.i), j: find(l.j) })), supports: supports.map((s) => ({ ...s, node: find(s.node) })), bases: bases.map((x) => ({ ...x, node: find(x.node) })),
     ends: ends.map(({ end, ...e }) => { if (e.link) return e; const l = of.get(e.member)!; return { ...e, element: (end === 'a' ? l[0]! : l[l.length - 1]!).id }; }),
-    track: mem.map((q) => q.id), spans: spansOf(mem, m.joints.values(), of, held, at), stays: staysOf(mem, m.joints.values(), of, seats, struts, (id) => F.get(id)!.ex).map((s) => ({ ...s, pts: s.pts.map((q) => ({ ...q, node: find(q.node) })), ends: s.ends.map(find) as [string, string] })), stubs: stubs.map((s) => ({ ...s, node: find(s.node) })), areas, shapes, noWind, columns, ...(areas.some((a) => a.kind === 'floor') ? { floors: { psi: D.floor.psi } } : {}),
+    track: mem.map((q) => q.id), spans: spansOf(mem, m.joints.values(), of, held, at), stays: staysOf(mem, m.joints.values(), of, seats, struts, (id) => F.get(id)!.ex).map((s) => ({ ...s, pts: s.pts.map((q) => ({ ...q, node: find(q.node) })), ends: s.ends.map(find) as [string, string] })), stubs: stubs.map((s) => ({ ...s, node: find(s.node) })), areas, shapes, noWind, columns, ...(areas.some((a) => a.kind === 'floor') ? { floors: { psi: FB.psi } } : {}),
   };
   return {
     model: { ...M, inputKey: inputKey(M) }, problems: [...new Set(problems)], stops, notes: [...new Set(notes)],
