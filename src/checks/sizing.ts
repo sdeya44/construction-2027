@@ -125,7 +125,13 @@ export function fit(p: Project, m: Model, l: Suggestion[], build: (q: Project) =
     });
     if (JSON.stringify(step) === JSON.stringify(now)) break; now = step;
   }
-  return now.some((x) => x.to) && [...trouble(build({ ...applySizes(p, now), forces: null }))].some((id) => !was.has(id)) ? now.map((x) => (x.to ? { ...x, to: null, toUtil: x.util, toState: x.state, kg: 0, note: 'ההצעה פוגעת במחברים' } : x)) : now;
+  // מוותרים רק על ההצעות שנוגעות בצומת הבעייתי. הצעה אחת שאינה מתאימה אינה מבטלת את השאר
+  while (now.some((x) => x.to)) {
+    const q = build({ ...applySizes(p, now), forces: null }), bad = [...trouble(q)].filter((id) => !was.has(id)); if (!bad.length) break;
+    const hit = new Set(bad.flatMap((id) => { const s = q.joints.get(id)?.site; return s ? [s.sec.id, s.main?.id, s.sec2?.id] : []; })), near = now.some((x) => x.to && x.members.some((i) => hit.has(i)));
+    now = now.map((x) => (x.to && (!near || x.members.some((i) => hit.has(i))) ? { ...x, to: null, toUtil: x.util, toState: x.state, kg: 0, note: 'ההצעה פוגעת במחברים' } : x));
+  }
+  return now;
 }
 /** מחיל הצעות על הפרויקט */
 export function applySizes(p: Project, l: Suggestion[]): Project {
