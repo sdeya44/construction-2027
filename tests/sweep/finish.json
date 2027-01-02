@@ -34,25 +34,84 @@
    "open": 4
   }
  },
- "גובה 8 מ'": {
-  "ok": false,
-  "why": "",
-  "runs": 2,
-  "members": {
-   "עמוד": "IPE550 > IPE600",
-   "קורת גג": "IPE450 > IPE550",
-   "עמוד חזית": "HEA200 > HEA260",
-   "זוויתן התלייה והקשירה": "L60x6 > L60x8"
+ "גובה 8 מ'": [
+  {
+   "ok": false,
+   "why": "",
+   "runs": 2,
+   "members": {
+    "עמוד": "IPE550 > IPE600",
+    "קורת גג": "IPE450 > IPE550",
+    "עמוד חזית": "HEA200 > HEA260",
+    "זוויתן התלייה והקשירה": "L60x6 > L60x8"
+   },
+   "joints": 40,
+   "frame": [],
+   "left": {
+    "members": 10,
+    "service": 0,
+    "joints": 8,
+    "open": 0
+   },
+   "plans": {
+    "מרווח פטות גג": "1500 > 1400",
+    "מרווח פטות קיר": "1500 > 1150",
+    "יסוד: אורך": "1000 > 1200",
+    "יסוד: רוחב": "1000 > 1200"
+   }
   },
-  "joints": 40,
-  "frame": [],
-  "left": {
-   "members": 10,
-   "service": 0,
-   "joints": 8,
-   "open": 0
+  {
+   "ok": false,
+   "why": "",
+   "runs": 1,
+   "members": {},
+   "joints": 35,
+   "frame": [],
+   "left": {
+    "members": 8,
+    "service": 0,
+    "joints": 1,
+    "open": 64
+   },
+   "plans": {
+    "מרווח פטות קיר": "1150 > 800",
+    "כלונס: עומק התחתית": "9000 > 10000"
+   }
+  },
+  {
+   "ok": false,
+   "why": "",
+   "runs": 1,
+   "members": {},
+   "joints": 32,
+   "frame": [],
+   "left": {
+    "members": 0,
+    "service": 0,
+    "joints": 3,
+    "open": 190
+   },
+   "plans": {
+    "כלונס: קוטר": "700 > 800",
+    "כלונס: מספר מוטות": "10 > 14"
+   }
+  },
+  {
+   "ok": true,
+   "why": "",
+   "runs": 0,
+   "members": {},
+   "joints": 0,
+   "frame": [],
+   "left": {
+    "members": 0,
+    "service": 0,
+    "joints": 0,
+    "open": 190
+   },
+   "plans": {}
   }
- },
+ ],
  "בלי תמיכה לאגף ובלי קווי קשירה": {
   "ok": false,
   "why": "",
@@ -214,22 +273,59 @@
    "open": 0
   }
  },
- "שיפוע 20%": {
-  "ok": false,
-  "why": "",
-  "runs": 2,
-  "members": {
-   "עמוד חזית": "HEA200 > HEA220"
+ "שיפוע 20%": [
+  {
+   "ok": false,
+   "why": "",
+   "runs": 2,
+   "members": {
+    "עמוד חזית": "HEA200 > HEA220"
+   },
+   "joints": 42,
+   "frame": [],
+   "left": {
+    "members": 4,
+    "service": 0,
+    "joints": 0,
+    "open": 0
+   },
+   "plans": {
+    "מרווח פטות קיר": "1500 > 1350"
+   }
   },
-  "joints": 42,
-  "frame": [],
-  "left": {
-   "members": 4,
-   "service": 0,
-   "joints": 0,
-   "open": 0
+  {
+   "ok": false,
+   "why": "",
+   "runs": 1,
+   "members": {},
+   "joints": 32,
+   "frame": [],
+   "left": {
+    "members": 4,
+    "service": 0,
+    "joints": 0,
+    "open": 0
+   },
+   "plans": {
+    "מרווח פטות קיר": "1350 > 1200"
+   }
+  },
+  {
+   "ok": true,
+   "why": "",
+   "runs": 1,
+   "members": {},
+   "joints": 40,
+   "frame": [],
+   "left": {
+    "members": 0,
+    "service": 0,
+    "joints": 0,
+    "open": 16
+   },
+   "plans": {}
   }
- },
+ ],
  "שני מפתחים של 6": {
   "ok": true,
   "why": "",

@@ -1,9 +1,11 @@
 import type { Model } from '../connect/engine';
+import { endPoint } from '../connect/site';
+import { add, dot, scale, sub, type Vec3 } from '../core/vec';
 import { collapsed } from '../connect/forces';
 import { isStudio } from '../connect/studio';
 import type { ConnChoice, Project } from '../model/types';
 import { generatorOf } from '../structures';
-import { applySizes, DRIFT, trouble, type Suggestion } from './sizing';
+import { applySizes, DRIFT, touched, trouble, type Suggestion } from './sizing';
 
 /*
  * השלמת התכן: אנליזה, הגדלת אלמנטים, חיזוק מחברים, ואנליזה חוזרת כשהקשיחות השתנתה, עד שכל מה שנבדק עומד.
@@ -90,13 +92,19 @@ export async function finish(e: Env, o: Options): Promise<Outcome> {
     e.say('joints', runs, `מחזק ${ids.length} מחברים`); const r = await e.joints(ids); if (!r || e.stopped()) return end(halt); ids.forEach((id) => { if (!r.joints[id]) hopeless.add(id); }); if (!Object.keys(r.joints).length) continue;
     const was = trouble(m), old = new Map(Object.keys(r.joints).map((id) => [id, p.joints[id]])); if (!(await e.put((q) => ({ ...q, joints: { ...q.joints, ...r.joints }, ...(r.details && Object.keys(r.details).length ? { details: { ...q.details, ...r.details } } : {}) })))) return end(moved);
     // כל פרט נבדק לבדו. שני פרטים שגדלו זה ליד זה עלולים להיפגש, ואז הם חוזרים למה שהיו
-    const next = e.now().m, bad = [...trouble(next)].filter((id) => !was.has(id)), near = new Set(bad.flatMap((id) => { const s = next.joints.get(id)?.site; return s ? [s.sec.id, s.main?.id, s.sec2?.id] : []; }));
-    const undo = bad.length ? [...old.keys()].filter((id) => bad.includes(id)) : [], off = bad.length && !undo.length ? [...old.keys()].filter((id) => { const s = next.joints.get(id)?.site; return s && [s.sec.id, s.main?.id, s.sec2?.id].some((x) => x && near.has(x)); }) : undo;
+    const next = e.now().m, bad = [...trouble(next)].filter((id) => !was.has(id)), near = new Set(bad.flatMap((id) => touched(next, id))), ends = new Set(bad.flatMap((id) => culprit(next, id, [...old.keys()])));
+    const undo = bad.length ? [...old.keys()].filter((id) => bad.includes(id) || ends.has(id)) : [], off = bad.length && !undo.length ? [...old.keys()].filter((id) => { const s = next.joints.get(id)?.site; return s && [s.sec.id, s.main?.id, s.sec2?.id].some((x) => x && near.has(x)); }) : undo;
     if (off.length) { if (!(await e.put((q) => ({ ...q, joints: restore(q.joints, off, old) })))) return end(moved); off.forEach((id) => hopeless.add(id)); }
     for (const [id, c] of old) if (!off.includes(id) && !mine.has(id)) mine.set(id, c);
   }
   return end('יותר מדי שינויים ברצף');
 }
+/** שני אלמנטים שנפגשו אחרי חיזוק: מבין המחברים שהשתנו, זה שקצה האלמנט שלו הקרוב ביותר לאלמנט השני */
+export function culprit(m: Pick<Model, 'joints' | 'byId'>, key: string, ids: string[]): string[] {
+  const [a, b] = key.split('|'); if (!a || !b) return [];
+  const l = ids.flatMap((id) => { const s = m.joints.get(id)?.site; if (!s || (s.sec.id !== a && s.sec.id !== b)) return []; const o = m.byId.get(s.sec.id === a ? b : a); return o ? [{ id, d: away(endPoint(s.sec, s.end), o.start, o.end) }] : []; }).sort((x, y) => x.d - y.d); return l.slice(0, 1).map((x) => x.id);
+}
+function away(p: Vec3, a: Vec3, b: Vec3): number { const d = sub(b, a), k = Math.min(1, Math.max(0, dot(sub(p, a), d) / (dot(d, d) || 1))), v = sub(p, add(a, scale(d, k))); return Math.sqrt(dot(v, v)); }
 function restore(j: Project['joints'], ids: string[], was: Map<string, ConnChoice | undefined>): Project['joints'] {
   const o = { ...j }; for (const id of ids) { const c = was.get(id); if (c) o[id] = c; else delete o[id]; } return o;
 }

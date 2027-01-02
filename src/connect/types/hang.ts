@@ -3,7 +3,7 @@ import * as C from '../../checks/ec3';
 import { Report } from '../../checks/report';
 import type { Sec } from '../../profiles/sec';
 import { rect } from '../builder';
-import { bolt, edge, edgeFor, holeD, HW, P, thick, throat, type ConnType } from '../conntype';
+import { bolt, edge, edgeFor, holeD, HW, P, pitch, pitchFor, rows, thick, throat, type ConnType } from '../conntype';
 import { endPoint, view, type Site } from '../site';
 import { base, boltD, boltRows, common, force, trim } from './fly';
 
@@ -11,14 +11,24 @@ import { base, boltD, boltRows, common, force, trim } from './fly';
 export function flangeAt(S: Sec, side: 1 | -1): [number, number] { const u = S.p.outline.outer.filter((q) => Math.abs(q.v - (side * S.h) / 2) < 0.6).map((q) => q.u); return [Math.min(...u), Math.max(...u)]; }
 /** הבורג ביחס לאגף הפטה: v מרחק גב הזוויתן מפני האגף, e מרחק לשפת האגף */
 function onFlange(s: Site) {
-  const q = common(s), r = sub(q.back, q.m.m.start), v = dot(r, q.m.f.v), side = v < 0 ? -1 : 1, [a, b] = flangeAt(q.m.s, side), u = dot(r, q.m.f.u); return { ...q, gap: Math.abs(v) - q.m.s.h / 2, e: Math.min(u - a, b - u), /** לשפה החופשית. בפרופיל Z הצד השני הוא גוף הפטה, ואין שם שפה */ free: q.m.s.p.family === 'Z' ? (Math.abs(a) > Math.abs(b) ? u - a : b - u) : Math.min(u - a, b - u), out: dot(q.n, scale(q.m.f.v, side)) };
+  const q = common(s), r = sub(q.back, q.m.m.start), v = dot(r, q.m.f.v), side = v < 0 ? -1 : 1, [a, b] = flangeAt(q.m.s, side), u = dot(r, q.m.f.u); return { ...q, u, v: side as 1 | -1, gap: Math.abs(v) - q.m.s.h / 2, e: Math.min(u - a, b - u), /** לשפה החופשית. בפרופיל Z הצד השני הוא גוף הפטה, ואין שם שפה */ free: q.m.s.p.family === 'Z' ? (Math.abs(a) > Math.abs(b) ? u - a : b - u) : Math.min(u - a, b - u), out: dot(q.n, scale(q.m.f.v, side)) };
 }
 /**
- * מוט תלייה: זוויתן שרגלו צמודה לאגף הפנימי של פטה, ובורג אחד. אותו פרט למוט האנכי ולאלכסון.
+ * הבורג השני, על ציר הזוויתן, לצד שבו נשאר לו יותר מקום על האגף. s: המרחק מהבורג הראשון, וחיובי אל תוך הזוויתן. כשהוא שלילי הזוויתן מתארך.
+ * e: המרחק לקצה האגף הקרוב. free: לשפה החופשית
+ */
+function second(q: ReturnType<typeof onFlange>, p: number) {
+  const [a, b] = flangeAt(q.m.s, q.v), at = (s: number) => { const u = q.u + s * dot(q.D, q.m.f.u), z = q.m.s.p.family === 'Z'; return { s, e: Math.min(u - a, b - u), free: z ? (Math.abs(a) > Math.abs(b) ? u - a : b - u) : Math.min(u - a, b - u) }; }, l = [at(p), at(-p)];
+  return l[0]!.e > l[1]!.e ? l[0]! : l[1]!;
+}
+/** פרט שנשמר לפני שהיה בורג שני: בורג אחד */
+const two = (p: P) => p.v.rows === 2;
+/**
+ * מוט תלייה: זוויתן שרגלו צמודה לאגף הפנימי של פטה, ובורג אחד או שניים לאורכו. אותו פרט למוט האנכי ולאלכסון.
  */
 export const hangBolt: ConnType = {
-  key: 'hangBolt', carries: 'TC', name: 'בורג לאגף הפטה', desc: 'רגל הזוויתן צמודה לאגף הפנימי של הפטה, ובורג אחד דרך שניהם.', families: ['hang'], params: [bolt, edge],
-  defaults: (s) => { const d = boltD(common(s).S); return { d, e: edgeFor(d) }; },
+  key: 'hangBolt', carries: 'TC', name: 'בורג לאגף הפטה', desc: 'רגל הזוויתן צמודה לאגף הפנימי של הפטה, ובורג אחד או שניים דרך שניהם.', families: ['hang'], params: [bolt, edge, { ...rows(1, 2), label: 'ברגים לאורך הזוויתן' }, pitch],
+  defaults: (s) => { const d = boltD(common(s).S); return { d, e: edgeFor(d), rows: 1, p: pitchFor(d) }; },
   fits(s) {
     const no = base(s); if (no) return no; const q = onFlange(s), d = boltD(q.S);
     if (!q.m.s.cold) return 'מיועד לפטה מפרופיל C או Z';
@@ -26,11 +36,23 @@ export const hangBolt: ConnType = {
     if (Math.abs(q.gap) > 0.6) return `רווח של ${q.gap.toFixed(1)} מ"מ בין הזוויתן לאגף הפטה`;
     return q.e < Math.max(1.5 * holeD(d), HW[d]!.D / 2 + q.m.s.tw) ? 'אגף הפטה צר מדי לבורג' : null;
   },
-  build(b, p) { const q = common(b.site), d = p.n('d'), t = q.m.s.tw; b.bolt('B1', add(q.back, scale(q.n, q.S.tw)), scale(q.n, -1), d, q.S.tw + t, [q.a.m.id, q.m.m.id]); trim(b, q, p.n('e')); },
+  build(b, p) {
+    const q = onFlange(b.site), d = p.n('d'), t = q.m.s.tw, x = two(p) ? second(q, p.n('p')) : null, put = (k: string, s: number) => b.bolt(k, add(add(q.back, scale(q.D, s)), scale(q.n, q.S.tw)), scale(q.n, -1), d, q.S.tw + t, [q.a.m.id, q.m.m.id]);
+    put('B1', 0); if (x) { if (x.e < Math.max(1.5 * holeD(d), HW[d]!.D / 2 + t)) throw new Error('אין מקום לבורג שני על אגף הפטה'); put('B2', x.s); } trim(b, q, p.n('e') + Math.max(0, -(x?.s ?? 0)));
+  },
   check(c) {
-    const r = new Report(), F = force(c, r); if (!F) return r.done(); const q = onFlange(c.site);
-    boltRows(r, c, q.S, F.N, F.T, { t: q.m.s.tw, fu: C.steel(q.m.m.material || c.steel, q.m.s.tw).fu, e: q.free, thin: q.m.s.tw <= 3, name: 'אגף הפטה' });
-    return r.open('פיתול הפטה: המשקל של החיפוי פועל באגף החיצוני, והתלייה באגף הפנימי').done();
+    const r = new Report(), F = force(c, r); if (!F) return r.done(); const q = onFlange(c.site), d = c.p.n('d'), t = q.m.s.tw, fu = C.steel(q.m.m.material || c.steel, t).fu, thin = t <= 3, twist = 'פיתול הפטה: המשקל של החיפוי פועל באגף החיצוני, והתלייה באגף הפנימי';
+    if (!two(c.p)) { boltRows(r, c, q.S, F.N, F.T, { t, fu, e: q.free, thin, name: 'אגף הפטה' }); return r.open(twist).done(); }
+    const p = c.p.n('p'), e = c.p.n('e'), d0 = holeD(d), x = second(q, p), ms = C.steel(c.steel, q.S.tw), fv = C.Fv(d, c.grade), g = q.S.h / 2, fl = (m: number) => (thin ? C.FbThin(d, t, fu, m) : C.Fb(d, c.grade, t, fu, m, p, m, null));
+    const sum = (l: number[]) => (l.every((b) => b <= fv) ? l.reduce((a, b) => a + b, 0) : l.length * Math.min(...l));
+    r.add('גזירת הברגים', F.N, 2 * fv, 'EN 1993-1-8 טבלה 3.4');
+    r.add('לחץ דופן בזוויתן', F.N, sum([C.Fb(d, c.grade, q.S.tw, ms.fu, e, null, g, null), C.Fb(d, c.grade, q.S.tw, ms.fu, null, p, g, null)]), 'EN 1993-1-8 טבלה 3.4, 3.7');
+    r.add('לחץ דופן באגף הפטה', F.N, sum([fl(q.free), fl(x.free)]), thin ? 'EN 1993-1-3 טבלה 8.4, EN 1993-1-8 3.7' : 'EN 1993-1-8 טבלה 3.4, 3.7', 'kN', `מרחק לשפה ${q.free.toFixed(0)} ו-${x.free.toFixed(0)} מ"מ${thin ? `. לפי fu=${fu}; יש לאמת מול תעודת הפטה` : ''}`);
+    if (F.T) {
+      r.add('זוויתן מחובר ברגל אחת, חתך נטו', F.T, C.angleNet(2, q.S.p.props.area - d0 * q.S.tw, q.S.tw, d0, g, p, ms.fu), 'EN 1993-1-8 3.10.3');
+      r.add('קריעת בלוק בזוויתן', F.T, C.blockTearing(q.S.tw * (g - d0 / 2), q.S.tw * (e + p - 1.5 * d0), ms, true), 'EN 1993-1-8 3.10.2');
+    }
+    return r.open(twist, 'חתך נטו של הפטה עם שני קדחים באגף').done();
   },
 };
 

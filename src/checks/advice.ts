@@ -55,6 +55,19 @@ export function* footing(p: Project, m: Model): Generator<number, Plan | null> {
   }
   return null;
 }
+/** אלכסוני קשירה שצריכים שני ברגים, והזוויתן הארוך יותר פוגע בקורה: ההרחקה הקטנה ביותר שבה כולם נבנים */
+export function* tips(p: Project, m: Model): Generator<number, Plan | null> {
+  const weak = weakJoints(m).filter((id) => m.joints.get(id)?.type?.key === 'hangBolt'), was = trouble(m), rows: Plan['rows'] = [], set = new Map<string, number>(); if (!weak.length || !m.forcesValid) return null;
+  const g = strengthenMany(p, m, weak); let r = g.next(), n = 0; while (!r.done) { yield n++; r = g.next(); } const got = r.value as Project['joints'];
+  for (const o of p.objects) {
+    const d = generatorOf(o.gen).params.find((x) => x.key === 'hangTip'), ids = weak.filter((id) => got[id] && m.joints.get(id)!.site.sec.id.startsWith(`${o.id}/`)); if (!d || !ids.length) continue; const now = Number(o.params.hangTip ?? d.def);
+    for (let s = now + 10; s <= d.max!; s += 10) {
+      yield n++; const q = derive({ ...p, forces: null, joints: { ...p.joints, ...Object.fromEntries(ids.map((id) => [id, got[id]!])) }, objects: p.objects.map((x) => (x.id === o.id ? { ...x, params: { ...x.params, hangTip: s } } : x)) });
+      if ([...trouble(q)].some((id) => !was.has(id))) continue; set.set(o.id, s); rows.push({ label: p.objects.length > 1 ? `${d.label}, ${o.name}` : d.label, from: `${now}`, to: `${s}` }); break;
+    }
+  }
+  return set.size ? { id: 'tip', title: 'הרחקת אלכסוני הקשירה מהקורה', why: 'באלכסונים העמוסים נדרשים שני ברגים, והזוויתן הארוך יותר פוגע בקורה או בזוויתן שלידו.', rows, apply: (x) => ({ ...x, objects: x.objects.map((o) => (set.has(o.id) ? { ...o, params: { ...o.params, hangTip: set.get(o.id)! } } : o)) }) } : null;
+}
 /** כל ההצעות למצב שבו ההשלמה נעצרה. בלי תמיכות אין טעם בהצעות האחרות: הכוחות ישתנו */
 /** הפרויקט שממנו ממשיכים אחרי אישור. תמיכות: מהפרופילים שלפני ההשלמה. מרווח אחר: הפטות מתחלפות, ולכן המחברים שחוזקו חוזרים למה שהיו ויחוזקו שוב */
 export function accept(l: Plan[], before: Project, now: Project, at: string, by: string): Project {
@@ -62,5 +75,5 @@ export function accept(l: Plan[], before: Project, now: Project, at: string, by:
 }
 export function* plans(p: Project, m: Model, r: Outcome): Generator<number, Plan[]> {
   const stay = adviceOf(p, r.left); if (stay.length) return stay.map((a) => ({ id: `stay.${a.obj}`, title: 'החזרת תמיכות שבוטלו', why: 'בלעדיהן ייתכן שאין פרופיל שעומד.', rows: a.labels.map((label) => ({ label, from: 'ללא', to: 'כן' })), apply: (x) => ({ ...x, objects: x.objects.map((o) => (o.id === a.obj ? { ...o, params: { ...o.params, ...a.set } } : o)) }) }));
-  if (r.why || r.frame.length) return []; const out: Plan[] = [], s = r.short.length ? spacing(p, m, r.short) : null; if (s) out.push(s); yield 0; const f = yield* footing(p, m); if (f) out.push(f); return out;
+  if (r.why || r.frame.length) return []; const out: Plan[] = [], s = r.short.length ? spacing(p, m, r.short) : null; if (s) out.push(s); yield 0; const f = yield* footing(p, m); if (f) out.push(f); const t = yield* tips(p, m); if (t) out.push(t); return out;
 }

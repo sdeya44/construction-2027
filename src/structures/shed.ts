@@ -45,6 +45,7 @@ export const shed: Generator = {
     { key: 'hang', label: 'מוטות תלייה לפטות הקיר', kind: 'bool', def: true, old: false, group: 'ייצוב', hint: 'זוויתן באמצע כל מרווח, מפטה לפטה, ובמרווח העליון שני אלכסונים אל העמודים. בחזית המוט נתלה על קורת הגג. דורש פטות C או Z', when: (p) => p.girts !== false && cold(p.girt ?? 'C200') },
     { key: 'lines', label: 'קווי קשירה לאגף החופשי של הפטות, בכל מרווח', kind: 'int', def: 2, old: 0, min: 0, max: 2, group: 'ייצוב', hint: 'זוויתנים מפטה לפטה על האגף הפנימי, בגג ובקיר, עם אלכסון עיגון לכל כיוון. מונעים מהאגף שהחיפוי אינו מחזיק לקרוס לצד. 0: בלי, ובקיר נשאר מוט תלייה אחד' },
     { key: 'hangP', label: 'זוויתן התלייה והקשירה', kind: 'profile', def: 'L60x6', families: ['L'], group: 'ייצוב', when: (p) => p.hang === true || Number(p.lines) > 0 },
+    { key: 'hangTip', label: 'מרחק בורג האלכסון מהקורה או מהעמוד', kind: 'mm', def: 50, min: 50, max: 150, group: 'ייצוב', hint: 'לאורך הפטה. אותה תוספת ניתנת גם בקצה השני של האלכסון, מול הזוויתן האנכי. שני ברגים באלכסון עמוס דורשים יותר מקום', when: (p) => p.hang === true || Number(p.lines) > 0 },
   ],
   build(b, p) {
     const span = p.num('span'), n = p.num('nspan'), ys = cum(p.spans('bays')), fk = p.keys('bays'), Hh = p.num('height'), sl = p.num('slope') / 100;
@@ -135,7 +136,7 @@ export const shed: Generator = {
         else{b.el(K,'beam',prof,v3(x,ys[a]!,z),v3(x,ys[c]!,z));if(ys[c]!-ys[a]!>b.stock)b.problem('SHED_STOCK','קורה נושאת '+K+' ארוכה מחומר הגלם: נדרש פרט המשך');}
       }a=c;}
     });
-    const sh = sec(p.str('hangP')), NL = p.num('lines');
+    const sh = sec(p.str('hangP')), NL = p.num('lines'), TIP = p.num('hangTip'), /** אותה תוספת גם בקצה השני, מול הזוויתן האנכי */ MORE = TIP - 50;
     /**
      * קווי זוויתנים על האגף הפנימי של פטות, במרווח אחד. l: אורך המרווח. zs: הפטות לפי הסדר. at: הנקודה על ציר הפטה. half: חצי רוחב הנושא בכל צד.
      * roof: בחזית, תחתית קורת הגג. busy: פטות שמוט תמיכה תופס בהן את המקום ליד הנושא.
@@ -149,7 +150,7 @@ export const shed: Generator = {
       const ridge = !!roof && roof(l / 2) > roof(l / 2 - 300) + 1 && roof(l / 2) > roof(l / 2 + 300) + 1;
       /** קו אחד. name: סיומת למזהה, כדי ששמות הקו היחיד לא ישתנו. sides: לאיזה נושא פונים האלכסונים */
       const line = (c0: number, name: string, sides: (0 | 1)[]) => {
-        const gap = roof ? roof(c0) - 45 - zs[top]! : 0, tip = (k: 0 | 1, i: number) => { const d = busy(i) ? 620 + Math.max(0, sf.h - 60) * 8 : 50; return k ? l - half[1] - d : half[0] + d; }, off = (k: 0 | 1, d: number) => c0 + (k ? d : -d);
+        const gap = roof ? roof(c0) - 45 - zs[top]! : 0, tip = (k: 0 | 1, i: number) => { const d = busy(i) ? 620 + Math.max(0, sf.h - 60) * 8 : TIP; return k ? l - half[1] - d : half[0] + d; }, off = (k: 0 | 1, d: number) => c0 + (k ? d : -d);
         zs.slice(1, roof && gap <= 160 ? -1 : undefined).forEach((z, k) => { const s = c0 + (k % 2 ? 30 : -30); put(`${key}${name}.${zk[k]!}`, pt(s, zs[k]!), pt(s, z)); });
         // בחזית: עד קורת הגג. אלכסון שם היה פועל כקשירה כשהמסגרת זזה לצד. פטה שצמודה לקורה אינה נתלית
         if (roof) { const c = c0 + (top % 2 ? 30 : -30); put(`${key}${name}.T`, pt(c, gap > 160 ? zs[top]! : zs[top - 1]!), add(at(c, roof(c) - 45), scale(n, (Q.h + sh.b) / 2))); return; }
@@ -159,14 +160,14 @@ export const shed: Generator = {
         let up = 1; while (up < top && zs[up]! - zs[0]! < 0.15 * l) up++; const flat = !!NL && up > low && up < hi && zs[hi]! - zs[up]! >= 0.3 * Math.min(c0, l - c0); if (flat) low = up;
         for (const k of sides) {
           // פטה שהאלכסון מדלג עליה ויש בה מוט תמיכה: הקצה זז מהנושא עד שהאלכסון עובר מחוץ למוט
-          const e = tip(k, hi), rest = (s: number) => (k ? l - half[1] - s : s - half[0]), A = rest(off(k, 110)); let d = rest(e);
+          const e = tip(k, hi), rest = (s: number) => (k ? l - half[1] - s : s - half[0]), A = rest(off(k, 110 + MORE)); let d = rest(e);
           for (let j = low + 1; j < hi; j++) if (stay(j)) { const t = Math.min(1, (zs[j]! + sf.h - zs[low]!) / (zs[hi]! - zs[low]!)); d = Math.max(d, A - (A - reach) / t); }
-          put(`${key}${name}.D${'AB'[k]!}`, pt(off(k, 110), zs[low]!), pt(k ? l - half[1] - d : half[0] + d, zs[hi]!));
+          put(`${key}${name}.D${'AB'[k]!}`, pt(off(k, 110 + MORE), zs[low]!), pt(k ? l - half[1] - d : half[0] + d, zs[hi]!));
         }
         // לכיוון השני: עד הפטה הראשונה
         if (NL) { for (const k of sides) {
           // מוט תמיכה בפטה הראשונה: אלכסון משופע מספיק עובר מעליו. אלכסון שטוח מתחיל מעבר לו
-          const from = off(k, flat ? 320 : up === low ? 200 : 110), side = half[k]!, d0 = k ? l - side - tip(k, 0) : tip(k, 0) - side, A = k ? l - side - from : from - side, over = stay(0) && !busy(0) && ((250 - d0) / (A - d0)) * (zs[up]! - zs[0]!) < 75 + sf.h / 2 + 0.65 * sh.b, d = over ? reach : d0;
+          const from = off(k, (flat ? 320 : up === low ? 200 : 110) + MORE), side = half[k]!, d0 = k ? l - side - tip(k, 0) : tip(k, 0) - side, A = k ? l - side - from : from - side, over = stay(0) && !busy(0) && ((250 - d0) / (A - d0)) * (zs[up]! - zs[0]!) < 75 + sf.h / 2 + 0.65 * sh.b, d = over ? reach : d0;
           put(`${key}${name}.D${'CD'[k]!}`, pt(from, zs[up]!), pt(k ? l - side - d : side + d, zs[0]!));
         } }
       };
