@@ -17,7 +17,7 @@ type Flow = Partial<Record<Workspace, StepState>>;
 interface Group { t: string; big: ([string, RibbonGlyph, string] | { menu: Menu; icon: RibbonGlyph; name: string })[]; small?: [string, CadGlyph, string][]; zones?: true }
 const RIBBON: Record<Workspace, Group[]> = {
   model: [
-    { t: 'בנייה', big: [['build', 'build', 'הקמה'], ['gallery', 'structure', 'מבנה'], { menu: 'add', icon: 'element', name: 'אלמנט' }, { menu: 'profile', icon: 'profile', name: 'פרופיל' }], small: [['object', 'ruler', 'מידות']], zones: true },
+    { t: 'בנייה', big: [['build', 'build', 'הקמה'], { menu: 'add', icon: 'element', name: 'אלמנט' }, { menu: 'profile', icon: 'profile', name: 'פרופיל' }], small: [['object', 'ruler', 'מידות']], zones: true },
     { t: 'חיבורים', big: [{ menu: 'joint', icon: 'joint', name: 'חיבור' }, ['mark', 'mark', 'חיזוקים']] },
     { t: 'עריכה', big: [['pointer', 'pointer', 'בחירה']], small: [['move', 'move', 'הזזה'], ['copy', 'copy', 'העתקה'], ['like-same', 'list', 'זהים'], ['delete', 'trash', 'מחיקה']] },
     { t: 'כלים', big: [['measure', 'measure', 'מדידה']], small: [['solo', 'eye', 'לבד'], ['unsolo', 'refresh', 'הכול']] },

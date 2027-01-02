@@ -21,6 +21,7 @@
 .rows21{padding:4px}
 .fly21 .row21{width:100%;display:flex;align-items:center;gap:12px;text-align:start;border-color:transparent;min-height:54px;padding:4px 8px}
 .row21 b{font-weight:600}.add21 .row21 .art21{width:44px}
+.row21 .ready21{display:grid;place-items:center;mix-blend-mode:normal;--steel:#2f4d63;--steel-f:#dfe9f0;--steel-m:#a9bdca;--hot:#e2912b;--go:var(--accent)}
 .fly21.out21{width:min(420px,95vw)}.out21 .row21{margin:4px;width:calc(100% - 8px)}.out21 .row21 .art21{width:112px}.row21 em{font-style:normal;color:var(--mut);margin-inline-start:auto;font-size:12.5px;border:1px solid var(--line2);border-radius:3px;padding:0 6px}
 
 /* פרופיל: משפחות, מידה וציור */

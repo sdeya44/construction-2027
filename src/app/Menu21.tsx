@@ -5,6 +5,7 @@ import {addStructure} from './actions'
 import {keyFor} from './shell/keys'
 import {startDraw} from './panels/ModelPanel'
 import {familyOf,profileGroups,scopedNames,sectionSizes} from './ui/profile-selection'
+import {RibbonIcon} from './shell/RibbonIcon'
 import {Cut19} from './Atelier'
 import {FAMILY_NAME} from '../connect/registry'
 import {tryProfile,type Family} from '../profiles/library'
@@ -22,7 +23,7 @@ export function Art21({name}:{name:string}){
  const [i=0,x=0,y=0,w=1,h=1]=tiles[name]??[]
  return <i aria-hidden className={'art21 pic'+src[i]} style={{aspectRatio:w+'/'+h,backgroundSize:167200/w+'% '+94100/h+'%',backgroundPosition:100*x/(1672-w)+'% '+100*y/(941-h)+'%'}}/>
 }
-const labels={add:'הוספת אלמנט',profile:'ציור לפי פרופיל',joint:'בחירת חיבור',out:'הפקת קבצים'}
+const labels={add:'הוספה למודל',profile:'ציור לפי פרופיל',joint:'בחירת חיבור',out:'הפקת קבצים'}
 export type Menu=keyof typeof labels
 // תפריט אחד פתוח לכל היותר. הכפתור והחלונית קוראים מאותו מקום
 let now:Menu|undefined;const subs=new Set<()=>void>()
@@ -32,7 +33,7 @@ export function MenuButton({menu,icon,name}:{menu:Menu;icon:ReactNode;name:strin
  const on=useMenu()===menu,{m,busy,failed}=useStore(s=>s)
  return <button type="button" className="m21trigger rbig27" data-menu={menu} aria-haspopup="dialog" aria-expanded={on} disabled={busy||!!failed||(menu==='joint'&&!m.joints.size)} title={labels[menu]} onClick={()=>open(on?undefined:menu)}>{icon}<span>{name}<i className="drop27" aria-hidden/></span></button>
 }
-const adds=[['column','עמוד','ניצב, מבסיס עד גובה'],['beam','קורה','בין שתי נקודות'],['brace','אלכסון','קשירה בין צמתים'],['purlin','פטה','נשענת על קורת הגג'],['truss','גג אגדים','מסבך שלם, לפי מידות'],['plate','פלח PL','פס פלדה, \u2066200×15\u2069']] as const
+const adds=[['column','עמוד','ניצב, מבסיס עד גובה'],['beam','קורה','בין שתי נקודות'],['brace','אלכסון','קשירה בין צמתים'],['purlin','פטה','נשענת על קורת הגג'],['truss','גג אגדים','מסבך שלם, לפי מידות'],['plate','פלח PL','פס פלדה, \u2066200×15\u2069'],['ready','מבנה מוכן','סככה, בניין, מדרגות, מעקה']] as const
 export function Menu21({show}:{show:()=>void}){
  const menu=useMenu(),ui=useStore(s=>s.ui),box=useRef<HTMLElement>(null),[at,setAt]=useState<{top:number;right:number}>()
  // החלונית נפתחת מתחת לסרגל, בקו הכפתור שלה, ונשארת בתוך המסך
@@ -58,10 +59,11 @@ export function Menu21({show}:{show:()=>void}){
  return createPortal(<section role="dialog" aria-label={labels[menu]} dir="rtl" ref={box} className={'fly21 '+menu+'21'} style={at} onKeyDown={e=>e.stopPropagation()}><header><strong>{labels[menu]}</strong><button onClick={close} aria-label="סגירת תפריט">×</button></header>
  {menu==='add'&&<div className="rows21">{adds.map(([k,name,hint])=>{const key=keyFor('draw-'+k);return <button className="row21" key={k} data-add={k} onClick={()=>run(()=>{
  setUi({mode18:undefined,tool:null,solo:null})
+ if(k==='ready'){setUi({ws:'model',dialog:'gallery'});return}
  if(k==='truss'){addStructure('truss');setTimeout(()=>viewApi.fit?.(),150)}
  else if(k==='plate'){startDraw('beam');const tool=get().ui.tool;if(tool?.k==='draw')setUi({tool:{...tool,profile:'PL200x15'}})}
  else startDraw(k)
- })}><Art21 name={k==='beam'?'IPE':k}/><span><b>{name}</b><small>{hint}</small></span>{key&&<kbd dir="ltr">{key}</kbd>}</button>})}</div>}
+ })}>{k==='ready'?<i aria-hidden className="art21 ready21"><RibbonIcon name="structure"/></i>:<Art21 name={k==='beam'?'IPE':k}/>}<span><b>{name}</b><small>{hint}</small></span>{key&&<kbd dir="ltr">{key}</kbd>}</button>})}</div>}
  {menu==='profile'&&<Profiles key={ui.sel.join()} close={close} show={show}/>}
  {menu==='joint'&&<Joints run={run}/>}
  {menu==='out'&&<Output run={run}/>}
