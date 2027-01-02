@@ -4,7 +4,7 @@ import { applyObject20 } from './actions';
 import { commit, get, setUi, toast, type Ui } from './store';
 
 /** סימון חיזוקים על המודל. group: out החוץ, all הכול, או שם של ציר. free: מידות לאלמנטים חופשיים */
-export interface Marking { tool: Mark; group: string; mirror: boolean; free: FreeSet }
+export interface Marking { tool: Mark; group: string; mirror: boolean; /** לחיצה על כל המפתח, ולא על חלק אחד */ whole?: boolean; free: FreeSet }
 /** הסימון פעיל רק בתצוגת המודל, וכשלא מציירים */
 export const marking = (u: Ui): Marking | null => (u.mark && u.ws === 'model' && !u.tool && !u.mode18 ? u.mark : null);
 
@@ -20,9 +20,10 @@ export function shownSpots(p: Project, m: Marking): Spot[] {
   const all = allSpots(p, m); if (m.group === 'all') return all;
   const l = all.filter((s) => (m.group === 'out' ? !s.inner : s.group === m.group)); return l.length ? l : all;
 }
+export const MIRROR: readonly Mark[] = ['X', 'B', 'beam', 'truss', 'knee', 'roof', 'clad'];
 /** המשבצת המקבילה בקיר החיצוני שממול */
 function facing(all: Spot[], s: Spot): Spot[] {
-  if (s.inner || !s.obj) return []; const cut = (k: string) => { const a = k.split(':'); return (/^[XY]$/.test(a[0]!) ? [a[0], a[1], a[3], a[4]] : a.slice(1)).join(':'); };
+  if (s.inner || !s.obj) return []; if (/:[LR]\d+:\d+$/.test(s.key)) { const k = s.key.replace(/([LR])(\d+:\d+)$/, (_, d: string, r: string) => (d === 'L' ? 'R' : 'L') + r); return all.filter((x) => x.obj === s.obj && x.key === k); } const cut = (k: string) => { const a = k.split(':'); return (/^[XY]$/.test(a[0]!) ? [a[0], a[1], a[3], a[4]] : a.slice(1)).join(':'); };
   return all.filter((x) => x.obj === s.obj && !x.inner && x.group !== s.group && cut(x.key) === cut(s.key));
 }
 const put = (list: Spot[], on: boolean): boolean => {
@@ -33,7 +34,8 @@ const put = (list: Spot[], on: boolean): boolean => {
 export function press(id: string) {
   const s = get(), m = marking(s.ui); if (!m) return; const all = allSpots(s.p, m), q = all.find((x) => x.id === id); if (!q) return;
   if (q.why && !q.on) { toast(`${q.name}: ${q.why}`, true); return; }
-  put([q, ...(m.mirror && ['X', 'B', 'beam', 'truss', 'knee'].includes(m.tool) ? facing(all, q).filter((x) => q.on || !x.why) : [])], !q.on);
+  const own = m.whole ? all.filter((x) => x.obj === q.obj && x.cell === q.cell && (q.on ? x.on : !x.why)) : [q];
+  put([...new Set([...own, ...(m.mirror && MIRROR.includes(m.tool) ? own.flatMap((x) => facing(all, x)).filter((x) => q.on || !x.why) : [])])], !q.on);
 }
 export const fill = (on: boolean) => { const m = marking(get().ui); if (m) put(shownSpots(get().p, m).filter((s) => s.on !== on && (!on || (!s.why && !s.other))), on); };
 /** המבנה שהגדרות הכלי שלו מוצגות */

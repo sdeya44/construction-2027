@@ -17,6 +17,7 @@ import { ieff, pairOf } from '../checks/member/builtup';
 import { shapeOf } from '../checks/member/lib';
 import { idleBars, straightBars } from '../checks/member/lines';
 import { staysOf, type Seat, type Stay } from './stays';
+import { pieces } from '../structures/cover';
 import { enclosure, type FreeWall, type Openings } from './openings';
 import { generatorOf, type Surface } from '../structures';
 
@@ -96,6 +97,17 @@ function wallStrips(s: Surface, lines: Line[]): { strips: (Line & { width: numbe
   const area = Math.abs(poly.reduce((a, q, i) => { const n = poly[(i + 1) % poly.length]!; return a + q[0] * n[1] - n[0] * q[1]; }, 0)) / 2;
   const wide = (u1 - u0) / (w1 - w0), k = got ? (area - ground * wide) / got : Infinity;
   return { strips, k, lost: Math.abs(k / wide - 1), past: u1 - u0 - (w1 - w0) };
+}
+
+/** החלקים הסגורים של קיר, כל אחד כקיר בפני עצמו */
+function patches(s: Surface): Surface[] {
+  if (!s.bare?.length) return [s]; const O = s.q[0]!, d = sub(s.q[1]!, O), X = scale(d, 1 / len(d)), uv = s.q.map((q): [number, number] => [dot(sub(q, O), X), q.z - O.z]);
+  return pieces(uv, s.bare).map((p) => { const q = p.poly.map(([x, z]) => ({ x: O.x + X.x * x, y: O.y + X.y * x, z: O.z + z })), i = q.findIndex((_, k) => { const a = p.poly[k]!, b = p.poly[(k + 1) % q.length]!; return Math.abs(a[1] - b[1]) < 1 && b[0] > a[0] + 1 && Math.abs(a[1] - p.lo) < 1; }); return { ...s, q: [...q.slice(Math.max(0, i)), ...q.slice(0, Math.max(0, i))] }; });
+}
+/** התמיכות שמאחורי החלק הזה: פטה נחתכת לקצותיו, ופטה שעל השפה נספרת */
+function patchLines(s: Surface, lines: Line[], cut: boolean): Line[] {
+  if (!cut) return lines; const O = s.q[0]!, d = sub(s.q[1]!, O), X = scale(d, 1 / len(d)), us = s.q.map((q) => dot(sub(q, O), X)), zs = s.q.map((q) => q.z), a = Math.min(...us), b = Math.max(...us), lo = Math.min(...zs), hi = Math.max(...zs);
+  return lines.filter((l) => { const u = [l.a, l.b].map((q) => dot(sub(q, O), X)), m = (u[0]! + u[1]!) / 2, z = (l.a.z + l.b.z) / 2; return m > a - 1 && m < b + 1 && (!l.girt || (z > lo - 1 && z < hi + 1)); });
 }
 
 /** מוט תמיכה שקצה אחד שלו באוויר, למשל אחרי מחיקת הפטה */
@@ -228,9 +240,10 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
     open.push({ ...base, canopy: { kind: mono ? 'mono' : 'duo', plan: [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)], phi: D.open.phi, cfr: D.open.cfr, cfm: D.open.cfm, walls: E.walls, bare: [] } });
   };
   for (const o of p.objects) {
-    const all = m.surfaces.filter((s) => s.objId === o.id && s.kind !== 'floor'), mine = all.filter((s) => p.surfaces[s.id]?.on ?? true), r = (o.rot * Math.PI) / 180, X = { x: Math.cos(r), y: Math.sin(r), z: 0 }, Y = { x: -Math.sin(r), y: Math.cos(r), z: 0 }, loc = (q: Vec3): Axis => { const d = sub(q, o.origin); return [dot(d, X), dot(d, Y), d.z]; };
+    const all = m.surfaces.filter((s) => s.objId === o.id && s.kind !== 'floor' && s.kind !== 'inner'), mine = all.filter((s) => (p.surfaces[s.id]?.on ?? true) && !s.off), r = (o.rot * Math.PI) / 180, X = { x: Math.cos(r), y: Math.sin(r), z: 0 }, Y = { x: -Math.sin(r), y: Math.cos(r), z: 0 }, loc = (q: Vec3): Axis => { const d = sub(q, o.origin); return [dot(d, X), dot(d, Y), d.z]; };
     dirs.set(o.id, { ax: v3(X), ay: v3(Y) });
     if (m.surfaces.some((s) => s.objId === o.id && s.kind === 'floor')) problems.push(`${o.name}: עומס על רצפות עדיין אינו מחושב`);
+    if (m.surfaces.some((s) => s.objId === o.id && s.kind === 'inner')) notes.push(`${o.name}: לקירות הפנימיים יש משקל עצמי של השלד בלבד. לחץ רוח פנימי עליהם אינו מחושב`);
     if (all.length) wind(o, all, loc, v3(X), v3(Y));
     for (const s of mine) {
       const P = s.q, up = ((w: Vec3) => scale(w, 1 / Math.max(1e-9, len(w))))(sub({ x: 0, y: 0, z: 1 }, scale(s.n, s.n.z))), co = (a: Vec3) => dot(sub(a, P[0]!), up), lo = Math.min(...P.map(co)), hi = Math.max(...P.map(co)), role = s.kind === 'roof' ? 'purlin' : 'girt';
@@ -238,9 +251,9 @@ export function buildAnalysisModel(p: Project, m: Source): Built {
       if (!on.length) { halt(s.kind === 'wall' ? 'clad' : 'other', [s.id], `${s.name}: יש חיפוי ואין פטות, ולכן העומס שלו אינו מגיע לשלד. מוסיפים פטות, או מכבים את החיפוי בלשונית מעטפת`); continue; }
       if (!s.n || Math.abs(s.n.z) > 0.99998) problems.push(`${s.name}: גג אופקי אינו נתמך. צריך שיפוע של 1% לפחות`);
       if (s.kind === 'wall') {
-        const side = s.id.split('/').pop()!.replace(/^\w+\./, ''), t = wallStrips(s, [...on, ...mem.filter((q) => (q.role === 'beam' || q.role === 'rafter') && q.objId === o.id && !on.includes(q))].flatMap((q) => (of.get(q.id) ?? []).map((e) => ({ e: e.id, girt: q.role === 'girt', a: at(q, e.x0), b: at(q, e.x1) }))));
-        if (!(t.lost < 0.03) || t.past > 1200) halt('clad', [s.id], `${s.name}: חלק מהקיר אינו נתמך בפטות או בקורות, ולכן העומס שלו אינו מגיע לשלד`);
-        for (const x of t.strips) areas.push({ surface: s.id, side, kind: 'wall', element: x.e, object: o.id, n: v3(s.n), width: x.width * t.k, from: loc(x.a), to: loc(x.b) });
+        const side = s.id.split('/').pop()!.replace(/^\w+\./, ''), lines = [...on, ...mem.filter((q) => (q.role === 'beam' || q.role === 'rafter') && q.objId === o.id && !on.includes(q))].flatMap((q) => (of.get(q.id) ?? []).map((e) => ({ e: e.id, girt: q.role === 'girt', a: at(q, e.x0), b: at(q, e.x1) }))), ts = patches(s).map((c) => wallStrips(c, patchLines(c, lines, !!s.bare))), strips = ts.flatMap((t) => t.strips.map((x) => ({ ...x, k: t.k })));
+        if (ts.some((t) => !(t.lost < (s.bare ? 0.12 : 0.03)) || t.past > 1200)) halt('clad', [s.id], `${s.name}: חלק מהקיר אינו נתמך בפטות או בקורות, ולכן העומס שלו אינו מגיע לשלד`);
+        for (const x of strips) areas.push({ surface: s.id, side, kind: 'wall', element: x.e, object: o.id, n: v3(s.n), width: x.width * x.k, from: loc(x.a), to: loc(x.b) });
         continue;
       }
       for (const q of on) {

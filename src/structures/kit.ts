@@ -2,6 +2,7 @@ import { add, cross, lerp, norm, scale, sub, v3, type Vec3 } from '../core/vec';
 import type { Family } from '../profiles/library';
 import { sec } from '../profiles/sec';
 import type { Twin, Elem, Role, StructObj, ValidationIssue } from '../model/types';
+import type { Bare } from './cover';
 import { axisIds, firstLines, lineIds, reconcileLines, type Anchor, type Lines } from './axes';
 
 /** הגדרת פרמטר של מחולל. כל הערכים נשמרים במ"מ; 'm' מוצג למשתמש במטרים. */
@@ -23,7 +24,7 @@ export interface ParamDef {
 export type Params = StructObj['params'];
 
 /** משטח מעטפת: q0→q1 הקצה הנמוך, q3 מעל q0. מבט מבחוץ. */
-export interface Surface { id: string; objId: string; kind: 'roof' | 'wall' | 'floor'; name: string; q: [Vec3, Vec3, Vec3, Vec3] | Vec3[]; n: Vec3 }
+export interface Surface { id: string; objId: string; kind: 'roof' | 'wall' | 'floor' | 'inner'; name: string; q: [Vec3, Vec3, Vec3, Vec3] | Vec3[]; n: Vec3; /** חלקים בלי חיפוי */ bare?: Bare[]; /** כל הקיר פתוח */ off?: true }
 export interface Built { issues: ValidationIssue[]; elems: Elem[]; surfaces: Surface[]; grid: { x: number[]; y: number[]; z: number[] } }
 
 export interface Generator {
@@ -135,8 +136,8 @@ export class Builder {
     });
   }
 
-  surface(key: string, kind: Surface['kind'], name: string, q: Vec3[], n: Vec3): void {
-    this.surfaces.push({ id: `${this.obj.id}/${key}`, objId: this.obj.id, kind, name, q: q.map((p) => this.W(p)), n: norm(this.D(n)) });
+  surface(key: string, kind: Surface['kind'], name: string, q: Vec3[], n: Vec3, bare: Bare[] = [], off = false): void {
+    this.surfaces.push({ id: `${this.obj.id}/${key}`, objId: this.obj.id, kind, name, q: q.map((p) => this.W(p)), n: norm(this.D(n)), ...(bare.length ? { bare } : {}), ...(off ? { off } : {}) });
   }
 
   axes(x: number[], y: number[], z: number[]): void {

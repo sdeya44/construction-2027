@@ -2,6 +2,7 @@ import { stamp } from '../core/source';
 import { add, cross, dist, dot, norm, scale, sub, v3, type Vec3 } from '../core/vec';
 import type { GutterSettings, Opening, Project, ValidationIssue } from '../model/types';
 import type { Surface } from '../structures';
+import { areaOf2, bands, clip, pieces, type P2 } from '../structures/cover';
 
 /**
  * מעטפת: חיפוי, מזחלות ומרזבים. עובדת על משטחים (מצולעים מישוריים) ואינה יודעת איזה מבנה יצר אותם.
@@ -21,7 +22,6 @@ export const CLAD_COLORS: { key: string; name: string; hex: string }[] = [
   { key: 'blue', name: 'כחול', hex: '#3f6f9f' }, { key: 'green', name: 'ירוק', hex: '#4f7a5c' }, { key: 'red', name: 'אדום', hex: '#a4473a' }, { key: 'graphite', name: 'גרפיט', hex: '#4a5055' },
 ];
 
-type P2 = [number, number];
 export interface SheetPiece { id: string; surfaceId: string; poly: P2[]; len: number; w: number; /** חיתוך שאינו ישר: שיפוע או פתח */ cut: boolean; pts: Vec3[] }
 export interface CladSurface {
   s: Surface; on: boolean; sys: CladSystem; color: string; openings: Opening[];
@@ -35,27 +35,17 @@ export interface GutterRun {
 }
 export interface Envelope { surfaces: CladSurface[]; flashings: Flashing[]; gutters: GutterRun[]; issues: ValidationIssue[] }
 
-const area = (p: P2[]) => Math.abs(p.reduce((a, q, i) => { const r = p[(i + 1) % p.length]!; return a + q[0] * r[1] - r[0] * q[1]; }, 0)) / 2;
-/** חיתוך מצולע קמור או קעור-אנכית לפס x0..x1 */
-function clip(poly: P2[], axis: 0 | 1, lim: number, keepLess: boolean): P2[] {
-  const out: P2[] = [];
-  poly.forEach((a, i) => {
-    const b = poly[(i + 1) % poly.length]!, ia = keepLess ? a[axis] <= lim + 1e-6 : a[axis] >= lim - 1e-6, ib = keepLess ? b[axis] <= lim + 1e-6 : b[axis] >= lim - 1e-6;
-    if (ia) out.push(a);
-    if (ia !== ib) { const t = (lim - a[axis]) / (b[axis] - a[axis]); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
-  });
-  return out.filter((q, i) => { const r = out[(i + 1) % out.length]!; return Math.hypot(q[0] - r[0], q[1] - r[1]) > 0.5; });
-}
-
+const area = areaOf2;
 function surface(s: Surface, p: Project): CladSurface {
   const set = p.surfaces[s.id] ?? {}, sys = systemOf(set.system), O = s.q[0]!, X = norm(sub(s.q[1]!, O)), Y = norm(cross(s.n, X)), flip = dot(sub(s.q[s.q.length - 1]!, O), Y) < 0;
   const Yy = flip ? scale(Y, -1) : Y, poly = s.q.map((q): P2 => { const r = sub(q, O); return [dot(r, X), dot(r, Yy)]; });
   const xs = poly.map((q) => q[0]), ys = poly.map((q) => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-  const on = set.on ?? s.kind !== 'floor', openings = s.kind === 'wall' ? set.openings ?? [] : [];
+  const on = (set.on ?? s.kind !== 'floor') && !s.off, parts = pieces(poly, s.bare), openings = s.kind === 'wall' || s.kind === 'inner' ? set.openings ?? [] : [];
   const sheets: SheetPiece[] = [];
   const at = (q: P2) => add(O, add(scale(X, q[0]), scale(Yy, q[1])));
-  if (on) for (let i = 0, x = x0; x < x1 - 1; x += sys.cover, i++) {
-    const strip = clip(clip(poly, 0, x, false), 0, Math.min(x + sys.cover, x1), true);
+  let i = -1;
+  if (on) for (const part of parts) for (let x = part.a; x < part.b - 1; x += sys.cover) {
+    i++; const x1 = part.b, strip = clip(clip(part.poly, 0, x, false), 0, Math.min(x + sys.cover, x1), true);
     if (strip.length < 3) continue;
     // פתח שתופס את כל רוחב הלוח מפצל אותו; פתח חלקי נחתך באתר ומסומן
     let segs: P2[][] = [strip], notch = false;
@@ -75,7 +65,7 @@ function surface(s: Surface, p: Project): CladSurface {
       }
     });
   }
-  const gross = area(poly), net = gross - openings.reduce((a, o) => a + o.w * o.h, 0);
+  const gross = s.bare?.length ? parts.reduce((a, q) => a + area(q.poly), 0) : area(poly), net = gross - openings.reduce((a, o) => a + o.w * o.h, 0);
   return { s, on, sys, color: set.color ?? (s.kind === 'roof' ? 'silver' : 'white'), openings, O, X, Y: Yy, poly, area: gross, net, L: x1 - x0, H: y1 - y0, sheets, gutter: s.kind === 'roof' && (set.gutter ?? true) };
 }
 
@@ -119,13 +109,22 @@ export function buildEnvelope(p: Project, surfaces: Surface[]): Envelope {
     // מרזב שעובר בתוך פתח בקיר
     for (const d of downs) for (const w of walls) for (const o of w.openings) { const r = sub(d.top, w.O), x = dot(r, w.X); if (Math.abs(dot(r, w.s.n)) < 900 && x > o.x - g.downD && x < o.x + o.w + g.downD) issues.push({ code: 'DOWNOPEN', severity: 'warning', surfaceId: w.s.id, message: `מרזב עובר מול פתח ב${w.s.name}` }); }
   });
+  /** קטעי הגובה הסגורים בשפה האנכית של הקיר */
+  const closedAt = (c: CladSurface, q: Vec3): P2[] => { const b = bands(c.poly, c.s.bare ?? []), x = dot(sub(q, c.O), c.X); return (Math.abs(x - b[0]!.a) < Math.abs(x - b[b.length - 1]!.b) ? b[0]! : b[b.length - 1]!).iv.map(([lo, hi]) => [lo + c.O.z, hi + c.O.z]); };
   // פינות אנכיות בין קירות
   walls.forEach((c, i) => walls.slice(i + 1).forEach((d) => {
     const e = (x: CladSurface): [Vec3, Vec3][] => { const q = x.s.q; return [[q[1]!, q[2]!], [q[q.length - 1]!, q[0]!]]; };
-    for (const a of e(c)) for (const b of e(d)) { const la = a[0].z < a[1].z ? a[0] : a[1], lb = b[0].z < b[1].z ? b[0] : b[1]; if (Math.hypot(la.x - lb.x, la.y - lb.y) < 450) { const top = Math.min(Math.max(a[0].z, a[1].z), Math.max(b[0].z, b[1].z)); fl('corner', 'פינה חיצונית', la, v3(la.x, la.y, top), 350); } }
+    for (const a of e(c)) for (const b of e(d)) { const la = a[0].z < a[1].z ? a[0] : a[1], lb = b[0].z < b[1].z ? b[0] : b[1]; if (Math.hypot(la.x - lb.x, la.y - lb.y) < 450) { const top = Math.min(Math.max(a[0].z, a[1].z), Math.max(b[0].z, b[1].z)); if (!c.s.bare && !d.s.bare) fl('corner', 'פינה חיצונית', la, v3(la.x, la.y, top), 350); else for (const [p, q] of closedAt(c, la)) for (const [r, t] of closedAt(d, lb)) fl('corner', 'פינה חיצונית', v3(la.x, la.y, Math.max(p, r)), v3(la.x, la.y, Math.max(p, r, Math.min(q, t, top))), 350); } }
   }));
-  for (const w of walls) {
-    fl('base', 'פח תחתון (סף מים)', w.s.q[0]!, w.s.q[1]!, 200);
+  for (const w of [...walls, ...cs.filter((c) => c.s.kind === 'inner' && c.on)]) {
+    if (!w.s.bare) fl('base', 'פח תחתון (סף מים)', w.s.q[0]!, w.s.q[1]!, 200);
+    else {
+      // שפות של חיפוי חלקי: תחתית, ראש וצדדים
+      const at = (x: number, y: number) => add(w.O, add(scale(w.X, x), scale(w.Y, y))), B = bands(w.poly, w.s.bare), H = Math.max(...w.poly.map((q) => q[1])), cap = (x: number, hi: number) => { const s = clip(clip(w.poly, 0, x - 1, false), 0, x + 1, true).map((q) => q[1]); return Math.min(hi, Math.max(...s)); };
+      for (const q of B) for (const [lo, hi] of q.iv) { if (lo < 50) fl('base', 'פח תחתון (סף מים)', at(q.a, lo), at(q.b, lo), 200); else fl('under', 'פח גמר תחתון', at(q.a, lo), at(q.b, lo), 250); if (hi < H - 1) fl('over', 'פח גמר עליון', at(q.a, hi), at(q.b, hi), 250); }
+      B.slice(1).forEach((q, i) => { const x = q.a, l = B[i]!.iv, r = q.iv, zs = [...new Set([...l, ...r].flat())].sort((a, b) => a - b), is = (v: P2[], z: number) => v.some(([a, b]) => z > a && z < b); zs.slice(1).forEach((z, k) => { const a = zs[k]!, m = (a + z) / 2, top = cap(x, z); if (is(l, m) !== is(r, m) && top > a) fl('side', 'פח גמר צד', at(x, a), at(x, top), 300); }); });
+      for (const o of w.openings) if (!pieces(w.poly, w.s.bare).some((q) => o.x >= q.a - 1 && o.x + o.w <= q.b + 1 && o.z >= q.lo - 1 && o.z + o.h <= q.hi + 1)) issues.push({ code: 'OPENING', severity: 'warning', surfaceId: w.s.id, message: `פתח חורג מהחלק המחופה ב${w.s.name}` });
+    }
     for (const o of w.openings) {
       const at = (x: number, y: number) => add(w.O, add(scale(w.X, x), scale(w.Y, y)));
       fl('jamb', 'פח מסגרת לפתח', at(o.x, o.z), at(o.x, o.z + o.h), 300); fl('jamb', 'פח מסגרת לפתח', at(o.x + o.w, o.z), at(o.x + o.w, o.z + o.h), 300); fl('head', 'פח מעל פתח', at(o.x, o.z + o.h), at(o.x + o.w, o.z + o.h), 300);

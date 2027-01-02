@@ -3,7 +3,8 @@ import { add, cross, norm, scale, sub, v3, type Vec3 } from '../core/vec';
 import { localFrame } from '../geometry/frame';
 import { freeSide, sec, type Sec } from '../profiles/sec';
 import { between, cum, divide, type Generator } from './kit';
-import { transverse,parseLayout, layoutActive, bayKey, cellKey, colKey, kneeKey, oldBraced, purlinDistances, trussLine } from './shed-layout';
+import { LIP, type Bare } from './cover';
+import { snapTo, splitsOf, transverse,parseLayout, layoutActive, bayKey, cellKey, colKey, kneeKey, oldBraced, purlinDistances, trussLine } from './shed-layout';
 
 const I = ['IPE', 'HEA', 'HEB', 'HEM', 'INP'] as const, H = ['RHS', 'SHS', 'CHS'] as const;
 
@@ -70,7 +71,7 @@ export const shed: Generator = {
     const top = roofLine(mono, Hh, sl, xs);
     const drop = sr.h / 2 / cos;
     // המקום שתופסת הברך: פלטת הקצה שלה מול הפטה הראשונה, והמקשח בתחתיתה מול אלכסון הקיר. אחרת הברך נדחית בגלל התנגשות
-    /** בצד הגבוה של גג חד-שיפועי הקורה נמוכה יותר בפני העמוד מאשר בצירו */ const knee = (x: number) => Math.max(350, Math.ceil((sr.h * 0.9) / 5) * 5 + 35 + (mono && x > 0 ? (sc.h / 2) * sl : 0));
+    /** בצד הגבוה של גג חד-שיפועי הקורה נמוכה יותר בפני העמוד מאשר בצירו */ const knee = (x: number) => kneeRoom(sr.h, mono && x > 0 ? (sc.h / 2) * sl : 0);
     const planes: { key: string; name: string; a: number; b: number }[] = mono
       ? [{ key: 'S', name: 'שיפוע', a: 0, b: W }]
       : xs.slice(0, -1).flatMap((x, i) => [{ key: `L${i}`, name: n > 1 ? `שיפוע שמאל ${i + 1}` : 'שיפוע שמאל', a: x, b: x + widths[i]! / 2 }, { key: `R${i}`, name: n > 1 ? `שיפוע ימין ${i + 1}` : 'שיפוע ימין', a: xs[i+1]!, b: x + widths[i]! / 2 }]);
@@ -170,6 +171,7 @@ export const shed: Generator = {
       // אמצע המרווח מתחת לרכס: פלטות הרכס תופסות את המקום, ולכן המוט זז הצידה
       if (NL < 2) line(ridge ? l / 2 - 500 : l / 2, '', [0, 1]); else { line(l / 3, '.1', [0]); line((2 * l) / 3, '.2', [1]); }
     };
+    const inPosts = xs.slice(0, -1).flatMap((x,i) => divide(x, xs[i+1]!, p.num('postStep')).slice(1, -1)), innerAt = new Set(Object.keys(cfg.inner).filter((k) => k.startsWith('T:')).map((k) => k.split(':')[1]!));
     const posts = p.bool('gable') ? xs.slice(0, -1).flatMap((x,i) => divide(x, xs[i+1]!, p.num('postStep')).slice(1, -1)) : [];
     // פטות גג
     const pur = p.str('purlin'), sp = sec(pur), over = p.num('over');
@@ -186,7 +188,7 @@ export const shed: Generator = {
         if (NL && !k) { const s0 = 1 / cos; ys.slice(0, -1).forEach((y, f) => hang(sp, `HR${q.key}.${fk[f]!}`, px.map((x) => Math.abs(x - px[0]!) * s0), pk, ys[f + 1]! - y, (s, d) => v3(c.x + dir * d * cos, y + s, c.z + d * cos * sl), nrm, [sr.b / 2, sr.b / 2], undefined, held)); }
         // נספר מהרכס: שם האגף הפנימי לחוץ ביותר בעילוי. הפטה שליד עמוד צמודה לברך, ואין בה מוט
         if (held(k)) late.push(() => ys.forEach((y, f) => {
-          const at = add(v3(c.x, y, c.z), scale(nrm, -(sp.h + sr.h) / 2)), to = [side(f), -side(f) as 1 | -1].find((s) => (s > 0 ? f < ys.length - 1 : f > 0) && !taken(s > 0 ? f : f - 1, at) && !tied2(s > 0 ? f : f - 1, at, s)); if (to && !((f === 0 || f === ys.length - 1) && posts.some((x) => Math.abs(x - at.x) < 300))) fly(`FB${q.key}.${pk[k]!}.${fk[f]!}`, at, nrm, v3(0, 1, 0), to, raf, pur);
+          const at = add(v3(c.x, y, c.z), scale(nrm, -(sp.h + sr.h) / 2)), to = [side(f), -side(f) as 1 | -1].find((s) => (s > 0 ? f < ys.length - 1 : f > 0) && !taken(s > 0 ? f : f - 1, at) && !tied2(s > 0 ? f : f - 1, at, s)); if (to && !((f === 0 || f === ys.length - 1 || innerAt.has(fk[f]!)) && (f === 0 || f === ys.length - 1 ? posts : inPosts).some((x) => Math.abs(x - at.x) < 300))) fly(`FB${q.key}.${pk[k]!}.${fk[f]!}`, at, nrm, v3(0, 1, 0), to, raf, pur);
         }));
       });
     }
@@ -203,22 +205,43 @@ export const shed: Generator = {
     }
     // פטות קיר
     const wz: [number[], number[]] = [[], []];
+    // חיפוי לפי חלקים. בלי חלקים פתוחים הקיר נבנה כמו קודם
+    const splits = splitsOf(cfg.cladParts, cfg.cladLow, Hh), anyOpen = Object.keys(cfg.open).length > 0, rows = splits.length + 1, shutAt = (cell: string) => (r: number) => r >= 0 && r < rows && !cfg.open[`${cell}:${r}`];
+    /** גבולות החלקים בכל קיר, אחרי התאמה לפטות */ const lineOf: Record<string, number[]> = {}, supKey = (x: number) => (x === 0 ? 'L' : gk[posts.indexOf(x)] ?? `C${xs.indexOf(x)}`);
+    /** אילו פטות יש במרווח הזה: הרגילות שבתוך חלק סגור, ועוד אחת בשפה שאין לידה פטה. קבוצות רצופות */
+    const rowsAt = (marks: number[], zs: number[], zk: string[], cell: string) => { const shut = shutAt(cell), all = [...zs.map((z, k) => ({ z, k: zk[k]! })), ...marks.flatMap((z, r) => (zs.includes(z) ? [] : [{ z, k: `S${r}` }]))].sort((a, c) => a.z - c.z), row = (z: number) => marks.filter((m) => m <= z).length;
+      const has = all.filter((q) => (q.k[0] === 'S' ? shut(row(q.z - 1)) !== shut(row(q.z + 1)) : shut(row(q.z - 1)) || shut(row(q.z + 1)))), groups: (typeof has)[] = []; has.forEach((q, i) => { const a = has[i - 1]; if (a && shut(row((a.z + q.z) / 2))) groups[groups.length - 1]!.push(q); else groups.push([q]); }); return { has: new Set(has.map((q) => q.k)), groups, all }; };
     if (p.bool('girts')) {
       const nf = p.num('flyCol'), step = p.num('girtStep'), g = p.str('girt'), zMax = Math.max(...xs.map(top), mono ? 0 : Hh + Math.max(...widths)*sl/2);
             const levels = (lim: number) => { const l: number[] = []; for (let z = Math.min(step, 1200); z < lim; z += step) l.push(z); return l; };
       for (const [e, x, out] of [[0, 0, -1], [1, W, 1]] as const) {
         const xf = x + out * (sc.h / 2 + sg.h / 2);
         const lim = top(x) - drop - sr.h / 2 - 150, zs = levels(lim); if (p.bool('girtTop') && lim - (zs[zs.length - 1] ?? 0) > 400) zs.push(lim); wz[e as 0 | 1] = zs; const wk = b.ids(`W${e}`, zs, 'start');
-        zs.forEach((z, k) => {
+        const marks = (lineOf[e ? 'R' : 'L'] = splits.map((z) => snapTo(z, zs))), axis = e === 0 ? 0 : n, per = anyOpen ? ys.slice(1).map((_, f) => rowsAt(marks, zs, wk, cellKey(axis, fk[f]!, fk[f + 1]!))) : [];
+        if (anyOpen) for (const { z, k } of per[0]!.all) {
+          for (let f = 0; f < L; f++) { if (!per[f]!.has.has(k)) continue; let c = f; while (c < L && per[c]!.has.has(k)) c++; const sf = ys.map((_, j) => j).filter((j) => j >= f && j <= c && !gone(axis, j)); b.line(`W${e}.${k}`, 'girt', g, sf.map((j) => v3(xf, ys[j]!, z)), v3(out, 0, 0), over, sf.map((j) => fk[j]!), sf.length === ys.length ? undefined : { start: f ? 150 : over, end: c < L ? 150 : over, stock: b.stock }); f = c; }
+          const i = wk.indexOf(k); if (nf && i >= 0 && (i + 1) % nf === 0) ys.forEach((y, f) => { const to = [side(f), -side(f) as 1 | -1].find((s) => per[s > 0 ? f : f - 1]?.has.has(k)); if (to && !gone(axis, f) && z < top(x) - drop - sr.h / 2 - knee(x)) fly(`FC${e}.${k}.${fk[f]!}`, v3(x, y, z), v3(out, 0, 0), v3(0, 1, 0), to, col, g); });
+        } else zs.forEach((z, k) => {
           const sf=ys.map((_,f)=>f).filter(f=>!gone(e===0?0:n,f));
           b.line(`W${e}.${wk[k]!}`, 'girt', g, sf.map(f=>v3(xf,ys[f]!,z)), v3(out,0,0),over,sf.map(f=>fk[f]!),sf.length!==ys.length?{start:over,end:over,stock:b.stock}:undefined);
           if (nf && (k + 1) % nf === 0) ys.forEach((y, f) => {if(!gone(e===0?0:n,f)&&z<top(x)-drop-sr.h/2-knee(x))fly(`FC${e}.${wk[k]!}.${fk[f]!}`, v3(x, y, z), v3(out, 0, 0), v3(0, 1, 0), side(f), col, g);});
         });
-        if (p.bool('hang') || NL) ys.slice(0, -1).forEach((y, f) => {if(!gone(e===0?0:n,f)&&!gone(e===0?0:n,f+1))hang(sg, `HW${e}.${fk[f]!}`, zs, wk, ys[f + 1]! - y, (s, z) => v3(xf, y + s, z), v3(out, 0, 0), [sc.b / 2, sc.b / 2], undefined, undefined, (k) => !!nf && (k + 1) % nf === 0);});
+        if (anyOpen) { if (p.bool('hang') || NL) ys.slice(0, -1).forEach((y, f) => { if (!gone(axis, f) && !gone(axis, f + 1)) per[f]!.groups.forEach((l, j) => hang(sg, `HW${e}.${fk[f]!}${j ? `.g${j}` : ''}`, l.map((q) => q.z), l.map((q) => q.k), ys[f + 1]! - y, (s, z) => v3(xf, y + s, z), v3(out, 0, 0), [sc.b / 2, sc.b / 2], undefined, undefined, (k) => { const i = wk.indexOf(l[k]!.k); return !!nf && i >= 0 && (i + 1) % nf === 0; })); }); }
+        else if (p.bool('hang') || NL) ys.slice(0, -1).forEach((y, f) => {if(!gone(e===0?0:n,f)&&!gone(e===0?0:n,f+1))hang(sg, `HW${e}.${fk[f]!}`, zs, wk, ys[f + 1]! - y, (s, z) => v3(xf, y + s, z), v3(out, 0, 0), [sc.b / 2, sc.b / 2], undefined, undefined, (k) => !!nf && (k + 1) % nf === 0);});
       }
       if (p.bool('gable')) for (const [e, y, out] of [[0, 0, -1], [1, ys[last]!, 1]] as const) {
         const yf = y + out * (sc.b / 2 + sg.h / 2), sup = [...xs, ...posts].sort((a, c) => a - c);
         const zs = levels(zMax), hk = b.ids(`H${e}`, zs, 'start'), w = (x: number) => (posts.includes(x) ? sec(p.str('post')).b : sc.h) / 2;
+        const gs = e ? 'B' : 'F', marks = (lineOf[gs] = splits.map((z) => snapTo(z, zs))), tall = (x: number, z: number) => top(x) - drop - sr.h / 2 > z + sg.b, per = anyOpen ? sup.slice(1).map((_, i) => rowsAt(marks, zs, hk, `${gs}:${supKey(sup[i]!)}`)) : [];
+        if (anyOpen) {
+          if (p.bool('hang') || NL) sup.slice(1).forEach((x1, i) => { const x0 = sup[i]!; per[i]!.groups.forEach((l, j) => { const q = l.filter((r) => tall(x0, r.z) && tall(x1, r.z)), roofed = l === per[i]!.groups.at(-1) && shutAt(`${gs}:${supKey(x0)}`)(rows - 1); hang(sg, `HH${e}.${supKey(x0)}${j ? `.g${j}` : ''}`, q.map((r) => r.z), q.map((r) => r.k), x1 - x0, (s, z) => v3(x0 + s, yf, z), v3(0, out, 0), [w(x0), w(x1)], roofed ? (s) => top(x0 + s) - drop - sr.h / 2 / cos : undefined); }); });
+          for (const { z, k } of per[0]!.all) {
+            const runs: number[][] = []; sup.forEach((x, i) => { if (!tall(x, z)) return; const last = runs[runs.length - 1]; if (last && last[last.length - 1] === i - 1 && per[i - 1]!.has.has(k)) last.push(i); else runs.push([i]); });
+            const real = runs.filter((r) => r.length > 1); if (!real.length) continue; const rk = b.ids(`H${e}.${k}:r`, real.map((r) => (sup[r[0]!]! + sup[r[r.length - 1]!]!) / 2), 'none');
+            real.forEach((r, j) => { b.line(`H${e}.${k}.${rk[j]!}`, 'girt', g, r.map((i) => v3(sup[i]!, yf, z)), v3(0, out, 0), 60); const q = hk.indexOf(k); if (nf && p.str('flyPost') !== 'no' && q >= 0 && (q + 1) % nf === 0) r.forEach((i, t) => { const x = sup[i]!, m = posts.indexOf(x); if (m >= 0) fly(`FP${e}.${k}.${gk[m]!}`, v3(x, y + out * (sc.b / 2 - sec(p.str('post')).h / 2), z), v3(0, out, 0), v3(1, 0, 0), t < r.length - 1 ? 1 : -1, p.str('post'), g); }); });
+          }
+          continue;
+        }
         if (p.bool('hang') || NL) sup.slice(1).forEach((x1, i) => { const x0 = sup[i]!, k = zs.filter((z) => [x0, x1].every((x) => top(x) - drop - sr.h / 2 > z + sg.b)).length; hang(sg, `HH${e}.${x0 === 0 ? 'L' : gk[posts.indexOf(x0)] ?? `C${xs.indexOf(x0)}`}`, zs.slice(0, k), hk, x1 - x0, (s, z) => v3(x0 + s, yf, z), v3(0, out, 0), [w(x0), w(x1)], (s) => top(x0 + s) - drop - sr.h / 2 / cos); });
         zs.forEach((z, k) => {
           // רק בין סמכים שמגיעים לגובה הזה
@@ -239,17 +262,17 @@ export const shed: Generator = {
     for(let f=0;f<L;f++)for(const [i,x] of [[0,0],[n,W]] as const){
       const mode=wallMode(i,f);if(mode==='none')continue;
       if(gone(i,f)||gone(i,f+1)){b.problem('SHED_LAYOUT','קשירת קיר במפתח '+(f+1)+' בציר '+(i+1)+' נשענת על עמוד מבוטל. שנה את הבחירה');continue;}
-      const y0=ys[f]!,y1=ys[f+1]!,z0=350,z1=p.str('braceTop')==='corner'?top(x)-drop:top(x)-drop-sr.h/2-knee(x);
+      const y0=ys[f]!,y1=ys[f+1]!,z0=X_FOOT,z1=p.str('braceTop')==='corner'?top(x)-drop:top(x)-drop-sr.h/2-knee(x);
       const key=`BW${i}.${fk[f]!}`;
       if(mode==='X'){
-        const T=p.num('tiers'),m=T||Math.max(1,Math.round((z1-z0)/(y1-y0)));
+        const T=p.num('tiers'),m=wallTiers(T,z1,y1-y0);
         if(!T&&m>1)b.problem('BRACE_TIERS','קשירת הקיר גבוהה ומחולקת ל-'+m+' קומות בלי מוט לחיצה ביניהן: האלכסונים מכופפים את העמודים. אפשר לבחור "קומות בקשירת הקיר": '+m,'warning');
         // הצמתים ליד פטות הקיר הקרובות לחלוקה שווה, כדי שכוח הייצוב ייכנס לקשירה ולא יכופף את העמוד. מתחת לפטה, כי בגובה שלה עובר מוט התמיכה לאגף הפנימי, ורחוק יותר כשמוט הלחיצה גבוה
         const under=Math.max(170,80+sec(p.str('strut')).h/2);
         const near=(z:number)=>{const l=wz[i?1:0].filter(q=>q-z0>900&&z1-q>900);return l.length?l.reduce((c,q)=>Math.abs(q-z)<Math.abs(c-z)?q:c)-under:z;};
         const cuts=[z0,...(T?[...new Set(Array.from({length:m-1},(_,k)=>near(z0+(z1-z0)*(k+1)/m)))]:Array.from({length:m-1},(_,k)=>z0+(z1-z0)*(k+1)/m)),z1],gap=T?230:160,up=T?400:160,last=cuts.length-2;
         const bk=b.ids(key,cuts.slice(1).map((c,k)=>(c+cuts[k]!)/2),'none');
-        for(let k=0;k<=last;k++){const a=cuts[k]!+(k?up:0),c=cuts[k+1]!-(k<last?gap:0);b.cross(key+'.'+bk[k]!,prof,v3(x,y0,a),v3(x,y1,c),v3(x,y0,c),v3(x,y1,a));}
+        for(let k=0;k<=last;k++){if(cfg.skip[`w:${cellKey(i,fk[f]!,fk[f+1]!)}:${k}`])continue;const a=cuts[k]!+(k?up:0),c=cuts[k+1]!-(k<last?gap:0);b.cross(key+'.'+bk[k]!,prof,v3(x,y0,a),v3(x,y1,c),v3(x,y0,c),v3(x,y1,a));}
         if(T)for(const z of cuts.slice(1,-1))mid[i?1:0].add(z);
       }else if(mode==='beam'){
         // המשך קורת האגד במפתח שכן: אותו מפלס, בלי אלכסונים
@@ -273,14 +296,11 @@ export const shed: Generator = {
       // קשירת גג: צומת בכל עמוד חזית, כדי שהרוח על החזית תעבור ישר לקשירה ולא תכופף ותפתל את קורת הגג
       const strut = p.str('strut'), far = !cfg.customBracing&&br === 'first' ? ys.slice(1).map((_, f) => f) : cfg.customBracing?ys.slice(1).map((_,f)=>f):br==='second'?[...new Set([0,...bays,L-1])]:bays;
       for (const q of planes) {
-        const dir = Math.sign(q.b - q.a), z = (x: number) => Hh + Math.abs(x - q.a) * sl - drop, w = Math.min(...bays.map((f) => ys[f + 1]! - ys[f]!));
-        const s0 = sc.h / 2 + 550, s1 = Math.abs(q.b - q.a) - 550, at: number[] = [s0];
-        for (const x of posts.map((x) => (x - q.a) * dir).filter((x) => x > s0 && x < s1).sort((c, d) => c - d)) if (x - at[at.length - 1]! >= 1800) at.push(x);
-        // עמוד קרוב לרכס מחליף את צומת הרכס
-        if (s1 - at[at.length - 1]! >= 1800 || at.length === 1) at.push(s1);
-        // בין הצמתים, תאים קרובים לריבוע
-        const nodes = at.flatMap((c, i) => (i ? divide(at[i - 1]!, c, w * 1.5).slice(1) : [c])), nk = b.ids(`N${q.key}`, nodes, 'both'), bk = b.ids(`BR${q.key}`, between(nodes), 'none');
+        const dir = Math.sign(q.b - q.a), z = (x: number) => Hh + Math.abs(x - q.a) * sl - drop, w = Math.min(...(cfg.roofEven ? ys.slice(1).map((_, f) => f) : bays).map((f) => ys[f + 1]! - ys[f]!));
+        const nodes = roofNodes(cfg.roofParts, sc.h / 2, Math.abs(q.b - q.a), posts.map((x) => (x - q.a) * dir), w);
+        const nk = b.ids(`N${q.key}`, nodes, 'both'), bk = b.ids(`BR${q.key}`, between(nodes), 'none');
         for (const f of bays) nodes.slice(1).forEach((c, k) => {
+          if (cfg.skip[`r:${bayKey(fk[f]!, fk[f + 1]!)}:${q.key}:${k}`]) return;
           const y0 = ys[f]!, y1 = ys[f + 1]!, u = q.a + dir * (nodes[k]! + (k ? 200 : 0)), v = q.a + dir * (c - 200);
           ties.push({ f, a: v3(u, y0, z(u)), b: v3(v, y1, z(v)) }, { f, a: v3(v, y0, z(v)), b: v3(u, y1, z(u)) });
           b.cross(`BR${q.key}.${fk[f]!}.${bk[k]!}`, prof, v3(u, y0, z(u)), v3(v, y1, z(v)), v3(v, y0, z(v)), v3(u, y1, z(u)));
@@ -304,15 +324,60 @@ export const shed: Generator = {
     }
     const zt = (x: number) => top(x) + ph / cos, wy = sc.b / 2 + (p.bool('girts') ? sg.h : 0);
     const x0 = -wx, x1 = W + wx, y0 = -wy, y1 = ys[last]! + wy;
-    b.surface('wall.L', 'wall', 'קיר שמאל', [v3(x0, y1, 0), v3(x0, y0, 0), v3(x0, y0, zt(0) - wx * sl), v3(x0, y1, zt(0) - wx * sl)], v3(-1, 0, 0));
-    b.surface('wall.R', 'wall', 'קיר ימין', [v3(x1, y0, 0), v3(x1, y1, 0), v3(x1, y1, zt(W) + (mono ? wx : -wx) * sl), v3(x1, y0, zt(W) + (mono ? wx : -wx) * sl)], v3(1, 0, 0));
+    /** החלקים הפתוחים של קיר אחד. cells: מפתח המשבצת והקצוות שלה, לאורך q0→q1. התא הראשון והאחרון עד קצות הקיר */
+    const openOf = (side: string, cells: { cell: string; a: number; b: number }[]): [Bare[], boolean] => {
+      if (!anyOpen) return [[], false]; const m = lineOf[side] ?? splits, lo = Math.min(...cells.map((c) => c.a)), hi = Math.max(...cells.map((c) => c.b));
+      const out = cells.flatMap((c) => { const shut = shutAt(c.cell); return Array.from({ length: rows }, (_, r) => r).filter((r) => !shut(r)).map((r): Bare => ({ x0: c.a === lo ? -1e6 : c.a, x1: c.b === hi ? 1e6 : c.b, z0: r ? m[r - 1]! + (shut(r - 1) ? LIP : 0) : -1e6, z1: r < rows - 1 ? m[r]! - (shut(r + 1) ? LIP : 0) : 1e6 })); });
+      return [out, out.length === cells.length * rows];
+    };
+    const sideCells = (i: number, flip: boolean) => ys.slice(1).map((y, f) => ({ cell: cellKey(i, fk[f]!, fk[f + 1]!), a: flip ? y1 - y : ys[f]! - y0, b: flip ? y1 - ys[f]! : y - y0 }));
+    const gableCells = (s: string, flip: boolean) => { const l = [...xs, ...posts].sort((a, c) => a - c); return l.slice(1).map((x, i) => ({ cell: `${s}:${supKey(l[i]!)}`, a: flip ? W - x : l[i]!, b: flip ? W - l[i]! : x })); };
+    b.surface('wall.L', 'wall', 'קיר שמאל', [v3(x0, y1, 0), v3(x0, y0, 0), v3(x0, y0, zt(0) - wx * sl), v3(x0, y1, zt(0) - wx * sl)], v3(-1, 0, 0), ...openOf('L', sideCells(0, true)));
+    b.surface('wall.R', 'wall', 'קיר ימין', [v3(x1, y0, 0), v3(x1, y1, 0), v3(x1, y1, zt(W) + (mono ? wx : -wx) * sl), v3(x1, y0, zt(W) + (mono ? wx : -wx) * sl)], v3(1, 0, 0), ...openOf('R', sideCells(n, false)));
     const roofContour = mono ? [0, W] : xs.flatMap((x, i) => (i < n ? [x, x + widths[i]! / 2] : [x]));
     const ridge = [...roofContour].reverse().map(x=>({x,z:zt(x)}));
-    b.surface('wall.F', 'wall', 'חזית קדמית', [v3(0, y0, 0), v3(W, y0, 0), ...ridge.map((q) => v3(q.x, y0, q.z))], v3(0, -1, 0));
-    b.surface('wall.B', 'wall', 'חזית אחורית', [v3(W, y1, 0), v3(0, y1, 0), ...[...ridge].reverse().map((q) => v3(q.x, y1, q.z))], v3(0, 1, 0));
+    b.surface('wall.F', 'wall', 'חזית קדמית', [v3(0, y0, 0), v3(W, y0, 0), ...ridge.map((q) => v3(q.x, y0, q.z))], v3(0, -1, 0), ...openOf('F', gableCells('F', false)));
+    b.surface('wall.B', 'wall', 'חזית אחורית', [v3(W, y1, 0), v3(0, y1, 0), ...[...ridge].reverse().map((q) => v3(q.x, y1, q.z))], v3(0, 1, 0), ...openOf('B', gableCells('B', true)));
+    // קירות פנימיים: קורות רכב בין העמודים, במישור הצירים, וחיפוי על פניהן. אינם סמך לגג חוץ מעמודי הביניים שלהם
+    if (Object.keys(cfg.inner).length) {
+      const rail = cfg.rail, rs = sec(rail), pc = p.str('post'), ps = sec(pc), ik = p.bool('gable') ? gk : b.ids('GI', inPosts, 'none'), hL = 3 * sr.h;
+      /** תחתית קורת הגג, עם הברך שליד העמוד */ const und = (x: number) => { const d = Math.min(...xs.map((v) => Math.abs(x - v))) - sc.h / 2; return top(x) - sr.h / cos - 15 - (d < hL ? sr.h * 0.9 * (1 - Math.max(0, d) / hL) : 0); };
+      const fill = (key: string, cell: string, name: string, at: (s: number, z: number) => Vec3, L0: number, half: [number, number], roof: (s: number) => number, marksX: number[], nrm: Vec3, lim: number) => {
+        const shut = (r: number) => r >= 0 && r < rows && !!cfg.inner[`${cell}:${r}`]; if (!Array.from({ length: rows }, (_, r) => r).some(shut)) return;
+        const m = splits.filter((z) => z < lim - 300), row = (z: number) => m.filter((v) => v <= z).length, lv = [150, ...m, lim];
+        lv.slice(1).forEach((z, j) => divide(lv[j]!, z, p.num('girtStep')).forEach((q, k, l) => { if ((k === l.length - 1 && j < lv.length - 2) || !(shut(row(q - 1)) || shut(row(q + 1)))) return; b.el(`${key}.${j}.${k}`, 'beam', rail, at(0, q), at(L0, q)); }));
+        const a = half[0] + 10, c = L0 - half[1] - 10, off = scale(nrm, rs.b / 2), pts = [a, ...marksX.filter((s) => s > a + 1 && s < c - 1).sort((u, v) => u - v), c];
+        b.surface(key, 'inner', name, [at(a, 0), at(c, 0), ...[...pts].reverse().map((s) => at(s, roof(s)))].map((q) => add(q, off)), nrm, Array.from({ length: m.length + 1 }, (_, r) => r).filter((r) => !shut(r)).map((r) => ({ x0: -1e6, x1: 1e6, z0: r ? m[r - 1]! + (shut(r - 1) ? LIP : 0) : -1e6, z1: r < m.length ? m[r]! - (shut(r + 1) ? LIP : 0) : 1e6 })));
+      };
+      for (let f = 1; f < L; f++) {
+        const sup = [...xs, ...inPosts].sort((a, c) => a - c), key = (x: number) => (x === 0 ? 'L' : ik[inPosts.indexOf(x)] ?? `C${xs.indexOf(x)}`), y = ys[f]!, cells = sup.slice(1).map((_, i) => `T:${fk[f]!}:${key(sup[i]!)}`), used = (i: number) => i >= 0 && i < cells.length && Array.from({ length: rows }, (_, r) => r).some((r) => cfg.inner[`${cells[i]!}:${r}`]);
+        if (!cells.some((_, i) => used(i))) continue;
+        if (cfg.roofTrusses[fk[f]!] || xs.some((_, i) => gone(i, f) || [-1, 1].some((d) => cfg.knees[kneeKey(i, fk[f]!, d)]))) { b.problem('SHED_LAYOUT', `קיר פנימי במסגרת ${f + 1}: יש שם מסבך גג, אלכסוני פינה או עמוד מבוטל`); continue; }
+        sup.forEach((x, i) => { if (inPosts.includes(x) && (used(i - 1) || used(i))) b.el(`PT${fk[f]!}.C${key(x)}`, 'column', pc, v3(x, y, 0), v3(x, y, top(x) - drop), v3(0, 1, 0)); });
+        cells.forEach((cell, i) => { const a = sup[i]!, c = sup[i + 1]!, h = (x: number) => (xs.includes(x) ? sc.h : ps.b) / 2; fill(`in.T.${fk[f]!}.${key(a)}`, cell, `קיר פנימי, מסגרת ${f + 1}, חלק ${i + 1}`, (s, z) => v3(c - s, y, z), c - a, [h(c), h(a)], (s) => und(c - s), [...xs.flatMap((x) => [x - sc.h / 2 - hL, x + sc.h / 2 + hL]), ...(mono ? [] : xs.slice(1).map((x, j) => (x + xs[j]!) / 2))].map((x) => c - x), v3(0, 1, 0), Math.min(und(a + h(a)), und(c - h(c))) - 120); });
+      }
+      for (let i = 1; i < n; i++) for (let f = 0; f < L; f++) if (!gone(i, f) && !gone(i, f + 1)) { const x = xs[i]!, z1 = top(x) - drop - sec(p.str('eave')).h / 2 - 15; fill(`in.A.${i}.${fk[f]!}`, `A:${cellKey(i, fk[f]!, fk[f + 1]!)}`, `קיר פנימי, ציר ${i + 1}, מפתח ${f + 1}`, (s, z) => v3(x, ys[f]! + s, z), ys[f + 1]! - ys[f]!, [sc.b / 2, sc.b / 2], () => z1, [], v3(1, 0, 0), z1 - 120); }
+    }
     b.axes(xs, ys, [0, Hh]);
   },
 };
+
+const kneeRoom = (h: number, more: number) => Math.max(350, Math.ceil((h * 0.9) / 5) * 5 + 35 + more), X_FOOT = 350, wallTiers = (T: number, z1: number, bay: number) => T || Math.max(1, Math.round((z1 - X_FOOT) / bay));
+/** כמה מקטעים יש באלכסון X של קיר האורך, לסימון על המודל */
+export function tiersAt(p: import('./kit').Reader, high: boolean, top: number, bay: number): number {
+  const sr = sec(p.str('rafter')), sl = p.num('slope') / 100, drop = (sr.h / 2) * Math.hypot(1, sl), far = high ? (sec(p.str('column')).h / 2) * sl : 0;
+  return wallTiers(p.num('tiers'), p.str('braceTop') === 'corner' ? top - drop : top - drop - sr.h / 2 - kneeRoom(sr.h, far), bay);
+}
+
+/** צומתי קשירת הגג לאורך שיפוע אחד, מהעמוד. parts 0: צומת בכל עמוד חזית */
+export function roofNodes(parts: number, half: number, L: number, posts: number[], w: number): number[] {
+  const s0 = half + 550, s1 = L - 550, at: number[] = [s0]; if (parts) return divide(s0, s1, (s1 - s0) / parts);
+  for (const x of posts.filter((x) => x > s0 && x < s1).sort((c, d) => c - d)) if (x - at[at.length - 1]! >= 1800) at.push(x);
+  // עמוד קרוב לרכס מחליף את צומת הרכס
+  if (s1 - at[at.length - 1]! >= 1800 || at.length === 1) at.push(s1);
+  // בין הצמתים, תאים קרובים לריבוע
+  return at.flatMap((c, i) => (i ? divide(at[i - 1]!, c, w * 1.5).slice(1) : [c]));
+}
 
 /** פני עליון של קורת הגג לפי x */
 export const roofLine = (mono: boolean, Hh: number, sl: number, xs: number[]) => (x: number): number => {

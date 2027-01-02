@@ -77,6 +77,12 @@ export function proposal(o:StructObj,h:Handle18,v:number,op:string,side:number,s
    }
   }
   transfer(cfg.roofs,bayKey,false)
+  // חיפוי ומקטעים: לשני המפתחים החדשים, ובאיחוד לפי המפתח הראשון
+  for(const rec of [cfg.open,cfg.skip,cfg.inner])for(const k of Object.keys(rec)){
+   const swap=(a:string,b:string,to:string)=>k.includes(':'+bayKey(a,b)+':')?k.replace(':'+bayKey(a,b)+':',':'+to+':'):null
+   if(op==='split'){const x=swap(from,mid,bayKey(from,ids[i+1]!));if(x){delete rec[k];rec[x]=true;rec[swap(from,mid,bayKey(ids[i+1]!,mid))!]=true}}
+   else{const x=op==='merge'?swap(from,mid,bayKey(from,end)):null;if(x||swap(from,mid,'')||(end&&swap(mid,end,''))||k.startsWith('T:'+mid+':'))delete rec[k];if(x)rec[x]=true}
+  }
   if(op!=='split')delete cfg.roofTrusses[mid]
   next=keepIds(o,{...o,params:{...o.params,bays,layout:JSON.stringify(cfg)},axes:{...o.axes,bays:{ids,next:axis.next+(op==='split'?1:0)}}},stock)
  }else if(h.key==='span'&&r.num('nspan')>1){

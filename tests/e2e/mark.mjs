@@ -24,13 +24,18 @@ await tool('אלכסון פינה'); ok(!!(await hit(/^ציר .*לחיצה מו�
 ok(!!(await hit(/לחיצה מסירה/)) && /עדיין לא סומן/.test(await on()), 'לחיצה נוספת מסירה אותו');
 await pg.getByRole('button', { name: /^מילוי 48/ }).click(); await idle(); ok(/מסומנים 48 מתוך 48/.test(await on()), 'מילוי כל 48 הפינות'); await shot('m2');
 await tool('אלכסון X'); ok(/אלכסוני פינה/.test(await hit(/אלכסוני פינה/, false)), 'משבצת שאי אפשר לסמן מסבירה למה');
+await pg.getByRole('button', { name: /^ניקוי/ }).first().waitFor(); await tool('חיפוי קיר'); await pg.getByRole('button', { name: 'ציר 1', exact: true }).click(); await pg.getByRole('button', { name: /^מילוי/ }).click(); await idle(); ok(/מסומנים 4 מתוך/.test(await on()), 'בניין: חיפוי של ציר 1 בלבד'); await shot('m8'); await pg.locator('.actbar').getByRole('button', { name: 'ביטול', exact: true }).click(); await idle();
 await pg.keyboard.press('Escape'); ok(await pg.locator('.mk30').count() === 0, 'Esc מסיים את הסימון'); await pg.locator('.actbar').getByRole('button', { name: 'ביטול', exact: true }).click(); await idle();
 } else {
 await gen(0);
-await pg.getByRole('button', { name: 'פקודה: סימון חיזוקים על המודל' }).click(); await idle(); ok(await pg.getByRole('radio').count() === 8, 'בסככה שמונה כלים, מהסרגל');
+await pg.getByRole('button', { name: 'פקודה: סימון חיזוקים על המודל' }).click(); await idle(); ok(await pg.getByRole('radio').count() === 9, 'בסככה תשעה כלים, מהסרגל');
 await pg.getByRole('button', { name: /^ניקוי/ }).click(); await idle(); await tool('אגד B'); await pg.locator('.panel label', { hasText: 'לסמן גם בצד שממול' }).click(); ok(!!(await hit(/^קיר .*מוסיפה אגד B/)) && /מסומנים 2 מתוך/.test(await on()), 'אגד B בלחיצה, גם בקיר שממול');
 await tool('קורת המשך'); ok(!!(await hit(/מוסיפה קורת המשך/)) && /מסומנים 2 מתוך/.test(await on()), 'קורת המשך במפתח אחר'); await shot('m3');
 await tool('קשירת גג'); const r = await hit(/^גג.*לחיצה מוסיפה/); ok(!!r, `קשירת גג בלחיצה: ${r.split('.')[0]}`); await shot('m4');
+const choose = async (l, v) => { await pg.getByLabel(l, { exact: true }).selectOption({ label: v }); await idle(); };
+await choose('חלקים בכל שיפוע', '3'); ok(/מתוך 24/.test(await on()), 'הגג מתחלק לשלושה חלקים בכל שיפוע'); ok(!!(await hit(/^גג.*חלק 2.*לחיצה מסירה/)) && await pg.locator('.panel .alert', { hasText: 'קשירת הגג חלקית' }).count() === 1, 'חלק אחד בלי אלכסון, עם אזהרה'); await shot('m5');
+await tool('חיפוי קיר'); await choose('חלקים לגובה', '2'); await pg.getByLabel('גובה החלק התחתון').fill('3'); await pg.keyboard.press('Enter'); await idle(); ok(!!(await hit(/^קיר .*למעלה.*לחיצה פותחת/)), 'פתיחת החלק העליון של קיר בלחיצה'); await pg.getByRole('button', { name: 'פנים, מסגרת 3', exact: true }).click(); await pg.getByRole('button', { name: /^מילוי/ }).click(); await idle(); ok(/מסומנים/.test(await on()), 'קיר פנימי'); await shot('m6');
+await pg.getByRole('button', { name: 'סיום הסימון' }).click(); await pg.locator('.actbar button', { hasText: 'מעטפת' }).click(); await idle(); await shot('m7');
 }
 }
 await Promise.all([flow('house'), flow('shed')]);

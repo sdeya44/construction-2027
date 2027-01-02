@@ -7,10 +7,12 @@ export type WallMode = 'none'|'X'|'B'|'truss'|'beam';
 export type Pattern = 'pratt'|'howe'|'warren';
 export type TrussSpec = {depth:number;panels:number;pattern:Pattern;bottom:string;diag:string;vert:string;shape:'parallel'|'level'|'scissor'};
 export type PurlinSpec = {mode:'legacy'|'even'|'fixed'|'manual';measure:'slope'|'horizontal';start:'eave'|'ridge';first:number;last:number;step:number;stations:string};
-export type ShedLayout = {version:1;widths?:number[];customBracing:boolean; walls:Record<string,WallMode>; roofs:Record<string,boolean>;knees:Record<string,boolean>;roofTrusses:Record<string,TrussSpec>;omit:Record<string,'beam'|'truss'>;left:number;right:number;front:number|null;back:number|null;stock:number|null; purlins:{L:PurlinSpec;R:PurlinSpec}; kneeDrop:number;kneeRun:number;kneeProfile:string;bDrop:number;bGap:number;bAngle:number;bBeam:string;bBrace:string;wallTruss:TrussSpec;transferBeam:string;transferTruss:TrussSpec};
+export type ShedLayout = {version:1;widths?:number[];customBracing:boolean; walls:Record<string,WallMode>; roofs:Record<string,boolean>;knees:Record<string,boolean>;roofTrusses:Record<string,TrussSpec>;omit:Record<string,'beam'|'truss'>;left:number;right:number;front:number|null;back:number|null;stock:number|null; purlins:{L:PurlinSpec;R:PurlinSpec}; kneeDrop:number;kneeRun:number;kneeProfile:string;bDrop:number;bGap:number;bAngle:number;bBeam:string;bBrace:string;wallTruss:TrussSpec;transferBeam:string;transferTruss:TrussSpec;
+ /** חלקי קיר פתוחים בהיקף, וחלקים סגורים של קירות פנימיים */open:Record<string,true>;inner:Record<string,true>;/** מספר החלקים לגובה, וגובה הקו כשיש שניים */cladParts:number;cladLow:number;rail:string;
+ /** מקטעים בלי אלכסון, בתוך מפתח קיר או גג שסומן */skip:Record<string,true>;/** חלקים בכל שיפוע. 0: לפי עמודי החזית */roofParts:number;/** החלוקה לפי כל המפתחים, כדי שלא תשתנה מסימון לסימון */roofEven:boolean};
 export const trussDefault=():TrussSpec=>({depth:1200,panels:6,pattern:'warren',bottom:'RHS120x80x5',diag:'SHS80x5',vert:'SHS80x5',shape:'parallel'});
 export const purlinDefault=():PurlinSpec=>({mode:'legacy',measure:'slope',start:'eave',first:120,last:120,step:1500,stations:''});
-export const defaultLayout=():ShedLayout=>({version:1,customBracing:false,walls:{},roofs:{},knees:{},roofTrusses:{},omit:{},left:0,right:0,front:null,back:null,stock:null,purlins:{L:purlinDefault(),R:purlinDefault()},kneeDrop:1000,kneeRun:1500,kneeProfile:'RHS80x80x4',bDrop:1000,bGap:150,bAngle:45,bBeam:'RHS120x80x5',bBrace:'RHS80x80x4',wallTruss:trussDefault(),transferBeam:'IPE450',transferTruss:trussDefault()});
+export const defaultLayout=():ShedLayout=>({version:1,customBracing:false,walls:{},roofs:{},knees:{},roofTrusses:{},omit:{},left:0,right:0,front:null,back:null,stock:null,purlins:{L:purlinDefault(),R:purlinDefault()},kneeDrop:1000,kneeRun:1500,kneeProfile:'RHS80x80x4',bDrop:1000,bGap:150,bAngle:45,bBeam:'RHS120x80x5',bBrace:'RHS80x80x4',wallTruss:trussDefault(),transferBeam:'IPE450',transferTruss:trussDefault(),open:{},inner:{},cladParts:1,cladLow:2000,rail:'SHS80x4',skip:{},roofParts:0,roofEven:false});
 const finite=(v:unknown,min:number,max:number)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
 const profile=(v:unknown)=>typeof v==='string'&&!!tryProfile(v);
 const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -23,6 +25,7 @@ export function parseLayout(s:unknown):{layout:ShedLayout;error?:string}{
  if(typeof d.customBracing!=='boolean'||!dict(d.walls,v=>['none','X','B','truss','beam'].includes(String(v)))||!dict(d.roofs,v=>typeof v==='boolean')||!dict(d.knees,v=>typeof v==='boolean')||!dict(d.roofTrusses,trussValid)||!dict(d.omit,v=>v==='beam'||v==='truss'))throw Error();
  if(![d.left,d.right].every(v=>finite(v,0,6000))||![d.front,d.back].every(v=>v===null||finite(v,0,3000))||!(d.stock===null||finite(d.stock,2000,18000))||!obj(d.purlins)||!purValid(d.purlins.L)||!purValid(d.purlins.R))throw Error();
  if(!finite(d.kneeDrop,200,4000)||!finite(d.kneeRun,200,6000)||!finite(d.bDrop,200,4000)||!finite(d.bGap,0,1500)||!finite(d.bAngle,20,70)||![d.kneeProfile,d.bBeam,d.bBrace,d.transferBeam].every(profile)||!trussValid(d.wallTruss)||!trussValid(d.transferTruss))throw Error();
+ if(![d.open,d.inner,d.skip].every(x=>dict(x,v=>v===true))||!finite(d.cladParts,1,4)||!Number.isInteger(d.cladParts)||!finite(d.cladLow,400,20000)||!profile(d.rail)||!finite(d.roofParts,0,6)||!Number.isInteger(d.roofParts)||typeof d.roofEven!=='boolean')throw Error();
  if(d.widths!==undefined&&(!Array.isArray(d.widths)||d.widths.length>5||!d.widths.every(w=>finite(w,3000,60000))))throw Error()
  return {layout:d};
  }catch{return {layout:defaultLayout(),error:'הגדרת סככה מורחבת אינה תקינה. לא הופעלה הגדרה פגומה; יש לתקן או לאפס אותה.'}}
@@ -31,7 +34,11 @@ export const bayKey=(a:string,b:string)=>a+':'+b;
 export const cellKey=(axis:number,a:string,b:string)=>axis+':'+bayKey(a,b);
 export const colKey=(axis:number,f:string)=>axis+':'+f;
 export const kneeKey=(axis:number,f:string,side:number)=>axis+':'+f+':'+(side<0?'L':'R');
-export const layoutActive=(l:ShedLayout)=>!!l.widths?.length||l.customBracing||l.left>0||l.right>0||l.front!==null||l.back!==null||l.stock!==null||l.purlins.L.mode!=='legacy'||l.purlins.R.mode!=='legacy'||Object.values(l.knees).some(Boolean)||Object.keys(l.roofTrusses).length>0||Object.keys(l.omit).length>0;
+export const layoutActive=(l:ShedLayout)=>!!l.widths?.length||l.customBracing||l.left>0||l.right>0||l.front!==null||l.back!==null||l.stock!==null||l.purlins.L.mode!=='legacy'||l.purlins.R.mode!=='legacy'||Object.values(l.knees).some(Boolean)||Object.keys(l.roofTrusses).length>0||Object.keys(l.omit).length>0||Object.keys(l.open).length>0||Object.keys(l.inner).length>0;
+/** גבולות החלקים לגובה, בלי הקרקע ובלי הראש */
+export const splitsOf=(parts:number,low:number,h:number)=>parts<2?[]:parts===2?[Math.min(low,h-600)]:Array.from({length:parts-1},(_,i)=>h*(i+1)/parts);
+/** גבול סמוך לפטה קיימת עובר אליה, כדי ששפת החיפוי תיתמך ולא יהיו שתי פטות צמודות */
+export const snapTo=(z:number,l:number[])=>{const c=l.reduce((a,b)=>Math.abs(b-z)<Math.abs(a-z)?b:a,Infinity);return Math.abs(c-z)<=300?c:z};
 export function oldBraced(mode:string,n:number):number[]{return mode==='none'?[]:mode==='first'?[0]:mode==='second'&&n>3?[1,n-2]:[...new Set([0,n-1])]}
 /** מעבר לבחירה לפי מפתח, עם מה שכבר היה במבנה */
 export function customize(l:ShedLayout,mode:string,keys:string[],n:number):ShedLayout{

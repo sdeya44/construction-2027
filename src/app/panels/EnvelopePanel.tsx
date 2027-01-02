@@ -7,15 +7,15 @@ import { commit, setUi, useStore } from '../store';
 import { Btn, Check, Field, Num, Section, Select } from '../ui/kit';
 import { he, mtr } from '../ui/text';
 
-const KIND = { roof: 'גגות', wall: 'קירות', floor: 'רצפות' } as const;
+const KIND = { roof: 'גגות', wall: 'קירות', inner: 'קירות פנימיים', floor: 'רצפות' } as const;
 export function EnvelopePanel() {
   const env = useStore((s) => s.env), ui = useStore((s) => s.ui), c = env.surfaces.find((x) => x.s.id === ui.surfaceId);
   if (c) return <SurfacePanel c={c} key={c.s.id} />;
-  const on = env.surfaces.filter((x) => x.on), sum = (k: string) => on.filter((x) => x.s.kind === k).reduce((a, x) => a + x.net, 0) / 1e6;
+  const outer = env.surfaces.filter((x) => x.s.kind !== 'inner'), on = env.surfaces.filter((x) => x.on), sum = (k: string) => on.filter((x) => x.s.kind === k).reduce((a, x) => a + x.net, 0) / 1e6;
   return <>
     <PanelHead icon="wind" title="מעטפת וניקוז" sub={env.surfaces.length ? `${he(sum('roof'))} מ"ר גג, ${he(sum('wall'))} מ"ר קירות` : 'המעטפת נוצרת ממבנים עם גג או קירות, כמו סככה או בניין.'} />
-    {env.surfaces.length > 0 && env.surfaces.length <= 16 && <Net l={env.surfaces} />}
-    {(['roof', 'wall', 'floor'] as const).map((k) => { const l = env.surfaces.filter((x) => x.s.kind === k); if (!l.length) return null; const ids = l.map((x) => x.s.id), all = l.every((x) => x.on), sys = l.every((x) => x.sys.key === l[0]!.sys.key) ? l[0]!.sys.key : ''; return <Section key={k} title={KIND[k]} extra={<button type="button" className="lnk" onClick={() => A.patchSurface(ids, { on: !all })}>{all ? 'הסרת הכול' : 'חיפוי הכול'}</button>}>
+    {outer.length > 0 && outer.length <= 16 && <Net l={outer} />}
+    {(['roof', 'wall', 'inner', 'floor'] as const).map((k) => { const l = env.surfaces.filter((x) => x.s.kind === k); if (!l.length) return null; const ids = l.map((x) => x.s.id), all = l.every((x) => x.on), sys = l.every((x) => x.sys.key === l[0]!.sys.key) ? l[0]!.sys.key : ''; return <Section key={k} title={KIND[k]} extra={<button type="button" className="lnk" onClick={() => A.patchSurface(ids, { on: !all })}>{all ? 'הסרת הכול' : 'חיפוי הכול'}</button>}>
       {k !== 'floor' && <Select label="מערכת" value={sys} options={[...(sys ? [] : [{ v: '', label: 'שונות' }]), ...SYSTEMS.map((x) => ({ v: x.key, label: x.name }))]} onChange={(v) => v && A.patchSurface(ids, { system: v })} />}
       <ul className="list">{l.map((x) => <li key={x.s.id} className="with-c"><button type="button" onClick={() => setUi({ surfaceId: x.s.id })}><i className="sw" style={{ background: x.on ? CLAD_COLORS.find((q) => q.key === x.color)?.hex : 'transparent' }} /><b>{x.s.name}</b><small>{he(x.net / 1e6, 1)} מ"ר{x.openings.length ? `, ${x.openings.length} פתחים` : ''}</small></button><Check label="" value={x.on} onChange={(v) => A.patchSurface([x.s.id], { on: v })} /></li>)}</ul></Section>; })}
     {env.gutters.length > 0 && <Section title="מזחלות ומרזבים">{env.gutters.map((g) => <div className="gut28" key={g.id}><span>{g.name}<br /><small>{g.downs.length} מרזבים, {he(g.areaPer)} מ"ר לכל אחד</small></span><b>{mtr(g.length)} מ׳</b></div>)}<p className="note">החלוקה לפי שטח גג למרזב. אין כאן חישוב הידראולי של עוצמת גשם.</p></Section>}
@@ -42,11 +42,11 @@ function SurfacePanel({ c }: { c: CladSurface }) {
   return <>
     <header className="ph back"><button type="button" onClick={() => setUi({ surfaceId: null })}>כל המשטחים</button><h2>{c.s.name}</h2><p>{mtr(c.L)} על {mtr(c.H)} מ', {he(c.net / 1e6, 1)} מ"ר נטו</p></header>
     {issues.map((i) => <div className={`alert ${i.severity === 'error' ? 'bad' : ''}`} key={i.message}><b>{i.message}</b></div>)}
-    <Section title="חיפוי"><Check label="המשטח מחופה" value={c.on} onChange={(on) => A.patchSurface([id], { on })} />{!c.on && c.s.kind === 'wall' && <p className="note">הקיר פתוח לרוח. כשיותר מקיר אחד פתוח, המבנה מחושב כגג פתוח.</p>}
+    <Section title="חיפוי">{c.s.bare && <p className="note">חלק מהקיר פתוח. את החלקים בוחרים על המודל: חיזוקים, חיפוי קיר.</p>}<Check label="המשטח מחופה" value={c.on} onChange={(on) => A.patchSurface([id], { on })} />{!c.on && c.s.kind === 'wall' && <p className="note">הקיר פתוח לרוח. כשיותר מקיר אחד פתוח, המבנה מחושב כגג פתוח.</p>}
       {c.on && <><Select label="מערכת" value={c.sys.key} options={SYSTEMS.map((x) => ({ v: x.key, label: x.name }))} onChange={(system) => A.patchSurface([id], { system })} /><Field label="צבע"><div className="sws">{CLAD_COLORS.map((x) => <button type="button" key={x.key} title={x.name} aria-label={x.name} aria-pressed={x.key === c.color} style={{ background: x.hex }} onClick={() => A.patchSurface([id], { color: x.key })} />)}</div></Field>
         {c.s.kind === 'roof' && <Check label="מזחלת בשפה הנמוכה" value={c.gutter} onChange={(gutter) => A.patchSurface([id], { gutter })} />}<p className="note">{c.sheets.length} לוחות ברוחב כיסוי {c.sys.cover} מ"מ.</p></>}
     </Section>
-    {c.s.kind === 'wall' && c.on && <Section title={`פתחים (${c.openings.length})`}><div className="chips">{(Object.keys(KINDS) as Opening['kind'][]).map((k) => <Btn small key={k} onClick={() => addOp(k)}>+ {KINDS[k].label}</Btn>)}</div>
+    {(c.s.kind === 'wall' || c.s.kind === 'inner') && c.on && <Section title={`פתחים (${c.openings.length})`}><div className="chips">{(Object.keys(KINDS) as Opening['kind'][]).map((k) => <Btn small key={k} onClick={() => addOp(k)}>+ {KINDS[k].label}</Btn>)}</div>
       {c.openings.map((o) => { const put = (k: 'x' | 'z' | 'w' | 'h', v: number | undefined) => v !== undefined && set(c.openings.map((q) => (q.id === o.id ? { ...q, [k]: v } : q)), `op-${o.id}-${k}`); return <div className="card" key={o.id}><header><b>{KINDS[o.kind].label}</b><button type="button" className="x" aria-label="מחיקת הפתח" onClick={() => set(c.openings.filter((q) => q.id !== o.id))}>✕</button></header><div className="grid2"><Num label="מהקצה" unit="מ׳" scale={1000} step={0.1} min={0} value={o.x} onChange={(v) => put('x', v)} /><Num label="סף" unit="מ׳" scale={1000} step={0.1} min={0} value={o.z} onChange={(v) => put('z', v)} /><Num label="רוחב" unit="מ׳" scale={1000} step={0.1} min={200} value={o.w} onChange={(v) => put('w', v)} /><Num label="גובה" unit="מ׳" scale={1000} step={0.1} min={200} value={o.h} onChange={(v) => put('h', v)} /></div></div>; })}
       {c.openings.length > 0 && <p className="note">הפתח חותך את החיפוי ומוסיף פחי מסגרת. פטות ומשקופי פלדה סביב הפתח מוסיפים בציור חופשי. ברוח, פתח חופשי תמיד פתוח. אם שער נחשב סגור בסערה קובעים בהגדרות הנדסיות, רוח ושלג.</p>}
     </Section>}
